@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import shutil as shutil  # noqa: F401  # legacy test patch target
 import warnings
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -212,20 +213,14 @@ def dump(
         debug_format: Force debug format for ELF inputs: "dwarf", "btf", or "ctf".
             None = auto-detect (DWARF preferred for userspace, BTF for kernel).
             Ignored for Mach-O and PE binaries.
-        symbols_only: For ELF inputs, skip expensive DWARF type expansion and
-            build the ABI surface from exported symbols only while still
-            recording cheap debug-info presence. No production caller passes it
-            since ``scan`` was removed; ``compare --depth binary`` reads DWARF.
+        symbols_only: For ELF inputs, skip DWARF type expansion while recording
+            export and debug-presence facts.
         debug_presence_only: For ELF inputs, skip expensive DWARF type expansion
             while still allowing header parsing. Used by shallow scan depths that
             collect L2/L3 from headers/build evidence.
-        debug_info_path: For ELF inputs, a resolved detached debug artifact
-            (ADR-021a: a build-id-tree or path-mirror ``.debug`` file distinct
-            from *so_path*) to read DWARF sections from instead of *so_path*
-            itself — lets a stripped binary still get DWARF-aware comparison
-            when its separate debug file was found via ``--debug-root``/
-            ``--debuginfod`` (P1.1). ``None`` (the default) parses DWARF from
-            *so_path*, unchanged. Ignored for non-ELF formats.
+        debug_info_path: For ELF, a resolved detached DWARF artifact
+            distinct from *so_path*. Its verified symbol table can also
+            supply VTT names and addresses for the runtime ELF.
         public_headers: Explicit public-header files used only to classify
             declaration provenance (ADR-015). When empty, every declaration's
             origin stays UNKNOWN and behaviour is unchanged.
@@ -464,7 +459,12 @@ def _dump_elf(
     exported_dynamic, exported_static = _pyelftools_exported_symbols(so_path)
     from .elf_metadata import parse_elf_metadata
 
-    elf_meta = read_exports_or_fail(so_path, parse_elf_metadata)
+    reader = (
+        parse_elf_metadata
+        if debug_info_path is None
+        else partial(parse_elf_metadata, debug_info_path=debug_info_path)
+    )
+    elf_meta = read_exports_or_fail(so_path, reader)
     memory_trace.mark("dump.elf.symbols:done")
     (
         exported_dynamic,

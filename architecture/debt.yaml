@@ -168,7 +168,7 @@
     },
     {
       "path": "abicheck/buildsource/source_diff.py",
-      "baseline_lines": 909,
+      "baseline_lines": 863,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -179,7 +179,7 @@
     },
     {
       "path": "abicheck/buildsource/source_extractors/clang.py",
-      "baseline_lines": 1028,
+      "baseline_lines": 1022,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -201,7 +201,7 @@
     },
     {
       "path": "abicheck/buildsource/source_link.py",
-      "baseline_lines": 1619,
+      "baseline_lines": 1555,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

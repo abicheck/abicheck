@@ -214,3 +214,7 @@ def test_clang_abi_replay(tmp_path: Path) -> None:
         } == refused
         assert report["replacements"] == len(refused) == 10
         assert report["histories"] == {"loaded": 4, "missing-import": 28}
+        assert report["call_histories"] == 4
+        assert {
+            name for name, row in report["rows"].items() if row["calls"] == "passed"
+        } == {"c-inline/02", "libstdcxx/02"}

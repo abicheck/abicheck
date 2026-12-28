@@ -128,7 +128,7 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
     (
         "BASE_CLASS_OFFSET_CHANGED",
         "base_class_offset_changed",
-        "── Fine-grained class-layout descriptor (layout-closure work) ─────────── -- Emitted by diff_layout.py from the optional layout fields on RecordType -- (base offsets, vptr offset, dsize/tail-padding, standard-layout / -- trivially-copyable traits). Each is guarded tri-state: skipped when either -- side lacks the evidence, so an evidence-tier downgrade never fabricates a -- finding. -- base subobject moved → this-ptr/field offsets shift → BREAKING",
+        "── Fine-grained class-layout descriptor (layout-closure work) ─────────── -- Emitted by diff_layout.py from the optional layout fields on RecordType -- (base offsets, vptr offset, dsize/tail-padding, standard-layout / -- trivially-copyable traits). Each is guarded tri-state: skipped when either -- side lacks the evidence, so an evidence-tier downgrade never fabricates a -- finding. -- base subobject moved → base pointer adjustment changed → BREAKING",
     ),
     (
         "VPTR_INTRODUCED",
@@ -226,7 +226,7 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
     (
         "SYMBOL_BINDING_BECAME_UNIQUE",
         "symbol_binding_became_unique",
-        "A4: STB_GNU_UNIQUE binding transitions. Uniqueness is enforced process-wide -- and inhibits dlclose(); losing it removes an ODR-uniqueness guarantee. -- → RISK",
+        "A4: STB_GNU_UNIQUE binding transitions. glibc coalesces definitions per link namespace and can inhibit unloading. -- → RISK",
     ),
     ("SYMBOL_BINDING_LOST_UNIQUE", "symbol_binding_lost_unique", "→ RISK"),
     (

@@ -26,6 +26,7 @@ from ...evidence_depth import (
     weaker_depth,
 )
 from ...model import AbiSnapshot
+from ...model.decline_category import DeclineCategory
 from ...model.evidence_status import EvidenceTier
 from ..analysis_assurance_declined import declined_comparison_notes
 from ..analysis_assurance_l0_context import l0_context_status as _l0_context_status
@@ -226,6 +227,86 @@ def compute_analysis_assurance(
     notes.extend(declined_comparison_notes(result.detector_results))
     notes.extend(binary_gate_assurance_notes(result.changes))
 
+    vtt_gap = False
+    virtual_layout_gap = False
+    virtual_layout_categories = {
+        category
+        for detector in result.detector_results
+        if detector.name == "elf_layout"
+        for category in detector.declined_categories
+    }
+    declined_vtts = {
+        name
+        for detector in result.detector_results
+        if detector.name == "elf_vtt_entries"
+        for name, _ in detector.declined
+    }
+    if (
+        old is not None
+        and old is not new
+        and (declined_vtts or virtual_layout_categories)
+    ):
+        old_hash = (
+            result.old_metadata.sha256 if result.old_metadata else old.binary_sha256
+        )
+        new_hash = (
+            result.new_metadata.sha256 if result.new_metadata else new.binary_sha256
+        )
+        different = not old_hash or old_hash != new_hash
+        vtt_gap = different and bool(declined_vtts)
+        virtual_layout_gap = different and bool(virtual_layout_categories)
+        if (
+            virtual_layout_gap
+            and DeclineCategory.SECONDARY_DESTRUCTOR in virtual_layout_categories
+        ):
+            notes.append(
+                "Secondary destructor slot compatibility remains unverified. "
+                "Replay the affected destruction route with a released client"
+            )
+        if (
+            virtual_layout_gap
+            and DeclineCategory.SECONDARY_METHOD in virtual_layout_categories
+        ):
+            notes.append(
+                "Secondary virtual method compatibility remains unverified. "
+                "Replay the affected call with a released client"
+            )
+        if (
+            virtual_layout_gap
+            and DeclineCategory.COVARIANT_RESULT in virtual_layout_categories
+        ):
+            notes.append(
+                "Covariant virtual-base result compatibility remains unverified. "
+                "Replay the affected call with a released client"
+            )
+        if (
+            virtual_layout_gap
+            and DeclineCategory.COVARIANT_RECEIVER in virtual_layout_categories
+        ):
+            notes.append(
+                "Covariant receiver compatibility remains unverified. "
+                "Replay the affected call with a released client"
+            )
+        if vtt_gap:
+            exported = {
+                symbol.name
+                for elf in (old.elf, new.elf)
+                if elf is not None
+                for symbol in elf.symbols
+                if symbol.name in declined_vtts
+            }
+            if exported:
+                notes.append(
+                    "VTT entry targets remain unverified. Compare binaries retaining "
+                    "the local construction table symbols or replay the affected "
+                    "construction path with a released client"
+                )
+            if declined_vtts - exported:
+                notes.append(
+                    "Local VTT compatibility remains unverified. Replay the affected "
+                    "construction or destruction path with a released client"
+                )
+
     if (export_accounting.unaccounted or 0) > 0:
         notes.append(
             "export_accounting.unaccounted is nonzero: at least one exported "
@@ -271,6 +352,8 @@ def compute_analysis_assurance(
             or target_unresolved
             or is_comparability_bounded(result.comparability_assurance)
             or unobserved_gap
+            or vtt_gap
+            or virtual_layout_gap
         ),
         nothing_requested=nothing_requested,
     )

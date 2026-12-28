@@ -66,6 +66,17 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "source_variadic_read_type_changed",
+        _R,
+        impact="An exported C function reads its unnamed argument with a different "
+        "type under the same prototype. Existing callers may pass a different "
+        "representation than the new implementation reads.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_BHS,),
+    ),
+    _E(
         "fortran_module_record_components_changed",
         _A,
         impact="Fortran consumers may need to update derived-type constructors and component accesses.",

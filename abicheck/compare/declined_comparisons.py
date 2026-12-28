@@ -41,6 +41,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from ..model.decline_category import DeclineCategory
+
 __all__ = ["DeclinedComparison", "declined_scope", "record_declined"]
 
 
@@ -50,6 +52,7 @@ class DeclinedComparison:
 
     entity: str
     reason: str
+    category: DeclineCategory | None = None
 
 
 _ACTIVE: ContextVar[dict[tuple[str, str], DeclinedComparison] | None] = ContextVar(
@@ -74,9 +77,11 @@ def declined_scope() -> Iterator[list[DeclinedComparison]]:
         out.extend(collected.values())
 
 
-def record_declined(entity: str, reason: str) -> None:
+def record_declined(
+    entity: str, reason: str, *, category: DeclineCategory | None = None
+) -> None:
     """Record that *entity*'s comparison was declined for *reason*."""
     collected = _ACTIVE.get()
     if collected is None:
         return
-    collected.setdefault((entity, reason), DeclinedComparison(entity, reason))
+    collected.setdefault((entity, reason), DeclinedComparison(entity, reason, category))

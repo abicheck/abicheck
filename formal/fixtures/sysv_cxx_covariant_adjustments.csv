@@ -1,0 +1,16 @@
+00,00,unchanged,unchanged,101,1,101,1
+00,01,unchanged,forward,101,1,202,1
+00,10,forward,unchanged,101,1,301,1
+00,11,forward,forward,101,1,402,1
+01,00,unchanged,reverse,202,1,101,1
+01,01,unchanged,unchanged,202,1,202,1
+01,10,forward,reverse,202,1,301,1
+01,11,forward,unchanged,202,1,402,1
+10,00,reverse,unchanged,301,1,101,1
+10,01,reverse,forward,301,1,202,1
+10,10,unchanged,unchanged,301,1,301,1
+10,11,unchanged,forward,301,1,402,1
+11,00,reverse,reverse,402,1,101,1
+11,01,reverse,unchanged,402,1,202,1
+11,10,unchanged,reverse,402,1,301,1
+11,11,unchanged,unchanged,402,1,402,1

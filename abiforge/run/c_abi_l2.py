@@ -348,16 +348,22 @@ def case_expectation(family: str, variant: str) -> tuple[str, set[tuple[str, str
     return "BREAKING", required
 
 
-def _cli(*args: str | Path, expected: int = 0) -> None:
+def _cli(
+    *args: str | Path, expected: int = 0, expected_report: Path | None = None
+) -> None:
     result = subprocess.run(
         warm_cli.command(*args),
         text=True,
         capture_output=True,
         check=False,
     )
-    if result.returncode != expected:
+    missing_report = expected_report is not None and not expected_report.is_file()
+    if result.returncode != expected or missing_report:
+        detail = (
+            f"; fresh report missing at {expected_report}" if missing_report else ""
+        )
         raise ValueError(
-            f"{args[0]} returned {result.returncode}, expected {expected}\n"
+            f"{args[0]} returned {result.returncode}, expected {expected}{detail}\n"
             f"{result.stdout}\n{result.stderr}"
         )
 

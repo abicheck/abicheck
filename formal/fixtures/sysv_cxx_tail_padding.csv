@@ -1,0 +1,4 @@
+base-reuse-member-reuse,false,16,16,1,1
+base-reuse-member-separate,true,16,16,1,8
+base-separate-member-reuse,true,16,16,8,1
+base-separate-member-separate,true,16,16,8,8

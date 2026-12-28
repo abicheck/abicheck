@@ -30,9 +30,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, TypedDict
 
+from .covariant_vbase import VbaseWords
 from .execution_cache import memoized_property
 from .export_read import ExportReadState
 from .fact import Fact, bridge_legacy_and_fact
+from .secondary_destructors import MethodVcalls, SlotPair
 
 #: OS-ABI values that are interchangeable on Linux. The GNU toolchain stamps a
 #: binary ELFOSABI_GNU/LINUX (3) instead of ELFOSABI_SYSV/NONE (0) as a side
@@ -289,9 +291,15 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # RTTI -> direct virtual base RTTI -> (lookup distance, word offset, adjustment).
+    rtti_virtual_base_words: VbaseWords | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # ── Itanium VTT entry targets ────────────────────────────────────────
-    # ``{exported _ZTT symbol: one target per pointer-sized entry}``, read
-    # from the dynamic relocations (extract/elf_vtt_entries.py). An entry is
+    # ``{_ZTT symbol: one target per pointer-sized entry}``, read from the
+    # dynamic relocations (extract/elf_vtt_entries.py). Includes exported
+    # VTTs and local VTTs with an exported primary vtable. An entry is
     # None when its target could not be resolved (no covering symbol, e.g.
     # a stripped .symtab, or an unsupported relocation). The whole map is
     # None when it is unavailable: the extension fact is absent (an older
@@ -300,6 +308,25 @@ class ElfMetadata:
     # Persisted as the binary section's ``abicheck.elf_vtt_entries`` extension
     # fact (ADR-062 D19), never as a block key.
     vtt_entries: dict[str, tuple[VttEntryTarget | None, ...]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+    # Exported vtable -> secondary adjustment magnitude -> (byte offset, D1, D0).
+    secondary_destructor_slots: dict[str, dict[str, SlotPair]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Exported vtable -> byte offset of vcall word (decimal) -> signed adjustment.
+    secondary_destructor_vcalls: dict[str, dict[str, int]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Exported vtable -> slot byte offset (decimal) -> (thunk, address point, vcall value).
+    secondary_method_vcalls: MethodVcalls | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Same slot shape, with covariant thunk names kept in a separate extension.
+    secondary_covariant_vcalls: MethodVcalls | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
 

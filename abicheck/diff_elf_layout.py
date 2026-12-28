@@ -77,8 +77,11 @@ import re
 from collections.abc import Collection
 
 from .compare.base_change_layout import grade_base_changes
+from .compare.covariant_vbase import check_covariant_result_words
 from .compare.final_class_vtable import grade_final_class_appends
 from .compare.platform_export_delta import both_export_tables_read
+from .compare.secondary_destructor_slots import check_secondary_destructor_slots
+from .compare.secondary_method_vcalls import check_secondary_method_vcalls
 from .demangle import demangle
 from .detector_registry import registry
 from .diff_helpers import make_change
@@ -262,7 +265,7 @@ def _inheritance_shape(size_bytes: int, pointer_size: int) -> str:
 # `_ZTc<call-off><call-off>_<base>` (covariant, whose two call-offsets each carry
 # their own `h`/`v` adjustment-kind letter, e.g. `_ZTch0_h8_N1D5cloneEv`). The
 # base is the target method's mangled encoding, stable across versions; the
-# offset is what shifts when a base subobject moves. The three thunk kinds carry
+# offset can identify a fixed adjustment or a vtable lookup. The three kinds carry
 # a different NUMBER of `_`-separated offset components, so a single non-greedy
 # split cannot find the base boundary reliably — a virtual thunk's second offset
 # starts with a digit (`_ZTv0_12_N…`) and would be mistaken for the base. Each
@@ -285,7 +288,7 @@ def _parse_thunk(name: str) -> tuple[str, str] | None:
     """Split a thunk symbol into ``(base_encoding, offset_signature)`` or None.
 
     ``base_encoding`` identifies the target method (stable across versions);
-    ``offset_signature`` (kind + offset) is what a base-subobject move changes.
+    ``offset_signature`` holds the encoded fixed adjustment or lookup offsets.
     Each kind is matched with its own grammar so the base is extracted correctly
     even when an offset component (or the base) starts with a digit.
     """
@@ -340,12 +343,26 @@ def _diff_thunks(
     new_syms = _defined_names(new)
     changes: list[Change] = []
 
-    # Offset change: the target method has a thunk on both sides but the encoded
-    # this-adjustment offset(s) differ — a base subobject moved.
+    # A virtual call-offset encodes a lookup displacement, so reordering
+    # slots can change the thunk symbol even with identical subobject layout.
     for base in sorted(old_t.keys() & new_t.keys()):
         o_offs, n_offs = old_t[base], new_t[base]
         if o_offs == n_offs:
             continue
+        old_offsets, new_offsets = ", ".join(sorted(o_offs)), ", ".join(sorted(n_offs))
+        name = _method_name(base)
+        virtual = any(
+            kind == "v" or (kind == "c" and "v" in signature)
+            for kind, _, signature in (
+                offset.partition(":") for offset in o_offs ^ n_offs
+            )
+        )
+        description = (
+            f"Virtual thunk adjustment encoding changed for {name}: "
+            f"{old_offsets} → {new_offsets}. The encoding includes a vtable lookup displacement."
+            if virtual
+            else None
+        )
         changes.append(
             make_change(
                 ChangeKind.VTABLE_THUNK_OFFSET_CHANGED,
@@ -354,17 +371,17 @@ def _diff_thunks(
                 # non-virtual-thunk name that misstates the kind for a v/c thunk
                 # (the true kind lives in the offset signatures below).
                 symbol="_Z" + base,
-                name=_method_name(base),
-                old=", ".join(sorted(o_offs)),
-                new=", ".join(sorted(n_offs)),
+                name=name,
+                old=old_offsets,
+                new=new_offsets,
+                description=description,
                 confidence=Confidence.MEDIUM,
             )
         )
 
     # Set change: a method whose *plain* symbol persists across versions gained
-    # or lost a thunk entirely (secondary-base override added/removed). Requiring
-    # the plain method symbol on both sides avoids double-counting a pure thunk
-    # symbol add/remove that rides along with the method itself changing.
+    # or lost its exported thunk family. Requiring the plain method symbol on
+    # both sides avoids double-counting when the method itself changes.
     for base in sorted(old_t.keys() ^ new_t.keys()):
         plain = "_Z" + base
         if plain not in old_syms or plain not in new_syms:
@@ -375,7 +392,7 @@ def _diff_thunks(
                 ChangeKind.VTABLE_THUNK_SET_CHANGED,
                 symbol=plain,
                 name=_method_name(base),
-                detail="thunk added" if gained else "thunk removed",
+                detail="exported thunk added" if gained else "exported thunk removed",
                 old="(none)" if gained else ", ".join(sorted(old_t[base])),
                 new=", ".join(sorted(new_t[base])) if gained else "(none)",
                 confidence=Confidence.MEDIUM,
@@ -505,6 +522,17 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # ── Vtable slot count (_ZTV) ─────────────────────────────────────────────
     old_vt = _sized_rtti(old, "_ZTV", skip_runtime=skip_runtime)
     new_vt = _sized_rtti(new, "_ZTV", skip_runtime=skip_runtime)
+    if (
+        old.elf is not None
+        and new.elf is not None
+        and both_export_tables_read(old, new, "elf")
+    ):
+        same_size = {
+            "_ZTV" + key for key, size in old_vt.items() if new_vt.get(key) == size
+        }
+        check_secondary_destructor_slots(old.elf, new.elf, same_size)
+        check_secondary_method_vcalls(old.elf, new.elf, same_size)
+        check_covariant_result_words(old, new, same_size)
     for key in sorted(old_vt.keys() & new_vt.keys()):
         o_size, n_size = old_vt[key], new_vt[key]
         if o_size == n_size or _span_uncorroborated(old, new, "_ZTV" + key):

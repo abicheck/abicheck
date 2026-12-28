@@ -1,0 +1,4 @@
+prefix-reuse-member-overlap,false,16,16,1,32,32,2,32,32,2
+prefix-reuse-member-ordinary,true,16,16,1,32,32,2,32,32,16
+prefix-separate-member-overlap,true,16,16,8,32,32,9,32,32,9
+prefix-separate-member-ordinary,true,16,16,8,32,32,9,32,32,16

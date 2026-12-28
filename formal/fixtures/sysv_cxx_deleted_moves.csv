@@ -1,0 +1,16 @@
+copy-and-move-to-copy-and-move,copy-and-move-to-copy-and-move,false,false,1,1,23,1,1,23,1,1,23,1,1,23
+copy-and-move-to-trivial-move-only,copy-and-move-to-trivial-move-only,false,false,1,1,23,1,1,23,1,1,23,1,1,23
+copy-and-move-to-nontrivial-move-only,copy-and-move-to-nontrivial-move-only,true,true,2,0,61,2,0,61,2,0,61,2,0,61
+copy-and-move-to-immovable,copy-and-move-to-immovable,true,true,2,0,61,3,0,61,2,0,61,2,0,61
+trivial-move-only-to-copy-and-move,trivial-move-only-to-copy-and-move,false,false,1,1,23,1,1,23,1,1,23,1,1,23
+trivial-move-only-to-trivial-move-only,copy-and-move-to-copy-and-move,false,false,1,1,23,1,1,23,1,1,23,1,1,23
+trivial-move-only-to-nontrivial-move-only,trivial-move-only-to-nontrivial-move-only,true,true,2,0,61,2,0,61,2,0,61,2,0,61
+trivial-move-only-to-immovable,trivial-move-only-to-immovable,true,true,2,0,61,3,0,61,2,0,61,2,0,61
+nontrivial-move-only-to-copy-and-move,nontrivial-move-only-to-copy-and-move,true,true,0,0,23,0,0,23,0,0,23,0,0,23
+nontrivial-move-only-to-trivial-move-only,nontrivial-move-only-to-trivial-move-only,true,true,0,0,23,0,0,23,0,0,23,0,0,23
+nontrivial-move-only-to-nontrivial-move-only,copy-and-move-to-copy-and-move,false,false,1,1,23,1,1,23,1,1,23,1,1,23
+nontrivial-move-only-to-immovable,nontrivial-move-only-to-immovable,true,false,1,1,23,3,1,23,1,1,23,1,1,23
+immovable-to-copy-and-move,nontrivial-move-only-to-copy-and-move,true,true,0,0,23,0,0,23,0,0,23,0,0,23
+immovable-to-trivial-move-only,nontrivial-move-only-to-trivial-move-only,true,true,0,0,23,0,0,23,0,0,23,0,0,23
+immovable-to-nontrivial-move-only,immovable-to-nontrivial-move-only,true,false,1,1,23,2,1,23,1,1,23,2,1,23
+immovable-to-immovable,copy-and-move-to-copy-and-move,false,false,1,1,23,1,1,23,1,1,23,2,1,23

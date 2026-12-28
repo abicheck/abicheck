@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run.c_contract_evidence import macro, variadic
+from abiforge.run.c_contract_evidence import VARIADIC_SHAPES, macro, variadic
 
 pytestmark = [
     pytest.mark.integration,
@@ -25,14 +25,32 @@ pytestmark = [
 
 
 @pytest.mark.parametrize("change", [False, True])
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.parametrize("shape", VARIADIC_SHAPES)
+@pytest.mark.skipif(
+    not all(shutil.which(t) for t in ("clang", "clang++")),
+    reason="L4 and L5 need Clang",
+)
 def test_unnamed_argument_protocol_requires_a_client(
-    tmp_path: Path, change: bool
+    tmp_path: Path, backend: str, change: bool, shape: str
 ) -> None:
-    row = variadic(tmp_path, "castxml", change=change)
-    assert row["old_client"] == [17, 29 if change else 17]
-    assert set(row["reports"]) == {"L2", "L1+L2"}
-    for observed in row["reports"].values():
-        assert observed["verdict"] == "NO_CHANGE"
+    row = variadic(tmp_path, backend, change=change, shape=shape)
+    old_value, changed_value = (49, 50) if shape == "format-string" else (17, 29)
+    assert row["old_client"] == [old_value, changed_value if change else old_value]
+    if shape != "direct" and not change:
+        assert row["new_format_client"] == [255, changed_value]
+    assert set(row["reports"]) == {"L2", "L1+L2", "L1–L5"}
+    for profile, observed in row["reports"].items():
+        detected = backend == "clang" and change and profile == "L1–L5"
+        assert observed["verdict"] == (
+            "COMPATIBLE_WITH_RISK" if detected else "NO_CHANGE"
+        )
+        if detected:
+            assert observed["findings"] == [
+                ("source_variadic_read_type_changed", "entry", "double", "int")
+            ]
+        else:
+            assert not observed["findings"]
         assert "entry" in observed["scope"]
 
 

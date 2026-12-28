@@ -72,6 +72,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Replay callers compiled against the old variadic argument contract.",
+        ("source_variadic_read_type_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Test calls through this virtual function with the new set of overriders.",
         ("public_virtual_dispatch_set_changed",),
     ),

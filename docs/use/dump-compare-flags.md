@@ -464,6 +464,17 @@ abicheck compare old-libfoo.so new-libfoo.so
 | dwz supplementary file | the recorded path, the build-id tree, and in `--debug-info`. |
 | dSYM bundle | beside the `.dylib`, or in `--debug-info`. Its UUID must match. |
 
+For x86-64 ELF without `.symtab`, AbiCheck can recover Itanium VTT names
+from the symbol table of its `.gnu_debuglink` companion, including in a
+symbols-only dump. The companion must match the recorded CRC and the
+image's build ID when present. Targets come from the deployed image's
+relocations. A recovered local VTT edit calls for replay of the affected
+construction or destruction route under strict analysis.
+For an image without `.gnu_debuglink`, a detached artifact selected by the
+debug resolver can supply those names when both ELF build IDs are present
+and equal. This covers files named with `--debug-info` and files selected
+from a build-ID tree.
+
 When some of this is missing, the comparison continues with what was found and
 the report says what it could not assess, for example `reduced debug info: 2 of
 9 compilation units were built with -g1`. It does not report the types it could

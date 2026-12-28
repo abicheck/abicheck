@@ -47,6 +47,7 @@ CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
 SYCL_STATIC_CONST = "sycl_static_const"
 RECORD_ALIAS_TARGET = "record_alias_target"
+VARIADIC_HELPER_PREFIX = "@"  # Deferred hidden ELF reader in per-TU facts.
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -190,6 +191,14 @@ def _string_dict(raw: Any) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {}
     return {str(k): str(v) for k, v in raw.items()}
+
+
+def _variadic_cases(raw: Any) -> dict[str, dict[str, str]]:
+    return (
+        {str(k): _string_dict(v) for k, v in raw.items() if isinstance(v, dict)}
+        if isinstance(raw, dict)
+        else {}
+    )
 
 
 def _edge_list(raw: Any) -> list[dict[str, Any]]:
@@ -418,6 +427,11 @@ class SourceAbiTu:
     inline_bodies: list[SourceEntity] = field(default_factory=list)
     constexpr_values: list[SourceEntity] = field(default_factory=list)
     source_edges: list[dict[str, Any]] = field(default_factory=list)
+    #: External C definitions, keyed by linker name. An empty value records a
+    #: definition whose unnamed-argument protocol is outside the modeled shape.
+    variadic_reads: dict[str, str] = field(default_factory=dict)
+    #: Read types keyed by external symbol and fixed parameter index/value.
+    variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
     diagnostics: list[str] = field(default_factory=list)
     #: Linker names of private/protected members declared in public headers.
     non_public_members: list[str] = field(default_factory=list)
@@ -470,7 +484,17 @@ class SourceAbiTu:
             "inline_bodies": [e.to_dict() for e in self.inline_bodies],
             "constexpr_values": [e.to_dict() for e in self.constexpr_values],
             "source_edges": list(self.source_edges),
+            **(
+                {"variadic_reads": dict(self.variadic_reads)}
+                if self.variadic_reads
+                else {}
+            ),
             "diagnostics": list(self.diagnostics),
+            **(
+                {"variadic_cases": _variadic_cases(self.variadic_cases)}
+                if self.variadic_cases
+                else {}
+            ),
             "read_files": list(self.read_files),
             "fact_set": dict(self.fact_set),
             "coverage": dict(self.coverage),
@@ -509,6 +533,8 @@ class SourceAbiTu:
             inline_bodies=_ents("inline_bodies"),
             constexpr_values=_ents("constexpr_values"),
             source_edges=_edge_list(d.get("source_edges")),
+            variadic_reads=_string_dict(d.get("variadic_reads")),
+            variadic_cases=_variadic_cases(d.get("variadic_cases")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -539,47 +565,6 @@ _SURFACE_UNMATCHED_KEYS: tuple[str, ...] = (
     "symbols_without_decl",
     "decls_without_symbol",
 )
-
-
-# Replay timing and cache counters describe the collection run.
-_VOLATILE_COVERAGE_KEYS = frozenset(
-    {
-        "cache_lookup_s",
-        "extract_s",
-        "link_s",
-        "elapsed_s",
-        "extractor_jobs",
-        "cache_misses",
-        "cache_hits",
-    }
-)
-
-
-def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Ignore run-specific counters in each projection for content hashing."""
-    normalized = _normalize_projection_coverage(payload)
-    device = normalized.get("sycl_spir64")
-    if isinstance(device, dict):
-        normalized["sycl_spir64"] = _normalize_projection_coverage(device)
-    devices = normalized.get("sycl_device_targets")
-    if isinstance(devices, dict):
-        normalized["sycl_device_targets"] = {
-            name: _normalize_projection_coverage(surface)
-            if isinstance(surface, dict)
-            else surface
-            for name, surface in devices.items()
-        }
-    return normalized
-
-
-def _normalize_projection_coverage(payload: dict[str, Any]) -> dict[str, Any]:
-    normalized = dict(payload)
-    coverage = payload.get("coverage")
-    if isinstance(coverage, dict):
-        normalized["coverage"] = {
-            k: v for k, v in coverage.items() if k not in _VOLATILE_COVERAGE_KEYS
-        }
-    return normalized
 
 
 @dataclass
@@ -618,6 +603,8 @@ class SourceAbiSurface:
     #: folds these into the L5 graph so a plugin/replay producer's edges are
     #: no longer serialized-but-unused dead data.
     source_edges: list[dict[str, Any]] = field(default_factory=list)
+    variadic_reads: dict[str, str] = field(default_factory=dict)
+    variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
     #: decl_to_binary_symbol maps qualified_name -> exported symbol ("" when the
     #: declaration has no exported symbol, i.e. a public decl that is not shipped)
     mappings: dict[str, Any] = field(
@@ -695,11 +682,21 @@ class SourceAbiSurface:
                 for name, bucket in self.reachable_buckets().items()
             },
             "source_edges": list(self.source_edges),
+            **(
+                {"variadic_reads": dict(self.variadic_reads)}
+                if self.variadic_reads
+                else {}
+            ),
             "mappings": {
                 k: dict(self.mappings[k])
                 for k in _SURFACE_MAPPING_KEYS
                 if k in self.mappings
             },
+            **(
+                {"variadic_cases": _variadic_cases(self.variadic_cases)}
+                if self.variadic_cases
+                else {}
+            ),
             "odr_conflicts": list(self.odr_conflicts),
             "identity_collisions": list(self.identity_collisions),
             "unmatched": {k: list(v) for k, v in self.unmatched.items()},
@@ -790,6 +787,8 @@ class SourceAbiSurface:
             reachable_templates=_ents("templates"),
             reachable_inline_bodies=_ents("inline_bodies"),
             source_edges=_edge_list(d.get("source_edges")),
+            variadic_reads=_string_dict(d.get("variadic_reads")),
+            variadic_cases=_variadic_cases(d.get("variadic_cases")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),

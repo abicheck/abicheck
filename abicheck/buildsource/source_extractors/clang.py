@@ -148,6 +148,7 @@ from .clang_public_roots import (  # noqa: F401
 )
 from .clang_source_edges import build_source_edges
 from .clang_typedefs import emit_typedef as _emit_typedef
+from .clang_variadic import collect_variadic_protocols
 from .concept_constraints import emit_concept as _emit_concept
 from .launcher_env import effective_directory
 
@@ -171,23 +172,14 @@ from .launcher_env import effective_directory
 #: more than once (e.g. ``-fno-sycl -fsycl -fno-sycl``), and the old dedup
 #: silently dropped every repeat, corrupting last-flag-wins state for any
 #: such pair, not just SYCL (Codex review). 0.13: ``_stamp_fact_set_and_
-#: coverage`` now stamps a real ``compiler_family`` (``"intel-llvm"`` for
-#: Intel's oneAPI fork, ``"clang"`` unchanged otherwise) instead of always
-#: the ``default_fact_set`` default -- a cache entry produced under 0.12 or
-#: earlier carries the stale ``"clang"`` label baked into its persisted
-#: ``fact_set`` and, on a cache HIT, is returned as-is by
-#: ``source_replay._replay_cache_lookup`` without ever re-running
-#: ``_stamp_fact_set_and_coverage`` (Codex review, PR #756: a persistent
-#: ``--source-abi-cache-dir``/``ABICHECK_L4_CACHE_DIR`` reused across an
-#: abicheck upgrade would otherwise silently keep serving the old label
-#: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
-#: in on its own -- only the extractor version invalidates it).
+#: coverage`` stamps the compiler family so cached TUs preserve Intel LLVM provenance.
 #: 0.21 records direct integer and character results beside the raw initializer.
 #: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
 #: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
-CLANG_EXTRACTOR_VERSION = "0.34"
+#: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
+CLANG_EXTRACTOR_VERSION = "0.37"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -311,6 +303,8 @@ def source_abi_from_clang_ast(
         diagnostics=list(diagnostics or []),
     )
     _walk(ast_root, ctx, tu, scope=[], current_file="")
+    if not ctx.is_cxx and not sycl_device and not diagnostics:
+        tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

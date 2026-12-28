@@ -1,0 +1,9 @@
+base-to-base,base-to-base,false,false,false,false,false,false,false,false,true,false,false,false,false,false,0,81,73,16,132,45,37,15,133
+base-to-avx,base-to-avx,false,true,false,true,false,true,false,false,true,false,false,false,false,true,1,81,73,16,132
+base-to-avx2,base-to-avx,false,true,false,true,false,true,false,false,true,false,false,false,false,true,1,81,73,16,132
+avx-to-base,avx-to-base,true,false,true,false,true,false,false,false,true,false,false,false,true,false,2,81,73,16,132
+avx-to-avx,avx-to-avx,true,true,true,true,true,true,false,false,true,false,false,false,true,true,0,81,73,16,132,45,37,15,133
+avx-to-avx2,avx-to-avx,true,true,true,true,true,true,false,false,true,false,false,false,true,true,0,81,73,16,132,45,37,15,133
+avx2-to-base,avx-to-base,true,false,true,false,true,false,false,false,true,false,false,false,true,false,2,81,73,16,132
+avx2-to-avx,avx-to-avx,true,true,true,true,true,true,false,false,true,false,false,false,true,true,0,81,73,16,132,45,37,15,133
+avx2-to-avx2,avx-to-avx,true,true,true,true,true,true,false,false,true,false,false,false,true,true,0,81,73,16,132,45,37,15,133

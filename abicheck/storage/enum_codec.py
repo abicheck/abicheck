@@ -53,8 +53,13 @@ def encode_platform_enums(d: dict[str, Any]) -> None:
         d["elf"].pop("sycl_kernel_requirements", None)
         d["elf"].pop("rtti_access", None)
         d["elf"].pop("rtti_base_offsets", None)
+        d["elf"].pop("rtti_virtual_base_words", None)
         d["elf"].pop("rdi_load32_offsets", None)
         d["elf"].pop("vtt_entries", None)
+        d["elf"].pop("secondary_destructor_slots", None)
+        d["elf"].pop("secondary_destructor_vcalls", None)
+        d["elf"].pop("secondary_method_vcalls", None)
+        d["elf"].pop("secondary_covariant_vcalls", None)
     macho_block = d.get("macho")
     if isinstance(macho_block, dict):
         macho_block.pop("sizes_derived", None)

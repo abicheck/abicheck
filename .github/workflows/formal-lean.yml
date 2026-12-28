@@ -54,6 +54,18 @@ on:
       - 'tests/test_formal_struct_ret_fragment.py'
       - 'tests/test_formal_member_fragment.py'
       - 'tests/test_formal_record_edit_fragment.py'
+      - 'tests/test_vtt_entry_targets_elf.py'
+      - 'tests/test_sysv_cxx_secondary_destructors.py'
+      - 'tests/data/secondary_destructor_thunks/**'
+      - 'tests/data/vtt_entry_target/**'
+      - 'tests/data/vtt_lifetime_targets/**'
+      - 'tests/data/vtt_nested_routes/**'
+      - 'abicheck/compare/vtt_entries.py'
+      - 'abicheck/extract/elf_vtt_entries.py'
+      - 'abicheck/extract/elf_secondary_destructors.py'
+      - 'abicheck/compare/secondary_destructor_slots.py'
+      - 'abicheck/extract/debug_link.py'
+      - 'abicheck/policy/analysis_assurance/_compute.py'
       - '.github/workflows/formal-lean.yml'
   schedule:
     # Weekly, Saturday 02:41 UTC: every job, over the full bounded matrices.
@@ -208,6 +220,176 @@ jobs:
           diff -u ../fixtures/clang_routes.csv "$RUNNER_TEMP/clang_routes.csv"
           lake env lean --run ClangI386Export.lean > "$RUNNER_TEMP/clang_i386.csv"
           diff -u ../fixtures/clang_i386.csv "$RUNNER_TEMP/clang_i386.csv"
+          lake env lean --run ClangJointABIExport.lean > "$RUNNER_TEMP/clang_joint_abi.csv"
+          diff -u ../fixtures/clang_joint_abi.csv "$RUNNER_TEMP/clang_joint_abi.csv"
+          lake env lean --run CAbiEvidenceFloorExport.lean > "$RUNNER_TEMP/c_abi_evidence_floor.csv"
+          diff -u ../fixtures/c_abi_evidence_floor.csv "$RUNNER_TEMP/c_abi_evidence_floor.csv"
+          lake env lean --run SysvCxxPermutationsExport.lean > "$RUNNER_TEMP/sysv_cxx_permutations.csv"
+          diff -u ../fixtures/sysv_cxx_permutations.csv "$RUNNER_TEMP/sysv_cxx_permutations.csv"
+          lake env lean --run SysvCxxEmptyBaseAddressesExport.lean > "$RUNNER_TEMP/sysv_cxx_empty_base_addresses.csv"
+          diff -u ../fixtures/sysv_cxx_empty_base_addresses.csv "$RUNNER_TEMP/sysv_cxx_empty_base_addresses.csv"
+          lake env lean --run SysvCxxTailPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_tail_padding.csv"
+          diff -u ../fixtures/sysv_cxx_tail_padding.csv "$RUNNER_TEMP/sysv_cxx_tail_padding.csv"
+          lake env lean --run SysvCxxEmptyMembersExport.lean > "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
+          diff -u ../fixtures/sysv_cxx_empty_members.csv "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
+          lake env lean --run SysvCxxMixedBasesExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          diff -u ../fixtures/sysv_cxx_mixed_bases.csv "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          lake env lean --run SysvCxxNestedPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
+          diff -u ../fixtures/sysv_cxx_nested_padding.csv "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
+          lake env lean --run SysvCxxUniqueStaticExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
+          diff -u ../fixtures/sysv_cxx_unique_static.csv "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
+          lake env lean --run SysvCxxGuardRetryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
+          diff -u ../fixtures/sysv_cxx_guard_retry.csv "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
+          lake env lean --run SysvCxxGuardContentionExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_contention.csv"
+          diff -u ../fixtures/sysv_cxx_guard_contention.csv "$RUNNER_TEMP/sysv_cxx_guard_contention.csv"
+          lake env lean --run SysvCxxGuardAbortWaiterExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_abort_waiter.csv"
+          diff -u ../fixtures/sysv_cxx_guard_abort_waiter.csv "$RUNNER_TEMP/sysv_cxx_guard_abort_waiter.csv"
+          lake env lean --run SysvCxxGuardMultipleWaitersExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_multiple_waiters.csv"
+          diff -u ../fixtures/sysv_cxx_guard_multiple_waiters.csv "$RUNNER_TEMP/sysv_cxx_guard_multiple_waiters.csv"
+          lake env lean --run SysvCxxGuardReentryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_reentry.csv"
+          diff -u ../fixtures/sysv_cxx_guard_reentry.csv "$RUNNER_TEMP/sysv_cxx_guard_reentry.csv"
+          lake env lean --run SysvCxxGuardSharingExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_sharing.csv"
+          diff -u ../fixtures/sysv_cxx_guard_sharing.csv "$RUNNER_TEMP/sysv_cxx_guard_sharing.csv"
+          lake env lean --run SysvCxxGuardWeakScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_weak_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_weak_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_weak_scope.csv"
+          lake env lean --run SysvCxxGuardMixedScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_mixed_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_mixed_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_mixed_scope.csv"
+          lake env lean --run SysvCxxGuardThirdScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_third_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_third_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_third_scope.csv"
+          lake env lean --run SysvCxxGuardLoadTimingExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_load_timing.csv"
+          diff -u ../fixtures/sysv_cxx_guard_load_timing.csv "$RUNNER_TEMP/sysv_cxx_guard_load_timing.csv"
+          lake env lean --run SysvCxxGuardLazyPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_lazy_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_lazy_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_lazy_plt.csv"
+          lake env lean --run SysvCxxGuardVersionedPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_versioned_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_versioned_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_versioned_plt.csv"
+          lake env lean --run SysvCxxGuardConcurrentPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_concurrent_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_concurrent_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_concurrent_plt.csv"
+          lake env lean --run SysvCxxGuardNeededVersionExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_needed_version.csv"
+          diff -u ../fixtures/sysv_cxx_guard_needed_version.csv "$RUNNER_TEMP/sysv_cxx_guard_needed_version.csv"
+          lake env lean --run SysvCxxGuardUnversionedNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_unversioned_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_unversioned_need.csv "$RUNNER_TEMP/sysv_cxx_guard_unversioned_need.csv"
+          lake env lean --run SysvCxxGuardTransitiveNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_transitive_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_transitive_need.csv "$RUNNER_TEMP/sysv_cxx_guard_transitive_need.csv"
+          lake env lean --run SysvCxxGuardWeakNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_weak_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_weak_need.csv "$RUNNER_TEMP/sysv_cxx_guard_weak_need.csv"
+          lake env lean --run SysvCxxUniqueRetentionExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_retention.csv"
+          diff -u ../fixtures/sysv_cxx_unique_retention.csv "$RUNNER_TEMP/sysv_cxx_unique_retention.csv"
+          lake env lean --run SysvCxxVirtualMembershipExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_membership.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_membership.csv "$RUNNER_TEMP/sysv_cxx_virtual_membership.csv"
+          lake env lean --run SysvCxxIndirectMembershipExport.lean > "$RUNNER_TEMP/sysv_cxx_indirect_membership.csv"
+          diff -u ../fixtures/sysv_cxx_indirect_membership.csv "$RUNNER_TEMP/sysv_cxx_indirect_membership.csv"
+          lake env lean --run SysvCxxCastsExport.lean > "$RUNNER_TEMP/sysv_cxx_casts.csv"
+          diff -u ../fixtures/sysv_cxx_casts.csv "$RUNNER_TEMP/sysv_cxx_casts.csv"
+          lake env lean --run SysvCxxExceptionsExport.lean > "$RUNNER_TEMP/sysv_cxx_exceptions.csv"
+          diff -u ../fixtures/sysv_cxx_exceptions.csv "$RUNNER_TEMP/sysv_cxx_exceptions.csv"
+          lake env lean --run SysvCxxBaseCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_base_catches.csv"
+          diff -u ../fixtures/sysv_cxx_base_catches.csv "$RUNNER_TEMP/sysv_cxx_base_catches.csv"
+          lake env lean --run SysvCxxMemberPointersExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
+          diff -u ../fixtures/sysv_cxx_member_pointers.csv "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
+          lake env lean --run SysvCxxMemberPointerLayoutsExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
+          diff -u ../fixtures/sysv_cxx_member_pointer_layouts.csv "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
+          lake env lean --run SysvCxxMemberTransportExport.lean > "$RUNNER_TEMP/sysv_cxx_member_transport.csv"
+          diff -u ../fixtures/sysv_cxx_member_transport.csv "$RUNNER_TEMP/sysv_cxx_member_transport.csv"
+          lake env lean --run SysvCxxNestedCallsExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_calls.csv"
+          diff -u ../fixtures/sysv_cxx_nested_calls.csv "$RUNNER_TEMP/sysv_cxx_nested_calls.csv"
+          lake env lean --run SysvCxxWideVectorExport.lean > "$RUNNER_TEMP/sysv_cxx_wide_vector.csv"
+          diff -u ../fixtures/sysv_cxx_wide_vector.csv "$RUNNER_TEMP/sysv_cxx_wide_vector.csv"
+          lake env lean --run SysvCxxVectorPrefixExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_prefix.csv"
+          diff -u ../fixtures/sysv_cxx_vector_prefix.csv "$RUNNER_TEMP/sysv_cxx_vector_prefix.csv"
+          lake env lean --run SysvCxxVectorDestructorExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_destructor.csv"
+          diff -u ../fixtures/sysv_cxx_vector_destructor.csv "$RUNNER_TEMP/sysv_cxx_vector_destructor.csv"
+          lake env lean --run SysvCxxVectorSretExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_sret.csv"
+          diff -u ../fixtures/sysv_cxx_vector_sret.csv "$RUNNER_TEMP/sysv_cxx_vector_sret.csv"
+          lake env lean --run SysvCxxVectorTargetReturnExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_target_return.csv"
+          diff -u ../fixtures/sysv_cxx_vector_target_return.csv "$RUNNER_TEMP/sysv_cxx_vector_target_return.csv"
+          lake env lean --run SysvCxxVector512Export.lean > "$RUNNER_TEMP/sysv_cxx_vector512.csv"
+          diff -u ../fixtures/sysv_cxx_vector512.csv "$RUNNER_TEMP/sysv_cxx_vector512.csv"
+          lake env lean --run SysvCxxSpecialCallsExport.lean > "$RUNNER_TEMP/sysv_cxx_special_calls.csv"
+          diff -u ../fixtures/sysv_cxx_special_calls.csv "$RUNNER_TEMP/sysv_cxx_special_calls.csv"
+          lake env lean --run SysvCxxDeletedMovesExport.lean > "$RUNNER_TEMP/sysv_cxx_deleted_moves.csv"
+          diff -u ../fixtures/sysv_cxx_deleted_moves.csv "$RUNNER_TEMP/sysv_cxx_deleted_moves.csv"
+          lake env lean --run SysvCxxDestructorsExport.lean > "$RUNNER_TEMP/sysv_cxx_destructors.csv"
+          diff -u ../fixtures/sysv_cxx_destructors.csv "$RUNNER_TEMP/sysv_cxx_destructors.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean > "$RUNNER_TEMP/sysv_cxx_secondary_destructors.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --virtual > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_virtual.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --virtual --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_virtual_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --vcall > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_vcall.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --vcall --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_vcall_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --method-vcall > "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_method_vcall.csv "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --method-vcall --compact > "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_method_vcall_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-result > "$RUNNER_TEMP/sysv_cxx_covariant_vbase.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_vbase.csv "$RUNNER_TEMP/sysv_cxx_covariant_vbase.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-result --compact > "$RUNNER_TEMP/sysv_cxx_covariant_vbase_basis.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_vbase_basis.csv "$RUNNER_TEMP/sysv_cxx_covariant_vbase_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-adjustments > "$RUNNER_TEMP/sysv_cxx_covariant_adjustments.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_adjustments.csv "$RUNNER_TEMP/sysv_cxx_covariant_adjustments.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-adjustments --compact > "$RUNNER_TEMP/sysv_cxx_covariant_adjustments_basis.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_adjustments_basis.csv "$RUNNER_TEMP/sysv_cxx_covariant_adjustments_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-receiver > "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_receiver.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-receiver --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_receiver_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result > "$RUNNER_TEMP/sysv_cxx_local_covariant_result.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --symbols > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_symbols.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
+          lake env lean --run SysvCxxCovariantReturnsExport.lean > "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_returns.csv "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
+          lake env lean --run SysvCxxVirtualDiamondExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_diamond.csv "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
+          lake env lean --run SysvCxxVttDispatchExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_dispatch.csv "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
+          lake env lean --run SysvCxxVttLifetimeExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_lifetime.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_lifetime.csv "$RUNNER_TEMP/sysv_cxx_vtt_lifetime.csv"
+          lake env lean --run SysvCxxVttLifetimeExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_vtt_lifetime_basis.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_lifetime_basis.csv "$RUNNER_TEMP/sysv_cxx_vtt_lifetime_basis.csv"
+          lake env lean --run SysvCxxVttNestedExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_nested.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_nested.csv "$RUNNER_TEMP/sysv_cxx_vtt_nested.csv"
+          lake env lean --run SysvCxxVttNestedExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_vtt_nested_basis.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_nested_basis.csv "$RUNNER_TEMP/sysv_cxx_vtt_nested_basis.csv"
+          lake env lean --run SysvCxxElfVersionsExport.lean > "$RUNNER_TEMP/sysv_cxx_elf_versions.csv"
+          diff -u ../fixtures/sysv_cxx_elf_versions.csv "$RUNNER_TEMP/sysv_cxx_elf_versions.csv"
+          lake env lean --run SysvElfStorageExport.lean > "$RUNNER_TEMP/sysv_elf_storage.csv"
+          diff -u ../fixtures/sysv_elf_storage.csv "$RUNNER_TEMP/sysv_elf_storage.csv"
+          lake env lean --run SysvCxxTlsLifecycleExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_lifecycle.csv"
+          diff -u ../fixtures/sysv_cxx_tls_lifecycle.csv "$RUNNER_TEMP/sysv_cxx_tls_lifecycle.csv"
+          lake env lean --run SysvCxxTlsHookExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_hook.csv"
+          diff -u ../fixtures/sysv_cxx_tls_hook.csv "$RUNNER_TEMP/sysv_cxx_tls_hook.csv"
+          lake env lean --run SysvCxxTlsHookVersionsExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_hook_versions.csv"
+          diff -u ../fixtures/sysv_cxx_tls_hook_versions.csv "$RUNNER_TEMP/sysv_cxx_tls_hook_versions.csv"
+          lake env lean --run SysvCxxTlsWeakNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_weak_need.csv"
+          diff -u ../fixtures/sysv_cxx_tls_weak_need.csv "$RUNNER_TEMP/sysv_cxx_tls_weak_need.csv"
+          lake env lean --run SysvElfTlsInterpositionExport.lean > "$RUNNER_TEMP/sysv_elf_tls_interposition.csv"
+          diff -u ../fixtures/sysv_elf_tls_interposition.csv "$RUNNER_TEMP/sysv_elf_tls_interposition.csv"
+          lake env lean --run SysvElfTlsNamespacesExport.lean > "$RUNNER_TEMP/sysv_elf_tls_namespaces.csv"
+          diff -u ../fixtures/sysv_elf_tls_namespaces.csv "$RUNNER_TEMP/sysv_elf_tls_namespaces.csv"
+          lake env lean --run SysvElfTlsDlopenExport.lean > "$RUNNER_TEMP/sysv_elf_tls_dlopen.csv"
+          diff -u ../fixtures/sysv_elf_tls_dlopen.csv "$RUNNER_TEMP/sysv_elf_tls_dlopen.csv"
+          lake env lean --run SysvCxxTlsDlcloseExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_dlclose.csv"
+          diff -u ../fixtures/sysv_cxx_tls_dlclose.csv "$RUNNER_TEMP/sysv_cxx_tls_dlclose.csv"
+          lake env lean --run SysvCxxTlsNamespaceCloseExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_namespace_close.csv"
+          diff -u ../fixtures/sysv_cxx_tls_namespace_close.csv "$RUNNER_TEMP/sysv_cxx_tls_namespace_close.csv"
+          lake env lean --run SysvCxxTlsTwoWorkersExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_two_workers.csv"
+          diff -u ../fixtures/sysv_cxx_tls_two_workers.csv "$RUNNER_TEMP/sysv_cxx_tls_two_workers.csv"
+          lake env lean --run SysvCxxTlsTeardownOrderExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_teardown_order.csv"
+          diff -u ../fixtures/sysv_cxx_tls_teardown_order.csv "$RUNNER_TEMP/sysv_cxx_tls_teardown_order.csv"
+          lake env lean --run SysvCxxTlsReentrantExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_reentrant.csv"
+          diff -u ../fixtures/sysv_cxx_tls_reentrant.csv "$RUNNER_TEMP/sysv_cxx_tls_reentrant.csv"
           lake env lean --run ClangCallsExport.lean > "$RUNNER_TEMP/clang_calls.csv"
           diff -u ../fixtures/clang_calls.csv "$RUNNER_TEMP/clang_calls.csv"
           lake env lean --run SyclHostSlotsExport.lean > "$RUNNER_TEMP/sycl_host_slots.csv"
@@ -1168,6 +1350,9 @@ jobs:
         run: |
           python -m abiforge.run.c_protocol_contracts "$RUNNER_TEMP/protocols" --backend "$BACKEND"
           python -I -S research/standard-space/protocol-classes/verify.py "$RUNNER_TEMP/protocols/summary.json" --backend "$BACKEND"
+      - name: Check the CastXML evidence boundary for variadic protocols
+        if: matrix.backend == 'castxml'
+        run: python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend castxml
       - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1194,6 +1379,7 @@ jobs:
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
             ${{ runner.temp }}/hidden-contracts/summary.json
+            ${{ runner.temp }}/c-contract-evidence/summary.json
             ${{ runner.temp }}/protocols/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
@@ -1225,6 +1411,45 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Verify C variadic and behavior contracts with released clients
+        if: matrix.backend == 'clang'
+        run: |
+          python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend clang
+          python -m abiforge.run.c_client_contracts "$RUNNER_TEMP/c-client-contracts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-c-contract-evidence
+          path: |
+            ${{ runner.temp }}/c-contract-evidence/summary.json
+            ${{ runner.temp }}/c-client-contracts/summary.json
+          if-no-files-found: error
+      - name: Replay lifetime dispatch against the Lean matrices
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "15"
+        run: |
+          python -m pip install pytest pytest-timeout pytest-xdist
+          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py \
+            --basetemp "$RUNNER_TEMP/vtt-dispatch" \
+            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase' -q
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-vtt-dispatch
+          path: |
+            ${{ runner.temp }}/vtt-dispatch/**/summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/lifetime-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/nested-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-method-vcall-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/covariant-vbase-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-receiver-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-rtti-summary.json
+          if-no-files-found: error
       - name: Compare reduced and full schedules of real C protocols
         # Clang here. The checklist job runs CastXML.
         if: matrix.backend == 'clang'

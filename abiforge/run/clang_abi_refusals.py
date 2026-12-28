@@ -14,7 +14,7 @@ from pathlib import Path
 from shutil import which
 from typing import Any
 
-from abiforge.model.clang_abi import PAIRS, representative
+from abiforge.model.clang_abi import PAIRS, Pair, flags, key, representative
 from abiforge.model.compiler_inventory import option_inventory
 from abiforge.run.clang_abi_fixture import _run, build, loader
 from abiforge.run.clang_abi_verify import verify
@@ -61,6 +61,53 @@ def _load(client: Path, library: Path, symbol: str) -> str:
     )
 
 
+_CALL_CLIENTS = {
+    "c-inline": (
+        "extern int next_id(void); extern int extension(void);\n"
+        "int main(void) { return next_id() != 9 || extension() != 8; }\n"
+    ),
+    "libstdcxx": (
+        '#include "api.h"\n#include <string>\n'
+        'int main() { std::string s("legacy"); std::vector<int> v{2, 3}; '
+        "return call(&s) != 11 || visit(&v) != 12; }\n"
+    ),
+}
+
+
+def _freeze_calls(root: Path, driver: str, pair: Pair, library: Path) -> Path:
+    source = root / ("frozen.cpp" if pair.cxx else "frozen.c")
+    source.write_text(_CALL_CLIENTS[pair.name], encoding="utf-8")
+    client = root / "call-client"
+    _run(
+        [
+            driver,
+            *flags(pair, (0, 0)),
+            "-I",
+            str(library.parent),
+            str(source),
+            str(library),
+            *(["-lstdc++"] if pair.cxx else []),
+            "-Wl,-z,now",
+            "-o",
+            str(client),
+        ],
+        root,
+    )
+    return client
+
+
+def _execute_calls(client: Path, library: Path) -> None:
+    subprocess.run(
+        [str(client)],
+        cwd=client.parent,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={**os.environ, "LD_LIBRARY_PATH": str(library.parent), "LC_ALL": "C"},
+    )
+
+
 def replay(work: Path, driver: str, reference: dict[str, Any]) -> dict[str, Any]:
     verify(reference)
     local = option_inventory(driver)
@@ -102,6 +149,11 @@ def replay(work: Path, driver: str, reference: dict[str, Any]) -> dict[str, Any]
                     f"{pair.name}: released import {symbol} did not resolve"
                 )
 
+        call_client = None
+        if pair.name in _CALL_CLIENTS:
+            call_client = _freeze_calls(root, driver, pair, old)
+            _execute_calls(call_client, old)
+
         for cell, aliases in sorted(groups.items()):
             name = f"{cell[0]}{cell[1]}"
             library, _, witness = build(root / name, driver, probe, pair, cell)
@@ -126,17 +178,28 @@ def replay(work: Path, driver: str, reference: dict[str, Any]) -> dict[str, Any]
             outcome = (
                 "missing-import" if "missing-import" in imports.values() else "loaded"
             )
+            calls = "not-run"
+            if outcome == "loaded":
+                # The frozen declarations are valid here because every tested
+                # setting returned to its released value after cancellation.
+                if call_client is None or key(cell) != (0, 0):
+                    raise ValueError(f"{pair.name}/{name}: unverified call profile")
+                _execute_calls(call_client, library)
+                calls = "passed"
+                totals["calls-passed"] += aliases
             totals[outcome] += aliases
             rows[f"{pair.name}/{name}"] = {
                 "histories": aliases,
                 "imports": imports,
                 "outcome": outcome,
+                "calls": calls,
                 "sha256": expected["sha256"],
             }
     return {
         "compiler": local["compiler"],
         "target": local["target"],
         "replacements": len(rows),
+        "call_histories": totals.pop("calls-passed", 0),
         "histories": dict(totals),
         "rows": rows,
     }

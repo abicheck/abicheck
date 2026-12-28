@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (507 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -350,6 +350,7 @@ One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`check
 | `source_level_kind_changed` | quality | `COMPATIBLE` | `warning` | L2 | `source_level_kind_changed` | — |
 | `source_surface_dso_mismatch` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_surface_dso_mismatch` | — |
 | `source_to_binary_mapping_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `source_to_binary_mapping_changed` | — |
+| `source_variadic_read_type_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_variadic_read_type_changed` | — |
 | `stack_canary_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `stack_canary_removed` | [case135](examples/case135_stack_canary_removed.md) |
 | `standard_layout_lost` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `standard_layout_lost` | — |
 | `static_assert_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `static_assert_changed` | — |

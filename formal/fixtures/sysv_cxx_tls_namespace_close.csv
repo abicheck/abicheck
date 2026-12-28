@@ -1,0 +1,16 @@
+base/registered-unloadable/ordinary-open,base/registered-unloadable/ordinary-open,false,1,1,1,0,1,1,12,0,0,12
+base/registered-unloadable/runtime-nodelete,base/registered-unloadable/runtime-nodelete,false,1,1,1,0,1,1,1,1,1,1
+base/registered-nodelete/ordinary-open,base/registered-nodelete/ordinary-open,true,1,1,1,0,1,1,1,1,1,1
+base/registered-nodelete/runtime-nodelete,base/registered-nodelete/runtime-nodelete,false,1,1,1,0,1,1,1,1,1,1
+base/skipped-unloadable/ordinary-open,base/skipped-unloadable/ordinary-open,true,1,1,0,2,2,0,2,0,0,2
+base/skipped-unloadable/runtime-nodelete,base/skipped-unloadable/runtime-nodelete,true,1,1,1,0,0,1,0,1,1,0
+base/skipped-nodelete/ordinary-open,base/skipped-nodelete/ordinary-open,true,1,1,1,0,0,1,0,1,1,0
+base/skipped-nodelete/runtime-nodelete,base/skipped-nodelete/ordinary-open,true,1,1,1,0,0,1,0,1,1,0
+new/registered-unloadable/ordinary-open,new/registered-unloadable/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/registered-unloadable/runtime-nodelete,new/registered-unloadable/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/registered-nodelete/ordinary-open,new/registered-nodelete/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/registered-nodelete/runtime-nodelete,new/registered-nodelete/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/skipped-unloadable/ordinary-open,new/skipped-unloadable/ordinary-open,true,0,0,0,2,2,0,2,0,0,2
+new/skipped-unloadable/runtime-nodelete,new/registered-unloadable/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/skipped-nodelete/ordinary-open,new/registered-nodelete/ordinary-open,false,0,0,1,0,0,1,0,1,1,0
+new/skipped-nodelete/runtime-nodelete,new/registered-nodelete/ordinary-open,false,0,0,1,0,0,1,0,1,1,0

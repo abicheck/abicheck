@@ -97,7 +97,9 @@ def recorded_target_platform(
                         platform["sysv_long_double_encoding"] = encoding.value
                         platform["sysv_long_double_bytes"] = size
                         break
-        vector_width = None if cxx else _clang_sysv_vector_width(macros)
+        vector_width = (
+            _clang_sysv_vector_width(macros) if not cxx or producer == "clang" else None
+        )
         if vector_width:
             platform["clang_sysv_vector_register_bytes"] = str(vector_width)
     return platform

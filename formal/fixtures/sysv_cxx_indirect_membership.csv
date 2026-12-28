@@ -1,0 +1,16 @@
+absent-to-absent,,16,16,16,16,40,40
+absent-to-left,indirect-virtual-base-insertion,16,24,16,16,40,40
+absent-to-right,indirect-virtual-base-insertion,16,16,16,24,40,40
+absent-to-shared,indirect-virtual-base-insertion,16,24,16,24,40,40
+left-to-absent,indirect-virtual-base-removal,24,16,16,16,40,40
+left-to-left,,24,24,16,16,40,40
+left-to-right,indirect-virtual-base-relocation,24,16,16,24,40,40
+left-to-shared,indirect-virtual-base-insertion,24,24,16,24,40,40
+right-to-absent,indirect-virtual-base-removal,16,16,24,16,40,40
+right-to-left,indirect-virtual-base-relocation,16,24,24,16,40,40
+right-to-right,,16,16,24,24,40,40
+right-to-shared,indirect-virtual-base-insertion,16,24,24,24,40,40
+shared-to-absent,indirect-virtual-base-removal,24,16,24,16,40,40
+shared-to-left,indirect-virtual-base-removal,24,24,24,16,40,40
+shared-to-right,indirect-virtual-base-removal,24,16,24,24,40,40
+shared-to-shared,,24,24,24,24,40,40

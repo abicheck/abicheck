@@ -1,0 +1,14 @@
+left-alpha-beta-gamma-to-alpha-beta-gamma,left-alpha-beta-gamma-to-alpha-beta-gamma,false,17,1,29,1,1,32,16,17,1,29,1,43,1,17,1,29,1,43,1
+left-alpha-beta-gamma-to-beta-alpha-gamma,left-alpha-beta-gamma-to-beta-alpha-gamma,true,29,1,17,1,1,32,16,29,1,17,1,43,1,29,1,17,1,43,1
+left-beta-alpha-gamma-to-alpha-beta-gamma,left-beta-alpha-gamma-to-alpha-beta-gamma,true,29,1,17,1,1,32,16,29,1,17,1,43,1,29,1,17,1,43,1
+left-alpha-beta-gamma-to-gamma-beta-alpha,left-alpha-beta-gamma-to-gamma-beta-alpha,true,43,1,29,1,1,32,16,43,1,29,1,17,1,43,1,29,1,17,1
+left-gamma-beta-alpha-to-alpha-beta-gamma,left-gamma-beta-alpha-to-alpha-beta-gamma,true,43,1,29,1,1,32,16,43,1,29,1,17,1,43,1,29,1,17,1
+left-alpha-beta-gamma-to-alpha-gamma-beta,left-alpha-beta-gamma-to-alpha-gamma-beta,true,17,1,43,1,1,32,16,17,1,43,1,29,1,17,1,43,1,29,1
+left-alpha-gamma-beta-to-alpha-beta-gamma,left-alpha-gamma-beta-to-alpha-beta-gamma,true,17,1,43,1,1,32,16,17,1,43,1,29,1,17,1,43,1,29,1
+right-alpha-beta-gamma-to-alpha-beta-gamma,left-alpha-beta-gamma-to-alpha-beta-gamma,false,17,1,29,1,1,16,32,17,1,29,1,43,1,17,1,29,1,43,1
+right-alpha-beta-gamma-to-beta-alpha-gamma,left-alpha-beta-gamma-to-beta-alpha-gamma,true,29,1,17,1,1,16,32,29,1,17,1,43,1,29,1,17,1,43,1
+right-beta-alpha-gamma-to-alpha-beta-gamma,left-beta-alpha-gamma-to-alpha-beta-gamma,true,29,1,17,1,1,16,32,29,1,17,1,43,1,29,1,17,1,43,1
+right-alpha-beta-gamma-to-gamma-beta-alpha,left-alpha-beta-gamma-to-gamma-beta-alpha,true,43,1,29,1,1,16,32,43,1,29,1,17,1,43,1,29,1,17,1
+right-gamma-beta-alpha-to-alpha-beta-gamma,left-gamma-beta-alpha-to-alpha-beta-gamma,true,43,1,29,1,1,16,32,43,1,29,1,17,1,43,1,29,1,17,1
+right-alpha-beta-gamma-to-alpha-gamma-beta,left-alpha-beta-gamma-to-alpha-gamma-beta,true,17,1,43,1,1,16,32,17,1,43,1,29,1,17,1,43,1,29,1
+right-alpha-gamma-beta-to-alpha-beta-gamma,left-alpha-gamma-beta-to-alpha-beta-gamma,true,17,1,43,1,1,16,32,17,1,43,1,29,1,17,1,43,1,29,1

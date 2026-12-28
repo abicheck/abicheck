@@ -1,0 +1,12 @@
+base-padded-to-padded,base-padded-to-padded,false,false,false,false,0,false,0,97,32
+base-padded-to-mixed,base-padded-to-mixed,false,false,true,false,1,false,14,97
+base-mixed-to-padded,base-mixed-to-padded,true,false,false,false,2,false,14,97
+base-mixed-to-mixed,base-mixed-to-mixed,true,false,true,false,0,false,0,97,32
+avx-padded-to-padded,base-padded-to-padded,false,false,false,false,0,false,0,97,32
+avx-padded-to-mixed,avx-padded-to-mixed,false,false,true,true,1,true,15,97
+avx-mixed-to-padded,avx-mixed-to-padded,true,true,false,false,2,true,15,97
+avx-mixed-to-mixed,avx-mixed-to-mixed,true,true,true,true,0,false,0,97,32
+avx2-padded-to-padded,base-padded-to-padded,false,false,false,false,0,false,0,97,32
+avx2-padded-to-mixed,avx-padded-to-mixed,false,false,true,true,1,true,15,97
+avx2-mixed-to-padded,avx-mixed-to-padded,true,true,false,false,2,true,15,97
+avx2-mixed-to-mixed,avx-mixed-to-mixed,true,true,true,true,0,false,0,97,32

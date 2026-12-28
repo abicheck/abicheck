@@ -64,6 +64,11 @@ from .elf_access_facts import (
     ELF_RDI_LOAD32_OFFSETS,
     ELF_RTTI_ACCESS,
     ELF_RTTI_BASE_OFFSETS,
+    ELF_RTTI_VIRTUAL_BASE_WORDS,
+    ELF_SECONDARY_COVARIANT_VCALLS,
+    ELF_SECONDARY_DESTRUCTOR_SLOTS,
+    ELF_SECONDARY_DESTRUCTOR_VCALLS,
+    ELF_SECONDARY_METHOD_VCALLS,
 )
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
@@ -267,7 +272,7 @@ def _vtt_entries_codec(value: Any) -> Any:
 
 
 #: ADR-062 D19 extension fact: the logical target of each entry of every
-#: exported Itanium VTT (``ElfMetadata.vtt_entries``, read by
+#: exported or eligible local Itanium VTT (``ElfMetadata.vtt_entries``, read by
 #: ``extract/elf_vtt_entries.py``). Absent, the map stays None -- not read --
 #: and the VTT entry comparison declines the pair instead of reading it as
 #: unchanged.
@@ -721,6 +726,11 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
         ELF_RTTI_BASE_OFFSETS,
+        ELF_RTTI_VIRTUAL_BASE_WORDS,
+        ELF_SECONDARY_COVARIANT_VCALLS,
+        ELF_SECONDARY_DESTRUCTOR_SLOTS,
+        ELF_SECONDARY_DESTRUCTOR_VCALLS,
+        ELF_SECONDARY_METHOD_VCALLS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
         ELF_VERSIONED_OBJECT_ALIAS_GROUPS,

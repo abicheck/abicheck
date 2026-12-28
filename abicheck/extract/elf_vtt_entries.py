@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The logical target of every entry of an exported Itanium VTT (``_ZTT``).
+"""The logical targets of exported and selected local Itanium VTTs (``_ZTT``).
 
 A VTT is an array of pointers to vtable *address points*; constructors of a
 class with virtual bases install them while the object is being built. Its
@@ -45,6 +45,7 @@ log = logging.getLogger(__name__)
 __all__ = ["read_vtt_entries"]
 
 _VTT_PREFIX = "_ZTT"
+_VTABLE_PREFIX = "_ZTV"
 #: x86-64 relocation types whose value is ``S + A``.
 _R_X86_64_64 = 1  # S + A
 _R_X86_64_GLOB_DAT = 6  # S (the addend is not applied)
@@ -56,13 +57,14 @@ _Resolved = tuple[Any, ...]
 
 
 def read_vtt_entries(
-    elf: Any, meta: ElfMetadata
+    elf: Any, meta: ElfMetadata, *, companion: Any = None
 ) -> dict[str, tuple[VttEntryTarget | None, ...]] | None:
-    """``{_ZTT symbol: entry targets}`` for each exported VTT of *elf*.
+    """``{_ZTT symbol: entry targets}`` for exported and eligible local VTTs.
 
-    *meta* is the metadata parsed so far; its ``.dynsym`` exports name the
-    VTTs. ``None`` for a non-x86-64 image or an unreadable one (unknown);
-    an empty map when the library exports no VTT.
+    A local VTT is eligible when its class exports the corresponding
+    primary vtable. Its name and span must be available in the image's
+    or a verified companion's ``.symtab``.
+    ``None`` means the evidence could not be read.
     """
     if elf["e_machine"] != "EM_X86_64" or elf.elfclass != 64:
         return None
@@ -72,33 +74,53 @@ def read_vtt_entries(
         # the parse cannot support, so the map stays unknown.
         return None
     vtts = {
-        s.name: s.size
-        for s in meta.symbols
-        if s.name.startswith(_VTT_PREFIX) and s.size > 0
+        s.name for s in meta.symbols if s.name.startswith(_VTT_PREFIX) and s.size > 0
     }
-    if not vtts:
+    local_candidates = {
+        _VTT_PREFIX + s.name[len(_VTABLE_PREFIX) :]
+        for s in meta.symbols
+        if s.name.startswith(_VTABLE_PREFIX) and s.size > 0
+    } - vtts
+    if not vtts and not local_candidates:
         return {}
     try:
-        return _read(elf, vtts)
+        if (
+            not vtts
+            and companion is None
+            and elf.get_section_by_name(".symtab") is None
+        ):
+            return {}
+        return _read(elf, vtts, local_candidates, companion=companion)
     except Exception as exc:  # noqa: BLE001 - any read failure is "unknown"
         log.debug("VTT entries not read: %s", exc)
         return None
 
 
 def _read(
-    elf: Any, vtts: dict[str, int]
+    elf: Any,
+    exported_vtts: set[str],
+    local_candidates: set[str],
+    *,
+    companion: Any = None,
 ) -> dict[str, tuple[VttEntryTarget | None, ...]] | None:
-    from elftools.elf.relocation import RelocationSection, RelrRelocationSection
     from elftools.elf.sections import SymbolTableSection
 
     objects: dict[str, tuple[int, int]] = {}  # name -> (start, size)
-    # name -> the (start, size) of the one backed .dynsym VTT, or None when
+    # name -> the (start, size) of the one backed VTT, or None when
     # its aliases disagree or its bytes are not in the file: not read.
     vtt_spans: dict[str, tuple[int, int] | None] = {}
-    versions = _symbol_versions(elf)
-    for section in elf.iter_sections():
-        if not isinstance(section, SymbolTableSection):
-            continue
+    tables = [
+        (section, False)
+        for section in elf.iter_sections()
+        if isinstance(section, SymbolTableSection)
+    ]
+    companion_sections: dict[int, tuple[int, int, int]] = {}
+    if companion is not None:
+        symtab = companion.get_section_by_name(".symtab")
+        if isinstance(symtab, SymbolTableSection):
+            tables.append((symtab, True))
+            companion_sections = _companion_sections(elf, companion)
+    for section, detached in tables:
         for sym in symbols_of(section):
             entry = sym.entry
             shndx = entry["st_shndx"]
@@ -107,7 +129,25 @@ def _read(
             if entry["st_info"]["type"] != "STT_OBJECT":
                 continue
             span = (int(entry["st_value"]), int(entry["st_size"]))
-            if section["sh_type"] == "SHT_DYNSYM" and sym.name in vtts:
+            if detached:
+                live = companion_sections.get(shndx)
+                if live is None:
+                    continue
+                shndx, start, end = live
+                if not start <= span[0] <= span[0] + span[1] <= end:
+                    continue
+            is_exported = (
+                section["sh_type"] == "SHT_DYNSYM" and sym.name in exported_vtts
+            )
+            is_local = (
+                section["sh_type"] == "SHT_SYMTAB"
+                and sym.name in local_candidates
+                and (
+                    entry["st_info"]["bind"] == "STB_LOCAL"
+                    or entry["st_other"]["visibility"] in {"STV_HIDDEN", "STV_INTERNAL"}
+                )
+            )
+            if is_exported or is_local:
                 if sym.name not in vtt_spans:
                     backed = _backed(elf, shndx, span)
                     vtt_spans[sym.name] = span if backed else None
@@ -118,14 +158,35 @@ def _read(
                 objects[sym.name] = (-1, 0)
                 continue
             objects[sym.name] = span
-    # Only the VTT words are read, sized by the span that passed _backed.
+    # A primary vtable can exist without a VTT, including in ordinary C++
+    # classes without virtual bases. Skip relocation work for these objects.
     spans = {name: span for name, span in vtt_spans.items() if span is not None}
+    if not spans:
+        return {}
     slots = {
         start + i * _WORD
         for start, size in spans.values()
         for i in range(size // _WORD)
     }
 
+    relocs = _slot_relocations(elf, slots)
+    if relocs is None:
+        return None
+    index = _CoverIndex(objects)
+    return {
+        name: tuple(
+            _target(relocs.get(start + i * _WORD), objects, index)
+            for i in range(size // _WORD)
+        )
+        for name, (start, size) in sorted(spans.items())
+    }
+
+
+def _slot_relocations(elf: Any, slots: set[int]) -> dict[int, _Resolved | None] | None:
+    from elftools.elf.relocation import RelocationSection, RelrRelocationSection
+
+    versions = _symbol_versions(elf)
+    dynsym_index = _dynsym_index(elf)
     relocs: dict[int, _Resolved | None] = {}
     for section in elf.iter_sections():
         if isinstance(section, RelrRelocationSection):
@@ -137,20 +198,40 @@ def _read(
             if not section.is_RELA():
                 return None
             symtab = elf.get_section(section["sh_link"])
-            dynamic = section["sh_link"] == _dynsym_index(elf)
+            dynamic = section["sh_link"] == dynsym_index
             for rel in relocations_of(section):
                 off = int(rel["r_offset"])
                 if off in slots:
                     relocs[off] = _resolve(rel, symtab, versions if dynamic else None)
 
-    index = _CoverIndex(objects)
-    out: dict[str, tuple[VttEntryTarget | None, ...]] = {}
-    for name, (start, size) in sorted(spans.items()):
-        out[name] = tuple(
-            _target(relocs.get(start + i * _WORD), objects, index)
-            for i in range(size // _WORD)
-        )
-    return out
+    return relocs
+
+
+def _companion_sections(elf: Any, companion: Any) -> dict[int, tuple[int, int, int]]:
+    """Map allocated sections by name and geometry to the live ELF.
+
+    A separate debug file normally has NOBITS placeholders for these sections.
+    Both the slot backing and the relocation data must come from the runtime
+    image, even when the symbol name comes from the companion.
+    """
+    from elftools.elf.constants import SH_FLAGS
+
+    result = {}
+    for index, section in enumerate(companion.iter_sections()):
+        if not section["sh_flags"] & SH_FLAGS.SHF_ALLOC:
+            continue
+        live_index = elf.get_section_index(section.name)
+        if live_index is None:
+            continue
+        live = elf.get_section(live_index)
+        start, size = int(section["sh_addr"]), int(section["sh_size"])
+        if (
+            live["sh_addr"] == start
+            and live["sh_size"] == size
+            and _backed(elf, live_index, (start, size))
+        ):
+            result[index] = (live_index, start, start + size)
+    return result
 
 
 def _resolve(

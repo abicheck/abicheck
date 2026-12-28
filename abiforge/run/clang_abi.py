@@ -45,7 +45,9 @@ def _scan(
     return snap
 
 
-def _judge(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, Any]:
+def _judge(
+    old: AbiSnapshot, new: AbiSnapshot, *, include_text: bool = False
+) -> dict[str, Any]:
     result = CHECKER.judge(old, new)
     return {
         "verdict": result.verdict,
@@ -62,6 +64,7 @@ def _judge(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, Any]:
                     f.qualified_name,
                     list(f.affected_symbols),
                     f.contract_relevance,
+                    *([f.text] if include_text else []),
                 ]
                 for f in result.findings
             ],

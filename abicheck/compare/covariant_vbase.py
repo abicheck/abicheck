@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Compare primary-vtable words used for virtual-base covariance."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..demangle import demangle
+from ..model.covariant_vbase import VbaseWord, covariant_vbase_lookup
+from ..model.decline_category import DeclineCategory
+from ..model.vocabulary import ScopeOrigin
+from .declined_comparisons import record_declined
+from .exported_by_mangled import exported_functions_by_mangled
+
+if TYPE_CHECKING:
+    from ..model.elf_facts import ElfMetadata
+    from ..model.snapshot import AbiSnapshot
+
+COVARIANT_RESULT_DECLINE = "Covariant virtual-base result "
+
+
+def _declared_result_type(snapshot: AbiSnapshot, method: str) -> str | None:
+    function = exported_functions_by_mangled(snapshot).get(method)
+    if (
+        function is None
+        or function.origin != ScopeOrigin.PUBLIC_HEADER
+        or not function.is_virtual
+        or function.return_pointer_depth != 1
+    ):
+        return None
+    identity = function.return_type_identities_fact
+    if (
+        identity is None
+        or not identity.is_present
+        or not identity.value
+        or len(identity.value) != 1
+    ):
+        return None
+    record = snapshot.type_by_name(identity.value[0])
+    if record is None:
+        return None
+    return record.qualified_name or record.name
+
+
+def _anchored_base(
+    facts: dict[str, dict[str, VbaseWord]],
+    descriptor: str,
+    distance: int,
+) -> tuple[str, VbaseWord] | None:
+    matches = [
+        (base, row)
+        for base, row in facts.get(descriptor, {}).items()
+        if row[0] == distance
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _retained_covariant_thunks(
+    old: ElfMetadata, new: ElfMetadata, same_size: set[str]
+) -> set[str]:
+    """Names anchored by the same secondary slot and address point on both sides."""
+    before = old.secondary_covariant_vcalls or {}
+    after = new.secondary_covariant_vcalls or {}
+    return {
+        row[0]
+        for table in same_size & before.keys() & after.keys()
+        for slot, row in before[table].items()
+        if (other := after[table].get(slot)) is not None and row[:2] == other[:2]
+    }
+
+
+def check_covariant_result_words(
+    old: AbiSnapshot, new: AbiSnapshot, same_size: set[str]
+) -> None:
+    if old.elf is None or new.elf is None:
+        return
+    before = old.elf.rtti_virtual_base_words or {}
+    after = new.elf.rtti_virtual_base_words or {}
+    if not before and not after:
+        return
+    old_exports = {s.name for s in old.elf.symbols}
+    new_exports = {s.name for s in new.elf.symbols}
+    common = old_exports & new_exports
+    lookups = {
+        lookup
+        for name in common | _retained_covariant_thunks(old.elf, new.elf, same_size)
+        if (lookup := covariant_vbase_lookup(name)) is not None and lookup[0] in common
+    }
+    if not lookups:
+        return
+
+    tables: dict[str, str | None] = {}
+    for descriptor in before.keys() | after.keys():
+        table = "_ZTV" + descriptor[4:]
+        if table not in same_size:
+            continue
+        artifact, _, name = (demangle(descriptor) or "").partition(" for ")
+        if artifact != "typeinfo" or not name:
+            continue
+        tables[name] = descriptor if name not in tables else None
+
+    for method, distance in sorted(lookups):
+        result = _declared_result_type(old, method)
+        if result is None or result != _declared_result_type(new, method):
+            continue
+        result_descriptor = tables.get(result)
+        if result_descriptor is None:
+            continue
+        left = _anchored_base(before, result_descriptor, distance)
+        right = _anchored_base(after, result_descriptor, distance)
+        if left is None and right is None:
+            continue
+        if (
+            left is None
+            or right is None
+            or left[0] != right[0]
+            or left[1][1] != right[1][1]
+        ):
+            detail = "direct virtual-base word could not be matched"
+        else:
+            _, offset, old_word = left[1]
+            new_word = right[1][2]
+            if old_word is None or new_word is None:
+                detail = f"vbase word at byte offset {offset} was unavailable"
+            elif old_word != new_word:
+                detail = f"vbase word at byte offset {offset} changed from {old_word:+d} to {new_word:+d}"
+            else:
+                continue
+        record_declined(
+            "_ZTV" + result_descriptor[4:],
+            f"{COVARIANT_RESULT_DECLINE}of {method} ({result}*): "
+            f"{detail}; replay the affected call with a released client",
+            category=DeclineCategory.COVARIANT_RESULT,
+        )

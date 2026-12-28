@@ -1,0 +1,4 @@
+repeated-ordered,false,false,0,0,0,1,1
+repeated-swapped,true,true,2,0,1,1,0
+distinct-ordered,false,false,0,0,0,0,0
+distinct-swapped,false,true,1,0,0,0,0

@@ -520,6 +520,7 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
         "inline_body_changed",
         "public inline body changed, no symbol change → RISK",
     ),
+    ("SOURCE_VARIADIC_READ_TYPE_CHANGED", "source_variadic_read_type_changed", None),
     (
         "CONSTEXPR_VALUE_CHANGED",
         "constexpr_value_changed",

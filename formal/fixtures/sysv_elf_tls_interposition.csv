@@ -1,0 +1,9 @@
+default-default,default-default,1,17,17,59,59,1,29,29,59,59
+default-functions,default-default,1,17,17,59,59,1,29,29,59,59
+default-symbolic,default-symbolic,0,17,29,41,59,1,29,29,59,59
+functions-default,default-default,1,17,17,59,59,1,29,29,59,59
+functions-functions,default-default,1,17,17,59,59,1,29,29,59,59
+functions-symbolic,default-symbolic,0,17,29,41,59,1,29,29,59,59
+symbolic-default,symbolic-default,1,17,17,59,59,0,17,29,41,59
+symbolic-functions,symbolic-default,1,17,17,59,59,0,17,29,41,59
+symbolic-symbolic,symbolic-symbolic,0,17,29,41,59,0,17,29,41,59

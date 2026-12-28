@@ -1,0 +1,12 @@
+old-to-old,unchanged,20,20,30
+old-to-vtt-entry,forward,20,10,30
+vtt-entry-to-old,reverse,10,20,30
+vtt-entry-to-vtt-entry,unchanged,10,10,30
+old-to-relink,unchanged,20,20,30
+old-to-bsymbolic,unchanged,20,20,30
+old-to-relr,unchanged,20,20,30
+vtt-entry-to-vtt-entry-bsymbolic,unchanged,10,10,30
+old-to-vtt-entry-bsymbolic,forward,20,10,30
+vtt-entry-bsymbolic-to-old,reverse,10,20,30
+relink-to-vtt-entry,forward,20,10,30
+vtt-entry-to-relr,reverse,10,20,30

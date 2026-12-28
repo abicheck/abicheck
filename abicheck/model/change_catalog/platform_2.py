@@ -488,8 +488,8 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_binding_became_unique",
         _R,
-        impact="An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enforced as process-wide unique by the dynamic loader, and a library that defines one becomes non-unloadable — dlclose() is inhibited for it. Changes loader semantics for consumers that rely on unloading.",
-        description_template="Symbol binding became GNU_UNIQUE: {name} — inhibits dlclose() on this library",
+        impact="An exported symbol's binding became STB_GNU_UNIQUE. The glibc loader coalesces GNU-unique definitions within a link namespace. Resolving such a definition can keep its library loaded after dlclose().",
+        description_template="Symbol binding became GNU_UNIQUE: {name} — can inhibit dlclose() in its link namespace",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -508,8 +508,8 @@ PLATFORM_ENTRIES_2: list[ChangeKindMeta] = [
     _E(
         "symbol_binding_lost_unique",
         _R,
-        impact="An exported symbol's binding was STB_GNU_UNIQUE and is no longer. The process-wide ODR-uniqueness guarantee that consumers may have relied on (a single shared instance of an inline/template static across all DSOs) is gone; duplicate per-DSO instances may reappear.",
-        description_template="Symbol binding lost GNU_UNIQUE: {name} — process-wide uniqueness guarantee removed",
+        impact="An exported symbol changed from STB_GNU_UNIQUE. Consumers that shared one inline or template static within a glibc link namespace can now see separate per-library instances.",
+        description_template="Symbol binding lost GNU_UNIQUE: {name} — namespace-local coalescing removed",
         entity=_ENT.BINARY,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

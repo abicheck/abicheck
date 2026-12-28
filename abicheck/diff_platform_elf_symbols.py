@@ -303,7 +303,7 @@ def _check_gained_gnu_unique(
     symbols present on both sides, so a *newly-added* unique export — the common
     case when a library first turns on ``-fgnu-unique`` — would otherwise be
     reported as a plain compatible addition, missing the dlclose-inhibition /
-    process-wide-uniqueness risk. Because enabling the flag flips many symbols at
+    namespace-local uniqueness risk. Because enabling the flag flips many symbols at
     once, this fires **once** per release, at the library level: only when the
     old side exported *no* unique symbols and the new side introduces one.
     """
@@ -389,8 +389,8 @@ def _check_binding_change(sym_name: str, s_old: Any, s_new: Any) -> list[Change]
         s_new.binding,
     ):
         return []
-    # STB_GNU_UNIQUE transitions carry distinct loader semantics (process-wide
-    # uniqueness + dlclose inhibition), so route them to dedicated kinds rather
+    # STB_GNU_UNIQUE transitions carry distinct loader semantics (coalescing
+    # within a link namespace and possible dlclose inhibition), so route them to dedicated kinds rather
     # than the generic GLOBAL/WEAK strengthen/weaken pair (G23-A4).
     if s_new.binding == SymbolBinding.UNIQUE and s_old.binding != SymbolBinding.UNIQUE:
         kind = ChangeKind.SYMBOL_BINDING_BECAME_UNIQUE

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Observe the effective LLVM vector features of C target attributes."""
+"""Observe the effective LLVM vector features of C and C-linked C++ target attributes."""
 
 from __future__ import annotations
 
@@ -23,17 +23,36 @@ from .ast_inner import ast_inner
 TARGET_VECTOR_WIDTHS = "_abicheck_c_target_vector_widths"
 _VALID_WIDTHS = {"16", "32", "64", "unknown"}
 _FUNCTION = re.compile(r"^(?:\|-|`-)FunctionDecl\b.*?\b([a-zA-Z_]\w*) '")
+_C_LINKAGE = re.compile(r"^(?:\|-|`-)LinkageSpecDecl\b.* C\s*$")
+_TARGET_KINDS = {
+    "TargetAttr",
+    "TargetClonesAttr",
+    "TargetVersionAttr",
+    "CPUSpecificAttr",
+    "CPUDispatchAttr",
+}
 _TARGET = re.compile(r'^.[ ](?:\|-|`-)TargetAttr\b.*? "([A-Za-z0-9_+=., -]+)"$')
 _TRIPLE = re.compile(r'^target triple = "x86_64-[^"]*\blinux\b[^"]*"$', re.M)
 _ATTRS = re.compile(r'^attributes #(\d+) = \{.*?"target-features"="([^"]+)"', re.M)
 _LP64 = re.compile(r'^target datalayout = "[^"]*\bp:32:', re.M)
 
 
-def _target_literals(lines: Iterable[str], names: set[str]) -> dict[str, str]:
-    """Join direct file-scope C attributes by their unqualified declaration name."""
+def _target_literals(
+    lines: Iterable[str], names: set[str], *, cxx: bool = False
+) -> dict[str, str]:
+    """Read direct file-scope C or direct top-level extern "C" declarations."""
     observed: dict[str, set[str]] = defaultdict(set)
     name = None
+    c_linkage = False
     for line in lines:
+        if cxx:
+            if line.startswith(("|-", "`-")):
+                c_linkage = bool(_C_LINKAGE.match(line))
+                name = None
+                continue
+            if not c_linkage:
+                continue
+            line = line[2:]
         if line.startswith(("|-", "`-")):
             decl = _FUNCTION.match(line)
             name = decl[1] if decl and decl[1] in names else None
@@ -46,22 +65,36 @@ def _target_literals(lines: Iterable[str], names: set[str]) -> dict[str, str]:
     }
 
 
-def _targets(root: dict[str, Any]) -> dict[str, set[str]]:
+def _targets(root: dict[str, Any], *, cxx: bool = False) -> dict[str, set[str]]:
     symbols: dict[str, set[str]] = defaultdict(set)
-    for node in ast_inner(root):
+    nodes = ast_inner(root)
+    if cxx:
+        nodes = [
+            child
+            for spec in nodes
+            if isinstance(spec, dict)
+            and spec.get("kind") == "LinkageSpecDecl"
+            and spec.get("language") == "C"
+            for child in ast_inner(spec)
+        ]
+    blocked = set()
+    for node in nodes:
         if not isinstance(node, dict) or node.get("kind") != "FunctionDecl":
             continue
         name, mangled = node.get("name"), node.get("mangledName")
-        if (
-            isinstance(name, str)
-            and isinstance(mangled, str)
-            and any(
-                attr.get("kind") == "TargetAttr"
-                for attr in ast_inner(node)
-                if isinstance(attr, dict)
-            )
-        ):
+        if not isinstance(name, str) or not isinstance(mangled, str):
+            continue
+        kinds = {attr.get("kind") for attr in ast_inner(node) if isinstance(attr, dict)}
+        if "TargetAttr" in kinds:
             symbols[name].add(mangled)
+        if cxx and kinds & (_TARGET_KINDS - {"TargetAttr"}):
+            blocked.add(mangled)
+    if cxx:
+        return {
+            name: keys
+            for name, keys in symbols.items()
+            if len(keys) == 1 and not keys & blocked
+        }
     return dict(symbols)
 
 
@@ -88,11 +121,13 @@ def record_c_target_vector_widths(
     command: Callable[[Path], list[str]],
     run_ast: Callable[..., subprocess.CompletedProcess[str]],
     manifest: cache_dep_manifest.DepManifest | None,
+    *,
+    cxx: bool = False,
 ) -> None:
     prior = c_target_vector_widths(root)
     if prior and "unknown" not in prior.values():
         return
-    symbols = _targets(root)
+    symbols = _targets(root, cxx=cxx)
     if not symbols:
         return
     widths = {mangled: "unknown" for keys in symbols.values() for mangled in keys}
@@ -113,7 +148,13 @@ def record_c_target_vector_widths(
             if result.returncode or not ast_files:
                 return
             with ast_files[-1].open(encoding="utf-8", errors="replace") as lines:
-                attrs = _target_literals(lines, set(symbols))
+                attrs = _target_literals(lines, set(symbols), cxx=cxx)
+            if cxx:
+                attrs = {
+                    name: attr
+                    for name, attr in attrs.items()
+                    if attr in {"avx", "no-avx", "avx512f", "avx,no-avx512f"}
+                }
             if not attrs:
                 return
             prefix = f"__abicheck_features_{uuid4().hex}_"
@@ -121,9 +162,10 @@ def record_c_target_vector_widths(
                 f"{prefix}{i}": literal
                 for i, literal in enumerate(sorted(set(attrs.values())))
             }
+            linkage = 'extern "C" ' if cxx else ""
             source.write_text(
                 "".join(
-                    f"__attribute__((target({json.dumps(literal)}))) void {fn}(void) {{}}\n"
+                    f"{linkage}__attribute__((target({json.dumps(literal)}))) void {fn}(void) {{}}\n"
                     for fn, literal in helpers.items()
                 ),
                 encoding="utf-8",
@@ -170,3 +212,33 @@ def c_target_vector_metadata(widths: dict[str, str]) -> dict[str, str]:
     return {
         CLANG_VECTOR_RETURN_WIDTH_PREFIX + name: width for name, width in widths.items()
     }
+
+
+def cxx_target_vector_metadata(root: dict[str, Any]) -> dict[str, str]:
+    """Mark C++ functions whose local ISA needs its own lowering probe."""
+    pending = list(ast_inner(root))
+    widths = {}
+    while pending:
+        node = pending.pop()
+        if not isinstance(node, dict):
+            continue
+        kind = node.get("kind")
+        if kind in {
+            "NamespaceDecl",
+            "LinkageSpecDecl",
+            "ExportDecl",
+            "ExternCContextDecl",
+        }:
+            pending.extend(ast_inner(node))
+        if kind != "FunctionDecl":
+            continue
+        mangled = node.get("mangledName")
+        if not isinstance(mangled, str):
+            continue
+        if any(
+            child.get("kind") in _TARGET_KINDS
+            for child in ast_inner(node)
+            if isinstance(child, dict)
+        ):
+            widths[mangled] = "unknown"
+    return c_target_vector_metadata(widths)

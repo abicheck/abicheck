@@ -22,7 +22,7 @@ non-x86-64 ELF) declines each matched VTT the same way.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from ..demangle import demangle
 from ..detector_registry import registry
@@ -38,6 +38,8 @@ if TYPE_CHECKING:
     from ..model.elf_facts import ElfMetadata, VttEntryTarget
 
 __all__ = ["describe_target"]
+
+VttMap: TypeAlias = "dict[str, tuple[VttEntryTarget | None, ...]]"
 
 
 def _vtts(elf: ElfMetadata) -> dict[str, int]:
@@ -65,6 +67,39 @@ def _owner(vtt: str) -> str:
     return readable.split(" for ", 1)[1] if " for " in readable else vtt
 
 
+def _decline_local_vtt(vtt: str, old: VttMap, new: VttMap, word: int) -> None:
+    """Record the layout evidence while leaving client reachability open."""
+    before, after = old.get(vtt), new.get(vtt)
+    if before is None or after is None:
+        side = "old" if before is None else "new"
+        record_declined(
+            vtt, f"Local VTT entry targets were not read on the {side} side"
+        )
+        return
+    if len(before) != len(after):
+        record_declined(
+            vtt,
+            f"Local VTT slot count changed from {len(before)} to {len(after)}; "
+            "the effect on released clients requires construction or destruction replay",
+        )
+        return
+    unknown = []
+    for index, (o, n) in enumerate(zip(before, after, strict=True)):
+        if o is None or n is None:
+            unknown.append(index)
+        elif o != n:
+            record_declined(
+                vtt,
+                f"Local VTT entry {index} (byte offset {index * word}) now points "
+                f"to {describe_target(n)} instead of {describe_target(o)}; "
+                "the effect on released clients requires construction or destruction replay",
+            )
+    if unknown:
+        record_declined(
+            vtt, f"Local VTT entries {unknown} have no resolvable target on one side"
+        )
+
+
 @registry.detector("elf_vtt_entries")
 def _diff_vtt_entries(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """One finding per VTT entry whose logical target changed."""
@@ -76,6 +111,19 @@ def _diff_vtt_entries(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     new_vtts = _vtts(new.elf)
     word = new.elf.pointer_size or 8
     old_map, new_map = old.elf.vtt_entries, new.elf.vtt_entries
+    # Both snapshots must expose the corresponding primary vtable. Treat a
+    # change to the local VTT as a coverage gap, not an exported ABI break.
+    local = (
+        (set(old_map or {}) | set(new_map or {})) - old_vtts.keys() - new_vtts.keys()
+    )
+    by_table = {
+        "_ZTV" + vtt[4:]: vtt for vtt in local if cxx_class_artifact_kind(vtt) == "VTT"
+    }
+    old_tables = {s.name for s in old.elf.symbols if s.name in by_table and s.size > 0}
+    new_tables = {s.name for s in new.elf.symbols if s.name in by_table and s.size > 0}
+    for vtt in sorted(by_table[table] for table in old_tables & new_tables):
+        _decline_local_vtt(vtt, old_map or {}, new_map or {}, word)
+
     changes: list[Change] = []
     for vtt in sorted(old_vtts.keys() & new_vtts.keys()):
         if old_vtts[vtt] != new_vtts[vtt]:
@@ -117,9 +165,9 @@ def _diff_vtt_entries(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                     detail=(
                         f"entry {index} (byte offset {index * word}) now points "
                         f"to {describe_target(n)} instead of "
-                        f"{describe_target(o)}; the VTT size is unchanged, so "
-                        "only virtual dispatch while an object of this class "
-                        "is being constructed or destroyed differs"
+                        f"{describe_target(o)}. The VTT size is unchanged. "
+                        "This entry supplies a vtable address point during "
+                        "construction or destruction"
                     ),
                     old=f"{o.table}+{o.offset}",
                     new=f"{n.table}+{n.offset}",

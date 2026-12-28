@@ -48,7 +48,7 @@ from typing import Any
 from .. import serialization
 from ..elf_metadata import parse_elf_metadata
 from ..extract.export_table_read import read_exports_or_fail
-from .source_abi import normalize_source_abi_payload
+from .source_abi_payload import normalize_source_abi_payload
 
 #: The only ``manifest_version`` ``actions/baseline/build_manifest.py`` has
 #: ever emitted. A resolver that doesn't recognize the value on a real

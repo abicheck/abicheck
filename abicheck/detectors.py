@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .model.decline_category import DeclineCategory
+
 
 @dataclass(frozen=True)
 class DetectorResult:
@@ -36,8 +38,8 @@ class DetectorResult:
     not_evaluated: bool = False
     #: ADR-063 T9: ``(entity, reason)`` for each comparison this detector ran
     #: but *declined* to judge -- the per-entity counterpart of
-    #: ``not_evaluated`` (``compare/declined_comparisons.py``). Plain pairs
-    #: rather than that module's dataclass, so this leaf type imports nothing.
+    #: ``not_evaluated`` (``compare/declined_comparisons.py``). The report
+    #: renders these pairs independently of internal coverage categories.
     declined: tuple[tuple[str, str], ...] = ()
     #: The explicitly requested ``--depth`` whose projection cleared a fact
     #: this detector requires (``compare/detector_inputs.py``), when that is
@@ -45,3 +47,5 @@ class DetectorResult:
     #: detector is out of the requested scope, not an evidence gap: reports
     #: collapse these into one summary line while keeping each entry here.
     excluded_by_depth: str | None = None
+    # Internal coverage metadata. Reports continue to render the diagnostic pairs.
+    declined_categories: frozenset[DeclineCategory] = frozenset()

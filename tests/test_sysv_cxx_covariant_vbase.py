@@ -1,0 +1,560 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Replay independent receiver and result adjustments of one covariant thunk."""
+
+from __future__ import annotations
+
+import csv
+import json
+import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Literal
+
+import pytest
+
+from abicheck.elf_metadata import parse_elf_metadata
+from abiforge.model import sysv_cxx_covariant_vbase as covariance
+from abiforge.model.sysv_cxx_vtt_lifetime import PROFILES, Profile, direction, label
+from abiforge.run.c_abi_l2 import _cli
+from abiforge.run.sysv_cxx_reports import (
+    compare_stripped_cxx,
+    compile_frozen_client,
+    observe_frozen_client,
+)
+
+SRC = Path(__file__).parent / "data/covariant_virtual_result"
+FIXTURES = SRC.parents[2] / "formal/fixtures"
+
+
+def _native(*args: str | Path) -> str:
+    return subprocess.check_output(args, text=True, timeout=30)
+
+
+def _schedule(name: str) -> list[list[str]]:
+    with (FIXTURES / f"sysv_cxx_{name}.csv").open(encoding="utf-8") as stream:
+        return list(csv.reader(stream))
+
+
+def _provider(
+    folder: Path,
+    compiler: str,
+    assembly: str,
+    profile: Profile,
+    *,
+    relink: bool = False,
+    local: Literal["thunk", "rtti"] | None = None,
+) -> Path:
+    folder.mkdir()
+    edits = (
+        (
+            "_ZTV7Factory",
+            (
+                "24",
+                "0",
+                "_ZTI7Factory",
+                "_ZN1P6markerEv",
+                "_ZN7Factory6selectEb",
+                "-24",
+                "0",
+                "-24",
+                "_ZTI7Factory",
+                "_ZN4View5otherEv",
+                covariance.THUNK,
+            ),
+            5,
+            covariance.vcall_word(profile[0]),
+        ),
+        (
+            "_ZTV6Result",
+            (
+                "16",
+                "0",
+                "_ZTI6Result",
+                "_ZN1P6markerEv",
+                "0",
+                "-16",
+                "_ZTI6Result",
+                "_ZN5Token5tokenEv",
+            ),
+            0,
+            covariance.vbase_word(profile[1]),
+        ),
+    )
+    for table, expected, slot, word in edits:
+        marker = f"{table}:\n"
+        prefix, tail = assembly.split(marker, 1)
+        lines = tail.splitlines(keepends=True)
+        assert [line.split() for line in lines[: len(expected)]] == [
+            [".quad", value] for value in expected
+        ]
+        lines[slot] = f"\t.quad\t{word}\n"
+        assembly = prefix + marker + "".join(lines)
+    unit, library = folder / "provider.s", folder / "libpilot.so"
+    unit.write_text(assembly, encoding="utf-8")
+    flags = ["-Wl,-Bsymbolic-functions"] if relink else []
+    companion = folder / "provider.debug"
+    if local:
+        version_script = folder / "local.map"
+        local_symbol = "_ZTc*" if local == "thunk" else "_ZTI6Result"
+        version_script.write_text(f"{{ local: {local_symbol}; }};\n", encoding="utf-8")
+        flags.extend((f"-Wl,--version-script={version_script}", "-Wl,--build-id=sha1"))
+    _native(compiler, "-shared", unit, *flags, "-o", library)
+    if local:
+        _native("objcopy", "--only-keep-debug", library, companion)
+    _native("strip", "--strip-all", library)
+    if local:
+        _native("objcopy", f"--add-gnu-debuglink={companion}", library)
+    shutil.copyfile(SRC / "api.h", folder / "api.h")
+    return folder
+
+
+def _declines(report: dict) -> dict[str, str]:
+    rows = next(
+        (d["declined"] for d in report["detectors"] if d["name"] == "elf_layout"), []
+    )
+    reasons = {row["entity"]: row["reason"] for row in rows}
+    assert len(reasons) == len(rows)
+    return reasons
+
+
+def _check_stored(old: Path, new: Path, strict: Path, root: Path) -> None:
+    snapshots = []
+    for side in (old, new):
+        path = side / "abi.json"
+        _cli(
+            "dump",
+            side / "libpilot.so",
+            "-H",
+            side / "api.h",
+            "--set",
+            "compile.lang=c++",
+            "--set",
+            "compile.frontend=clang",
+            "-o",
+            path,
+        )
+        snapshots.append(path)
+    doc = json.loads(snapshots[0].read_text())
+    facts = doc["sections"]["binary"]["extensions"]
+    assert facts.pop("abicheck.elf_rtti_virtual_base_words")["_ZTI6Result"] == {
+        "_ZTI5Token": [24, 0, 16]
+    }
+    assert facts.pop("abicheck.elf_secondary_covariant_vcalls") == {
+        "_ZTV7Factory": {"80": [covariance.THUNK, 72, -24]}
+    }
+    assert not facts["abicheck.elf_secondary_method_vcalls"]
+    legacy = root / "legacy.json"
+    legacy.write_text(json.dumps(doc), encoding="utf-8")
+    report = root / "stored-report.json"
+    for before, details in (
+        (snapshots[0], ("changed from -24 to +8", "changed from +16 to +48")),
+        (legacy, ("could not be matched", "could not be matched")),
+    ):
+        _cli(
+            "compare",
+            before,
+            snapshots[1],
+            "--depth",
+            "headers",
+            "--config",
+            strict,
+            "-o",
+            f"json={report}",
+            expected=1,
+        )
+        result = json.loads(report.read_text())
+        assert result["analysis_assurance"]["status"] == "partial"
+        assert result["verdict"] == "NO_CHANGE"
+        reasons = _declines(result)
+        assert set(reasons) == {"_ZTV7Factory", "_ZTV6Result"}
+        assert details[0] in reasons["_ZTV7Factory"]
+        assert details[1] in reasons["_ZTV6Result"]
+
+
+def _check_words(library: Path, profile: Profile) -> None:
+    offsets = {
+        "_ZTV7Factory": (40, covariance.vcall_word(profile[0])),
+        "_ZTV6Result": (0, covariance.vbase_word(profile[1])),
+    }
+    symbols = {
+        fields[-1]: int(fields[0], 16)
+        for line in _native("nm", "-D", "--defined-only", library).splitlines()
+        if (fields := line.split())[-1] in offsets
+    }
+    for table, (offset, word) in offsets.items():
+        address = symbols[table] + offset
+        encoded = word.to_bytes(8, "little", signed=True).hex()
+        raw = _native(
+            "objdump",
+            "-s",
+            f"--start-address={address}",
+            f"--stop-address={address + 8}",
+            library,
+        )
+        assert f"{encoded[:8]} {encoded[8:]}" in raw
+
+    elf = parse_elf_metadata(library)
+    assert elf.rtti_virtual_base_words is not None
+    assert elf.rtti_virtual_base_words["_ZTI6Result"] == {
+        "_ZTI5Token": (24, 0, offsets["_ZTV6Result"][1])
+    }
+    assert elf.secondary_covariant_vcalls == {
+        "_ZTV7Factory": {"80": (covariance.THUNK, 72, offsets["_ZTV7Factory"][1])}
+    }
+    assert not elf.secondary_method_vcalls
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    sys.platform != "linux" or platform.machine() != "x86_64",
+    reason="Linux x86-64 SysV / Itanium C++ ABI fixture",
+)
+def test_covariant_vbase_native_replay(tmp_path: Path):
+    if not all(
+        shutil.which(tool)
+        for tool in ("g++", "clang++", "nm", "objdump", "readelf", "strip")
+    ):
+        pytest.skip("covariant adjustment replay needs GCC, Clang and binutils")
+    full = _schedule("covariant_adjustments")
+    basis = _schedule("covariant_adjustments_basis")
+    declared = {label(profile): profile for profile in PROFILES}
+    assert len(full) == 16 and len(basis) == 9
+    assert {tuple(row[:2]) for row in full} == {
+        (a, b) for a in declared for b in declared
+    }
+    assert {tuple(row) for row in basis} <= {tuple(row) for row in full}
+    assert len({tuple(row[2:4]) for row in basis}) == 9
+
+    strict = tmp_path / "strict.yml"
+    strict.write_text("assurance:\n  require_complete: true\n", encoding="utf-8")
+    client = None
+    summary = {}
+    for compiler in ("g++", "clang++"):
+        root = tmp_path / compiler
+        root.mkdir()
+        unit = root / "provider.s"
+        _native(
+            compiler,
+            "-fPIC",
+            "-fvisibility-inlines-hidden",
+            "-O0",
+            "-S",
+            SRC / "provider.cc",
+            "-o",
+            unit,
+        )
+        assembly = unit.read_text(encoding="utf-8")
+        providers = {
+            tag: _provider(root / tag, compiler, assembly, profile)
+            for tag, profile in declared.items()
+        }
+        control = _provider(
+            root / "relinked", compiler, assembly, declared["00"], relink=True
+        )
+        if client is None:
+            client = compile_frozen_client(
+                providers["00"],
+                "client",
+                (SRC / "client.cc").read_text(encoding="utf-8"),
+                extra_flags=("-I", str(SRC)),
+            )
+        assert "[./libpilot.so]" in _native("readelf", "-d", client)
+        traces = {}
+        exports = []
+        for tag, side in (*providers.items(), ("00", control)):
+            library = side / "libpilot.so"
+            exports.append(
+                set(_native("nm", "-D", "--defined-only", "-j", library).splitlines())
+            )
+            _check_words(library, declared[tag])
+            trace = observe_frozen_client(client, side)
+            assert trace == covariance.observe(declared[tag])
+            traces[tag] = trace
+        assert all(group == exports[0] for group in exports)
+        assert covariance.THUNK in exports[0]
+
+        for before, after, receiver, result, *observed in full:
+            assert tuple(
+                direction(a, b)
+                for a, b in zip(declared[before], declared[after], strict=True)
+            ) == (receiver, result)
+            assert traces[before] + traces[after] == tuple(map(int, observed))
+        for before, after, _, *observed in _schedule("covariant_vbase"):
+            assert traces["0" + before] + traces["0" + after] == tuple(
+                map(int, observed)
+            )
+
+        results = []
+        for before, after, receiver, result, *observed in basis:
+            report = compare_stripped_cxx(
+                providers[before],
+                control if after == "00" else providers[after],
+                root,
+                headers=True,
+                expected=int(before != after),
+                config=strict,
+            )
+            assurance = report["analysis_assurance"]["status"]
+            assert assurance == ("partial" if before != after else "complete")
+            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+            reasons = _declines(report)
+            expected = {
+                table
+                for table, route in (
+                    ("_ZTV7Factory", receiver),
+                    ("_ZTV6Result", result),
+                )
+                if route != "unchanged"
+            }
+            assert reasons.keys() == expected
+            for axis, (table, route, word, offset, kind) in enumerate(
+                (
+                    ("_ZTV7Factory", receiver, covariance.vcall_word, 40, "vcall"),
+                    ("_ZTV6Result", result, covariance.vbase_word, 0, "vbase"),
+                )
+            ):
+                if route != "unchanged":
+                    assert (
+                        f"{kind} word at byte offset {offset} changed from "
+                        f"{word(declared[before][axis]):+d} to {word(declared[after][axis]):+d}"
+                    ) in reasons[table]
+            results.append(
+                {
+                    "pair": [before, after],
+                    "directions": [receiver, result],
+                    "trace": list(map(int, observed)),
+                    "assurance": assurance,
+                    "declined": reasons,
+                }
+            )
+        if compiler == "g++":
+            _check_stored(providers["00"], providers["11"], strict, root)
+        summary[compiler] = {"traces": traces, "basis": results}
+    (tmp_path / "covariant-vbase-summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _rejected_companions(
+    old: Path,
+    changed: Path,
+    root: Path,
+    strict: Path,
+    profile: Profile,
+    *,
+    hidden_rtti: bool = False,
+) -> dict[str, str]:
+    library = changed / "libpilot.so"
+    companion = changed / "provider.debug"
+    valid = companion.read_bytes()
+    foreign = old / "provider.debug"
+    assert valid != foreign.read_bytes()
+    old_notes, changed_notes = (
+        _native("readelf", "-n", p / "libpilot.so") for p in (old, changed)
+    )
+    assert (
+        "Build ID:" in old_notes
+        and "Build ID:" in changed_notes
+        and old_notes != changed_notes
+    )
+
+    def assert_unknown(path: Path) -> None:
+        elf = parse_elf_metadata(path)
+        if hidden_rtti:
+            assert "_ZTI6Result" not in (elf.rtti_virtual_base_words or {})
+        else:
+            assert elf.secondary_covariant_vcalls == {}
+
+    # Resolve the companion afresh, even with an image already memoized.
+    shutil.copyfile(foreign, companion)
+    try:
+        assert_unknown(library)
+    finally:
+        companion.write_bytes(valid)
+    _check_words(library, profile)
+
+    # Recompute the link CRC for the wrong companion. The valid link CRC must
+    # not override the mismatch between its build ID and the live image.
+    rejected = root / "foreign"
+    rejected.mkdir()
+    shutil.copyfile(library, rejected / "libpilot.so")
+    shutil.copyfile(foreign, rejected / "provider.debug")
+    shutil.copyfile(changed / "api.h", rejected / "api.h")
+    _native("objcopy", "--remove-section=.gnu_debuglink", rejected / "libpilot.so")
+    _native(
+        "objcopy",
+        f"--add-gnu-debuglink={rejected / 'provider.debug'}",
+        rejected / "libpilot.so",
+    )
+    assert_unknown(rejected / "libpilot.so")
+    report = compare_stripped_cxx(
+        old,
+        rejected,
+        rejected,
+        headers=True,
+        expected=1,
+        config=strict,
+    )
+    assert report["analysis_assurance"]["status"] == "partial"
+    reasons = _declines(report)
+    if hidden_rtti:
+        assert reasons.keys() == {"_ZTV6Result"}
+        assert "direct virtual-base word could not be matched" in reasons["_ZTV6Result"]
+    else:
+        assert reasons.keys() == {"_ZTV7Factory"}
+        assert (
+            "thunk or secondary address point could not be matched"
+            in reasons["_ZTV7Factory"]
+        )
+    return reasons
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    sys.platform != "linux" or platform.machine() != "x86_64",
+    reason="Linux x86-64 SysV / Itanium C++ ABI fixture",
+)
+@pytest.mark.parametrize("axis", ("receiver", "result", "result-rtti"))
+def test_covariant_vbase_local_replay(
+    tmp_path: Path, axis: Literal["receiver", "result", "result-rtti"]
+):
+    if not all(
+        shutil.which(tool)
+        for tool in ("g++", "clang++", "nm", "objcopy", "objdump", "readelf", "strip")
+    ):
+        pytest.skip("local covariant replay needs GCC, Clang and binutils")
+    hidden_rtti = axis == "result-rtti"
+    local: Literal["thunk", "rtti"] = "rtti" if hidden_rtti else "thunk"
+    fixture = f"local_covariant_{axis.replace('-', '_')}"
+    full, basis = _schedule(fixture), _schedule(fixture + "_basis")
+    changed = (axis == "receiver", axis != "receiver")
+    word_for = covariance.vcall_word if axis == "receiver" else covariance.vbase_word
+    table = "_ZTV7Factory" if axis == "receiver" else "_ZTV6Result"
+    assert len(full) == 4 and len(basis) == 3
+    assert len({row[2] for row in basis}) == 3
+    assert {tuple(row) for row in basis} <= {tuple(row) for row in full}
+
+    strict = tmp_path / "strict.yml"
+    strict.write_text("assurance:\n  require_complete: true\n", encoding="utf-8")
+    client = None
+    summary = {}
+    for compiler in ("g++", "clang++"):
+        root = tmp_path / compiler
+        root.mkdir()
+        unit = root / "provider.s"
+        _native(
+            compiler,
+            "-fPIC",
+            "-fvisibility-inlines-hidden",
+            "-O0",
+            "-S",
+            SRC / "provider.cc",
+            "-o",
+            unit,
+        )
+        assembly = unit.read_text(encoding="utf-8")
+        old = _provider(
+            root / "released", compiler, assembly, (False, False), local=local
+        )
+        control = _provider(
+            root / "relinked",
+            compiler,
+            assembly,
+            (False, False),
+            local=local,
+            relink=True,
+        )
+        adjusted = _provider(
+            root / "adjusted", compiler, assembly, changed, local=local
+        )
+        if client is None:
+            client = compile_frozen_client(
+                old,
+                "client",
+                (SRC / "client.cc").read_text(encoding="utf-8"),
+                extra_flags=("-I", str(SRC)),
+            )
+        traces = []
+        exports = []
+        for provider, bit in ((old, False), (control, False), (adjusted, True)):
+            profile = changed if bit else (False, False)
+            _check_words(provider / "libpilot.so", profile)
+            names = set(
+                _native(
+                    "nm", "-D", "--defined-only", "-j", provider / "libpilot.so"
+                ).splitlines()
+            )
+            debug_names = _native("nm", "--defined-only", provider / "provider.debug")
+            if hidden_rtti:
+                assert "_ZTI6Result" not in names and covariance.THUNK in names
+                debug_rows = _native(
+                    "readelf", "--wide", "--syms", provider / "provider.debug"
+                )
+                assert any(
+                    fields[-1:] == ["_ZTI6Result"]
+                    and fields[3:5] == ["OBJECT", "LOCAL"]
+                    for line in debug_rows.splitlines()
+                    if len(fields := line.split()) >= 8
+                )
+                elf = parse_elf_metadata(provider / "libpilot.so")
+                assert "_ZTI6Result" not in (elf.rtti_access or {})
+                assert "_ZTI6Result" not in (elf.rtti_base_offsets or {})
+            else:
+                assert not any(name.startswith("_ZTc") for name in names)
+                assert f" t {covariance.THUNK}" in debug_names
+            exports.append(names)
+            trace = observe_frozen_client(client, provider)
+            assert trace == covariance.observe(profile)
+            traces.append(trace)
+        assert exports[0] == exports[1] == exports[2]
+
+        for before, after, kind, *observed in full:
+            left, right = int(before), int(after)
+            assert direction(bool(left), bool(right)) == kind
+            assert traces[2 * left] + traces[2 * right] == tuple(map(int, observed))
+
+        results = []
+        for before, after, kind, *observed in basis:
+            left, right = int(before), int(after)
+            report = compare_stripped_cxx(
+                (old, adjusted)[left],
+                (control, adjusted)[right],
+                root,
+                headers=True,
+                expected=int(left != right),
+                config=strict,
+            )
+            assurance = report["analysis_assurance"]["status"]
+            assert assurance == ("partial" if left != right else "complete")
+            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+            reasons = _declines(report)
+            assert reasons.keys() == ({table} if left != right else set())
+            if reasons:
+                message = (
+                    "Covariant receiver slot at byte offset 80: vcall word at byte offset 40"
+                    if axis == "receiver"
+                    else "vbase word at byte offset 0"
+                )
+                assert (
+                    f"{message} changed from {word_for(bool(left)):+d} to {word_for(bool(right)):+d}"
+                ) in reasons[table]
+            results.append(
+                {
+                    "pair": before + after,
+                    "direction": kind,
+                    "trace": list(map(int, observed)),
+                    "assurance": assurance,
+                    "declined": reasons,
+                }
+            )
+        summary[compiler] = {
+            "basis": results,
+            "foreign_companion": _rejected_companions(
+                old, adjusted, root, strict, changed, hidden_rtti=hidden_rtti
+            ),
+        }
+    (tmp_path / f"local-covariant-{axis}-summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )

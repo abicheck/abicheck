@@ -285,7 +285,12 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
             if f.name in {
                 "rtti_access",
                 "rtti_base_offsets",
+                "rtti_virtual_base_words",
                 "rdi_load32_offsets",
+                "secondary_destructor_slots",
+                "secondary_destructor_vcalls",
+                "secondary_method_vcalls",
+                "secondary_covariant_vcalls",
                 "version_imports",
                 "unversioned_imports",
                 "object_alias_groups",
@@ -392,10 +397,22 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         )
     if fname == "rdi_load32_offsets":
         return {"read_value": 4}
+    if fname == "secondary_destructor_slots":
+        return {"_ZTV1D": {"8": (64, "_ZTv0_n24_N1DD1Ev", "_ZTv0_n24_N1DD0Ev")}}
+    if fname == "secondary_destructor_vcalls":
+        return {"_ZTV1D": {"40": -8}}
+    if fname == "secondary_covariant_vcalls":
+        return {
+            "_ZTV7Factory": {"80": ("_ZTcv0_n32_v0_n24_N7Factory6selectEb", 72, -24)}
+        }
+    if fname == "secondary_method_vcalls":
+        return {"_ZTV1D": {"80": ("_ZTv0_n24_N1D5tokenEv", 80, -16)}}
     if fname == "rtti_access":
         return {"_ZTI7Derived": {"_ZTI4Base": True}}
     if fname == "rtti_base_offsets":
         return {"_ZTI7Derived": {"_ZTI4Base": 8}}
+    if fname == "rtti_virtual_base_words":
+        return {"_ZTI6Result": {"_ZTI5Token": (24, 0, 16)}}
     if cls is RecordType and fname == "cxx_designator_order":
         return ("first", "second")
     if cls is RecordType and fname == "cxx_direct_bases_fact":

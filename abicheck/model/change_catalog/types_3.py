@@ -97,11 +97,9 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         "base_class_offset_changed",
         _B,
         impact="A base-class subobject moved to a different offset within the derived "
-        "object (e.g. an empty-base optimization was lost, or a member/base was "
-        "inserted ahead of it) without the base list reordering. The `this` "
-        "pointer adjustment for that base and every field after it shifts; old "
-        "binaries read the wrong addresses.",
-        description_template="Base class '{detail}' moved within '{name}' ({old} → {new} bits). The `this`-pointer adjustment for that base and the offset of every field after it shift; existing binaries read the wrong addresses.",
+        "object. Already-built consumers can use the released `this`-pointer "
+        "adjustment and reach the wrong address for that base.",
+        description_template="Base class '{detail}' moved within '{name}' ({old} → {new} bits). Existing binaries can use the old `this`-pointer adjustment and address the wrong base subobject.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
@@ -111,7 +109,7 @@ TYPES_ENTRIES_3: list[ChangeKindMeta] = [
         "base_class_position_changed",
         _B,
         impact="The base classes were reordered. If that moves a base inside the object, already-built consumers adjust `this` by the old offset and reach the wrong data or vtable. Reordering empty bases can leave every offset unchanged; the base names alone do not show which case applies.",
-        description_template="Base class order reordered: {name} — this-pointer adjustments changed",
+        description_template="Base class order changed: {name}.",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (506 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (507 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -44,7 +44,7 @@ The `_Atomic` qualifier was added to or removed from a public field/param/return
 
 ### base_class_offset_changed
 
-A base-class subobject moved to a different offset within the derived object (e.g. an empty-base optimization was lost, or a member/base was inserted ahead of it) without the base list reordering. The `this` pointer adjustment for that base and every field after it shifts; old binaries read the wrong addresses.
+A base-class subobject moved to a different offset within the derived object. Already-built consumers can use the released `this`-pointer adjustment and reach the wrong address for that base.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1181,7 +1181,7 @@ The class's emitted vtable changed size: virtual functions were added or removed
 
 ### vtable_thunk_offset_changed
 
-A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the vtables of every already-compiled consumer. A changed offset means a base subobject moved, so old binaries adjust `this` by the wrong amount and corrupt memory on virtual dispatch — with no symbol error. Recovered from the thunk symbol name alone (no DWARF), so it is caught even on stripped binaries where the primary-vtable _ZTV size is unchanged.
+A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the ABI visible to already-compiled consumers. A fixed offset can change when a base subobject moves. A virtual adjustment also encodes the displacement of a vtable lookup, which may change when entries are reordered. Evidence comes from thunk names and can be present even when the primary vtable symbol size is unchanged.
 
 - **Maintainer:** Do not add, remove or reorder virtual functions in a released class; add a new interface class, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1190,10 +1190,10 @@ A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_
 
 ### vtable_thunk_set_changed
 
-A method that persists across versions gained or lost a virtual-override thunk. A thunk appears when a class overrides a virtual inherited through a *secondary* (multiple-inheritance) base; its appearance/disappearance means the override was added or removed in a secondary vtable. Because the inherited slot itself persists, the primary-vtable _ZTV size can be unchanged, so this is invisible to the slot-count diff. Old binaries dispatch to the wrong target through the secondary vtable.
+A method that persists across versions gained or lost an exported adjustment thunk. The change can come from a secondary-base override or from symbol visibility alone. Losing an exported thunk can prevent clients that link to it from loading. Check virtual dispatch separately for clients that use the vtable slot.
 
-- **Maintainer:** Do not add, remove or reorder virtual functions in a released class; add a new interface class, or bump the SONAME.
-- **Consumer:** Consumers must rebuild against the new version.
+- **Maintainer:** Keep released adjustment thunk names exported for clients that link to them. Replay virtual calls through the affected secondary base to check dispatch.
+- **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
 ### vtt_entry_target_changed
@@ -2980,6 +2980,14 @@ A declaration present in both versions now maps to a different exported binary s
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
 
+### source_variadic_read_type_changed
+
+An exported C function reads its unnamed argument with a different type under the same prototype. Existing callers may pass a different representation than the new implementation reads.
+
+- **Maintainer:** Replay callers compiled against the old variadic argument contract.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
 ### stack_canary_removed
 
 Stack-smashing protector (-fstack-protector) no longer referenced; stack-buffer overflows are no longer detected at runtime.
@@ -3121,7 +3129,7 @@ The new image declares this import as a SPIR-V BuiltIn in Input storage, but the
 
 ### symbol_binding_became_unique
 
-An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enforced as process-wide unique by the dynamic loader, and a library that defines one becomes non-unloadable — dlclose() is inhibited for it. Changes loader semantics for consumers that rely on unloading.
+An exported symbol's binding became STB_GNU_UNIQUE. The glibc loader coalesces GNU-unique definitions within a link namespace. Resolving such a definition can keep its library loaded after dlclose().
 
 - **Maintainer:** Confirm that hosts do not need to unload the library, or build with -fno-gnu-unique.
 - **Consumer:** Consumers should check their target systems.
@@ -3129,7 +3137,7 @@ An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enfor
 
 ### symbol_binding_lost_unique
 
-An exported symbol's binding was STB_GNU_UNIQUE and is no longer. The process-wide ODR-uniqueness guarantee that consumers may have relied on (a single shared instance of an inline/template static across all DSOs) is gone; duplicate per-DSO instances may reappear.
+An exported symbol changed from STB_GNU_UNIQUE. Consumers that shared one inline or template static within a glibc link namespace can now see separate per-library instances.
 
 - **Maintainer:** Confirm that no consumer relies on one process-wide instance of this object.
 - **Consumer:** Consumers should check how they use it.

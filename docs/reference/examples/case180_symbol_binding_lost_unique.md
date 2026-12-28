@@ -21,12 +21,11 @@
 `Registry<Widget>::instance()` function-local static inside a class
 template. Only the build flag differs: v2 adds `-fno-gnu-unique`. By
 default GCC marks this vague-linkage guard variable `STB_GNU_UNIQUE`, a GNU
-ELF extension where the dynamic linker guarantees exactly one definition is
-used process-wide, no matter how many DSOs independently instantiate
-`Registry<Widget>`. Dropping it falls back to ordinary weak-symbol binding:
+ELF extension that lets glibc coalesce definitions within a link namespace.
+Dropping it falls back to ordinary weak-symbol binding:
 `get_widget_id()` still returns the same value from a single DSO, but if
 the same template is independently instantiated by a second DSO loaded
-into the same process, each can end up with its own, diverging "singleton"
+into the same link namespace, each can end up with its own, diverging "singleton"
 instead of sharing one.
 
 ## Old/new diff
@@ -52,8 +51,7 @@ Verdict: COMPATIBLE_WITH_RISK (exit 0)
 
 Deployment Risk Changes:
 - symbol_binding_lost_unique: Symbol binding lost GNU_UNIQUE:
-  Registry<Widget>::instance()::value — process-wide uniqueness guarantee
-  removed
+  Registry<Widget>::instance()::value — namespace-local coalescing removed
 ```
 
 ## Minimum evidence

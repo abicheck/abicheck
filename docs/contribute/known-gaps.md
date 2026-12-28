@@ -74,6 +74,25 @@ Next, unranked (the `--no-baseline` one-sided-detector gap, the target-platform 
 
 ## Open and partially open gaps
 
+#### Clang header and source evidence misses GCC 14's inherited immovable stack argument
+
+**Status: OPEN.** On x86-64, GCC 14 passes the fixture's immovable derived
+record on the stack. Clang 19 uses an invisible reference. Replacing a
+nontrivial move constructor with a deleted one changes GCC transport,
+while Clang L2 and L4/L5 report the source deletion without a call-transport
+finding. [Full write-up](known-gaps/gcc-inherited-immovable-argument.md)
+<!-- canary: tests/test_sysv_cxx_deleted_moves.py::test_cxx_frozen_deleted_moves_at_l2 -->
+
+#### Local RTTI can leave an old client's failed cross-cast graded as a source break
+
+**Status: OPEN.** At L2 a public-to-private direct base change on a
+polymorphic class with local RTTI reports `base_class_access_narrowed` and
+exits with `API_BREAK`. An already-linked client can lose a successful
+`dynamic_cast` with unchanged exports. Exported RTTI descriptors expose
+the access bits to the ELF detector and give a breaking verdict on the
+paired witness. [Full write-up](known-gaps/local-rtti-cross-cast-graded-as-source-break.md)
+<!-- canary: tests/test_sysv_cxx_casts.py::test_l2_and_frozen_client_on_cross_casts -->
+
 #### Debug information alone misses some class facts
 
 **Status (2026-12-25): OPEN.** GCC describes a class whose vtable a library does not emit only by a declaration, and DWARF does not record that a class is `final`.

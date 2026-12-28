@@ -15,10 +15,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **506**
-- Kinds with at least one real source: **506**
+- Total kinds: **507**
+- Kinds with at least one real source: **507**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 433
+- Kinds per source: catalog 162, field_shapes 11, integration 434
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -26,7 +26,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L1 | 102 | 0 |
 | L2 | 149 | 0 |
 | L3 | 22 | 0 |
-| L4 | 14 | 0 |
+| L4 | 15 | 0 |
 | L5 | 20 | 0 |
 
 ## Most important zero-source kinds (top 20)
@@ -543,6 +543,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `source_binary_provenance_mismatch` | RISK | 0 | 0 | 1 |
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
 | `source_surface_dso_mismatch` | RISK | 0 | 0 | 1 |
+| `source_variadic_read_type_changed` | RISK | 0 | 0 | 1 |
 | `template_body_changed` | RISK | 0 | 0 | 2 |
 
 ## Tier L5
