@@ -49,9 +49,16 @@ from abicheck.model.option_macros import option_macros
 
 
 def _macros(cc: str, *flags: str) -> set[str]:
-    command = [cc, *flags, "-dM", "-E", "-xc++", "/dev/null"]
-    run = subprocess.run(command, capture_output=True, text=True, check=True)
+    command = [cc, *flags, "-dM", "-E", "-xc++", "-"]
+    run = subprocess.run(command, input="", capture_output=True, text=True, check=True)
     return set(run.stdout.splitlines())
+
+
+def _is_x86_gcc(cc: str) -> bool:
+    """Whether *cc* can witness an x86 option: macOS calls Clang for Arm g++."""
+    return shutil.which(cc) is not None and any(
+        m.startswith("#define __x86_64__") for m in _macros(cc)
+    )
 
 
 @pytest.mark.parametrize("option", ["-I", "-isystem", "-iquote", "-idirafter", "-L"])
@@ -158,7 +165,7 @@ def test_two_openmp_versions_give_the_older_one_in_any_order(tmp_path, order):
     ],
 )
 def test_only_harmless_orders_of_features_are_one_processor(tmp_path, one, other, same):
-    if shutil.which("g++"):  # an empty source, so no toolchain marker
+    if _is_x86_gcc("g++"):  # an empty source, so no toolchain marker
         assert (_macros("g++", *one.split()) == _macros("g++", *other.split())) is same
     header = tmp_path / "s.h"
     header.write_text("#ifdef __AVX2__\n#endif\n")

@@ -1,43 +1,62 @@
 {
- "enum_fixed_underlying/enum_removed": {
-  "digest": "8d1f917cc060e038",
+ "enum_fixed_underlying/became_opaque": {
+  "digest": "3d5df82c0d5b2bdd",
   "instances": 6,
-  "measured": [
-   "enum_fixed_underlying/enum_removed,-,used_fixed_enum_removed,-,global,-,c++11",
-   "enum_fixed_underlying/enum_removed,-,used_fixed_enum_removed,-,inline_namespace,-,c++26"
-  ],
+  "open": {}
+ },
+ "enum_fixed_underlying/enum_added": {
+  "digest": "9122a73643d66773",
+  "instances": 6,
+  "open": {}
+ },
+ "enum_fixed_underlying/enum_removed": {
+  "digest": "33db8de49035ad41",
+  "instances": 6,
+  "open": {}
+ },
+ "enum_fixed_underlying/enumerator_alias_added": {
+  "digest": "e7547c102f45f301",
+  "instances": 6,
+  "open": {}
+ },
+ "enum_fixed_underlying/enumerator_appended": {
+  "digest": "fd85d611b2e84f10",
+  "instances": 6,
+  "open": {}
+ },
+ "enum_fixed_underlying/enumerator_inserted": {
+  "digest": "568e6b80a635eed8",
+  "instances": 6,
   "open": {}
  },
  "enum_fixed_underlying/enumerator_removed": {
-  "digest": "e0da1b1577bcf52e",
+  "digest": "39a3ec9914bb2c7f",
   "instances": 6,
-  "measured": [
-   "enum_fixed_underlying/enumerator_removed,-,dispatched_fixed_enum_enumerator_removed,-,namespace,-,c++23"
-  ],
+  "open": {}
+ },
+ "enum_fixed_underlying/enumerator_renamed": {
+  "digest": "b8cb9093c0e30461",
+  "instances": 6,
   "open": {}
  },
  "enum_fixed_underlying/enumerator_value_changed": {
-  "digest": "f3c3bcef0edf9f78",
+  "digest": "d3f92b59e87d1d38",
   "instances": 6,
-  "measured": [
-   "enum_fixed_underlying/enumerator_value_changed,-,dispatched_fixed_enum_enumerator_value_changed,-,namespace,-,c++14"
-  ],
   "open": {}
  },
  "enum_fixed_underlying/enumerator_values_swapped": {
-  "digest": "e33d40bcb9a292cb",
+  "digest": "d8a7baf65804c022",
   "instances": 6,
-  "measured": [
-   "enum_fixed_underlying/enumerator_values_swapped,-,dispatched_fixed_enum_enumerator_values_swapped,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "enum_fixed_underlying/scoped_change": {
+  "digest": "bd0c9806a072b512",
+  "instances": 6,
   "open": {}
  },
  "enum_fixed_underlying/underlying_type_change": {
-  "digest": "b5f61af6ea765798",
+  "digest": "76abfe9504040e6c",
   "instances": 6,
-  "measured": [
-   "enum_fixed_underlying/underlying_type_change,-,dispatched_fixed_enum_narrowed,-,inline_namespace,-,c++26"
-  ],
   "open": {}
  }
 }

@@ -1,74 +1,47 @@
 {
  "static_member/static_member_access_narrowed": {
-  "digest": "65a2981cc5260a09",
+  "digest": "93f7c61bb2b04b63",
   "instances": 49,
-  "measured": [
-   "static_member/static_member_access_narrowed,bool,-,template_argument,namespace,macro,c++26",
-   "static_member/static_member_access_narrowed,ref,-,callback_parameter,class_template,typedef,c++26",
-   "static_member/static_member_access_narrowed,rref,-,callback_parameter,namespace,direct,c++11",
-   "static_member/static_member_access_narrowed,array,-,pointee,namespace,direct,c++17"
-  ],
+  "open": {}
+ },
+ "static_member/static_member_access_widened": {
+  "digest": "194fad4db0d13028",
+  "instances": 6,
   "open": {}
  },
  "static_member/static_member_added": {
-  "digest": "aff021a629b3629c",
+  "digest": "8797dd94e3d17099",
   "instances": 49,
-  "measured": [
-   "static_member/static_member_added,ullong,-,plain,global,using,c++23",
-   "static_member/static_member_added,bool,-,template_argument,namespace,macro,c++26"
-  ],
   "open": {}
  },
  "static_member/static_member_became_constexpr": {
-  "digest": "37456b5d2182a245",
+  "digest": "d94b596dd1f4389e",
   "instances": 6,
-  "measured": [
-   "static_member/static_member_became_constexpr,-,static_constant_became_constexpr,-,global,-,c++20"
-  ],
   "open": {}
  },
  "static_member/static_member_cv_change": {
-  "digest": "fa4616a6721bd941",
+  "digest": "2fd1a73c8bd8b044",
   "instances": 46,
-  "measured": [
-   "static_member/static_member_cv_change,-,static_member_became_const,-,inline_namespace,-,c++17",
-   "static_member/static_member_cv_change,uchar,-,template_argument,inline_namespace,using,c++14",
-   "static_member/static_member_cv_change,bool,-,plain,namespace,macro,c++26",
-   "static_member/static_member_cv_change,enum,-,template_argument,inline_namespace,elaborated,c++23",
-   "static_member/static_member_cv_change,fnptr,-,pointee,class_template,typedef,c++26"
-  ],
   "open": {}
  },
  "static_member/static_member_lost_constexpr": {
-  "digest": "bae57a3a41d8aa72",
+  "digest": "ec48dd57620777be",
   "instances": 6,
-  "measured": [
-   "static_member/static_member_lost_constexpr,-,static_constant_left_header,-,global,-,c++20"
-  ],
   "open": {}
  },
  "static_member/static_member_removed": {
-  "digest": "9e181d79c12a4bb2",
+  "digest": "6adfa507b95f0bb7",
   "instances": 49,
-  "measured": [
-   "static_member/static_member_removed,-,static_member_dropped,-,global,-,c++11",
-   "static_member/static_member_removed,bool,-,template_argument,namespace,macro,c++26",
-   "static_member/static_member_removed,char16,-,callback_parameter,class_template,using,c++11",
-   "static_member/static_member_removed,vector,-,pointee,namespace,typedef,c++20",
-   "static_member/static_member_removed,ptr_void,-,pointee,inline_namespace,direct,c++20",
-   "static_member/static_member_removed,rref,-,callback_parameter,namespace,direct,c++11",
-   "static_member/static_member_removed,array,-,pointee,namespace,direct,c++17",
-   "static_member/static_member_removed,union,-,plain,global,elaborated,c++23"
-  ],
   "open": {}
  },
  "static_member/static_member_retyped": {
-  "digest": "c8efbf6658bc9a1c",
+  "digest": "eb3247107eb1d512",
   "instances": 49,
-  "measured": [
-   "static_member/static_member_retyped,bool,int,template_argument,namespace,macro,c++26",
-   "static_member/static_member_retyped,ptr_void,ptr,pointee,inline_namespace,direct,c++20"
-  ],
+  "open": {}
+ },
+ "static_member/static_member_value_changed": {
+  "digest": "1d99c8d60c15dfcd",
+  "instances": 6,
   "open": {}
  }
 }

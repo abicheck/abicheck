@@ -30,6 +30,7 @@ from abiforge import variant_goal
 from abiforge.checkers import abicheck as checker
 from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.api_variants import schedule
+from abiforge.model.api_variants.carried import basis
 from abiforge.model.api_variants.core import Instance, Pair
 from abiforge.run.exec import _compile, _run
 
@@ -90,14 +91,20 @@ class Side:
     header: Path
 
 
-def driver(family: str, std: str) -> str | None:
+def _incomplete(inst: Instance) -> bool:
+    """Whether the edit uses what a default compiler lacks in a standard it has:
+    gcc 13 knows C++23 without its explicit object parameters."""
+    return inst.type == "-" and bool(basis()[inst.cls][1].syntax)
+
+
+def driver(family: str, std: str, *, newest: bool = False) -> str | None:
     """The compiler of *family* that builds *std*, or ``None``."""
     is_cxx = std.startswith("c++")
     name = {
         "gcc": "g++" if is_cxx else "gcc",
         "clang": "clang++" if is_cxx else "clang",
     }
-    newer = _NEWER.get(std, {}).get(family)
+    newer = _NEWER.get("c++26" if newest else std, {}).get(family)
     return shutil.which(name[family] + (f"-{newer}" if newer else ""))
 
 
@@ -128,11 +135,14 @@ def build(pair: Pair, side: int, where: Path, compiler: str, std: str) -> Side:
 
 
 def outcomes(
-    pair: Pair, sides: Sequence[Side], root: Path, family: str, std: str
+    pair: Pair,
+    sides: Sequence[Side],
+    root: Path,
+    family: str,
+    compiler: str,
+    std: str,
 ) -> tuple[str, str]:
-    """``(old_client, rebuilt)`` as *family* and the dynamic linker show it."""
-    compiler = driver(family, std)
-    assert compiler is not None
+    """``(old_client, rebuilt)`` as *compiler* and the dynamic linker show it."""
     is_cxx = std.startswith("c++")
     source = root / f"client-{family}.{'cpp' if is_cxx else 'c'}"
     stdio, printf = ("<cstdio>", "std::printf") if is_cxx else ("<stdio.h>", "printf")
@@ -169,10 +179,15 @@ def outcomes(
 
 
 def judge(
-    sides: Sequence[Side], backend: str, std: str, installs_more: bool = False
+    sides: Sequence[Side],
+    backend: str,
+    compiler: str | None,
+    std: str,
+    installs_more: bool = False,
 ) -> tuple[str, frozenset[str]]:
     """The checker's verdict and finding kinds for the stripped pair.
 
+    *compiler*: the one to read the headers as, when not the default.
     *installs_more*: a release has further public headers beside ``lib.h``, so
     the checker is given the directory as an include root too.
     """
@@ -185,7 +200,7 @@ def judge(
             backend=backend,
             include_roots=[side.dir] if installs_more else [],
             gcc_options=f"-std={_SPELLED.get(std, std)} -I{side.dir}",
-            compiler=driver(BACKENDS[backend], std) if std in _NEWER else None,
+            compiler=compiler,
         )
         for side in sides
     ]
@@ -197,9 +212,10 @@ def measure(inst: Instance) -> dict[str, str]:
     """One row: what each compiler showed and what each backend said."""
     pair = schedule.render(inst)
     row: dict[str, str] = {}
+    named = inst.std in _NEWER or _incomplete(inst)
     with tempfile.TemporaryDirectory(prefix="api-variant-") as tmp:
         for backend, family in BACKENDS.items():
-            compiler = driver(family, inst.std)
+            compiler = driver(family, inst.std, newest=_incomplete(inst))
             if compiler is None:
                 row[family] = "unavailable"
                 continue
@@ -209,11 +225,19 @@ def measure(inst: Instance) -> dict[str, str]:
                     build(pair, k, root / name, compiler, inst.std)
                     for k, name in enumerate(("old", "new"))
                 ]
-                row[family] = "/".join(outcomes(pair, sides, root, family, inst.std))
+                row[family] = "/".join(
+                    outcomes(pair, sides, root, family, compiler, inst.std)
+                )
             except BuildProblem as exc:
                 row[family] = "build problem: " + str(exc)[:600]
                 continue
-            verdict, kinds = judge(sides, backend, inst.std, any(pair.files))
+            verdict, kinds = judge(
+                sides,
+                backend,
+                compiler if named else None,
+                inst.std,
+                any(pair.files),
+            )
             row[f"{backend} said"] = f"{verdict} {' '.join(sorted(kinds))}".strip()
     return row
 

@@ -17,6 +17,7 @@ from abiforge.model.sycl_goal import (
     evolution_totals,
 )
 from abiforge.run import sycl_evolution
+from tests._integration_platform import LINUX_ONLY
 
 #: Clients (``clients``, ``sdk``) and cells (``castxml``, ``clang``) that agree.
 #: Raise a floor when the space grows.
@@ -102,12 +103,14 @@ def test_the_pairs_hold_every_cell_once() -> None:
     assert sorted(held) == sorted(cell.name for cell in cells(SHAPES))
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.parametrize("pair", QUICK)
 def test_real_clients_meet_what_the_model_predicts(pair: str, tmp_path: Path) -> None:
     _judge(tmp_path, pair, "g++")
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.parametrize("pair", OTHERS)
@@ -115,6 +118,7 @@ def test_real_clients_of_the_other_pairs(pair: str, tmp_path: Path) -> None:
     _judge(tmp_path, pair, "g++")
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.parametrize("backend", ["castxml", "clang"])
@@ -125,6 +129,7 @@ def test_the_checker_reports_what_the_clients_meet(
     _judge(tmp_path, pair, "g++", backend)
 
 
+@LINUX_ONLY
 @pytest.mark.integration
 @pytest.mark.sycl
 @pytest.mark.parametrize("pair", PAIRS)

@@ -1,28 +1,27 @@
 {
- "inline_namespace/inline_namespace_removed": {
-  "digest": "0f72425851f6e1c4",
+ "inline_namespace/inline_namespace_added": {
+  "digest": "0d1ea7b71a65d593",
   "instances": 6,
-  "measured": [
-   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,namespace,-,c++23",
-   "inline_namespace/inline_namespace_removed,-,function_left_inline_namespace,-,inline_namespace,-,c++26"
-  ],
+  "open": {}
+ },
+ "inline_namespace/inline_namespace_bumped": {
+  "digest": "dd7fc4189f9eabe9",
+  "instances": 6,
+  "open": {}
+ },
+ "inline_namespace/inline_namespace_removed": {
+  "digest": "c35c91580dcecd9a",
+  "instances": 6,
   "open": {}
  },
  "inline_namespace/namespace_lost_inline": {
-  "digest": "136a7258ee7020be",
+  "digest": "7678ef5d7b689ad8",
   "instances": 6,
-  "measured": [
-   "inline_namespace/namespace_lost_inline,-,versioned_namespace_not_inline,-,namespace,-,c++23"
-  ],
   "open": {}
  },
  "inline_namespace/old_version_kept": {
-  "digest": "d2d2b1798b116865",
+  "digest": "393097422e96df60",
   "instances": 6,
-  "measured": [
-   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,global,-,c++11",
-   "inline_namespace/old_version_kept,-,inline_version_added_beside_old,-,inline_namespace,-,c++17"
-  ],
   "open": {}
  }
 }

@@ -263,7 +263,8 @@
       "abicheck/extract/headers/clang/lambda_aliases.py": "503a7560e0086191fff6952628c0656c915f7fde22f7572733833c99fcfd0e6b",
       "abicheck/extract/headers/clang/lambda_pack_folds.py": "0adf081158baa2d296fb7a8b29fc1ac55ff6e2e58be0456661cddcbd9373ddd8",
       "abicheck/extract/headers/clang/layout_probe.py": "242d2e53e01333c2bae938ede01e27baa886109009074e87e1698407dc9a5b30",
-      "abicheck/extract/headers/clang/layout_tool.py": "ccc6858cd0e6c1d08a698533b3c5fe2dbb71ae7efb6f776d8d28d6d9701ad199",
+      "abicheck/extract/headers/clang/layout_tool.py": "a3a3d58452a99318df90fbe64a387715f0d592a18d823b82ed9b528b9c10da9e",
+      "abicheck/extract/headers/clang/lazy_members.py": "4ba91016551cf280fc29d85aff755ce09b9a7e719f24889e091eec49ac651387",
       "abicheck/extract/headers/clang/lexical_declarations.py": "ade0d0a448963f1bb7e9333c848df5f48ae86830e6fc34ea47bd3bfc8ec2f6fc",
       "abicheck/extract/headers/clang/literal_constant_probe.py": "50d911728b30ef73e3259c2c9906d43f5ed6caaf7d9a7322c2c52e638249ff3a",
       "abicheck/extract/headers/clang/locations.py": "d4292c937fb928268132c6a3f21a35a5d7576b8164416648ef73815cd07fcddf",
@@ -290,7 +291,7 @@
       "abicheck/extract/headers/clang/private_access.py": "0e3b5e6578f550e981cc50d205e151247d506a85fbfb1ab9d90e3e266583daa6",
       "abicheck/extract/headers/clang/public_source_names.py": "551e745f352c01d40af6610827ac4fb00aff4601099585cd03163004c355d878",
       "abicheck/extract/headers/clang/qualifiers.py": "169afd6d99f0b73fcac845a56eebb8bfd10c1d1f2ed96b6a3db4f03239aac6a4",
-      "abicheck/extract/headers/clang/record_layout_dump.py": "59752bd281d8f646019ab6fc5f026d1d82d0670e8d5cf53ce5e268877223a58c",
+      "abicheck/extract/headers/clang/record_layout_dump.py": "33390e216b562a65dceb21c28bc56be7ef2f0d9a21f8c9e9a9e1e49a2e73643e",
       "abicheck/extract/headers/clang/record_reexports.py": "71829c9c9cb9a42b7620a679f578c1236ec1db0daac939103efc8461c10eed78",
       "abicheck/extract/headers/clang/records.py": "dcfca676ae9bf85b10ba50b24c6e834fed540f3d91528cfea9b402e9d4455feb",
       "abicheck/extract/headers/clang/redeclarations.py": "c06724caf2b6195a872ff9b8ddb88f93a05b18a2a7a29e0924ac31fe9712c138",
@@ -460,10 +461,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "7197b50654608199c13bbf5c359af41deee6abeb0347e660153bf12592f27f16",
+    "fingerprint": "d9beb124e2da6c5bc4f0f4769eea2cafbf8e0405e72e1a23f0ce9fd7ae5fa1af",
     "generation": 150,
     "pending_release": true,
-    "reason": "Attach the existing B301 justification to the read of the process-local ELF metadata cache."
+    "reason": "Preserve pending extractor changes from both branches, including verified C++ ELF layout facts, Clang option-aware layouts, packed reserved fields and lazy template members."
   },
   "resolver": {
     "files": {

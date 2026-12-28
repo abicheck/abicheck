@@ -1,26 +1,42 @@
 {
- "attribute/format_added": {
-  "digest": "15646637f452f72a",
+ "attribute/abi_tag_change": {
+  "digest": "fb27f84d280cec57",
+  "instances": 6,
+  "open": {}
+ },
+ "attribute/allocation_attribute_change": {
+  "digest": "d3170fd8edd2be5b",
   "instances": 9,
-  "measured": [
-   "attribute/format_added,-,format_check_gained,-,global,-,c++17"
-  ],
+  "open": {}
+ },
+ "attribute/format_added": {
+  "digest": "8ed128008db3eb6d",
+  "instances": 9,
   "open": {}
  },
  "attribute/nodiscard_added": {
-  "digest": "7fff04dedb77649a",
+  "digest": "183e19046b1cbe63",
   "instances": 4,
-  "measured": [
-   "attribute/nodiscard_added,-,methods_became_nodiscard,-,namespace,-,c++20"
-  ],
+  "open": {}
+ },
+ "attribute/nodiscard_removed": {
+  "digest": "fb61beb9d88165e1",
+  "instances": 9,
+  "open": {}
+ },
+ "attribute/noreturn_added": {
+  "digest": "56e612e8cf77247f",
+  "instances": 6,
   "open": {}
  },
  "attribute/noreturn_removed": {
-  "digest": "035820c11950054b",
+  "digest": "ef3c4a6d99853c3c",
   "instances": 6,
-  "measured": [
-   "attribute/noreturn_removed,-,noreturn_withdrawn,-,global,-,c++20"
-  ],
+  "open": {}
+ },
+ "attribute/value_attribute_added": {
+  "digest": "4032288b647cbcff",
+  "instances": 9,
   "open": {}
  }
 }

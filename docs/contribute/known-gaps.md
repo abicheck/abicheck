@@ -153,6 +153,12 @@ dependency walk and debug roots to every member. No open gap remains.
 
 ### Stripped {B,H} evidence
 
+#### A stripped 32-bit library is read with 64-bit headers (2026-12-27)
+
+**Status (2026-12-27): OPEN.** The ELF class of a library says that it is a 32-bit one, but the header parse gets no `-m32` unless the user or the build data gives it. `size_t` is then another type, so an added `operator new(size_t)` reads as `_ZN6SpNodenwEm`, which the library (`…nwEj`) does not export: `public_not_exported`, `COMPATIBLE_WITH_RISK` instead of `COMPATIBLE`. The addition is never a break. With `-m32` in the compile options the answer is right. Adding the option from the ELF class alone needs the 32-bit system headers, which most hosts lack, so the parse would fail where it now gives an answer. ADR-095 D8 makes the risk an admissible answer in abiforge (`width_invisible_names`). Owner: `extract/header_ast_fields.py`, `abiforge/model/expect.py`.
+
+<!-- no-canary: pinned by tests/test_edit_corpus_feasibility.py::test_only_a_stripped_32_bit_header_may_misname_an_added_function and the nightly cell of class_allocator_added -->
+
 #### A config-level layout flag a public header cannot carry: stripped {B,H} reads the layout without it (reduced-assurance signal pending the WS-2 ADR, plan §11.2) (2026-11-17)
 
 **Status (2026-11-21): OPEN, narrowed by [ADR-095](adr/095-header-layout-without-build-flag-evidence.md).** A library built with `-fpack-struct=1`, `-fshort-enums` or another layout flag the public header does not carry is audited at stripped `{B,H}` with the header dump taken without that flag, so the dump's layout disagrees with the binary. The false-clean half is closed: when no side has DWARF, build data or a layout switch in the header parse, a field absorbed by padding or an unfixed enum whose short-enum width changed emits `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`COMPATIBLE_WITH_RISK`), and abiforge's `flag_invisible_layout` owes exactly that (`field_added_in_tail_padding`, `field_inserted_in_padding`, `enum_append_wide_value` left `known.py`). What remains: wrong detail on edits that already read `BREAKING` (`field_removed_without_shrink`, `array_grown_into_padding`: no offset or size change at pack 1) (on every header backend). The mirror case — an edit benign under the flag but a break under the default layout the header parse reads (`enum_underlying_narrow`, `record_became_packed`, `union_member_raises_alignment`) — is closed as ground truth by ADR-095 D5: the header's default-layout break is an admissible answer, not a false positive. Closing those needs binary-side layout evidence (an exported object's `st_size` against the header `sizeof`, ADR-095 alternatives) or the build flags themselves. Owner: `compare/layout_build_config.py`, `abiforge/model/expect.py`, plan §11.2 WS-2 (A3).
@@ -266,6 +272,13 @@ dependency walk and debug roots to every member. No open gap remains.
 
 `false-positive` — an ABI-equivalent builtin retype stays a type change instead of `abi_equivalent_type_changed`; nothing is fabricated. [Full write-up](known-gaps/clang-builtin-abi-probe-needs-a-linker-and-a-runnable-target.md)
 <!-- canary: tests/test_default_install_fact_invariants.py::test_clang_builtin_abi_facts_are_marked_without_a_linker -->
+
+#### A few variants of an edit class are graded unlike their siblings (2026-12-27)
+
+**Status (2026-12-27): OPEN.** The measurement of every written variant of the edit classes (`abiforge/model/api_variants/`) leaves 40 of 18,692 that gcc and clang decide one way and abicheck another. They have five causes, and `CAUSES` in `abiforge/variant_goal.py` names the classes and values of each: with CastXML, an enumeration or a character type that becomes the integer type of its representation (a break, a risk or nothing, by the slot); with Clang, a member of a class template that leaves the header while an explicit instantiation exports it (no finding), and a `char8_t` overload added to a class template (a break); a callback type and its typedef where a parameter leads to `nullptr_t` or a C vector (a break); with CastXML in an inline namespace, a private member function that goes and a deleted overload that gets a body (a source break, a risk).
+
+`false-positive` and `false-negative`, by cause. `python -m abiforge.run.api_variants report` counts the open instances; `abiforge/receipts/api_variants/` holds each with the answer it got. Fixing one: measure its classes again and drop the entry from `CAUSES`.
+<!-- canary: tests/test_api_variants.py::test_an_open_instance_is_still_graded_so -->
 
 #### Clang leaves enum-typed parameter slots without a `type_abi_fact` that castxml records (2026-11-05)
 
@@ -763,6 +776,12 @@ extraction profile, compared on both sides.
 **Status (2026-12-25): OPEN.** `int reserved[4]` that becomes a named field of the same bytes is `used_reserved_field` when the new field needs no construction and travels in the same registers. For a nested record that takes a record known to be C or trivially copyable. A header parse states the language; a debug-only snapshot does not carry it, so `struct pair p` in the reserved bytes of a C library stays `type_field_removed`. The scalar, pointer and array forms are proven in every lane. Owner: `compare/reserved_space.py`; closing it needs the unit language from DWARF on the snapshot.
 `false-positive` — a compatible use of reserved bytes reads `BREAKING` from debug information alone.
 <!-- canary: tests/test_common_data_edit_clients.py::test_a_record_in_reserved_bytes_is_a_break_without_headers -->
+
+#### A field packed on its own looks unpacked without headers (2026-12-27)
+
+**Status (2026-12-27): OPEN, producer limit.** `struct { int n __attribute__((packed)); char reserved[4]; }` has alignment 1, and turning the reserved bytes into `int x` raises it to 4. GCC and Clang write the same DWARF for `n` with and without the attribute, since its offset and size do not change, and they state no alignment of the record. From debug information alone the edit is the ordinary use of reserved bytes, so it is `used_reserved_field`. To refuse it would refuse every such use in this lane. With headers the alignment is stated and the edit is `type_alignment_changed`. Owner: `compare/reserved_space.py`.
+`false-negative` — an alignment raised by filling reserved bytes behind a field packed on its own reads `COMPATIBLE` from debug information alone.
+<!-- canary: tests/test_common_data_edit_clients.py::test_a_field_packed_on_its_own_hides_an_alignment_change_without_headers -->
 
 #### CastXML does not say which inline namespace a type is in (2026-12-25)
 

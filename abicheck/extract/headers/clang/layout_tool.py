@@ -87,6 +87,7 @@ from ..toolchain import resolve_clang_langmode
 from .abi_target import binary_abi_target_token
 from .error_header_retry import retry_excluding_error_headers
 from .layout_probe import run_builtin_layout_dump
+from .lazy_members import LazyMembers
 from .record_layout_dump import (
     default_elided_names,
     normalized_record_name,
@@ -561,6 +562,7 @@ def apply_layout_facts(
                 return candidates[0] if unique and short not in snapshot_keys else None
         return None
 
+    members_of = LazyMembers(snapshot)
     new_types = []
     changed = False
     for t in snapshot.declarations.types:
@@ -572,7 +574,7 @@ def apply_layout_facts(
         if facts is None:
             new_types.append(t)
             continue
-        updated = _apply_record_facts(t, facts)
+        updated = _apply_record_facts(members_of(t, facts), facts)
         if updated is not t:
             changed = True
         new_types.append(updated)

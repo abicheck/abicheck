@@ -41,6 +41,7 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.checker_policy import ChangeKind
+from abicheck.compare.base_class_diff import diff_bases
 from abicheck.model import AbiSnapshot, Fact, RecordType
 from abicheck.model.entities import DirectBase
 
@@ -283,3 +284,41 @@ def test_stored_anonymous_base_survives_normalization(
     assert base.access == access
     assert "/checkout/" not in base.identity
     assert compare(left, right).verdict.value == "NO_CHANGE"
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "same", "changed"),
+    [
+        (("v1::Base",), ("Base",), {("v1::Base", "Base")}, False),
+        (("v1::Base", "Other"), ("Base", "Other"), {("v1::Base", "Base")}, False),
+        (("v1::Base",), ("Else",), {("v1::Base", "Base")}, True),
+        # A base that keeps its name is not looked up.
+        (("Base",), ("Base",), set(), False),
+        # One class or not, a base that came is reported.
+        (("v1::Base",), ("Base", "More"), {("v1::Base", "Base")}, True),
+    ],
+)
+def test_a_base_is_compared_under_the_name_of_the_same_class(
+    before: tuple[str, ...],
+    after: tuple[str, ...],
+    same: set[tuple[str, str]],
+    changed: bool,
+) -> None:
+    def record(names: tuple[str, ...]) -> RecordType:
+        return RecordType(
+            name="Derived",
+            kind="class",
+            bases=list(names),
+            cxx_direct_bases_fact=Fact.present(
+                tuple(DirectBase(name, False, "public") for name in names)
+            ),
+        )
+
+    def one_class(old: str, new: str) -> bool:
+        return (old, new) in same
+
+    old, new = record(before), record(after)
+    assert bool(diff_bases("Derived", old, new, one_class)) is changed
+    # Without that knowledge every other name is another class.
+    assert bool(diff_bases("Derived", old, new)) is (before != after)
+    assert new == record(after)

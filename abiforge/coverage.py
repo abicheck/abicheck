@@ -763,9 +763,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="TIER",
-        help="fail if this tier's run verified less than its ledger floor, or a "
-        "covered point is one the space model calls infeasible (PATHS must hold "
-        "every shard's records)",
+        help="fail if this tier's run verified less than its ledger floor "
+        "(PATHS must hold every shard's records); implies --check-space",
+    )
+    rp.add_argument(
+        "--check-space",
+        action="store_true",
+        help="fail if a covered point is one the space model calls infeasible",
     )
     rp.add_argument(
         "--raise-floor",
@@ -812,7 +816,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     problems = [
         p for tier in args.check_floor for p in check_floor(records, ledger, tier)
     ]
-    if args.check_floor:
+    if args.check_floor or args.check_space:
         # A point a cell covered that the model calls infeasible is a model bug.
         problems += [
             f"{p}: covered by a cell, but the space model calls it infeasible"

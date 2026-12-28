@@ -1,43 +1,27 @@
 {
  "anonymous_member/anonymous_became_named": {
-  "digest": "9507fb2305d47275",
+  "digest": "32402d15b338454d",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_became_named,-,anonymous_union_named,-,global,-,c++14"
-  ],
   "open": {}
  },
  "anonymous_member/anonymous_member_added": {
-  "digest": "3879893eb4048fdc",
+  "digest": "ecea410f2d95d617",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_member_added,-,anonymous_union_alternative_added,-,global,-,c++14"
-  ],
   "open": {}
  },
  "anonymous_member/anonymous_member_removed": {
-  "digest": "89b0a16527003803",
+  "digest": "11127ef5426c9cff",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_member_removed,-,anonymous_union_alternative_dropped,-,global,-,c23"
-  ],
   "open": {}
  },
  "anonymous_member/anonymous_union_grew": {
-  "digest": "ec21518f5ec6c41b",
+  "digest": "a3af45b1cde951ac",
   "instances": 9,
-  "measured": [
-   "anonymous_member/anonymous_union_grew,-,anonymous_union_widened,-,global,-,c++26"
-  ],
   "open": {}
  },
  "anonymous_member/fields_grouped_in_anonymous": {
-  "digest": "9160fd7617529210",
+  "digest": "569f9567424d2280",
   "instances": 9,
-  "measured": [
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c++26",
-   "anonymous_member/fields_grouped_in_anonymous,-,point_fields_overlaid_with_array,-,global,-,c23"
-  ],
   "open": {}
  }
 }

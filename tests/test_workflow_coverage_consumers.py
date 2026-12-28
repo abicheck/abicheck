@@ -40,6 +40,7 @@ against that combination through the shared `_gha_expressions` evaluator.
 from __future__ import annotations
 
 import itertools
+import json
 import re
 from typing import Any
 
@@ -381,12 +382,30 @@ class TestMatrixExpansionFollowsGitHub:
             ("3.14", 2),
             ("3.14", 3),
         ]
-        other = _matrix_combinations(doc["jobs"]["unit-tests-other-os"])
-        assert [(c["os"], c["python-version"], c["shard-arg"]) for c in other] == [
-            ("windows-latest", "3.14", ""),
-            ("macos-latest", "3.14", "--collect-partition=1/2"),
-            ("macos-latest", "3.14", "--collect-partition=2/2"),
+        job = doc["jobs"]["unit-tests-other-os"]
+        matrix = job["strategy"]["matrix"]
+        crons = [entry["cron"] for entry in (doc.get("on") or doc[True])["schedule"]]
+        # Each night one system, and both on the other events.
+        *nights, both = map(json.loads, re.findall(r"'(\[.*?\])'", matrix["os"]))
+        assert re.findall(r"schedule == '([^']+)'", matrix["os"]) == crons
+        assert sorted(sum(nights, [])) == sorted(both)
+        days = [cron.split()[4].split(",") for cron in crons]
+        assert sorted(sum(days, [])) == list("0123456")
+        other = _matrix_combinations({"strategy": {"matrix": {**matrix, "os": both}}})
+        assert [(c["os"], c["python-version"], c["shard"]) for c in other] == [
+            ("windows-latest", "3.14", 1),
+            ("macos-latest", "3.14", 1),
+            ("macos-latest", "3.14", 2),
         ]
+        (shard_arg,) = {
+            step["env"]["SHARD_ARG"]
+            for step in job["steps"]
+            if "SHARD_ARG" in step.get("env", {})
+        }
+        assert shard_arg == (
+            "${{ matrix.os == 'macos-latest' "
+            "&& format('--collect-partition={0}/2', matrix.shard) || '' }}"
+        )
 
 
 def test_a_data_only_coverage_run_is_a_producer_too() -> None:

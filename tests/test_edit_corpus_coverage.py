@@ -946,7 +946,9 @@ def test_the_floor_check_fails_on_a_point_the_model_calls_infeasible(
         d = tmp_path / str(rc)
         cov.write_record(_rec(cell=str(rc), points=points), d)
         assert cov.main(["report", str(d), "--check-floor", "pr"]) == rc
-    # Without --check-floor the same records only report.
+        # A part of a tier is judged without its floor.
+        assert cov.main(["report", str(d), "--check-space"]) == rc
+    # Without either the same records only report.
     assert cov.main(["report", str(tmp_path / "1")]) == 0
 
 

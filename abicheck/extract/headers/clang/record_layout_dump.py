@@ -49,7 +49,7 @@ _SIZE_RE = re.compile(r"sizeof=(\d+)")
 _DSIZE_RE = re.compile(r"dsize=(\d+)")
 _ALIGN_RE = re.compile(r"\balign=(\d+)")
 #: ``  <offset> | <indent><text>`` where offset is ``N`` or ``N:a-b``.
-_LINE_RE = re.compile(r"^\s*(\d+)(?::(\d+)-\d+)?\s\|(\s+)(\S.*)$")
+_LINE_RE = re.compile(r"^\s*(\d+)(?::(\d+)-(\d+))?\s\|(\s+)(\S.*)$")
 _EMPTY_TAG_RE = re.compile(r"\s+\(empty\)$")
 #: A base subobject line (its ``(empty)`` tag already removed).
 _BASE_RE = re.compile(
@@ -154,7 +154,7 @@ def _parse_entry(lines: list[str]) -> dict[str, Any] | None:
         m = _LINE_RE.match(line)
         if m is None:
             continue
-        byte_off, bit_start, indent, text = m.groups()
+        byte_off, bit_start, bit_end, indent, text = m.groups()
         offset_bits = int(byte_off) * 8 + int(bit_start or 0)
         if record is None:
             # ``struct Tag (empty)`` names ``Tag``; ``T`` (C typedef) names ``T``.
@@ -199,7 +199,11 @@ def _parse_entry(lines: list[str]) -> dict[str, Any] | None:
             continue
         name = _field_name(text)
         if name is not None:
-            fields.append({"name": name, "offset_bits": offset_bits})
+            declared = text[: -len(name)].strip()
+            field = {"name": name, "offset_bits": offset_bits, "type": declared}
+            if bit_end is not None:
+                field["bitfield_bits"] = int(bit_end) - int(bit_start) + 1
+            fields.append(field)
     if record is None or "size" not in sizes:
         return None
     record["size_bits"] = sizes["size"] * 8
@@ -221,7 +225,7 @@ def _probe_member_name(lines: list[str]) -> str | None:
     member = next(rows, None)
     if member is None or member[1] != "0" or member[2] is not None:
         return None
-    text = _EMPTY_TAG_RE.sub("", member[4].strip())
+    text = _EMPTY_TAG_RE.sub("", member[5].strip())
     tag = _RECORD_KEYWORD_RE.match(text)
     suffix = f" {_PROBE_FIELD}"
     if tag is None or not text.endswith(suffix):

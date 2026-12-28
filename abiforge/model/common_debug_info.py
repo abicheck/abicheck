@@ -89,6 +89,12 @@ INLINE_COPY: Mapping[str, str] = {
     "cxx_functor_call_removed": "no copy of an inlined member function is exported",
 }
 
+#: Edits whose false cause the symbol table alone cannot tell from the true one.
+CAUSE_UNSEEN: Mapping[str, str] = {
+    "cxx_result_became_std_string": "the symbol table shows a new ABI tag and not "
+    "the result type it comes from",
+}
+
 CLANG_UNRECORDED: Mapping[str, str] = {
     "c_array_bound_dropped": "Clang folds the header's declaration into the "
     "definition, which keeps the bound",
@@ -179,7 +185,7 @@ def headerless_rules(
     """What a comparison without headers owes for *step*, narrowest evidence first.
 
     Evidence that cannot decide the edit excuses silence, not a false cause: the
-    *forbidden* claims stand in every lane.
+    *forbidden* claims stand in every lane that shows the true one.
     """
     nothing: dict[str, object] = {
         "expected": frozenset(),
@@ -199,6 +205,8 @@ def headerless_rules(
     rules: tuple[Rule, ...] = ()
     if why := matching(SYMBOLS_KEPT, step.name):
         rules = (Rule(_symbols_only, unseen, why),)
+    if why := matching(CAUSE_UNSEEN, step.name):
+        rules += (Rule(_symbols_only, {"claims": ()}, why),)
     if why := matching(INLINE_COPY, step.name):
         rules += (Rule(_inlined, unseen, why),)
     for family, table in (("clang", CLANG_UNRECORDED), ("gcc", GCC_UNDECIDED)):

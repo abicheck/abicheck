@@ -72,9 +72,10 @@ def drop_record_tier_twins(
     """Keep one finding per ``(kind, record, old, new)`` of the twin kinds.
 
     The header-tier finding is kept when there is one: it carries the
-    declaration's ``entity_id``. Only a finding without an entity is dropped,
-    so two declared records are never merged here, and an ODR occurrence
-    (``disambiguator``) is part of the key.
+    declaration's ``entity_id``. Two header detectors may both report one
+    record, of which only one states the qualified name; that one is kept. Two
+    declared records are never merged here: their entities differ, and an ODR
+    occurrence (``disambiguator``) is part of the key.
     """
     groups: dict[tuple[object, ...], list[Change]] = {}
     for c in changes:
@@ -94,6 +95,13 @@ def drop_record_tier_twins(
 
     dropped: set[int] = set()
     for group in groups.values():
-        kept = next((c for c in group if c.entity_id is not None), group[0])
-        dropped.update(id(c) for c in group if c is not kept and c.entity_id is None)
+        kept: dict[EntityId | None, Change] = {}
+        for c in group:
+            best = kept.setdefault(c.entity_id, c)
+            if best.qualified_name is None and c.qualified_name is not None:
+                kept[c.entity_id] = c
+        if len(kept) > 1:
+            kept.pop(None, None)
+        survivors = {id(c) for c in kept.values()}
+        dropped.update(id(c) for c in group if id(c) not in survivors)
     return [c for c in changes if id(c) not in dropped] if dropped else changes
