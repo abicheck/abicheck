@@ -11,7 +11,7 @@ inductive Evidence
   deriving DecidableEq
 
 inductive Contract
-  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cX87Transport | cVariadicCursor | cVectorStack | cCxxInvisibleCall
+  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cUnionTransport | cX87Transport | cVariadicCursor | cVectorStack | cCxxInvisibleCall
   | cDeclaration | cxxDeclaration | cxxVirtualSlots | cxxVirtualDiamondDispatch | cxxNamedVttDispatch | cxxStrippedVttDispatch | cxxBaseOffsets
   | cxxNamedVttLifetime | cxxStrippedVttLifetime
   | cxxExportedNestedVtt | cxxLocalNestedVtt
@@ -60,6 +60,7 @@ def inventory : List (String × Contract) :=
    ("sysv-recursive-aggregate-classification", .cRecursiveAggregateClassification),
    ("sysv-packed-aggregate-classification", .cPackedAggregateClassification),
    ("sysv-aggregate-return-composition", .cAggregateReturn),
+   ("sysv-union-transport-composition", .cUnionTransport),
    ("sysv-x87-transport-composition", .cX87Transport),
    ("sysv-variadic-cursor-composition", .cVariadicCursor),
    ("sysv-full-width-vector-stack-composition", .cVectorStack),
@@ -235,7 +236,7 @@ def minimum : Contract → Evidence
   | .tlsWeakNeedGate => .l0
   | .tlsWeakFirstAccess | .tlsWeakNeedLifecycle => .frozenClient
   | .cDeclaration | .cxxDeclaration | .cxxVirtualSlots | .cxxVirtualDiamondDispatch | .cxxBaseOffsets => .l2
-  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cX87Transport | .cVariadicCursor | .cVectorStack | .cCxxInvisibleCall => .l2
+  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cUnionTransport | .cX87Transport | .cVariadicCursor | .cVectorStack | .cCxxInvisibleCall => .l2
   | .cxxVirtualBaseOffsets | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
   | .cxxBaseTailPadding | .cxxOverlappingMemberPadding => .l2
   | .cxxUniqueBinding | .cxxStaticGuardExport | .cxxGuardWeakBinding | .cxxGuardNeededNode
@@ -293,7 +294,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .l0, _ => false
   | _, .tlsAlignment => changed
   | _, .cDeclaration | _, .cxxDeclaration | _, .cxxVirtualSlots | _, .cxxVirtualDiamondDispatch | _, .cxxBaseOffsets => changed
-  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cX87Transport | _, .cVariadicCursor | _, .cVectorStack | _, .cCxxInvisibleCall => changed
+  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cUnionTransport | _, .cX87Transport | _, .cVariadicCursor | _, .cVectorStack | _, .cCxxInvisibleCall => changed
   | _, .cxxVirtualBaseOffsets | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
   | _, .cxxBaseTailPadding | _, .cxxOverlappingMemberPadding => changed
   | _, .cxxEmptyMemberIdentity | _, .cxxEmptyMemberDesignatorOrder | _, .cxxMixedEmptyBase => changed

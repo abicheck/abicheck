@@ -381,15 +381,28 @@ individual witnesses outside these compositional models.
 
 | ABI obligation | Compositional coverage | Separate evidence or remaining composition |
 | --- | --- | --- |
-| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). | The common GNU packed subset has its own certificate. Odd-stride packed arrays can need compiler-specific lowering evidence. Unions, bit-fields and explicit over-alignment need further classification rules. |
+| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. | The common GNU packed record subset has its own certificate. Odd-stride packed arrays can need compiler-specific lowering evidence. Packed unions, bit-fields, explicit over-alignment and union alternatives using vectors or x87 need further classification rules. |
 | Returns and hidden parameters | [Ordinary aggregate results](lean/AbiLean/SysvAggregateClassification.lean) and [default x87 results](lean/AbiLean/SysvX87Transport.lean) cover the admitted register and result-buffer routes. | [Contained C++ special members](lean/AbiLean/SysvCxxInvisibleCall.lean) compose with the allocator for the mixed input and result records, including a receiver. Other source class forms have [separate special-member witnesses](../abiforge/README.md#special-members-and-invisible-references-on-sysv-amd64). |
 | Wide stack arguments | [Full-width named vector placement](lean/AbiLean/SysvVectorStack.lean) handles register allocation, whole-vector spills, frame alignment and relative positions for arbitrary prior spill counts. | [Local target overrides](lean/AbiLean/SysvCxxVector512.lean) may use split carriers and have their own matrix. A unified classifier for vector fields inside arbitrary aggregates remains open. |
 | Variadic argument consumption | [Variadic cursor composition](lean/AbiLean/SysvVariadicCursor.lean) relates `%al`, register-save offsets and overflow offsets for the four admitted promoted payloads. | [Variadic vector and over-aligned witnesses](../abiforge/model/c_abi_l2_inventory.py) exercise additional operand classes. Hidden format and value-consumption protocols need focused L4 or frozen-client evidence. |
 
 A reduced schedule preserves only the observation used in its proof.
+The union witnesses realize all seven modeled result routes. A MEMORY
+argument still has its rounded size as a parameter. Collapsing MEMORY
+arguments of different sizes would lose exact stack positions.
 Relative stack offsets can share a representative across translated calls.
 Exact diagnostic text requires a key that also preserves the report
 operands and descriptions.
+
+For a completeness claim, define the ABI observations a released client is
+allowed to make, then associate each operation in that model with an inventory
+entry. A class is closed when its summary preserves the observation under
+composition, its generator reaches every required representative, and native
+compatible and incompatible witnesses validate its evidence floor. Sizes,
+offsets, symbol names and similar operands can remain parameters of a finite
+set of rules. The inventory is complete for a profile when every admitted
+operation has that proof and replay. Hidden protocols and behavioral promises
+have their own declared observation and evidence boundary.
 
 ## TLA+ models: TLC and the Python checkers
 

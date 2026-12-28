@@ -10,7 +10,11 @@ from abiforge.model.calibration import Source
 from abiforge.model.calibration_evidence import PROFILES
 from abiforge.model.sysv_aggregate_classification import (
     RETURN_FIXTURES,
+    UNION_FIXTURES,
+    UNION_RETURN_EXPORT,
+    ActivePaths,
     Layout,
+    active_paths,
     certified_returns,
     result_arguments,
     result_registers,
@@ -18,11 +22,11 @@ from abiforge.model.sysv_aggregate_classification import (
 from abiforge.run.linux_calibration import _build, _scan
 from abiforge.run.mixed_transport import _GP, _double
 from abiforge.run.sysv_aggregate_classification import (
+    _aggregate_prefix,
     _layout_assertions,
     _leaf_marker,
     _path,
     _record_fields,
-    _struct_prefix,
 )
 
 _RESULT_REGS = ("rax", "rdx", "xmm0", "xmm1")
@@ -73,8 +77,9 @@ def _inputs(layout: Layout) -> list[str]:
     return setup
 
 
-def _result_case(number: int, expected: Layout) -> tuple[str, str]:
-    item = f"struct Result{number}"
+def _result_case(
+    number: int, item: str, expected: Layout, active: ActivePaths
+) -> tuple[str, str]:
     callee, bridge = f"produce_{number}", f"observe_{number}"
     parameters = ", ".join(f"unsigned long p{i}" for i in range(1, 7))
     valid = " && ".join(f"p{i} == {i}" for i in range(1, 7))
@@ -84,11 +89,15 @@ def _result_case(number: int, expected: Layout) -> tuple[str, str]:
     lanes = sorted({leaf.offset // 8 for leaf in expected.leaves})
     returned = dict(zip(lanes, registers, strict=True)) if registers is not None else {}
     for i, leaf in enumerate(expected.leaves):
+        if leaf.path not in active:
+            continue
         literal, marker = _leaf_marker(leaf.scalar, i)
         path = _path(leaf.path)
         assignments.append(f"out{path} = {literal};")
         if registers is None:
-            checks.append(f"box.item{path} == {literal}")
+            checks.append(
+                f"read_bits(&box.item, {leaf.offset}, {leaf.scalar.width}) == {marker}UL"
+            )
         else:
             lane, shift = divmod(leaf.offset, 8)
             index = _RESULT_REGS.index(returned[lane])
@@ -116,16 +125,24 @@ def _result_case(number: int, expected: Layout) -> tuple[str, str]:
     return source, _bridge(bridge, callee, _inputs(expected))
 
 
-def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
+def replay(
+    root: Path, compiler: str, language: str, *, unions: bool = False
+) -> dict[str, object]:
     if language not in {"c17", "c++17"}:
         raise ValueError(f"unsupported language: {language}")
     root.mkdir()
-    layouts = certified_returns()
+    fixtures = UNION_FIXTURES if unions else RETURN_FIXTURES
+    layouts = (
+        certified_returns(UNION_RETURN_EXPORT, UNION_FIXTURES)
+        if unions
+        else certified_returns()
+    )
     body = [
         "#include <stddef.h>",
         "#include <stdint.h>",
         "#include <stdio.h>",
         "#include <stdlib.h>",
+        "#include <string.h>",
         "#ifdef __cplusplus",
         "#define ALIGN alignof",
         "#define CHECK static_assert",
@@ -133,18 +150,26 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         "#define ALIGN _Alignof",
         "#define CHECK _Static_assert",
         "#endif",
+        "static unsigned long read_bits(const void *base, size_t offset, size_t width) {",
+        "  unsigned long result = 0;",
+        "  memcpy(&result, (const unsigned char *)base + offset, width);",
+        "  return result;",
+        "}",
     ]
     assembly = []
-    for i, (name, ty) in enumerate(RETURN_FIXTURES.items()):
-        body.append(f"{_struct_prefix(ty)} Result{i} {{ {_record_fields(ty)} }};")
-        body.extend(_layout_assertions(f"struct Result{i}", layouts[name]))
-        source, bridge = _result_case(i, layouts[name])
-        body.append(source)
-        assembly.append(bridge)
+    for i, (name, ty) in enumerate(fixtures.items()):
+        prefix = _aggregate_prefix(ty)
+        item = f"{prefix.split()[0]} Result{i}"
+        body.append(f"{prefix} Result{i} {{ {_record_fields(ty)} }};")
+        body.extend(_layout_assertions(item, layouts[name]))
+        for active in active_paths(ty):
+            source, bridge = _result_case(len(assembly), item, layouts[name], active)
+            body.append(source)
+            assembly.append(bridge)
     body.extend(
         (
             "int main(void) {",
-            *(f"verify_{i}();" for i in range(len(layouts))),
+            *(f"verify_{i}();" for i in range(len(assembly))),
             "return 0; }",
         )
     )
@@ -159,7 +184,12 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         timeout=60,
     )
     subprocess.run([executable], check=True, timeout=15)
-    return {"compiler": compiler, "language": language, "layouts": len(layouts)}
+    return {
+        "compiler": compiler,
+        "language": language,
+        "layouts": len(layouts),
+        "captures": len(assembly),
+    }
 
 
 def compare_return(root: Path, compiler: str, frontend: str) -> dict[str, object]:

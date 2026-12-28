@@ -10,7 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.model.sysv_aggregate_classification import PACKED_WITNESS, RETURN_WITNESS
+from abiforge.model.sysv_aggregate_classification import (
+    PACKED_WITNESS,
+    RETURN_WITNESS,
+    UNION_WITNESS,
+)
 from abiforge.model.sysv_cxx_casts import DECLARED, EXPORTED, HIDDEN
 from abiforge.model.sysv_cxx_covariant_returns import WITNESSES as COVARIANT_RETURNS
 from abiforge.model.sysv_cxx_covariant_vbase import (
@@ -169,6 +173,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         VARIADIC_CURSOR: "L2",
         VECTOR_STACK: "L2",
         INVISIBLE_CALL: "L2",
+        UNION_WITNESS: "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

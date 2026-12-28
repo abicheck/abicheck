@@ -12,12 +12,17 @@ from abiforge.model.sysv_aggregate_classification import (
     PACKED_ARRAY_BOUNDARY,
     PACKED_EXPORT,
     PACKED_FIXTURES,
+    UNION_EXPORT,
+    UNION_FIXTURES,
+    ActivePaths,
+    Aggregate,
     Array,
     Layout,
     PathStep,
-    Record,
     Scalar,
     Type,
+    Union,
+    active_paths,
     certified_fixtures,
     layout,
 )
@@ -29,11 +34,13 @@ _PRESSURES = ((0, 0), (5, 7), (6, 0), (0, 8), (6, 8))
 _Case = tuple[str, str, list[int], int]
 
 
-def _record_fields(ty: Record) -> str:
+def _record_fields(ty: Aggregate) -> str:
     return " ".join(_declare(field, f"f{i}") + ";" for i, field in enumerate(ty.fields))
 
 
-def _struct_prefix(ty: Record) -> str:
+def _aggregate_prefix(ty: Aggregate) -> str:
+    if isinstance(ty, Union):
+        return "union"
     return "struct __attribute__((packed))" if ty.packed else "struct"
 
 
@@ -42,7 +49,7 @@ def _declare(ty: Type, name: str) -> str:
         return f"{ty.spelling} {name}"
     if isinstance(ty, Array):
         return _declare(ty.element, f"{name}[{ty.count}]")
-    return f"{_struct_prefix(ty)} {{ {_record_fields(ty)} }} {name}"
+    return f"{_aggregate_prefix(ty)} {{ {_record_fields(ty)} }} {name}"
 
 
 def _path(parts: tuple[PathStep, ...]) -> str:
@@ -71,7 +78,9 @@ def _leaf_marker(scalar: Scalar, index: int) -> tuple[str, int]:
     return str(value), value
 
 
-def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
+def _case(
+    name: str, expected: Layout, index: int, gp: int, sse: int, active: ActivePaths
+) -> _Case:
     transport = expected.transport
     prefix = (Arg.INT,) * gp + (Arg.FP,) * sse
     placements, end = allocate((*prefix, transport, Arg.INT, Arg.FP))
@@ -99,6 +108,8 @@ def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
     outputs = []
     markers = []
     for leaf_id, leaf in enumerate(expected.leaves):
+        if leaf.path not in active:
+            continue
         literal, encoded = _leaf_marker(leaf.scalar, leaf_id)
         assignments.append(f"item{_path(leaf.path)} = {literal};")
         offset, byte = divmod(leaf.offset, 8)
@@ -122,32 +133,54 @@ def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
 
 
 def replay(
-    root: Path, compiler: str, language: str, *, packed: bool = False
+    root: Path,
+    compiler: str,
+    language: str,
+    *,
+    packed: bool = False,
+    unions: bool = False,
 ) -> dict[str, object]:
     if language not in {"c17", "c++17"}:
         raise ValueError(f"unsupported language: {language}")
     root.mkdir()
-    fixtures = PACKED_FIXTURES if packed else FIXTURES
-    layouts = (
-        certified_fixtures(PACKED_EXPORT, fixtures) if packed else certified_fixtures()
-    )
+    if packed and unions:
+        raise ValueError("packed unions are outside the certified fixtures")
+    if unions:
+        fixtures, layouts = (
+            UNION_FIXTURES,
+            certified_fixtures(UNION_EXPORT, UNION_FIXTURES),
+        )
+    elif packed:
+        fixtures, layouts = (
+            PACKED_FIXTURES,
+            certified_fixtures(PACKED_EXPORT, PACKED_FIXTURES),
+        )
+    else:
+        fixtures, layouts = FIXTURES, certified_fixtures()
     body: list[str] = []
-    cases: list[tuple[tuple[str, int, int], _Case]] = []
+    cases: list[tuple[tuple[str, int, int, int], _Case]] = []
     for number, (key, ty) in enumerate(fixtures.items()):
-        name = f"struct Fixture{number}"
-        body.append(f"{_struct_prefix(ty)} Fixture{number} {{ {_record_fields(ty)} }};")
+        prefix = _aggregate_prefix(ty)
+        name = f"{prefix.split()[0]} Fixture{number}"
+        body.append(f"{prefix} Fixture{number} {{ {_record_fields(ty)} }};")
         body.extend(_layout_assertions(name, layouts[key]))
-        for gp, sse in _PRESSURES:
-            cases.append(
-                ((key, gp, sse), _case(name, layouts[key], len(cases), gp, sse))
-            )
+        for variant, active in enumerate(active_paths(ty)):
+            for gp, sse in _PRESSURES:
+                cases.append(
+                    (
+                        (key, variant, gp, sse),
+                        _case(name, layouts[key], len(cases), gp, sse, active),
+                    )
+                )
 
     boundary_declarations: tuple[str, ...] = ()
     boundary_calls: tuple[str, ...] = ()
     if packed:
         name = "struct ArrayBoundary"
         ty = PACKED_ARRAY_BOUNDARY
-        body.append(f"{_struct_prefix(ty)} ArrayBoundary {{ {_record_fields(ty)} }};")
+        body.append(
+            f"{_aggregate_prefix(ty)} ArrayBoundary {{ {_record_fields(ty)} }};"
+        )
         body.extend(_layout_assertions(name, layout(ty)))
         boundary_declarations = (
             f"void observe_{len(cases)}({name}, unsigned long, struct Padding);",

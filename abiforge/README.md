@@ -5561,9 +5561,27 @@ size and the positions of scalar leaves. INTEGER dominates SSE within an
 eightbyte. Larger objects use MEMORY and advance the symbolic stack cursor
 by their actual rounded size. Array parameters must already have undergone
 the language's parameter adjustment. The transport proof uses ordinary
-alignment of at most eight bytes. Over-aligned objects, unions, bit-fields,
+alignment of at most eight bytes. Over-aligned objects, bit-fields,
 inheritance, nontrivial C++ members, SSEUP, x87, and variadic metadata require
 additional rules.
+
+Natural unions in this fragment overlay their alternatives at zero, take
+the maximum alignment, and round the maximum alternative size to that
+alignment. Lean proves that lane classification folds over every declared
+alternative and is invariant under swapping adjacent first alternatives.
+Eight argument transport representatives are necessary and sufficient for
+the 12 [union fixtures](../formal/fixtures/sysv_union_aggregate_classification.csv).
+Seven return representatives realize all routes of the recursive model.
+MEMORY argument size remains symbolic because different sizes move the
+next stack position by different amounts. GCC and Clang observe all 27
+active-member choices per language, with 135 argument captures at five
+pressure settings and 27 return captures in both C17 and C++17. Retyping
+one inactive alternative from `double` to `unsigned long` keeps the union
+size and alignment and moves the parameter from SSE to INTEGER. Clang and
+CastXML report the field and parameter changes at L2. The frozen client
+observes 11 on the released provider, 23 on the replacement and 11 on
+the compatible relink. Packed unions and alternatives with vector, x87,
+bit-field or nontrivial C++ semantics are outside this certificate.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

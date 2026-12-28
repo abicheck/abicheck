@@ -1,0 +1,12 @@
+overlay-sse,xmm0,g0+g1+g2+g3+g4+g5+x0
+overlay-integer,rax,g0+g1+g2+g3+g4+g5+x0
+overlay-two-sse,xmm0+xmm1,g0+g1+g2+g3+g4+g5+x0
+overlay-integer-sse,rax+xmm0,g0+g1+g2+g3+g4+g5+x0
+overlay-sse-integer,xmm0+rax,g0+g1+g2+g3+g4+g5+x0
+overlay-two-integers,rax+rdx,g0+g1+g2+g3+g4+g5+x0
+array-of-union,rax,g0+g1+g2+g3+g4+g5+x0
+shifted-union,rax+rdx,g0+g1+g2+g3+g4+g5+x0
+overlay-rounded,rax+rdx,g0+g1+g2+g3+g4+g5+x0
+nested-union,rax,g0+g1+g2+g3+g4+g5+x0
+overlay-memory,rdi->rax,g1+g2+g3+g4+g5+m0+x0
+overlay-large-memory,rdi->rax,g1+g2+g3+g4+g5+m0+x0

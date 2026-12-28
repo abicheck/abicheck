@@ -1,8 +1,8 @@
 import AbiLean.RecursiveLayout
 import AbiLean.SysvCallAllocation
 
-/- Nonempty natural or GNU packed records and arrays of ordinary integer and
-   floating scalars. No unions, vectors, x87, bit-fields, inheritance,
+/- Nonempty natural or GNU packed records, unions and arrays of ordinary
+   integer and floating scalars. No vectors, x87, bit-fields, inheritance,
    or nontrivial C++ special members. Argument placement is delegated to the
    separately verified SysV call allocator. -/
 namespace AbiLean.SysvAggregateClassification
@@ -29,9 +29,25 @@ inductive Ty
   | array (countMinusOne : Nat) (element : Ty)
   | record (first : Ty) (rest : List Ty)
   | packed (first : Ty) (rest : List Ty)
+  | union (first : Ty) (rest : List Ty)
 
 def effective (packed : Bool) (member : RecursiveLayout.Summary) : RecursiveLayout.Summary :=
   if packed then { member with alignment := 1, alignment_pos := by decide } else member
+
+def overlaySummary (first : RecursiveLayout.Summary) (rest : List RecursiveLayout.Summary) :
+    RecursiveLayout.Summary :=
+  let extent := rest.foldr (fun s n => max s.size n) first.size
+  let required := rest.foldr (fun s a => max s.alignment a) first.alignment
+  have extent_pos : 0 < extent := by
+    cases rest with
+    | nil => exact first.size_pos
+    | cons s tail => exact Nat.lt_of_lt_of_le s.size_pos (Nat.le_max_left _ _)
+  have required_pos : 0 < required := by
+    cases rest with
+    | nil => exact first.alignment_pos
+    | cons s tail => exact Nat.lt_of_lt_of_le s.alignment_pos (Nat.le_max_left _ _)
+  ⟨alignUp extent required, required,
+    Nat.lt_of_lt_of_le extent_pos (Layout.le_alignUp _ _ required_pos), required_pos⟩
 
 mutual
   def layout : Ty → RecursiveLayout.Summary
@@ -45,6 +61,7 @@ mutual
       RecursiveLayout.recordSummary (layout first :: memberLayouts false rest) (by simp)
     | .packed first rest =>
       RecursiveLayout.recordSummary (effective true (layout first) :: memberLayouts true rest) (by simp)
+    | .union first rest => overlaySummary (layout first) (memberLayouts false rest)
 
   def memberLayouts (packed : Bool) : List Ty → List RecursiveLayout.Summary
     | [] => []
@@ -68,6 +85,7 @@ mutual
       (List.range (n + 1)).flatMap fun i => nested.map (Piece.shift (i * stride))
     | .record first rest => pieces first ++ place false (layout first).size rest
     | .packed first rest => pieces first ++ place true (layout first).size rest
+    | .union first rest => pieces first ++ overlay rest
 
   def place (packed : Bool) : Nat → List Ty → List Piece
     | _, [] => []
@@ -75,6 +93,10 @@ mutual
       let s := effective packed (layout first)
       let start := alignUp endOffset s.alignment
       (pieces first).map (Piece.shift start) ++ place packed (start + s.size) rest
+
+  def overlay : List Ty → List Piece
+    | [] => []
+    | first :: rest => pieces first ++ overlay rest
 end
 
 def touches (lane : Nat) (p : Piece) : Bool :=
@@ -116,6 +138,27 @@ theorem classifyRecord (lane : Nat) (first : Ty) (rest : List Ty) :
       (classifyLane lane (pieces first)).merge (classifyLane lane (place false (layout first).size rest)) :=
   classifyLane_append lane (pieces first) (place false (layout first).size rest)
 
+theorem classifyOverlay (lane : Nat) (alternatives : List Ty) :
+    classifyLane lane (overlay alternatives) =
+      (alternatives.map fun t => classifyLane lane (pieces t)).foldr Lane.merge .empty := by
+  induction alternatives with
+  | nil => rfl
+  | cons first rest ih => simp [overlay, classifyLane_append, ih]
+
+/-- The declared alternatives are classified from their common origin.
+    Which member the caller initialized does not enter the lane fold. -/
+theorem classifyUnion (lane : Nat) (first : Ty) (rest : List Ty) :
+    classifyLane lane (pieces (.union first rest)) =
+      ((first :: rest).map fun t => classifyLane lane (pieces t)).foldr Lane.merge .empty := by
+  simp [pieces, classifyLane_append, classifyOverlay]
+
+theorem union_swap_preserves_lane (lane : Nat) (a b : Ty) (rest : List Ty) :
+    classifyLane lane (pieces (.union a (b :: rest))) =
+      classifyLane lane (pieces (.union b (a :: rest))) := by
+  simp only [classifyUnion, List.map_cons, List.foldr_cons]
+  cases classifyLane lane (pieces a) <;> cases classifyLane lane (pieces b) <;>
+    cases (rest.map fun t => classifyLane lane (pieces t)).foldr Lane.merge .empty <;> rfl
+
 theorem classifyArray (lane n : Nat) (child : Ty) :
     classifyLane lane (pieces (.array n child)) =
       ((List.range (n + 1)).map fun i =>
@@ -156,6 +199,11 @@ theorem record_unaligned (first : Ty) (rest : List Ty) :
 theorem packed_unaligned (first : Ty) (rest : List Ty) :
     hasUnaligned (.packed first rest) =
       (hasUnaligned first || (place true (layout first).size rest).any Piece.unaligned) := by
+  simp [hasUnaligned, pieces, List.any_append]
+
+theorem union_unaligned (first : Ty) (rest : List Ty) :
+    hasUnaligned (.union first rest) =
+      (hasUnaligned first || (overlay rest).any Piece.unaligned) := by
   simp [hasUnaligned, pieces, List.any_append]
 
 theorem memoryThreshold (t : Ty) : 2 < slotsFor t ↔ 16 < (layout t).size := by
@@ -256,6 +304,65 @@ theorem restored_then_unaligned :
     hasUnaligned (.packed (.array 2 byte) [.array 1 byteFloat]) = true := by decide
 
 def fixtureKey (f : String × Ty) : Arg := lower f.2
+
+def unionFixtures : List (String × Ty) :=
+  [("overlay-sse", .union single [double]),
+   ("overlay-integer", .union double [wide]),
+   ("overlay-two-sse", .union (.record double [double]) [.array 2 single]),
+   ("overlay-integer-sse", .union (.record wide [double]) [.array 1 double]),
+   ("overlay-sse-integer", .union (.record double [wide]) [.array 1 double]),
+   ("overlay-two-integers", .union (.record wide [double]) [.record double [wide]]),
+   ("array-of-union", .record (.array 1 (.union single [integer])) []),
+   ("shifted-union", .record integer [.union (.record single [integer]) [.record integer [single]]]),
+   ("overlay-rounded", .union (.array 2 integer) [double]),
+   ("nested-union", .union (.union single [integer]) [double]),
+   ("overlay-memory", .union (.array 2 double) [byte]),
+   ("overlay-large-memory", .union (.array 3 double) [byte])]
+
+theorem equal_union_shape_insufficient :
+    (layout (.union double [double])).size = (layout (.union double [wide])).size ∧
+    (layout (.union double [double])).alignment = (layout (.union double [wide])).alignment ∧
+    lower (.union double [double]) ≠ lower (.union double [wide]) := by decide
+
+def sizedUnion (extra : Nat) : Ty := .union (.array (extra + 2) double) [byte]
+
+theorem sized_union_slots (extra : Nat) : slotsFor (sizedUnion extra) = extra + 3 := by
+  simp [sizedUnion, slotsFor, layout, memberLayouts, overlaySummary, effective,
+    double, byte, width, alignUp, Nat.max_eq_right (show 1 ≤ 8 by decide),
+    Nat.max_eq_right (show 1 ≤ (extra + 2 + 1) * 8 by omega)]
+  omega
+
+/-- Collapsing all MEMORY arguments would lose the final stack position.
+    The number of eightbytes remains a parameter of the transport rule. -/
+theorem sized_union_stack_distinguishes (s : State) (a b : Nat) (different : a ≠ b) :
+    (SysvCallAllocation.step s (lower (sizedUnion a))).2 ≠
+      (SysvCallAllocation.step s (lower (sizedUnion b))).2 := by
+  rw [large_object_stack s _ (by rw [sized_union_slots]; omega),
+    large_object_stack s _ (by rw [sized_union_slots]; omega)]
+  intro equal
+  have stacks := congrArg State.stack equal
+  simp only [sized_union_slots] at stacks
+  omega
+
+def unionBasis : List (String × Ty) := unionFixtures.filter fun f =>
+  f.1 ∈ ["overlay-sse", "overlay-integer", "overlay-two-sse", "overlay-integer-sse",
+    "overlay-sse-integer", "overlay-two-integers", "overlay-memory", "overlay-large-memory"]
+
+theorem union_basis_covers (f : String × Ty) (member : f ∈ unionFixtures) :
+    fixtureKey f ∈ unionBasis.map fixtureKey := by
+  have checked : unionFixtures.all (fun p => decide (fixtureKey p ∈ unionBasis.map fixtureKey)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp checked f member)
+
+theorem union_basis_count : unionBasis.length = 8 := by decide
+
+theorem union_basis_minimum (selected : List (String × Ty))
+    (covers : ∀ f ∈ unionFixtures, fixtureKey f ∈ selected.map fixtureKey) : 8 ≤ selected.length := by
+  have unique : (unionBasis.map fixtureKey).Nodup := by decide
+  have subset : unionBasis.map fixtureKey ⊆ selected.map fixtureKey := by
+    intro k member
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp member
+    exact covers f (List.mem_filter.mp hf).1
+  simpa only [List.length_map, union_basis_count] using PackIndexing.required_length _ _ unique subset
 
 def fixtureBasis : List (String × Ty) := fixtures.filter fun f =>
   f.1 ∈ ["integer-dominates-float", "integer-double", "double-integer", "float-array",
@@ -384,6 +491,9 @@ private theorem first_piece : (t : Ty) → ∃ p ∈ pieces t, p.offset = 0 ∧ 
   | .packed first rest => by
     obtain ⟨p, member, atStart, positive⟩ := first_piece first
     exact ⟨p, List.mem_append_left _ member, atStart, positive⟩
+  | .union first rest => by
+    obtain ⟨p, member, atStart, positive⟩ := first_piece first
+    exact ⟨p, List.mem_append_left _ member, atStart, positive⟩
 
 private theorem first_lane_nonempty (t : Ty) : classifyLane 0 (pieces t) ≠ .empty := by
   obtain ⟨p, member, atStart, positive⟩ := first_piece t
@@ -439,6 +549,27 @@ def returnBasis : List (String × Ty) := returnFixtures.filter fun f =>
     "double-integer", "float-array", "three-eightbytes"]
 
 def returnKey (f : String × Ty) : Option (List Slot) := resultRegisters (fixtureKey f)
+
+def unionReturnBasis : List (String × Ty) :=
+  unionBasis.filter fun f => f.1 != "overlay-large-memory"
+
+theorem union_return_basis_count : unionReturnBasis.length = 7 := by decide
+
+/-- The union witnesses realize every result route of the entire recursive fragment. -/
+theorem union_return_basis_covers (t : Ty) :
+    resultRegisters (lower t) ∈ unionReturnBasis.map returnKey := by
+  have checked : resultRoutes.all (fun route => decide (route ∈ unionReturnBasis.map returnKey)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp checked _ (classified_result_routes t))
+
+theorem union_return_basis_minimum (selected : List (String × Ty))
+    (covers : ∀ t, resultRegisters (lower t) ∈ selected.map returnKey) : 7 ≤ selected.length := by
+  have unique : (unionReturnBasis.map returnKey).Nodup := by decide
+  have subset : unionReturnBasis.map returnKey ⊆ selected.map returnKey := by
+    intro key member
+    obtain ⟨f, _, rfl⟩ := List.mem_map.mp member
+    exact covers f.2
+  simpa only [List.length_map, union_return_basis_count] using
+    PackIndexing.required_length _ _ unique subset
 
 theorem return_basis_covers (f : String × Ty) (member : f ∈ returnFixtures) :
     returnKey f ∈ returnBasis.map returnKey := by

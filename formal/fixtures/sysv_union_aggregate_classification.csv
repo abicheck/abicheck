@@ -1,0 +1,12 @@
+overlay-sse,8,8,s,1
+overlay-integer,8,8,i,1
+overlay-two-sse,16,8,ss,2
+overlay-integer-sse,16,8,is,2
+overlay-sse-integer,16,8,si,2
+overlay-two-integers,16,8,ii,2
+array-of-union,8,4,i,1
+shifted-union,12,4,ii,2
+overlay-rounded,16,8,ii,2
+nested-union,8,8,i,1
+overlay-memory,24,8,memory,3
+overlay-large-memory,32,8,memory,4

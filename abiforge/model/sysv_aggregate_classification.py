@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Natural and packed scalar records and arrays under the SysV AMD64 ABI."""
+"""Scalar records, arrays and natural unions under the SysV AMD64 ABI."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import csv
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from itertools import product
 from pathlib import Path
 
 from abiforge.model.sysv_call_allocation import Arg, Classified, State, allocate
@@ -20,6 +21,9 @@ WITNESS = "sysv-recursive-aggregate-classification"
 PACKED_WITNESS = "sysv-packed-aggregate-classification"
 RETURN_EXPORT = EXPORT.with_name("sysv_aggregate_return.csv")
 RETURN_WITNESS = "sysv-aggregate-return-composition"
+UNION_EXPORT = EXPORT.with_name("sysv_union_aggregate_classification.csv")
+UNION_RETURN_EXPORT = EXPORT.with_name("sysv_union_aggregate_return.csv")
+UNION_WITNESS = "sysv-union-transport-composition"
 
 
 class Scalar(Enum):
@@ -48,8 +52,34 @@ class Array:
     element: Type
 
 
-Type = Scalar | Record | Array
+@dataclass(frozen=True)
+class Union:
+    fields: tuple[Type, ...]
+
+
+Aggregate = Record | Union
+Type = Scalar | Aggregate | Array
 PathStep = str | int
+ActivePaths = frozenset[tuple[PathStep, ...]]
+
+
+def active_paths(ty: Type) -> tuple[ActivePaths, ...]:
+    if isinstance(ty, Scalar):
+        return (frozenset({()}),)
+    members: tuple[tuple[PathStep, Type], ...]
+    if isinstance(ty, Array):
+        members = tuple((i, ty.element) for i in range(ty.count))
+    else:
+        members = tuple((f"f{i}", field) for i, field in enumerate(ty.fields))
+    choices = tuple(
+        tuple(
+            frozenset((key, *path) for path in group) for group in active_paths(child)
+        )
+        for key, child in members
+    )
+    if isinstance(ty, Union):
+        return tuple(group for alternative in choices for group in alternative)
+    return tuple(frozenset().union(*groups) for groups in product(*choices))
 
 
 @dataclass(frozen=True)
@@ -104,7 +134,19 @@ def layout(ty: Type) -> Layout:
             ),
         )
     if not ty.fields:
-        raise ValueError("a record must contain a field")
+        raise ValueError("an aggregate must contain a field")
+    if isinstance(ty, Union):
+        members = tuple(map(layout, ty.fields))
+        alignment = max(member.alignment for member in members)
+        return Layout(
+            _align_up(max(member.size for member in members), alignment),
+            alignment,
+            tuple(
+                Leaf(leaf.offset, leaf.scalar, (f"f{i}", *leaf.path))
+                for i, member in enumerate(members)
+                for leaf in member.leaves
+            ),
+        )
     size, alignment = 0, 1
     leaves: list[Leaf] = []
     for i, field in enumerate(ty.fields):
@@ -161,9 +203,37 @@ PACKED_ARRAY_BOUNDARY = Record(
     (Array(3, Scalar.BYTE), Array(2, _BYTE_FLOAT)), packed=True
 )
 
+_FLOAT_OR_INT = Union((Scalar.FLOAT, Scalar.INT))
+_TWO_DOUBLES = Array(2, Scalar.DOUBLE)
+_INT_DOUBLE = Record((Scalar.LONG, Scalar.DOUBLE))
+_DOUBLE_INT = Record((Scalar.DOUBLE, Scalar.LONG))
+UNION_FIXTURES: dict[str, Aggregate] = {
+    "overlay-sse": Union((Scalar.FLOAT, Scalar.DOUBLE)),
+    "overlay-integer": Union((Scalar.DOUBLE, Scalar.LONG)),
+    "overlay-two-sse": Union(
+        (Record((Scalar.DOUBLE, Scalar.DOUBLE)), Array(3, Scalar.FLOAT))
+    ),
+    "overlay-integer-sse": Union((_INT_DOUBLE, _TWO_DOUBLES)),
+    "overlay-sse-integer": Union((_DOUBLE_INT, _TWO_DOUBLES)),
+    "overlay-two-integers": Union((_INT_DOUBLE, _DOUBLE_INT)),
+    "array-of-union": Record((Array(2, _FLOAT_OR_INT),)),
+    "shifted-union": Record(
+        (
+            Scalar.INT,
+            Union(
+                (Record((Scalar.FLOAT, Scalar.INT)), Record((Scalar.INT, Scalar.FLOAT)))
+            ),
+        )
+    ),
+    "overlay-rounded": Union((Array(3, Scalar.INT), Scalar.DOUBLE)),
+    "nested-union": Union((_FLOAT_OR_INT, Scalar.DOUBLE)),
+    "overlay-memory": Union((Array(3, Scalar.DOUBLE), Scalar.BYTE)),
+    "overlay-large-memory": Union((Array(4, Scalar.DOUBLE), Scalar.BYTE)),
+}
+
 
 def certified_fixtures(
-    path: Path = EXPORT, fixtures: Mapping[str, Record] = FIXTURES
+    path: Path = EXPORT, fixtures: Mapping[str, Aggregate] = FIXTURES
 ) -> dict[str, Layout]:
     layouts = {name: layout(ty) for name, ty in fixtures.items()}
     expected = []
@@ -208,8 +278,10 @@ def result_arguments(result: Classified) -> tuple[str, ...]:
     return tuple(placement for (placement,) in positions)
 
 
-def certified_returns(path: Path = RETURN_EXPORT) -> dict[str, Layout]:
-    layouts = {name: layout(ty) for name, ty in RETURN_FIXTURES.items()}
+def certified_returns(
+    path: Path = RETURN_EXPORT, fixtures: Mapping[str, Aggregate] = RETURN_FIXTURES
+) -> dict[str, Layout]:
+    layouts = {name: layout(ty) for name, ty in fixtures.items()}
     expected = []
     for name, value in layouts.items():
         used = result_registers(value.transport)
