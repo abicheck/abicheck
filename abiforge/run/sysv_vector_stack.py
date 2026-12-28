@@ -245,9 +245,9 @@ def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object
                 f"{signature} {{ {storage} result = (int){word}; return result; }}\n",
             ),
             compiler=control_compiler if provider == control else compiler,
-            # This provider only computes from its input. A CRT dependency
-            # would add compiler-driver differences to the ELF comparison.
-            extra_flags=("-mavx", "-nostdlib"),
+            # Keep CRT dependencies and default CET flags out of the
+            # cross-compiler control for the vector calling convention.
+            extra_flags=("-mavx", "-nostdlib", "-fcf-protection=none"),
         )
     if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
         raise ValueError("vector control did not change provider bytes")
