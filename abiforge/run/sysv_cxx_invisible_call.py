@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import subprocess
 from pathlib import Path
 
@@ -139,8 +141,8 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
     return declaration, source, f".globl {call_name}\n.set {call_name}, {route}\n"
 
 
-def replay(root: Path, compiler: str) -> dict[str, object]:
-    fixtures = certified_fixtures()
+def replay(root: Path, compiler: str, *, compact: bool = False) -> dict[str, object]:
+    fixtures = certified_fixtures(compact=compact)
     root.mkdir()
     words = max(f.trace()[1].stack for f in fixtures)
     declarations, functions, aliases = zip(
@@ -282,3 +284,22 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
         "frozen_exits": exits,
         "findings": sorted(broken.kinds),
     }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--compiler", choices=("g++", "clang++"), default="g++")
+    parser.add_argument(
+        "--compact", action="store_true", help="replay the certified representatives"
+    )
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            replay(args.directory, args.compiler, compact=args.compact), indent=2
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

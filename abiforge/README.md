@@ -3496,6 +3496,10 @@ copy is made nontrivial. A frozen client loaded with the replacement
 observes the changed convention and accepts the implementation-only
 control.
 
+```sh
+python -m abiforge.run.sysv_cxx_invisible_call /tmp/cxx-invisible-reduced --compiler clang++ --compact
+```
+
 ### Move-only and immovable calls across GCC and Clang
 
 The base and derived records stay eight bytes wide. They share four

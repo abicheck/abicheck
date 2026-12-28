@@ -44,6 +44,7 @@ def test_sysv_cxx_invisible_call_certificate() -> None:
         assert trace == ["+".join(words) for words in f.trace()[0]]
         selected.append(f)
     assert {_key(f) for f in selected} == {_key(f) for f in fixtures}
+    assert tuple(selected) == certified_fixtures(compact=True)
 
 
 @pytest.mark.integration
