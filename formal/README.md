@@ -415,6 +415,11 @@ can identify the cause of a failure before a client runs. The unnamed
 bit-field receipt records the verified argument and result registers, the
 L2 verdict and the frozen-client verdict for the same upgrade.
 
+The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
+certifies a separate L2 obligation. Signedness changes the interpretation
+of a high-bit payload while its register class, size, alignment and
+offset remain identical.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are

@@ -27,6 +27,11 @@ from abiforge.run.sysv_bit_field_transport import (
     compare_packed_bit_field,
     replay,
 )
+from abiforge.run.sysv_signed_bit_fields import (
+    certified_probes as signed_probes,
+    compare_signedness,
+    replay as replay_signed,
+)
 from abiforge.run.sysv_unnamed_bit_fields import (
     certified_schedule as unnamed_schedule,
     frozen_clients as unnamed_clients,
@@ -169,6 +174,47 @@ def test_sysv_bit_field_transport_certificate_unnamed() -> None:
         (32, 8, 4, "i", "s"),
     ]
     assert [row[0] for row in unnamed_schedule(compact=True)] == [0, 8]
+
+
+def test_sysv_bit_field_transport_certificate_signed() -> None:
+    probes = signed_probes()
+    assert len(probes) == len(set(probes)) == 11
+    assert (5, 31, -1, 31) in probes
+    assert (32, 2147483648, -2147483648, 2147483648) in probes
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), [("gcc", "castxml"), ("clang", "clang")]
+)
+@pytest.mark.skipif(
+    not native_glibc_version() or not which("readelf"),
+    reason="requires SysV AMD64 glibc and GNU readelf",
+)
+def test_sysv_bit_field_transport_replay_signed(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    if not which(compiler) or not which(frontend):
+        pytest.skip(f"requires {compiler} and its {frontend} frontend")
+    captures = [
+        replay_signed(tmp_path / language, compiler, language)
+        for language in ("c17", "c++17")
+    ]
+    assert [(row["argument_checks"], row["result_checks"]) for row in captures] == [
+        (22, 22)
+    ] * 2
+    boundary = compare_signedness(tmp_path / "frozen", compiler, frontend)
+    assert boundary["L0"] == "NO_CHANGE"
+    assert boundary["L2"] == "BREAKING"
+    assert boundary["control"] == "NO_CHANGE"
+    assert boundary["frozen_exits"] == [31, 63, 31]
+    (tmp_path / "sysv-signed-bit-field-transport-summary.json").write_text(
+        json.dumps(
+            {"frontend": frontend, "captures": captures, "boundary": boundary}, indent=2
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.integration

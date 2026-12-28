@@ -5646,8 +5646,21 @@ and C++17. A frozen client returns 13 on the released library and its
 same-compiler relink. After changing compiler it returns 23 at width 8
 and 13 at width zero, with the same header. Both L2 frontends give
 `NO_CHANGE` in those comparisons. The measured transport is
-compiler-version evidence for these declarations. Other widths, packed
-nesting, signed fields, and bit-fields in unions remain separate cases.
+compiler-version evidence for these declarations.
+
+The [named signed bit-field model](../formal/lean/AbiLean/SysvSignedBitFields.lean)
+covers a single `int` bit-field at offset zero with widths 1, 5, 16 and
+32. Signed and unsigned declarations have identical size, alignment and
+INTEGER transport. Lean proves that the top bit alone determines whether
+the decoded values differ, and that two probes suffice to distinguish
+those value outcomes. Native tests use separate translation units and
+assembly register probes for 11 bit patterns, in C17 and C++17.
+GCC/CastXML and Clang both report the declared field type change at L2.
+The frozen five-bit client always decodes its low payload as 3 and
+receives results 31, 63 and 31 on the original, unsigned and compatible
+providers for its all-ones payload. The results encode the decoded
+payload plus 32. Other signed bit-field base types, packed nesting, and
+bit-fields in unions remain separate obligations.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

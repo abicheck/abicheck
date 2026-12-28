@@ -308,6 +308,8 @@ def _compare_replacement(
     control_source: Source,
     client: str,
     expected: list[int],
+    *,
+    expected_recompiled: int | None = None,
 ) -> tuple[Judgement, dict[str, object]]:
     root.mkdir()
     released, replacement, control = (
@@ -343,9 +345,11 @@ def _compare_replacement(
     recompiled = subprocess.run(
         [(replacement / "client").resolve()], cwd=replacement, timeout=10
     ).returncode
-    if recompiled != expected[0]:
+    if expected_recompiled is None:
+        expected_recompiled = expected[0]
+    if recompiled != expected_recompiled:
         raise ValueError(
-            f"recompiled client observed {recompiled}, expected {expected[0]}"
+            f"recompiled client observed {recompiled}, expected {expected_recompiled}"
         )
     l0 = _scan(released, replacement, frontend, PROFILES["L0"], False)
     l0_control = _scan(released, control, frontend, PROFILES["L0"], False)
