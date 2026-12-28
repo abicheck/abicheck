@@ -61,6 +61,16 @@ def _layout_assertions(name: str, expected: Layout) -> list[str]:
     return checks
 
 
+def _leaf_marker(scalar: Scalar, index: int) -> tuple[str, int]:
+    value = 21 + index
+    if scalar == Scalar.FLOAT:
+        encoded = int.from_bytes(struct.pack("<f", value + 0.5), "little")
+        return f"{value}.5f", encoded
+    if scalar == Scalar.DOUBLE:
+        return f"{value}.5", _double(value + 0.5)
+    return str(value), value
+
+
 def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
     transport = expected.transport
     prefix = (Arg.INT,) * gp + (Arg.FP,) * sse
@@ -89,16 +99,7 @@ def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
     outputs = []
     markers = []
     for leaf_id, leaf in enumerate(expected.leaves):
-        value = 21 + leaf_id
-        if leaf.scalar == Scalar.FLOAT:
-            encoded = int.from_bytes(struct.pack("<f", value + 0.5), "little")
-            literal = f"{value}.5f"
-        elif leaf.scalar == Scalar.DOUBLE:
-            encoded = _double(value + 0.5)
-            literal = f"{value}.5"
-        else:
-            encoded = value
-            literal = str(value)
+        literal, encoded = _leaf_marker(leaf.scalar, leaf_id)
         assignments.append(f"item{_path(leaf.path)} = {literal};")
         offset, byte = divmod(leaf.offset, 8)
         mask = (1 << (8 * leaf.scalar.width)) - 1

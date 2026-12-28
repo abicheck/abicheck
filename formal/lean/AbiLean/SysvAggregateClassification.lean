@@ -323,4 +323,156 @@ def csvRow (name : String) (t : Ty) : String :=
   String.intercalate "," [name, toString s.size, toString s.alignment, transportLabel (lower t),
     toString (slotsFor t)]
 
+
+open SysvCallAllocation (registerEligible registers words allocate)
+
+/-- Separate result register banks. A MEMORY result instead takes the
+    caller's destination in RDI, and returns that same address in RAX. -/
+def resultRegisters (arg : Arg) : Option (List Slot) :=
+  if registerEligible arg then some (registers ⟨0, 0, 0⟩ (words arg)) else none
+
+def resultEntry (arg : Arg) : State :=
+  if registerEligible arg then ⟨0, 0, 0⟩ else ⟨1, 0, 0⟩
+
+/-- In every finite named continuation, the hidden result pointer has
+    exactly the placement effect of a leading INTEGER argument. -/
+theorem memory_result_continuation (count : Nat) (args : List Arg) :
+    allocate (resultEntry (.memory count)) args =
+      ((allocate ⟨0, 0, 0⟩ (.int :: args)).1.drop 1,
+       (allocate ⟨0, 0, 0⟩ (.int :: args)).2) := by rfl
+
+theorem register_result_continuation (count : Nat) (payload : List Word) (args : List Arg) :
+    allocate (resultEntry (.classified count payload)) args =
+      allocate ⟨0, 0, 0⟩ args := by rfl
+
+def resultRoutes : List (Option (List Slot)) :=
+  [some [.gp 0], some [.sse 0], some [.gp 0, .gp 1], some [.gp 0, .sse 0],
+   some [.sse 0, .gp 0], some [.sse 0, .sse 1], none]
+
+/-- These are all routes for MEMORY or one or two classified eightbytes
+    in the admitted INTEGER/SSE fragment. -/
+theorem result_routes_complete (count : Nat) (payload : List Word)
+    (nonempty : 0 < payload.length) (small : payload.length ≤ 2) :
+    resultRegisters (.classified count payload) ∈ resultRoutes := by
+  match payload with
+  | [] => simp at nonempty
+  | [a] =>
+    cases a <;> simp only [resultRegisters, registerEligible, words, if_true] <;> decide
+  | [a, b] =>
+    cases a <;> cases b <;> simp only [resultRegisters, registerEligible, words, if_true] <;> decide
+  | _ :: _ :: _ :: _ => simp only [List.length_cons] at small; omega
+
+theorem memory_result_route (count : Nat) :
+    resultRegisters (.memory count) ∈ resultRoutes := by
+  change none ∈ resultRoutes
+  decide
+
+private theorem first_piece : (t : Ty) → ∃ p ∈ pieces t, p.offset = 0 ∧ 0 < p.size
+  | .scalar leaf => by
+    refine ⟨⟨0, width leaf, word leaf⟩, by simp [pieces], rfl, ?_⟩
+    cases leaf <;> decide
+  | .array n child => by
+    obtain ⟨p, member, atStart, positive⟩ := first_piece child
+    refine ⟨p, ?_, atStart, positive⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨0, List.mem_range.mpr (by omega), List.mem_map.mpr ⟨p, member, ?_⟩⟩
+    cases p
+    simp [Piece.shift]
+  | .record first rest => by
+    obtain ⟨p, member, atStart, positive⟩ := first_piece first
+    exact ⟨p, List.mem_append_left _ member, atStart, positive⟩
+  | .packed first rest => by
+    obtain ⟨p, member, atStart, positive⟩ := first_piece first
+    exact ⟨p, List.mem_append_left _ member, atStart, positive⟩
+
+private theorem first_lane_nonempty (t : Ty) : classifyLane 0 (pieces t) ≠ .empty := by
+  obtain ⟨p, member, atStart, positive⟩ := first_piece t
+  have hit : touches 0 p = true := by simp [touches, atStart, positive]
+  unfold classifyLane
+  cases kind : p.kind with
+  | int =>
+    have h : (pieces t).any (fun p => touches 0 p && p.kind == .int) = true :=
+      List.any_eq_true.mpr ⟨p, member, by simp [hit, kind]⟩
+    simp [h]
+  | fp =>
+    have h : (pieces t).any (fun p => touches 0 p && p.kind == .fp) = true :=
+      List.any_eq_true.mpr ⟨p, member, by simp [hit, kind]⟩
+    split <;> simp [h]
+
+/-- Every recursive type in the model lowers to one of the seven routes. -/
+theorem classified_result_routes (t : Ty) : resultRegisters (lower t) ∈ resultRoutes := by
+  by_cases large : 2 < slotsFor t
+  · simpa only [lower, if_pos large] using memory_result_route (slotsFor t)
+  by_cases unaligned : (pieces t).any Piece.unaligned = true
+  · simpa only [lower, if_neg large, unaligned, if_true] using memory_result_route (slotsFor t)
+  let laneWord := fun lane => transportWord (classifyLane lane (pieces t))
+  let payload := (List.range (slotsFor t)).filterMap laneWord
+  have positive : 0 < slotsFor t := by
+    have size := (layout t).size_pos
+    unfold slotsFor
+    omega
+  have first : ∃ w, laneWord 0 = some w := by
+    cases h : classifyLane 0 (pieces t) with
+    | empty => exact False.elim (first_lane_nonempty t h)
+    | sse => exact ⟨.fp, by simp [laneWord, h, transportWord]⟩
+    | integer => exact ⟨.int, by simp [laneWord, h, transportWord]⟩
+  obtain ⟨w, atZero⟩ := first
+  have member : w ∈ payload := List.mem_filterMap.mpr ⟨0, List.mem_range.mpr positive, atZero⟩
+  have nonempty : 0 < payload.length := by
+    suffices payload.length ≠ 0 by omega
+    intro zero
+    have empty : payload = [] := by
+      cases shape : payload with
+      | nil => rfl
+      | cons => simp [shape] at zero
+    simp [empty] at member
+  have sizeBound : payload.length ≤ slotsFor t := by
+    simpa only [List.length_range] using List.length_filterMap_le laneWord (List.range (slotsFor t))
+  simpa only [lower, if_neg large, Bool.eq_false_iff.mpr unaligned, if_false] using
+    result_routes_complete (slotsFor t) payload nonempty (by omega)
+
+def returnFixtures : List (String × Ty) :=
+  fixtures ++ packedFixtures ++ [("single-float", .record single [])]
+
+def returnBasis : List (String × Ty) := returnFixtures.filter fun f =>
+  f.1 ∈ ["integer-dominates-float", "single-float", "integer-array", "integer-double",
+    "double-integer", "float-array", "three-eightbytes"]
+
+def returnKey (f : String × Ty) : Option (List Slot) := resultRegisters (fixtureKey f)
+
+theorem return_basis_covers (f : String × Ty) (member : f ∈ returnFixtures) :
+    returnKey f ∈ returnBasis.map returnKey := by
+  have checked : returnFixtures.all (fun p => decide (returnKey p ∈ returnBasis.map returnKey)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp checked f member)
+
+theorem return_basis_count : returnBasis.length = 7 := by decide
+
+theorem return_basis_exhausts_routes (route : Option (List Slot)) (member : route ∈ resultRoutes) :
+    route ∈ returnBasis.map returnKey := by
+  have checked : resultRoutes.all (fun p => decide (p ∈ returnBasis.map returnKey)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp checked route member)
+
+theorem return_basis_minimum (selected : List (String × Ty))
+    (covers : ∀ f ∈ returnFixtures, returnKey f ∈ selected.map returnKey) : 7 ≤ selected.length := by
+  have unique : (returnBasis.map returnKey).Nodup := by decide
+  have subset : returnBasis.map returnKey ⊆ selected.map returnKey := by
+    intro k member
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp member
+    exact covers f (List.mem_filter.mp hf).1
+  simpa only [List.length_map, return_basis_count] using PackIndexing.required_length _ _ unique subset
+
+def resultLabel : Slot → String
+  | .gp 0 => "rax"
+  | .gp _ => "rdx"
+  | .sse i => "xmm" ++ toString i
+  | .stack i => "stack" ++ toString i
+
+def returnCsvRow (name : String) (t : Ty) : String :=
+  let arg := lower t
+  let route := match resultRegisters arg with
+    | none => "rdi->rax"
+    | some slots => String.intercalate "+" (slots.map resultLabel)
+  let inputs := (allocate (resultEntry arg) (List.replicate 6 .int ++ [.fp])).1
+  String.intercalate "," [name, route, String.intercalate "+" (inputs.flatMap (List.map SysvCallAllocation.slotLabel))]
+
 end AbiLean.SysvAggregateClassification

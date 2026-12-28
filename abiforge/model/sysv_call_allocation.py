@@ -66,9 +66,9 @@ def step(state: State, arg: Arg | Classified) -> tuple[tuple[str, ...], State]:
 
 
 def allocate(
-    args: tuple[Arg | Classified, ...],
+    args: tuple[Arg | Classified, ...], *, initial: State = State()
 ) -> tuple[tuple[tuple[str, ...], ...], State]:
-    state = State()
+    state = initial
     positions = []
     for arg in args:
         slots, state = step(state, arg)

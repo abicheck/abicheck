@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from abiforge.model.sysv_call_allocation import Classified
+from abiforge.model.sysv_call_allocation import Arg, Classified, State, allocate
 
 EXPORT = (
     Path(__file__).resolve().parents[2]
@@ -18,6 +18,8 @@ EXPORT = (
 PACKED_EXPORT = EXPORT.with_name("sysv_packed_aggregate_classification.csv")
 WITNESS = "sysv-recursive-aggregate-classification"
 PACKED_WITNESS = "sysv-packed-aggregate-classification"
+RETURN_EXPORT = EXPORT.with_name("sysv_aggregate_return.csv")
+RETURN_WITNESS = "sysv-aggregate-return-composition"
 
 
 class Scalar(Enum):
@@ -180,4 +182,47 @@ def certified_fixtures(
     with path.open(newline="", encoding="utf-8") as stream:
         if list(csv.reader(stream)) != expected:
             raise ValueError(f"{path}: recursive layout or transport differs from Lean")
+    return layouts
+
+
+RETURN_FIXTURES = {
+    **FIXTURES,
+    **PACKED_FIXTURES,
+    "single-float": Record((Scalar.FLOAT,)),
+}
+
+
+def result_registers(result: Classified) -> tuple[str, ...] | None:
+    if result.payload is None:
+        return None
+    positions, _ = allocate((result,))
+    return tuple(
+        {"g0": "rax", "g1": "rdx", "x0": "xmm0", "x1": "xmm1"}[pos]
+        for pos in positions[0]
+    )
+
+
+def result_arguments(result: Classified) -> tuple[str, ...]:
+    initial = State(gp=int(result.payload is None))
+    positions, _ = allocate((Arg.INT,) * 6 + (Arg.FP,), initial=initial)
+    return tuple(placement for (placement,) in positions)
+
+
+def certified_returns(path: Path = RETURN_EXPORT) -> dict[str, Layout]:
+    layouts = {name: layout(ty) for name, ty in RETURN_FIXTURES.items()}
+    expected = []
+    for name, value in layouts.items():
+        used = result_registers(value.transport)
+        expected.append(
+            [
+                name,
+                "rdi->rax" if used is None else "+".join(used),
+                "+".join(result_arguments(value.transport)),
+            ]
+        )
+    with path.open(newline="", encoding="utf-8") as stream:
+        if list(csv.reader(stream)) != expected:
+            raise ValueError(
+                f"{path}: return or named argument placement differs from Lean"
+            )
     return layouts

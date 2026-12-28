@@ -5537,8 +5537,8 @@ eightbyte. Larger objects use MEMORY and advance the symbolic stack cursor
 by their actual rounded size. Array parameters must already have undergone
 the language's parameter adjustment. The transport proof uses ordinary
 alignment of at most eight bytes. Over-aligned objects, unions, bit-fields,
-inheritance, nontrivial C++ members, SSEUP, x87, hidden returns, and variadic
-metadata require additional rules.
+inheritance, nontrivial C++ members, SSEUP, x87, and variadic metadata require
+additional rules.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer
@@ -5565,6 +5565,23 @@ aggregate in two GP registers while Clang 19.1.7 passes it in memory.
 Both agree on the layout. This case requires compiler-specific transport
 evidence and is outside the common transport certificate. Other packing
 directives and explicit alignment attributes also require separate rules.
+
+The ordinary return model has seven transport routes. Six use the separate
+INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
+result takes a caller-owned destination in `RDI` and returns that address in
+`RAX`. Lean proves the hidden input composes with any finite sequence of
+named arguments just like a leading INTEGER argument. It also proves that
+the seven return routes require seven representatives. This minimum is for
+transport and the associated argument shift. Payload layout and diagnostics
+are checked separately.
+
+An assembly caller checks all 22 layouts with GCC and Clang in C17 and
+C++17. It observes the result registers or buffer and checks the visible
+sixth integer argument and the first SSE argument under both conventions.
+Changing a packed result to its natural layout keeps ELF symbol resolution
+intact. The replacement stops filling the frozen caller's result buffer.
+L2 reports the field offset on the exposed return type. The
+implementation-only relink preserves the frozen call and compares cleanly.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
