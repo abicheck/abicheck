@@ -400,3 +400,63 @@ def label : Variant → String
   | .nodelete => "nodelete"
 
 end AbiLean.SysvCxxExceptionProviderUnload
+
+namespace AbiLean.SysvCxxDiamondCatches
+
+open AbiLean.HiddenContracts
+
+/-- The two arms always inherit Failure publicly. The bits are the
+    virtuality of those edges, left first. The branches of Raised are fixed,
+    public, and nonvirtual. -/
+abbrev Variant := Bool × Bool
+abbrev Edit := Variant × Variant
+
+def variants : List Variant := [(false, false), (false, true), (true, false), (true, true)]
+def edits : List Edit := variants.flatMap fun old => variants.map fun new => (old, new)
+
+theorem enumeration_complete (e : Edit) : e ∈ edits := by
+  rcases e with ⟨⟨a, b⟩, ⟨c, d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
+
+theorem enumeration_unique : edits.Nodup := by decide
+
+/-- Two virtual paths coalesce into one public base subobject. A
+    nonvirtual path introduces a distinct subobject in this diamond. -/
+def unambiguous (v : Variant) : Bool := v.1 && v.2
+
+def lost (e : Edit) : Bool := unambiguous e.1 && !unambiguous e.2
+
+def handlerValue (v : Variant) : Nat := if unambiguous v then 17 else 0
+
+def observe (edges : List Bool) (e : Edit) : List (Bool × Bool) :=
+  edges.map fun right => if right then (e.1.2, e.2.2) else (e.1.1, e.2.1)
+
+def schedule : List Bool := [false, true]
+
+theorem header_exact : Exact (observe schedule) lost := by
+  refine ⟨fun pairs => pairs.all Prod.fst && !(pairs.all Prod.snd), ?_⟩
+  intro ⟨⟨a, b⟩, ⟨c, d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+theorem minimum (edges : List Bool) (h : Exact (observe edges) lost) :
+    schedule.length ≤ edges.length := by
+  cases edges with
+  | nil => cases h.same_label ((true, true), (true, true)) ((true, true), (true, false)) rfl
+  | cons i rest =>
+    cases rest with
+    | nil =>
+      cases i with
+      | false =>
+        cases h.same_label ((true, true), (true, true)) ((true, true), (true, false)) rfl
+      | true =>
+        cases h.same_label ((true, true), (true, true)) ((true, true), (false, true)) rfl
+    | cons _ _ => simp [schedule]
+
+theorem handler_exact : Exact (fun e : Edit => (handlerValue e.1, handlerValue e.2)) lost := by
+  refine ⟨fun (old, new) => old == 17 && new == 0, ?_⟩
+  intro ⟨⟨a, b⟩, ⟨c, d⟩⟩
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+def label (v : Variant) : String := s!"diamond-{v.1.toNat}{v.2.toNat}"
+
+end AbiLean.SysvCxxDiamondCatches

@@ -151,6 +151,25 @@ def snapshot_function_symbols(path: Path) -> set[str]:
     return {function.mangled for function in load_snapshot(path).declarations.functions}
 
 
+def snapshot_direct_bases(
+    path: Path, names: Iterable[str]
+) -> dict[str, tuple[tuple[str, bool, str], ...]]:
+    """Read only confirmed direct-base declarations from a stored snapshot."""
+    from abicheck.serialization import load_snapshot
+
+    snapshot = load_snapshot(path)
+    result = {}
+    for name in names:
+        record = snapshot.type_by_name(name)
+        if record is None or not record.cxx_direct_bases_fact.is_present:
+            raise ValueError(f"{path}: missing direct-base declarations for {name}")
+        result[name] = tuple(
+            (base.identity, base.virtual, base.access)
+            for base in record.cxx_direct_bases_fact.value or ()
+        )
+    return result
+
+
 def write_legacy_dwarf_snapshot(
     source: Path,
     destination: Path,

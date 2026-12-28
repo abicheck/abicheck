@@ -59,6 +59,7 @@ hidden-exception-destruction-thread,frozen-client
 hidden-exception-provider-unload,frozen-client
 exported-rtti-base-catch,L0
 declared-base-catch,L2
+declared-diamond-base-catch,L2
 declared-member-pointer-base-adjustment,L2
 hidden-data-member-pointer,frozen-client
 hidden-function-member-pointer,frozen-client

@@ -27,7 +27,7 @@ inductive Contract
   | cxxIndirectInsertion | cxxIndirectRemoval | cxxIndirectRelocation
   | cxxDeclaredCast | cxxHiddenCast | cxxExportedRttiCast
   | cxxExceptionSelection | cxxUnwindCleanup | cxxNestedRethrow | cxxExceptionRetention | cxxExceptionDestructionThread | cxxExceptionProviderUnload
-  | cxxExportedBaseCatch | cxxDeclaredBaseCatch
+  | cxxExportedBaseCatch | cxxDeclaredBaseCatch | cxxDiamondBaseCatch
   | cxxMemberPointerAdjustment | cxxHiddenDataMember | cxxHiddenFunctionMember
   | cxxMemberPointerParameter | cxxStoredMemberOffsets
   | cxxNestedOrder | cxxNestedRegisterClass | cxxWideVectorTargetArgument | cxxWideVectorTargetReturn | cxxWideVectorSsePressure | cxxWideVectorMixedRollback | cxxWideVectorPrefixReclassification | cxxWideVectorInvisibleReference | cxxWideVectorSretRollback | cxxWideVectorLocalTargetReturn | cxxWideVectorLocalTargetArgument | cxxWideVectorLocalTargetLastPair | cxxWideVectorLocalTargetPartialStack | cxxWideVectorLocalTargetMixedRollback | cxxWideVectorLocalTargetSretRollback | cxxWideVectorLocalTargetTwoArguments | cxxVector512LocalTargetArgument | cxxVector512LocalTargetReturn | cxxVector512LocalTargetXmmPressure | cxxVector512LocalTargetYmmPressure | cxxVector512LocalTargetMixedRollback | cxxVector512LocalTargetSretRollback | cxxVector512TuArgument | cxxVector512TuReturn | cxxVector512LocalTargetTwoArguments | cxxVector512MixedWidthArguments
@@ -105,6 +105,7 @@ def inventory : List (String × Contract) :=
    ("hidden-exception-destruction-thread", .cxxExceptionDestructionThread),
    ("hidden-exception-provider-unload", .cxxExceptionProviderUnload),
    ("exported-rtti-base-catch", .cxxExportedBaseCatch), ("declared-base-catch", .cxxDeclaredBaseCatch),
+   ("declared-diamond-base-catch", .cxxDiamondBaseCatch),
    ("declared-member-pointer-base-adjustment", .cxxMemberPointerAdjustment),
    ("hidden-data-member-pointer", .cxxHiddenDataMember), ("hidden-function-member-pointer", .cxxHiddenFunctionMember),
    ("member-pointer-parameter-width", .cxxMemberPointerParameter),
@@ -232,7 +233,7 @@ def minimum : Contract → Evidence
   | .cxxNestedBasePadding | .cxxNestedMemberPadding => .l2
   | .cxxVirtualBaseInsertion | .cxxVirtualBaseRemoval => .l2
   | .cxxIndirectInsertion | .cxxIndirectRemoval | .cxxIndirectRelocation => .l2
-  | .cxxDeclaredCast | .cxxDeclaredBaseCatch => .l2
+  | .cxxDeclaredCast | .cxxDeclaredBaseCatch | .cxxDiamondBaseCatch => .l2
   | .cxxMemberPointerAdjustment => .l2
   | .cxxMemberPointerParameter | .cxxStoredMemberOffsets => .l2
   | .cxxNestedOrder | .cxxNestedRegisterClass | .cxxWideVectorTargetArgument | .cxxWideVectorTargetReturn | .cxxWideVectorSsePressure | .cxxWideVectorMixedRollback | .cxxWideVectorPrefixReclassification | .cxxWideVectorInvisibleReference | .cxxWideVectorSretRollback | .cxxWideVectorLocalTargetReturn | .cxxWideVectorLocalTargetArgument | .cxxWideVectorLocalTargetLastPair | .cxxWideVectorLocalTargetPartialStack | .cxxWideVectorLocalTargetMixedRollback | .cxxWideVectorLocalTargetSretRollback | .cxxWideVectorLocalTargetTwoArguments | .cxxVector512LocalTargetArgument | .cxxVector512LocalTargetReturn | .cxxVector512LocalTargetXmmPressure | .cxxVector512LocalTargetYmmPressure | .cxxVector512LocalTargetMixedRollback | .cxxVector512LocalTargetSretRollback | .cxxVector512TuArgument | .cxxVector512TuReturn | .cxxVector512LocalTargetTwoArguments | .cxxVector512MixedWidthArguments => .l2
@@ -280,7 +281,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | _, .cxxNestedBasePadding | _, .cxxNestedMemberPadding => changed
   | _, .cxxVirtualBaseInsertion | _, .cxxVirtualBaseRemoval => changed
   | _, .cxxIndirectInsertion | _, .cxxIndirectRemoval | _, .cxxIndirectRelocation => changed
-  | _, .cxxDeclaredCast | _, .cxxDeclaredBaseCatch => changed
+  | _, .cxxDeclaredCast | _, .cxxDeclaredBaseCatch | _, .cxxDiamondBaseCatch => changed
   | _, .cxxMemberPointerAdjustment => changed
   | _, .cxxMemberPointerParameter | _, .cxxStoredMemberOffsets => changed
   | _, .cxxNestedOrder | _, .cxxNestedRegisterClass | _, .cxxWideVectorTargetArgument | _, .cxxWideVectorTargetReturn | _, .cxxWideVectorSsePressure | _, .cxxWideVectorMixedRollback | _, .cxxWideVectorPrefixReclassification | _, .cxxWideVectorInvisibleReference | _, .cxxWideVectorSretRollback | _, .cxxWideVectorLocalTargetReturn | _, .cxxWideVectorLocalTargetArgument | _, .cxxWideVectorLocalTargetLastPair | _, .cxxWideVectorLocalTargetPartialStack | _, .cxxWideVectorLocalTargetMixedRollback | _, .cxxWideVectorLocalTargetSretRollback | _, .cxxWideVectorLocalTargetTwoArguments | _, .cxxVector512LocalTargetArgument | _, .cxxVector512LocalTargetReturn | _, .cxxVector512LocalTargetXmmPressure | _, .cxxVector512LocalTargetYmmPressure | _, .cxxVector512LocalTargetMixedRollback | _, .cxxVector512LocalTargetSretRollback | _, .cxxVector512TuArgument | _, .cxxVector512TuReturn | _, .cxxVector512LocalTargetTwoArguments | _, .cxxVector512MixedWidthArguments => changed

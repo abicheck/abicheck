@@ -5096,13 +5096,27 @@ The contract covers one load and close on Linux x86-64 glibc with libstdc++.
 All builds use the same public header and export map. L0 is unconfirmed, and
 L2 and the collected L4/L5 reports give `NO_CHANGE`.
 
+The declared diamond fixture keeps `Raised : Left, Right`, with both
+branches publicly inheriting `Failure`. The generator varies the two edge
+virtuality bits independently. The old `catch (const Failure&)` matches
+only when both paths share one virtual subobject. The replacement also
+compares the base pointers reached through its own two branches, so the
+old client does not use the replacement's object layout directly. L2
+snapshots supply the two declared edges, and the live checker reports
+which edges changed. The global ABI gate can report `BREAKING` even when
+the handler's outcome is preserved. The L0 control and the released
+handler-loss comparison both leave the result unconfirmed. CastXML supplies
+both base edges even when unrelated function facts, such as `constexpr`,
+leave the overall L2 assurance partial.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
+python -m abiforge.run.sysv_cxx_exception_diamond /tmp/cxx-exception-diamond
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all six
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all seven
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
@@ -5111,8 +5125,9 @@ values are needed to distinguish every change in the modeled contract. The
 destruction-thread pairs, one observation of the destructor thread suffices.
 The nine exception-unload pairs need one residency observation to classify
 loss of the promise. The compatible fixture records a successful destructor
-call separately. Chained rethrows, unwinding and ownership across multiple
-providers, and repeated or concurrent unloading remain open.
+call separately. The 16 declared diamond pairs need both branch virtuality
+facts to predict the three losses of the typed handler. Deeper diamonds,
+mixed-access catch paths, chained rethrows, and concurrent unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 

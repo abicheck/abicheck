@@ -15,6 +15,7 @@ import pytest
 
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_MODES,
+    CATCH_DIAMONDS,
     CATCH_MODES,
     DESTRUCTION_MODES,
     EXCEPTION_PINS,
@@ -29,6 +30,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     base_match,
 )
 from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.sysv_cxx_exception_diamond import replay_exception_diamond
 from abiforge.run.sysv_cxx_exception_unload import replay_exception_unload
 from abiforge.run.sysv_cxx_exceptions import (
     replay,
@@ -289,5 +291,55 @@ def test_frozen_cxx_exception_matrix_unload(tmp_path: Path, compiler: str) -> No
         {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
     )
     (tmp_path / "exception-unload-summary.json").write_text(
+        json.dumps(result, indent=2) + "\n"
+    )
+
+
+def test_cxx_exception_diamond_schedule_matches_lean() -> None:
+    plan = _exception_plan("diamond_catches")
+    assert plan == [
+        [
+            f"{old.label}:{new.label}",
+            str(old.observes[0] <= new.observes[0]).lower(),
+            *(str(int(bit)) for bit in (*old.topology, *new.topology)),
+            *(str(value) for value in (*old.observes, *new.observes)),
+        ]
+        for old, new in product(CATCH_DIAMONDS, repeat=2)
+    ]
+    assert sum(same == "false" for _, same, *_ in plan) == 3
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), (("g++", "castxml"), ("clang++", "clang"))
+)
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(
+        which(tool) for tool in ("g++", "clang", "clang++", "castxml", "readelf")
+    ),
+    reason="requires glibc SysV AMD64, GCC, Clang, CastXML and GNU readelf",
+)
+def test_frozen_cxx_exception_matrix_diamond(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    result = replay_exception_diamond(tmp_path / "diamond", compiler, frontend)
+    rows = result["rows"]
+    plan = _exception_plan("diamond_catches")
+    assert set(rows) == {name for name, _, *_ in plan}
+    for name, compatible, *trace in plan:
+        row = rows[name]
+        assert row["virtuality"] == [bit == "1" for bit in trace[:4]]
+        assert row["native"] == list(map(int, trace[4:]))
+        assert row["handler_lost"] == (compatible == "false")
+    assert rows["diamond-11:diamond-11"]["verdict"] == "NO_CHANGE"
+    assert rows["diamond-11:diamond-01"]["handler_lost"]
+    assert rows["diamond-00:diamond-01"]["verdict"] == "BREAKING"
+    assert not rows["diamond-00:diamond-01"]["handler_lost"]
+    assert result["binary_controls"] == {
+        "control-diamond-11": "UNCONFIRMED",
+        "diamond-00": "UNCONFIRMED",
+    }
+    (tmp_path / "exception-diamond-summary.json").write_text(
         json.dumps(result, indent=2) + "\n"
     )

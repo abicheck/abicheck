@@ -16,6 +16,7 @@ WITNESSES = (
 )
 EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
+DIAMOND_CATCH = "declared-diamond-base-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -144,3 +145,27 @@ class ExceptionPin(IntEnum):
 
 
 EXCEPTION_PINS = tuple(ExceptionPin)
+
+
+@dataclass(frozen=True, slots=True)
+class CatchDiamond:
+    left_virtual: bool
+    right_virtual: bool
+
+    @property
+    def label(self) -> str:
+        return f"diamond-{int(self.left_virtual)}{int(self.right_virtual)}"
+
+    @property
+    def topology(self) -> tuple[bool, bool]:
+        return (self.left_virtual, self.right_virtual)
+
+    @property
+    def observes(self) -> tuple[int, int]:
+        shared = self.left_virtual and self.right_virtual
+        return (17 if shared else 0, int(shared))
+
+
+CATCH_DIAMONDS = tuple(
+    CatchDiamond(left, right) for left in (False, True) for right in (False, True)
+)
