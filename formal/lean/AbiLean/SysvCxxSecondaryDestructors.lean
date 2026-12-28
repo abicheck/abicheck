@@ -492,4 +492,38 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end LocalCovariantResultRtti
 
+
+namespace LocalCovariantBaseRtti
+
+open Vcall (changed)
+open AbiLean.SysvCxxVttLifetime (scalarBasis)
+
+/-- The result descriptor and the local virtual base named by its live
+    relocation must both resolve on each side. The result can use either
+    the dynamic symbol table or a verified local symbol. -/
+def recovered (oldResult oldBase newResult newBase : Bool) (e : Vcall.Edit) :
+    Option (Nat × Nat) :=
+  LocalCovariantResultRtti.recovered (oldResult && oldBase) (newResult && newBase) e
+
+theorem verified_anchors_distinguish : Exact (recovered true true true true) changed :=
+  LocalCovariantResultRtti.verified_descriptors_distinguish
+
+theorem either_image_lacks_an_anchor (oldResult oldBase newResult newBase : Bool)
+    (unmatched : ((oldResult && oldBase) && (newResult && newBase)) = false) :
+    ¬ Exact (recovered oldResult oldBase newResult newBase) changed :=
+  LocalCovariantResultRtti.unverified_descriptor_insufficient
+    (oldResult && oldBase) (newResult && newBase) unmatched
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) : Vcall.named e ∈ scalarBasis.map Vcall.named :=
+  Vcall.basis_covers e
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, Vcall.named e ∈ selected.map Vcall.named) :
+    3 ≤ selected.length :=
+  Vcall.minimum_comparisons selected covers
+
+end LocalCovariantBaseRtti
+
 end AbiLean.SysvCxxSecondaryDestructors

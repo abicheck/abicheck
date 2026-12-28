@@ -6,6 +6,7 @@ from .sysv_cxx_vtt_lifetime import Profile
 WITNESS = "covariant-virtual-result-vbase-word"
 RECEIVER_WITNESS = "covariant-virtual-receiver-vcall-word"
 LOCAL_RESULT_RTTI_WITNESS = "covariant-virtual-result-local-rtti-vbase-word"
+LOCAL_BASE_RTTI_WITNESS = "covariant-virtual-result-local-base-rtti-vbase-word"
 LOCAL_RESULT_WITNESS = "local-covariant-virtual-result-vbase-word"
 LOCAL_RECEIVER_WITNESS = "local-covariant-virtual-receiver-vcall-word"
 THUNK = "_ZTcv0_n32_v0_n24_N7Factory6selectEb"

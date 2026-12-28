@@ -166,12 +166,10 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
     }
     local_names.difference_update(row.name for row in descriptors)
     local = _local_descriptors(elf, companion, local_names, by_address)
-    if companion is not None:
-        if not local:
-            return None
-        descriptors = local
-    else:
-        descriptors.extend(local)
+    if companion is not None and not local:
+        return None
+    local_bases = {row.start: row.name for row in local}
+    descriptors.extend(local)
     refs: dict[int, Reference | None] = {}
     for rel in relocations_of(rels):
         addr = rel["r_offset"]
@@ -239,6 +237,7 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
         edges: dict[str, bool] = {}
         offsets: dict[str, int] = {}
         lookups: dict[str, int] = {}
+        has_local_base = False
         for slot in slots:
             target = _reference_at(refs, packed_slots, start, raw, slot)
             flag_address = start + slot + 8
@@ -254,12 +253,16 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             base_index = (
                 target[1] if target[0] == "symbol" else by_address.get(target[1])
             )
-            if base_index is None:
+            flags = 2 if kind == _SI else struct.unpack_from("<q", raw, slot + 8)[0]
+            if base_index is not None:
+                base = symbol_at(syms, base_index).name
+            elif target[0] == "address" and flags & 1 and target[1] in local_bases:
+                base = local_bases[target[1]]
+                has_local_base = True
+            else:
                 break
-            base = symbol_at(syms, base_index).name
             if not base.startswith("_ZTI") or base in edges:
                 break
-            flags = 2 if kind == _SI else struct.unpack_from("<q", raw, slot + 8)[0]
             edges[base] = bool(flags & 2)
             if flags & 1:
                 distance = -(flags >> 8)
@@ -271,9 +274,12 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             # Local RTTI can anchor a vbase word without adding exported RTTI
             # access or nonvirtual layout facts to the public comparison.
             if descriptor.index is not None:
-                result[name] = edges
-                placed[name] = offsets
+                if not has_local_base:
+                    result[name] = edges
+                    placed[name] = offsets
                 if by_address.get(start) != descriptor.index:
+                    continue
+                if companion is not None and not has_local_base:
                     continue
             table = vtables.get("_ZTV" + name[4:])
             if lookups and table is not None:

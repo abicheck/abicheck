@@ -13,6 +13,7 @@ from abiforge.model.cxx_abi_scope import OBLIGATIONS
 from abiforge.model.sysv_cxx_casts import EXPORTED, HIDDEN, MODES
 from abiforge.model.sysv_cxx_covariant_returns import WITNESSES as COVARIANT_RETURNS
 from abiforge.model.sysv_cxx_covariant_vbase import (
+    LOCAL_BASE_RTTI_WITNESS as LOCAL_BASE_RTTI,
     LOCAL_RECEIVER_WITNESS as LOCAL_COVARIANT_RECEIVER,
     LOCAL_RESULT_RTTI_WITNESS as LOCAL_RESULT_RTTI,
     LOCAL_RESULT_WITNESS as LOCAL_COVARIANT_RESULT,
@@ -240,6 +241,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
             LOCAL_COVARIANT_RECEIVER,
             LOCAL_COVARIANT_RESULT,
             LOCAL_RESULT_RTTI,
+            LOCAL_BASE_RTTI,
             VIRTUAL_DIAMOND_DISPATCH,
             NAMED_VTT_DISPATCH,
             STRIPPED_VTT_DISPATCH,
@@ -345,6 +347,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
         LOCAL_COVARIANT_RECEIVER: "frozen-client",
         LOCAL_COVARIANT_RESULT: "frozen-client",
         LOCAL_RESULT_RTTI: "frozen-client",
+        LOCAL_BASE_RTTI: "frozen-client",
         **dict.fromkeys(
             (HIDDEN, *EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"
         ),

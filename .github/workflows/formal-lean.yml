@@ -346,6 +346,10 @@ jobs:
           diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti.csv"
           lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
           diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-base-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_base_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-base-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_base_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti_basis.csv"
           lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --symbols > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
           diff -u ../fixtures/sysv_cxx_secondary_destructors_symbols.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
           lake env lean --run SysvCxxCovariantReturnsExport.lean > "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
@@ -1427,7 +1431,7 @@ jobs:
       - name: Replay lifetime dispatch against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "15"
+          ABICHECK_MIN_EXECUTED: "17"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
           python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py \
@@ -1449,6 +1453,8 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/local-covariant-receiver-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-base-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-both-rtti-summary.json
           if-no-files-found: error
       - name: Compare reduced and full schedules of real C protocols
         # Clang here. The checklist job runs CastXML.

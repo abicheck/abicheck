@@ -195,6 +195,7 @@ def _parse_and_pickle(f: IO[bytes], so_path: Path) -> bytes:
         meta.vtt_entries is not None
         or meta.secondary_destructor_slots is not None
         or meta.secondary_method_vcalls is not None
+        or meta.rtti_virtual_base_words is not None
     ) and any(s.name.startswith(("_ZTV", "_ZTT")) and s.size > 0 for s in meta.symbols):
         try:
             if elf.get_section_by_name(".symtab") is None:

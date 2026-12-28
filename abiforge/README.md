@@ -4971,11 +4971,20 @@ The local result RTTI replay keeps the thunk and the result's primary vtable
 exported and makes the result's RTTI descriptor local. The live symbol table
 or a verified debug companion supplies the descriptor's name and section
 range. AbiCheck reads the descriptor, relocations and adjustment word from the
-live ELF. The direct virtual base still needs a dynamic RTTI anchor. The local
-descriptor contributes only virtual-base word evidence. A companion with a
+live ELF. The local descriptor contributes only virtual-base word evidence. A companion with a
 bad CRC or a different build ID leaves the result adjustment unresolved.
 [Four ordered edits](../formal/fixtures/sysv_cxx_local_covariant_result_rtti.csv)
 reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_result_rtti_basis.csv).
+
+A direct virtual base can also have local RTTI. The result descriptor's live
+relocation must point to the exact address of a uniquely named local RTTI
+object, and the base vtable must be exported. The evidence covers both an
+exported and a local result descriptor. AbiCheck records the virtual-base
+word without adding public RTTI access or nonvirtual offsets from that
+descriptor. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_base_rtti.csv)
+reduce to [three comparisons per result visibility](../formal/fixtures/sysv_cxx_local_covariant_base_rtti_basis.csv).
+The frozen client sees both the adjusted non-null result and preserved
+`nullptr`.
 
 ### Exceptions and cleanup across a shared-library replacement
 

@@ -44,7 +44,7 @@ def _provider(
     profile: Profile,
     *,
     relink: bool = False,
-    local: Literal["thunk", "rtti"] | None = None,
+    local: tuple[str, ...] = (),
 ) -> Path:
     folder.mkdir()
     edits = (
@@ -97,8 +97,8 @@ def _provider(
     companion = folder / "provider.debug"
     if local:
         version_script = folder / "local.map"
-        local_symbol = "_ZTc*" if local == "thunk" else "_ZTI6Result"
-        version_script.write_text(f"{{ local: {local_symbol}; }};\n", encoding="utf-8")
+        names = "; ".join(local)
+        version_script.write_text(f"{{ local: {names}; }};\n", encoding="utf-8")
         flags.extend((f"-Wl,--version-script={version_script}", "-Wl,--build-id=sha1"))
     _native(compiler, "-shared", unit, *flags, "-o", library)
     if local:
@@ -416,17 +416,27 @@ def _rejected_companions(
     sys.platform != "linux" or platform.machine() != "x86_64",
     reason="Linux x86-64 SysV / Itanium C++ ABI fixture",
 )
-@pytest.mark.parametrize("axis", ("receiver", "result", "result-rtti"))
+@pytest.mark.parametrize(
+    ("axis", "local"),
+    [
+        ("receiver", ("_ZTc*",)),
+        ("result", ("_ZTc*",)),
+        ("result-rtti", ("_ZTI6Result",)),
+        pytest.param("base-rtti", ("_ZTI5Token",), id="base-rtti"),
+        pytest.param("base-rtti", ("_ZTI5Token", "_ZTI6Result"), id="both-rtti"),
+    ],
+)
 def test_covariant_vbase_local_replay(
-    tmp_path: Path, axis: Literal["receiver", "result", "result-rtti"]
+    tmp_path: Path,
+    axis: Literal["receiver", "result", "result-rtti", "base-rtti"],
+    local: tuple[str, ...],
 ):
     if not all(
         shutil.which(tool)
         for tool in ("g++", "clang++", "nm", "objcopy", "objdump", "readelf", "strip")
     ):
         pytest.skip("local covariant replay needs GCC, Clang and binutils")
-    hidden_rtti = axis == "result-rtti"
-    local: Literal["thunk", "rtti"] = "rtti" if hidden_rtti else "thunk"
+    hidden_rtti = axis.endswith("-rtti")
     fixture = f"local_covariant_{axis.replace('-', '_')}"
     full, basis = _schedule(fixture), _schedule(fixture + "_basis")
     changed = (axis == "receiver", axis != "receiver")
@@ -488,16 +498,17 @@ def test_covariant_vbase_local_replay(
             )
             debug_names = _native("nm", "--defined-only", provider / "provider.debug")
             if hidden_rtti:
-                assert "_ZTI6Result" not in names and covariance.THUNK in names
+                assert not names.intersection(local) and covariance.THUNK in names
                 debug_rows = _native(
                     "readelf", "--wide", "--syms", provider / "provider.debug"
                 )
-                assert any(
-                    fields[-1:] == ["_ZTI6Result"]
-                    and fields[3:5] == ["OBJECT", "LOCAL"]
+                local_objects = {
+                    fields[-1]
                     for line in debug_rows.splitlines()
                     if len(fields := line.split()) >= 8
-                )
+                    and fields[3:5] == ["OBJECT", "LOCAL"]
+                }
+                assert set(local) <= local_objects
                 elf = parse_elf_metadata(provider / "libpilot.so")
                 assert "_ZTI6Result" not in (elf.rtti_access or {})
                 assert "_ZTI6Result" not in (elf.rtti_base_offsets or {})
@@ -555,6 +566,7 @@ def test_covariant_vbase_local_replay(
                 old, adjusted, root, strict, changed, hidden_rtti=hidden_rtti
             ),
         }
-    (tmp_path / f"local-covariant-{axis}-summary.json").write_text(
+    title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
+    (tmp_path / f"local-covariant-{title}-summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
