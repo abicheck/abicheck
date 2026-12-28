@@ -57,6 +57,11 @@ on:
       - 'tests/test_vtt_entry_targets_elf.py'
       - 'tests/test_sysv_cxx_secondary_destructors.py'
       - 'tests/test_sysv_cxx_exceptions.py'
+      - 'tests/test_sysv_cxx_casts.py'
+      - 'tests/test_sysv_cxx_covariant_vbase.py'
+      - 'tests/test_sysv_cxx_secondary_method_vcall.py'
+      - 'tests/test_sysv_cxx_vector*.py'
+      - 'tests/test_abiforge_c_contract_evidence.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
       - 'tests/test_abiforge_sysv_aggregate_classification.py'
       - 'tests/test_abiforge_sysv_x87_transport.py'
@@ -68,6 +73,13 @@ on:
       - 'abicheck/extract/elf_vtt_entries.py'
       - 'abicheck/extract/elf_secondary_destructors.py'
       - 'abicheck/compare/secondary_destructor_slots.py'
+      - 'abicheck/compare/vector_calling_convention.py'
+      - 'abicheck/compare/vector_registers.py'
+      - 'abicheck/compare/covariant_vbase.py'
+      - 'abicheck/compare/secondary_method_vcalls.py'
+      - 'abicheck/extract/elf_rtti_access.py'
+      - 'abicheck/buildsource/source_extractors/clang_variadic*.py'
+      - '.github/coverage-subprocess.ini'
       - 'abicheck/extract/debug_link.py'
       - 'abicheck/policy/analysis_assurance/_compute.py'
       - '.github/workflows/formal-lean.yml'
@@ -1474,6 +1486,54 @@ jobs:
             ${{ runner.temp }}/packages.json
             ${{ runner.temp }}/upgrade-summary.json
           if-no-files-found: error
+
+  linux-native-witness-coverage:
+    needs: plan
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-native-witness-coverage'))) }}
+    name: Linux native ABI witness coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang-19 binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.14"
+      - name: Install coverage and test tools
+        run: python -m pip install -e . pytest pytest-timeout pytest-xdist pytest-cov
+      - name: Trace ABI comparisons in the native tests and their CLI children
+        # Fresh CLI interpreters use the subprocess coverage hook. The warm
+        # CLI used by the larger replay executes calls in forked workers.
+        env:
+          COVERAGE_CORE: sysmon
+          ABICHECK_MIN_EXECUTED: "33"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' \
+            --cov=abicheck --cov-config=.github/coverage-subprocess.ini \
+            --cov-report=xml:coverage-native-abi.xml \
+            tests/test_abiforge_c_contract_evidence.py tests/test_sysv_cxx_casts.py \
+            tests/test_sysv_cxx_covariant_vbase.py::test_covariant_vbase_native_replay \
+            tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \
+            tests/test_sysv_cxx_vector512.py tests/test_sysv_cxx_vector_destructor.py \
+            tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
+            tests/test_sysv_cxx_vector_target_return.py
+      - name: Upload native witness coverage to Codecov
+        if: ${{ always() && hashFiles('coverage-native-abi.xml') != '' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
+        with:
+          use_oidc: true
+          files: coverage-native-abi.xml
+          disable_search: true
+          flags: integration
+          fail_ci_if_error: false
 
   linux-coverage-map:
     needs: plan

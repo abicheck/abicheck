@@ -35,6 +35,20 @@ _FILE = re.compile(
 #: Compiles and evaluates the models under ``formal/``; it neither installs
 #: abicheck nor runs a compiler. With what the module that its step names imports.
 _CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
+_DETECTORS = {
+    "linux-native-witness-coverage": {
+        ".github/coverage-subprocess.ini",
+        "abicheck/buildsource/source_extractors/clang_variadic.py",
+        "abicheck/buildsource/source_extractors/clang_variadic_selectors.py",
+        "abicheck/compare/covariant_vbase.py",
+        "abicheck/compare/secondary_destructor_slots.py",
+        "abicheck/compare/secondary_method_vcalls.py",
+        "abicheck/compare/vector_calling_convention.py",
+        "abicheck/compare/vector_registers.py",
+        "abicheck/extract/elf_rtti_access.py",
+        "abicheck/extract/elf_secondary_destructors.py",
+    },
+}
 _SHARED = re.compile(
     r"formal/(?!.*\.md$)|research/standard-space/|\.github/actions/|action/install-castxml\.sh$"
     r"|pyproject\.toml$|tests/pr_job_turns\.py$"
@@ -46,6 +60,7 @@ def jobs_with_turns(text: str) -> dict[str, set[str]]:
     _, _, jobs = text.partition("\njobs:\n")
     return {
         name: _CLOSED.get(name, set())
+        | _DETECTORS.get(name, set())
         | {module.replace(".", "/") + ".py" for module in _MODULE.findall(body)}
         | set(_FILE.findall(body))
         for name, body in _JOB.findall(jobs + "\n")

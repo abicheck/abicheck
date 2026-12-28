@@ -18,6 +18,7 @@ WORKFLOWS = {
         "language-scenarios",
         "cxx26-witnesses",
         "linux-l2-checklist",
+        "linux-native-witness-coverage",
         "linux-coverage-map",
     },
     "compatibility-assurance.yml": {
@@ -112,7 +113,7 @@ def test_the_jobs_ask_the_plan_for_themselves(name: str) -> None:
 
 def test_the_command_prints_a_job_output() -> None:
     run = subprocess.run(
-        [sys.executable, "tests/pr_job_turns.py", "formal-lean.yml", "7"],
+        [sys.executable, "tests/pr_job_turns.py", "formal-lean.yml", "8"],
         input="abiforge/model/space.py\n",
         cwd=REPO_ROOT,
         capture_output=True,
