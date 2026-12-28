@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import struct
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 from abiforge.model.sysv_aggregate_classification import (
@@ -145,6 +146,7 @@ def replay(
     root.mkdir()
     if packed and unions:
         raise ValueError("packed unions are outside the certified fixtures")
+    fixtures: Mapping[str, Aggregate]
     if unions:
         fixtures, layouts = (
             UNION_FIXTURES,

@@ -156,7 +156,7 @@ def replay(
         "  return result;",
         "}",
     ]
-    assembly = []
+    assembly: list[str] = []
     for i, (name, ty) in enumerate(fixtures.items()):
         prefix = _aggregate_prefix(ty)
         item = f"{prefix.split()[0]} Result{i}"
