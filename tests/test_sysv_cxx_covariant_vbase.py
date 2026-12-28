@@ -121,7 +121,9 @@ def _declines(report: dict) -> dict[str, str]:
     return reasons
 
 
-def _check_stored(old: Path, new: Path, strict: Path, root: Path) -> None:
+def _check_stored(
+    old: Path, new: Path, strict: Path, root: Path, *, local_table: bool = False
+) -> None:
     snapshots = []
     for side in (old, new):
         path = side / "abi.json"
@@ -140,20 +142,42 @@ def _check_stored(old: Path, new: Path, strict: Path, root: Path) -> None:
         snapshots.append(path)
     doc = json.loads(snapshots[0].read_text())
     facts = doc["sections"]["binary"]["extensions"]
-    assert facts.pop("abicheck.elf_rtti_virtual_base_words")["_ZTI6Result"] == {
+    assert facts["abicheck.elf_rtti_virtual_base_words"]["_ZTI6Result"] == {
         "_ZTI5Token": [24, 0, 16]
     }
-    assert facts.pop("abicheck.elf_secondary_covariant_vcalls") == {
+    assert facts["abicheck.elf_secondary_covariant_vcalls"] == {
         "_ZTV7Factory": {"80": [covariance.THUNK, 72, -24]}
     }
     assert not facts["abicheck.elf_secondary_method_vcalls"]
+    cases = [(snapshots[0], {"_ZTV6Result": "changed from +16 to +48"})]
     legacy = root / "legacy.json"
+    if local_table:
+        sizes = facts.pop("abicheck.elf_rtti_local_vtable_sizes")
+        assert sizes == {"_ZTV6Result": 64}
+        cases.append((legacy, {"_ZTV6Result": "could not be matched"}))
+    else:
+        cases[0][1]["_ZTV7Factory"] = "changed from -24 to +8"
+        facts.pop("abicheck.elf_rtti_virtual_base_words")
+        facts.pop("abicheck.elf_secondary_covariant_vcalls")
+        cases.append(
+            (
+                legacy,
+                {
+                    "_ZTV7Factory": "could not be matched",
+                    "_ZTV6Result": "could not be matched",
+                },
+            )
+        )
     legacy.write_text(json.dumps(doc), encoding="utf-8")
+    if local_table:
+        different_span = root / "different-span.json"
+        facts["abicheck.elf_rtti_local_vtable_sizes"] = {"_ZTV6Result": 72}
+        different_span.write_text(json.dumps(doc), encoding="utf-8")
+        cases.append(
+            (different_span, {"_ZTV6Result": "local primary vtable size changed"})
+        )
     report = root / "stored-report.json"
-    for before, details in (
-        (snapshots[0], ("changed from -24 to +8", "changed from +16 to +48")),
-        (legacy, ("could not be matched", "could not be matched")),
-    ):
+    for before, details in cases:
         _cli(
             "compare",
             before,
@@ -170,9 +194,8 @@ def _check_stored(old: Path, new: Path, strict: Path, root: Path) -> None:
         assert result["analysis_assurance"]["status"] == "partial"
         assert result["verdict"] == "NO_CHANGE"
         reasons = _declines(result)
-        assert set(reasons) == {"_ZTV7Factory", "_ZTV6Result"}
-        assert details[0] in reasons["_ZTV7Factory"]
-        assert details[1] in reasons["_ZTV6Result"]
+        assert reasons.keys() == details.keys()
+        assert all(detail in reasons[table] for table, detail in details.items())
 
 
 def _check_words(library: Path, profile: Profile) -> None:
@@ -185,6 +208,14 @@ def _check_words(library: Path, profile: Profile) -> None:
         for line in _native("nm", "-D", "--defined-only", library).splitlines()
         if (fields := line.split())[-1] in offsets
     }
+    local_table = "_ZTV6Result" not in symbols
+    if local_table:
+        debug = library.with_name("provider.debug")
+        for line in _native("readelf", "--wide", "--syms", debug).splitlines():
+            fields = line.split()
+            if len(fields) >= 8 and fields[-1] == "_ZTV6Result":
+                assert fields[3:5] == ["OBJECT", "LOCAL"]
+                symbols["_ZTV6Result"] = int(fields[1], 16)
     for table, (offset, word) in offsets.items():
         address = symbols[table] + offset
         encoded = word.to_bytes(8, "little", signed=True).hex()
@@ -202,6 +233,9 @@ def _check_words(library: Path, profile: Profile) -> None:
     assert elf.rtti_virtual_base_words["_ZTI6Result"] == {
         "_ZTI5Token": (24, 0, offsets["_ZTV6Result"][1])
     }
+    assert (elf.rtti_local_vtable_sizes or {}) == (
+        {"_ZTV6Result": 64} if local_table else {}
+    )
     assert elf.secondary_covariant_vcalls == {
         "_ZTV7Factory": {"80": (covariance.THUNK, 72, offsets["_ZTV7Factory"][1])}
     }
@@ -366,6 +400,7 @@ def _rejected_companions(
         elf = parse_elf_metadata(path)
         if hidden_rtti:
             assert "_ZTI6Result" not in (elf.rtti_virtual_base_words or {})
+            assert "_ZTV6Result" not in (elf.rtti_local_vtable_sizes or {})
         else:
             assert elf.secondary_covariant_vcalls == {}
 
@@ -494,6 +529,11 @@ def _reject_wrong_vmi_count(provider: Path, root: Path) -> None:
             ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token", "_ZTS5Token"),
             id="vmi-rtti",
         ),
+        pytest.param(
+            "table-rtti",
+            ("_ZTI5Token", "_ZTI6Result", "_ZTV5Token", "_ZTS5Token", "_ZTV6Result"),
+            id="table-rtti",
+        ),
     ],
 )
 def test_covariant_vbase_local_replay(
@@ -506,6 +546,7 @@ def test_covariant_vbase_local_replay(
         "leaf-rtti",
         "si-rtti",
         "vmi-rtti",
+        "table-rtti",
     ],
     local: tuple[str, ...],
 ):
@@ -515,10 +556,10 @@ def test_covariant_vbase_local_replay(
     ):
         pytest.skip("local covariant replay needs GCC, Clang and binutils")
     hidden_rtti = axis.endswith("-rtti")
-    nonleaf = axis in {"si-rtti", "vmi-rtti"}
+    nonleaf = axis in {"si-rtti", "vmi-rtti", "table-rtti"}
     fixture = (
         "local_covariant_nonleaf_rtti"
-        if nonleaf
+        if nonleaf and axis != "table-rtti"
         else f"local_covariant_{axis.replace('-', '_')}"
     )
     source = SRC
@@ -684,6 +725,8 @@ def test_covariant_vbase_local_replay(
             _reject_wrong_rtti_name(adjusted, root)
         if axis == "vmi-rtti":
             _reject_wrong_vmi_count(adjusted, root)
+        if axis == "table-rtti" and compiler == "g++":
+            _check_stored(old, adjusted, strict, root, local_table=True)
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
     if "_ZTS5Token" in local:
         title = "local-leaf-name"

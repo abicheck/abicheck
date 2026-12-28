@@ -5001,6 +5001,14 @@ anchor. These checks identify the direct virtual base of the covariant
 result. They do not use that base's ancestors as layout evidence. The
 [four edits](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti.csv)
 reduce to [three comparisons per descriptor kind](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv).
+
+The result's primary vtable can also be local. AbiCheck takes its
+name and span from the verified symbol table, then follows the relocated
+RTTI pointer in the live primary vtable. Strict L2 uses the verified
+size and adjustment word from each release. A missing span or a size
+change leaves the comparison incomplete. Snapshots preserve the local
+sizes in an optional binary extension. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_table_rtti.csv)
+reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_table_rtti_basis.csv).
 The frozen client sees both the adjusted non-null result and preserved
 `nullptr`.
 

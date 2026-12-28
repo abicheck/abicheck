@@ -56,21 +56,25 @@ def attach_rtti_layout(elf: Any, meta: ElfMetadata, *, companion: Any = None) ->
         log.debug("RTTI access flags unavailable: %s", exc)
         return
     if found is not None:
+        access, offsets, words, local_sizes = found
         if companion is None:
-            meta.rtti_access, meta.rtti_base_offsets, meta.rtti_virtual_base_words = (
-                found
-            )
+            meta.rtti_access = access
+            meta.rtti_base_offsets = offsets
+            meta.rtti_virtual_base_words = words
+            meta.rtti_local_vtable_sizes = local_sizes or None
         else:
-            meta.rtti_virtual_base_words = (meta.rtti_virtual_base_words or {}) | found[
-                2
-            ]
+            meta.rtti_virtual_base_words = (meta.rtti_virtual_base_words or {}) | words
+            if local_sizes:
+                meta.rtti_local_vtable_sizes = (
+                    meta.rtti_local_vtable_sizes or {}
+                ) | local_sizes
 
 
-def _local_descriptors(
+def _local_objects(
     elf: Any,
     companion: Any,
     dynamic_names: set[str],
-    dynamic_addresses: dict[int, int | None],
+    dynamic_addresses: set[int],
 ) -> list[_Descriptor]:
     sources: list[
         tuple[SymbolTableSection, dict[int, tuple[int, int, int]] | None]
@@ -88,7 +92,7 @@ def _local_descriptors(
     for table, mapped in sources:
         for sym in symbols_of(table):
             if (
-                not sym.name.startswith("_ZTI")
+                not sym.name.startswith(("_ZTI", "_ZTV"))
                 or sym["st_info"]["type"] != "STT_OBJECT"
             ):
                 continue
@@ -240,7 +244,9 @@ def _local_rtti_matches(
     return _loaded_bytes(elf, address, len(expected)) == expected
 
 
-def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | None:
+def _edges(
+    elf: Any, companion: Any
+) -> tuple[Access, Offsets, VbaseWords, dict[str, int]] | None:
     syms = elf.get_section_by_name(".dynsym")
     rels = elf.get_section_by_name(".rela.dyn")
     if (
@@ -251,33 +257,41 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
         return None
     # Restrict the initial table scan to files that actually reference base-bearing RTTI.
     if not any(sym.name in (_VMI, _SI) for sym in symbols_of(syms)):
-        return {}, {}, {}
+        return {}, {}, {}, {}
     by_address: dict[int, int | None] = {}
-    vtables: dict[str, Any] = {}
+    dynamic_addresses: set[int] = set()
+    dynamic_names: set[str] = set()
+    vtables: dict[str, _Descriptor | None] = {}
     descriptors: list[_Descriptor] = []
     for symbol_index, sym in enumerate(symbols_of(syms)):
         index = sym["st_shndx"]
         if not isinstance(index, int):
             continue
+        start, size = int(sym["st_value"]), int(sym["st_size"])
+        dynamic_names.add(sym.name)
+        if size > 0:
+            dynamic_addresses.add(start)
+        is_object = sym["st_info"]["type"] == "STT_OBJECT"
         if sym.name.startswith("_ZTV"):
-            vtables[sym.name] = sym if sym.name not in vtables else None
-        if sym.name.startswith("_ZTI") and sym["st_info"]["type"] == "STT_OBJECT":
-            start, size = int(sym["st_value"]), int(sym["st_size"])
+            vtables[sym.name] = (
+                _Descriptor(sym.name, index, start, size)
+                if is_object and sym.name not in vtables
+                else None
+            )
+        if sym.name.startswith("_ZTI") and is_object:
             descriptors.append(_Descriptor(sym.name, index, start, size, symbol_index))
             if size > 0:
                 by_address[start] = symbol_index if start not in by_address else None
-    local = (
-        _local_descriptors(
-            elf, companion, {row.name for row in descriptors}, by_address
-        )
-        if vtables
-        else []
-    )
+    local = _local_objects(elf, companion, dynamic_names, dynamic_addresses)
     if companion is not None and not local:
         return None
-    local_bases = {row.start: row for row in local}
+    local_bases = {row.start: row for row in local if row.name.startswith("_ZTI")}
+    local_tables = {row.name: row for row in local if row.name.startswith("_ZTV")}
     descriptors.extend(
-        row for row in local if vtables.get("_ZTV" + row.name[4:]) is not None
+        row
+        for row in local_bases.values()
+        if vtables.get("_ZTV" + row.name[4:]) is not None
+        or "_ZTV" + row.name[4:] in local_tables
     )
     refs: dict[int, Reference | None] = {}
     for rel in relocations_of(rels):
@@ -300,6 +314,7 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
     result: Access = {}
     placed: Offsets = {}
     vbase_words: VbaseWords = {}
+    local_sizes: dict[str, int] = {}
     seen = set()
     for descriptor in descriptors:
         name, start, size = descriptor.name, descriptor.start, descriptor.size
@@ -307,6 +322,7 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
             result.pop(name, None)
             placed.pop(name, None)
             vbase_words.pop(name, None)
+            local_sizes.pop("_ZTV" + name[4:], None)
             continue
         seen.add(name)
         head = refs.get(start)
@@ -367,15 +383,17 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
         else:
             # Local RTTI can anchor a vbase word without adding exported RTTI
             # access or nonvirtual layout facts to the public comparison.
+            table_name = "_ZTV" + name[4:]
+            local_table = local_tables.get(table_name)
             if descriptor.index is not None:
                 if not has_local_base:
                     result[name] = edges
                     placed[name] = offsets
                 if by_address.get(start) != descriptor.index:
                     continue
-                if companion is not None and not has_local_base:
+                if companion is not None and not has_local_base and local_table is None:
                     continue
-            table = vtables.get("_ZTV" + name[4:])
+            table = local_table or vtables.get(table_name)
             if lookups and table is not None:
                 try:
                     words = _virtual_words(
@@ -386,21 +404,21 @@ def _edges(elf: Any, companion: Any) -> tuple[Access, Offsets, VbaseWords] | Non
                 else:
                     if words:
                         vbase_words[name] = words
-    return result, placed, vbase_words
+                        if local_table is not None:
+                            local_sizes[table_name] = local_table.size
+    return result, placed, vbase_words, local_sizes
 
 
 def _virtual_words(
     elf: Any,
-    table: Any,
+    table: _Descriptor,
     descriptor: _Descriptor,
     lookups: dict[str, int],
     refs: dict[int, Reference | None],
     packed_slots: set[int],
 ) -> dict[str, VbaseWord]:
-    if table["st_info"]["type"] != "STT_OBJECT":
-        return {}
-    base, size = int(table["st_value"]), int(table["st_size"])
-    section = elf.get_section(table["st_shndx"])
+    base, size = table.start, table.size
+    section = elf.get_section(table.section)
     offset = base - section["sh_addr"]
     if (
         section["sh_type"] != "SHT_PROGBITS"
@@ -410,8 +428,7 @@ def _virtual_words(
         or offset + size > section["sh_size"]
     ):
         return {}
-    elf.stream.seek(section["sh_offset"] + offset)
-    raw = elf.stream.read(size)
+    raw = _loaded_bytes(elf, base, size)
     if len(raw) != size:
         return {}
     address_point = None

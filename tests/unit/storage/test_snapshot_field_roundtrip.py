@@ -286,6 +286,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "rtti_access",
                 "rtti_base_offsets",
                 "rtti_virtual_base_words",
+                "rtti_local_vtable_sizes",
                 "rdi_load32_offsets",
                 "secondary_destructor_slots",
                 "secondary_destructor_vcalls",
@@ -413,6 +414,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return {"_ZTI7Derived": {"_ZTI4Base": 8}}
     if fname == "rtti_virtual_base_words":
         return {"_ZTI6Result": {"_ZTI5Token": (24, 0, 16)}}
+    if fname == "rtti_local_vtable_sizes":
+        return {"_ZTV6Result": 64}
     if cls is RecordType and fname == "cxx_designator_order":
         return ("first", "second")
     if cls is RecordType and fname == "cxx_direct_bases_fact":

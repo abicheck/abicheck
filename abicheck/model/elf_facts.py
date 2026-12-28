@@ -295,6 +295,10 @@ class ElfMetadata:
     rtti_virtual_base_words: VbaseWords | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
+    # Verified local primary vtable sizes for the result-word evidence above.
+    rtti_local_vtable_sizes: dict[str, int] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
 
     # ── Itanium VTT entry targets ────────────────────────────────────────
     # ``{_ZTT symbol: one target per pointer-sized entry}``, read from the

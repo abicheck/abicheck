@@ -592,4 +592,37 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end LocalCovariantNonleafRtti
 
+
+namespace LocalCovariantTableRtti
+
+open Vcall (changed)
+open AbiLean.SysvCxxVttLifetime (scalarBasis)
+
+/-- A local primary table must match the live result RTTI on each side.
+    Equal verified spans allow the comparison to read the same lookup word. -/
+def recovered (oldAnchor newAnchor equalSpan : Bool) (e : Vcall.Edit) :
+    Option (Nat × Nat) :=
+  LocalCovariantResultRtti.recovered (oldAnchor && equalSpan) newAnchor e
+
+theorem verified_tables_distinguish : Exact (recovered true true true) changed :=
+  LocalCovariantResultRtti.verified_descriptors_distinguish
+
+theorem unmatched_table_insufficient (oldAnchor newAnchor equalSpan : Bool)
+    (unmatched : ((oldAnchor && equalSpan) && newAnchor) = false) :
+    ¬ Exact (recovered oldAnchor newAnchor equalSpan) changed :=
+  LocalCovariantResultRtti.unverified_descriptor_insufficient
+    (oldAnchor && equalSpan) newAnchor unmatched
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) : Vcall.named e ∈ scalarBasis.map Vcall.named :=
+  Vcall.basis_covers e
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, Vcall.named e ∈ selected.map Vcall.named) :
+    3 ≤ selected.length :=
+  Vcall.minimum_comparisons selected covers
+
+end LocalCovariantTableRtti
+
 end AbiLean.SysvCxxSecondaryDestructors

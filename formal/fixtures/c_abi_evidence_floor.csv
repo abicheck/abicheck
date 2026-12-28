@@ -113,6 +113,7 @@ covariant-virtual-result-local-rtti-vbase-word,frozen-client
 covariant-virtual-result-local-base-rtti-vbase-word,frozen-client
 covariant-virtual-result-local-leaf-rtti-vbase-word,frozen-client
 covariant-virtual-result-local-nonleaf-rtti-vbase-word,frozen-client
+covariant-virtual-result-local-primary-vtable-word,frozen-client
 offset-zero-covariant-narrowing,L2
 adjusted-covariant-return,L2
 virtual-base-covariant-return,L2

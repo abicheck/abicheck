@@ -10,7 +10,8 @@ def main (args : List String) : IO Unit :=
   else if args.contains "--local-covariant-result-rtti" ||
       args.contains "--local-covariant-base-rtti" ||
       args.contains "--local-covariant-leaf-rtti" ||
-      args.contains "--local-covariant-nonleaf-rtti" then
+      args.contains "--local-covariant-nonleaf-rtti" ||
+      args.contains "--local-covariant-table-rtti" then
     (if args.contains "--compact" then scalarBasis else Vcall.edits).forM fun e =>
       IO.println (String.intercalate "," ([toString e.1.toNat, toString e.2.toNat,
         (Vcall.named e).label] ++ (LocalCovariantResultRtti.trace e.1 ++ LocalCovariantResultRtti.trace e.2).map toString))

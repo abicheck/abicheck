@@ -19,6 +19,7 @@ __all__ = [
     "ELF_RDI_LOAD32_OFFSETS",
     "ELF_RTTI_ACCESS",
     "ELF_RTTI_BASE_OFFSETS",
+    "ELF_RTTI_LOCAL_VTABLE_SIZES",
     "ELF_RTTI_VIRTUAL_BASE_WORDS",
     "ELF_SECONDARY_COVARIANT_VCALLS",
     "ELF_SECONDARY_DESTRUCTOR_SLOTS",
@@ -300,10 +301,35 @@ ELF_RTTI_VIRTUAL_BASE_WORDS: ExtensionFact[VbaseWords] = ExtensionFact(
 )
 
 
+def _local_vtable_sizes_codec(value: Any) -> dict[str, int]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str)
+        and name.startswith("_ZTV")
+        and type(size) is int
+        and 32 <= size < 2**63
+        and size % 8 == 0
+        for name, size in value.items()
+    ):
+        raise ValueError("expected local primary vtable names and aligned sizes")
+    return value
+
+
+ELF_RTTI_LOCAL_VTABLE_SIZES: ExtensionFact[dict[str, int]] = ExtensionFact(
+    name="abicheck.elf_rtti_local_vtable_sizes",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="local primary vtable sizes were not collected",
+    owner="ADR-062",
+    encode=_local_vtable_sizes_codec,
+    decode=_local_vtable_sizes_codec,
+)
+
+
 _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("rtti_access", ELF_RTTI_ACCESS),
     ("rtti_base_offsets", ELF_RTTI_BASE_OFFSETS),
     ("rtti_virtual_base_words", ELF_RTTI_VIRTUAL_BASE_WORDS),
+    ("rtti_local_vtable_sizes", ELF_RTTI_LOCAL_VTABLE_SIZES),
     ("rdi_load32_offsets", ELF_RDI_LOAD32_OFFSETS),
     ("secondary_destructor_slots", ELF_SECONDARY_DESTRUCTOR_SLOTS),
     ("secondary_destructor_vcalls", ELF_SECONDARY_DESTRUCTOR_VCALLS),

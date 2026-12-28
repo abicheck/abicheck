@@ -54,6 +54,7 @@ def encode_platform_enums(d: dict[str, Any]) -> None:
         d["elf"].pop("rtti_access", None)
         d["elf"].pop("rtti_base_offsets", None)
         d["elf"].pop("rtti_virtual_base_words", None)
+        d["elf"].pop("rtti_local_vtable_sizes", None)
         d["elf"].pop("rdi_load32_offsets", None)
         d["elf"].pop("vtt_entries", None)
         d["elf"].pop("secondary_destructor_slots", None)

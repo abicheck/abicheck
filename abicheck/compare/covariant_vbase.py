@@ -81,6 +81,9 @@ def check_covariant_result_words(
     old_exports = {s.name for s in old.elf.symbols}
     new_exports = {s.name for s in new.elf.symbols}
     common = old_exports & new_exports
+    old_local = old.elf.rtti_local_vtable_sizes or {}
+    new_local = new.elf.rtti_local_vtable_sizes or {}
+    local_tables = (old_local.keys() | new_local.keys()) - old_exports - new_exports
     lookups = {
         lookup
         for name in common | _retained_covariant_thunks(old.elf, new.elf, same_size)
@@ -92,7 +95,7 @@ def check_covariant_result_words(
     tables: dict[str, str | None] = {}
     for descriptor in before.keys() | after.keys():
         table = "_ZTV" + descriptor[4:]
-        if table not in same_size:
+        if table not in same_size and table not in local_tables:
             continue
         artifact, _, name = (demangle(descriptor) or "").partition(" for ")
         if artifact != "typeinfo" or not name:
@@ -110,13 +113,20 @@ def check_covariant_result_words(
         right = _anchored_base(after, result_descriptor, distance)
         if left is None and right is None:
             continue
+        table = "_ZTV" + result_descriptor[4:]
         if (
             left is None
             or right is None
             or left[0] != right[0]
             or left[1][1] != right[1][1]
+            or (
+                table in local_tables
+                and (table not in old_local or table not in new_local)
+            )
         ):
             detail = "direct virtual-base word could not be matched"
+        elif table in local_tables and old_local.get(table) != new_local.get(table):
+            detail = "local primary vtable size changed"
         else:
             _, offset, old_word = left[1]
             new_word = right[1][2]
@@ -127,7 +137,7 @@ def check_covariant_result_words(
             else:
                 continue
         record_declined(
-            "_ZTV" + result_descriptor[4:],
+            table,
             f"{COVARIANT_RESULT_DECLINE}of {method} ({result}*): "
             f"{detail}; replay the affected call with a released client",
             category=DeclineCategory.COVARIANT_RESULT,
