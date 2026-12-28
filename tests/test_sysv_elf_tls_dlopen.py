@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -40,6 +41,9 @@ def test_sysv_elf_tls_dlopen_matches_lean() -> None:
 )
 def test_sysv_elf_tls_dlopen_frozen_bindings(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "tls-dlopen", compiler=compiler)
+    (tmp_path / f"elf-dlopen-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     cases = report["cases"]
     assert len(cases) == 8
     for name, rep, changed, *values in _table():

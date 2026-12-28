@@ -159,6 +159,94 @@ _WITNESSES = (
         "symbolic_binding_mode_changed",
     ),
 )
+_RUNTIME_WITNESSES = (
+    Witness(
+        "elf-tls-dlopen-scope-and-promotion",
+        "dlopen",
+        "frozen-client",
+        "late-symbolic",
+        "early-symbolic",
+        ("replacement",),
+    ),
+    Witness(
+        "elf-tls-dlmopen-namespace-isolation",
+        "namespaces",
+        "frozen-client",
+        "new-isolated/left/default-symbolic",
+        "new-shared/left/default-symbolic",
+        ("trace",),
+    ),
+    Witness(
+        "hidden-tls-pending-dlclose",
+        "dlclose",
+        "frozen-client",
+        "registered-unloadable",
+        "skipped-unloadable",
+        ("trace",),
+    ),
+    Witness(
+        "hidden-tls-dlmopen-close-and-reload",
+        "namespace-close",
+        "frozen-client",
+        "new/registered-unloadable/ordinary-open",
+        "new/skipped-unloadable/ordinary-open",
+        ("trace",),
+    ),
+    Witness(
+        "hidden-tls-two-worker-close-and-reload",
+        "two-workers",
+        "frozen-client",
+        "mask-3-unloadable/first-first",
+        "mask-1-unloadable/first-first",
+        ("trace",),
+    ),
+    Witness(
+        "elf-tls-nodelete-retention",
+        "dlclose",
+        "L0",
+        "registered-unloadable",
+        "registered-nodelete",
+        ("trace", 5),
+        "dynamic_loading_flags_changed",
+    ),
+    Witness(
+        "hidden-cross-dso-tls-destructor-membership",
+        "teardown-order",
+        "frozen-client",
+        "both-left-first",
+        "right-only-left-first",
+        ("events",),
+    ),
+    Witness(
+        "hidden-cross-dso-tls-destructor-order",
+        "teardown-order",
+        "frozen-client",
+        "both-left-first",
+        "both-right-first",
+        ("events",),
+    ),
+    Witness(
+        "hidden-reentrant-tls-destructor-registration",
+        "reentrant",
+        "frozen-client",
+        "spawn-cold",
+        "skip-cold",
+        ("events",),
+    ),
+    Witness(
+        "hidden-reentrant-tls-destructor-order",
+        "reentrant",
+        "frozen-client",
+        "spawn-cold",
+        "spawn-warm",
+        ("events",),
+    ),
+)
+_STATIC_LEVELS = {
+    "dlopen": ("L0",),
+    "namespaces": ("L0",),
+    "weak-need": ("L0", "L2"),
+}
 
 
 def _load(receipts: Path, suite: str, compiler: str) -> dict[str, Any]:
@@ -189,8 +277,32 @@ def _diagnostics(case: dict[str, Any], witness: Witness) -> list[dict[str, Any]]
     return result
 
 
+def _static_profile(
+    report: dict[str, Any], case: dict[str, Any], suite: str
+) -> dict[str, Any]:
+    if suite in {"namespace-close", "two-workers"}:
+        provider: dict[str, Any] = report["providers"][case["provider"]]
+        return provider
+    return case
+
+
+def _static_signature(case: dict[str, Any], level: str) -> tuple[object, ...]:
+    report = case[level]
+    # Two link-map sides have independent ELF reports. Ordinary reports may
+    # contain paths that differ between otherwise equivalent provider builds.
+    if "left" in report and "right" in report:
+        return tuple(_static_signature(report, side) for side in ("left", "right"))
+    return report["verdict"], tuple(
+        (item["kind"], item["symbol"], item["description"])
+        for item in report["diagnostics"]
+    )
+
+
 def _observe(report: dict[str, Any], witness: Witness) -> dict[str, Any]:
-    cases = report if witness.suite == "symbol-versions" else report["rows"]
+    if witness.suite == "symbol-versions":
+        cases = report
+    else:
+        cases = report["cases" if witness.suite == "dlopen" else "rows"]
     control, replacement = cases[witness.control], cases[witness.replacement]
     before = _at(control, witness.native)
     after = _at(replacement, witness.native)
@@ -202,27 +314,41 @@ def _observe(report: dict[str, Any], witness: Witness) -> dict[str, Any]:
         control["linked"] != replacement["linked"]
     ):
         raise ValueError(f"{witness.name}: an explicitly versioned binding changed")
+    if witness.suite == "dlopen":
+        if control["changed"] or not replacement["changed"]:
+            raise ValueError(
+                f"{witness.name}: the promotion control changed compatibility"
+            )
+    elif witness in _RUNTIME_WITNESSES and (
+        not control["compatible"] or replacement["compatible"]
+    ):
+        raise ValueError(f"{witness.name}: unexpected old-client compatibility")
+    if witness.name.endswith("destructor-order") and sorted(before) != sorted(after):
+        raise ValueError(f"{witness.name}: reordering changed destructor membership")
+
+    one, two = (
+        _static_profile(report, case, witness.suite) for case in (control, replacement)
+    )
+    compared_levels: tuple[str, ...] = (witness.floor,)
     if witness.diagnostic is not None:
-        baseline, changed = (
-            _diagnostics(case, witness) for case in (control, replacement)
-        )
+        baseline, changed = (_diagnostics(case, witness) for case in (one, two))
         if witness.diagnostic in {
             f["kind"] for f in baseline
         } or witness.diagnostic not in {f["kind"] for f in changed}:
             raise ValueError(f"{witness.name}: unexpected evidence at {witness.floor}")
+        if witness.name == "elf-tls-nodelete-retention" and not any(
+            f["kind"] == witness.diagnostic and f["new_value"] == "NODELETE"
+            for f in changed
+        ):
+            raise ValueError(f"{witness.name}: missing NODELETE evidence")
     else:
-        levels = ("L0", "L2") if witness.suite == "weak-need" else ("L0", "L2", "L4+L5")
-        for level in levels:
-            # The build paths in full diagnostic records can vary between providers.
-            one, two = (case[level] for case in (control, replacement))
-            if one["verdict"] != two["verdict"] or [
-                (f["kind"], f["symbol"], f["description"]) for f in one["diagnostics"]
-            ] != [
-                (f["kind"], f["symbol"], f["description"]) for f in two["diagnostics"]
-            ]:
+        compared_levels = _STATIC_LEVELS.get(witness.suite, ("L0", "L2", "L4+L5"))
+        for level in compared_levels:
+            if _static_signature(one, level) != _static_signature(two, level):
                 raise ValueError(f"{witness.name}: the static {level} evidence differs")
 
-    result = {
+    result: dict[str, Any] = {
+        "compared_static_levels": compared_levels,
         "control": {
             "profile": witness.control,
             "observation": before,
@@ -234,6 +360,11 @@ def _observe(report: dict[str, Any], witness: Witness) -> dict[str, Any]:
             "receipt": replacement,
         },
     }
+    if witness.suite in {"namespace-close", "two-workers"}:
+        result["control"]["provider_evidence"] = one
+        result["incompatible"]["provider_evidence"] = two
+    if "trace_columns" in report:
+        result["trace_columns"] = report["trace_columns"]
     if witness.floor == "L2":
         placement = report["placement_control"]
         if control["L0"]["verdict"] != replacement["L0"]["verdict"] or (
@@ -250,7 +381,7 @@ def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
     floors = read_inventory(inventory)
     reports = {}
     rows = {}
-    for witness in _WITNESSES:
+    for witness in (*_WITNESSES, *_RUNTIME_WITNESSES):
         floor = floors.get(witness.name)
         if floor != witness.floor:
             raise ValueError(

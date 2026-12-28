@@ -438,11 +438,14 @@ replacement reads a known value after the aggregate moves from the stack
 into SSE registers. Both clients return 41 on the old and compatible
 libraries and 29 on the incompatible library.
 
-`sysv-elf-evidence-floors.json` checks 15 ELF binding and TLS inventory
-entries. Ten are observable through ELF at L0. Declared TLS alignment
+`sysv-elf-evidence-floors.json` checks 25 ELF binding and TLS inventory
+entries. Eleven are observable through ELF at L0. Declared TLS alignment
 requires L2, with a placement-only control that keeps the same L0
-observation. Four TLS behavior cases require an old client. The audit
-checks unchanged static evidence for each of those client observations.
+observation. Thirteen TLS behavior cases use an old client. The audit
+checks unchanged static evidence at the compared levels for each of
+those client observations. For `dlopen` promotion and `dlmopen` namespace
+isolation, this comparison covers the ELF evidence. The close and reload
+matrices also compare L2 and L4/L5. A `NODELETE` change is visible at L0.
 The symbol-version replay uses GCC. The storage, initialization and
 interposition replays use both GCC and Clang.
 Changing the default ELF version changes unqualified lookup. The already

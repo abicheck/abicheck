@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -50,6 +51,9 @@ def test_sysv_cxx_tls_teardown_order_frozen_client(
     tmp_path: Path, compiler: str
 ) -> None:
     report = replay(tmp_path / "tls-order", compiler=compiler)
+    (tmp_path / f"elf-teardown-order-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert len(rows) == 4
     for name, rep, broken, *events in _table():

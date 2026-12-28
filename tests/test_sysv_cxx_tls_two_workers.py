@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -39,6 +40,9 @@ def test_sysv_cxx_tls_two_workers_matches_lean() -> None:
 )
 def test_sysv_cxx_tls_two_workers_frozen_clients(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "tls-two-workers", compiler=compiler)
+    (tmp_path / f"elf-two-workers-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(report["controls"]) == 2
     rows = report["rows"]
     assert len(rows) == 16
