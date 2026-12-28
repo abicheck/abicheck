@@ -17,6 +17,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_MODES,
     CATCH_MODES,
     DESTRUCTION_MODES,
+    EXCEPTION_PINS,
     EXPORTED_CATCH,
     RELEASED,
     RETENTIONS,
@@ -28,6 +29,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     base_match,
 )
 from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.sysv_cxx_exception_unload import replay_exception_unload
 from abiforge.run.sysv_cxx_exceptions import (
     replay,
     replay_base_catches,
@@ -241,5 +243,51 @@ def test_frozen_cxx_exception_matrix_destruction_thread(
         {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
     )
     (tmp_path / "exception-destruction-thread-summary.json").write_text(
+        json.dumps(result, indent=2) + "\n"
+    )
+
+
+def test_cxx_exception_unload_schedule_matches_lean() -> None:
+    plan = _exception_plan("exception_provider_unload")
+    assert plan == [
+        [
+            f"{old.label}:{new.label}",
+            str(old.observations[0] <= new.observations[0]).lower(),
+            *(
+                str(value)
+                for pair in zip(old.observations, new.observations, strict=True)
+                for value in pair
+            ),
+        ]
+        for old, new in product(EXCEPTION_PINS, repeat=2)
+    ]
+    assert {name for name, same, *_ in plan if same == "false"} == {
+        "keep-handle:unload",
+        "nodelete:unload",
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ("g++", "clang++"))
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(which(tool) for tool in ("g++", "clang", "clang++", "readelf")),
+    reason="requires glibc SysV AMD64, GCC, Clang and GNU readelf",
+)
+def test_frozen_cxx_exception_matrix_unload(tmp_path: Path, compiler: str) -> None:
+    result = replay_exception_unload(tmp_path / "exception-unload", compiler)
+    plan = _exception_plan("exception_provider_unload")
+    traces = result["pairs"]
+    assert traces == {name: list(map(int, trace)) for name, _, *trace in plan}
+    assert {name for name, (old, new, _, _) in traces.items() if old > new} == {
+        name for name, same, *_ in plan if same == "false"
+    }
+    assert traces["nodelete:keep-handle"] == [1, 1, 1, 1]
+    assert traces["nodelete:unload"] == [1, 0, 1, 0]
+    assert result["comparisons"] == dict.fromkeys(
+        (variant.label for variant in EXCEPTION_PINS),
+        {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
+    )
+    (tmp_path / "exception-unload-summary.json").write_text(
         json.dumps(result, indent=2) + "\n"
     )

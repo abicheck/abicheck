@@ -5085,20 +5085,34 @@ public header in all three profiles. A linker export map limits the
 provider to its declared API and the exception's ABI symbols. L0 is
 unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
 
+The exception-unload fixture loads a provider with `dlopen` and captures
+its exception in a frozen executable with no startup dependency on that
+provider. After the original `dlclose`, `RTLD_NOLOAD` and the loaded program
+headers independently check that the original mapping remains present. A provider
+that keeps an extra handle and one that promotes itself to `RTLD_NODELETE`
+both let the client safely destroy the exception. When the provider unloads,
+the isolated client records the loss and exits with the exception still held.
+The contract covers one load and close on Linux x86-64 glibc with libstdc++.
+All builds use the same public header and export map. L0 is unconfirmed, and
+L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
+python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all five
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all six
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
 values are needed to distinguish every change in the modeled contract. The
 16 ownership pairs need one observation for each selector. For the nine
 destruction-thread pairs, one observation of the destructor thread suffices.
-Chained rethrows, unwinding and ownership across multiple providers,
-concurrent ownership, and provider unloading with a live exception remain open.
+The nine exception-unload pairs need one residency observation to classify
+loss of the promise. The compatible fixture records a successful destructor
+call separately. Chained rethrows, unwinding and ownership across multiple
+providers, and repeated or concurrent unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 

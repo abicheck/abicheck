@@ -56,6 +56,7 @@ hidden-unwind-cleanup,frozen-client
 hidden-nested-rethrow,frozen-client
 hidden-exception-retention,frozen-client
 hidden-exception-destruction-thread,frozen-client
+hidden-exception-provider-unload,frozen-client
 exported-rtti-base-catch,L0
 declared-base-catch,L2
 declared-member-pointer-base-adjustment,L2

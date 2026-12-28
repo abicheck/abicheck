@@ -26,7 +26,7 @@ inductive Contract
   | cxxVirtualBaseInsertion | cxxVirtualBaseRemoval
   | cxxIndirectInsertion | cxxIndirectRemoval | cxxIndirectRelocation
   | cxxDeclaredCast | cxxHiddenCast | cxxExportedRttiCast
-  | cxxExceptionSelection | cxxUnwindCleanup | cxxNestedRethrow | cxxExceptionRetention | cxxExceptionDestructionThread
+  | cxxExceptionSelection | cxxUnwindCleanup | cxxNestedRethrow | cxxExceptionRetention | cxxExceptionDestructionThread | cxxExceptionProviderUnload
   | cxxExportedBaseCatch | cxxDeclaredBaseCatch
   | cxxMemberPointerAdjustment | cxxHiddenDataMember | cxxHiddenFunctionMember
   | cxxMemberPointerParameter | cxxStoredMemberOffsets
@@ -103,6 +103,7 @@ def inventory : List (String × Contract) :=
    ("hidden-exception-selection", .cxxExceptionSelection), ("hidden-unwind-cleanup", .cxxUnwindCleanup),
    ("hidden-nested-rethrow", .cxxNestedRethrow), ("hidden-exception-retention", .cxxExceptionRetention),
    ("hidden-exception-destruction-thread", .cxxExceptionDestructionThread),
+   ("hidden-exception-provider-unload", .cxxExceptionProviderUnload),
    ("exported-rtti-base-catch", .cxxExportedBaseCatch), ("declared-base-catch", .cxxDeclaredBaseCatch),
    ("declared-member-pointer-base-adjustment", .cxxMemberPointerAdjustment),
    ("hidden-data-member-pointer", .cxxHiddenDataMember), ("hidden-function-member-pointer", .cxxHiddenFunctionMember),
@@ -240,7 +241,7 @@ def minimum : Contract → Evidence
   | .offsetZeroCovariance | .adjustedCovariance | .virtualBaseCovariance => .l2
   | .copiedList | .crossFileReader | .indirectReader | .literalTag | .literalFormat => .l4
   | .ownership | .capacity | .callback | .lifecycle | .cxxHiddenCast => .frozenClient
-  | .cxxNestedRethrow | .cxxExceptionRetention | .cxxExceptionDestructionThread => .frozenClient
+  | .cxxNestedRethrow | .cxxExceptionRetention | .cxxExceptionDestructionThread | .cxxExceptionProviderUnload => .frozenClient
   | .cxxExceptionSelection | .cxxUnwindCleanup | .cxxStrippedVttDispatch | .cxxStrippedVttLifetime => .frozenClient
   | .cxxLocalNestedVtt => .frozenClient
   | .cxxHiddenDataMember | .cxxHiddenFunctionMember => .frozenClient

@@ -20,6 +20,7 @@ def compile_frozen_client(
     *,
     compiler: str = "g++",
     extra_flags: tuple[str, ...] = (),
+    link_provider: bool = True,
 ) -> Path:
     executable = old / name
     unit = executable.with_suffix(".cpp")
@@ -30,7 +31,7 @@ def compile_frozen_client(
             "-O2",
             "-std=c++17",
             unit.name,
-            "./libpilot.so",
+            *(("./libpilot.so",) if link_provider else ()),
             *extra_flags,
             "-Wl,-z,now",
             "-o",

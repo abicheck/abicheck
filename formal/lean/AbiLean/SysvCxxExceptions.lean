@@ -346,3 +346,57 @@ def label : Variant → String
   | .mainDrain => "main-drain"
 
 end AbiLean.SysvCxxExceptionDestructionThread
+
+namespace AbiLean.SysvCxxExceptionProviderUnload
+
+open AbiLean.HiddenContracts
+
+inductive Variant
+  | unload | keepHandle | nodelete
+  deriving DecidableEq
+
+abbrev Edit := Variant × Variant
+
+def variants : List Variant := [.unload, .keepHandle, .nodelete]
+def edits : List Edit := variants.flatMap fun old => variants.map fun new => (old, new)
+
+theorem enumeration_complete (e : Edit) : e ∈ edits := by
+  rcases e with ⟨old, new⟩
+  cases old <;> cases new <;> decide
+
+theorem enumeration_unique : edits.Nodup := by decide
+
+def resident : Variant → Bool
+  | .unload => false
+  | .keepHandle | .nodelete => true
+
+/-- A release with the promise is incompatible with a provider that loses
+    it. A replacement that adds the promise keeps the old contract. -/
+def lost (e : Edit) : Bool := resident e.1 && !resident e.2
+
+def observe (schedule : List Unit) (e : Edit) : List (Bool × Bool) :=
+  schedule.map fun _ => (resident e.1, resident e.2)
+
+theorem one_observation_suffices : Exact (observe [()]) lost :=
+  ⟨fun values => values.any fun (old, new) => old && !new, by intro e; simp [observe, lost]⟩
+
+theorem minimum (probes : List Unit) (h : Exact (observe probes) lost) :
+    1 ≤ probes.length := by
+  cases probes with
+  | nil => cases h.same_label (.nodelete, .keepHandle) (.nodelete, .unload) rfl
+  | cons _ _ => simp
+
+theorem public_view_insufficient : ¬ Exact (fun _ : Edit => ()) lost := by
+  intro h
+  cases h.same_label (.nodelete, .keepHandle) (.nodelete, .unload) rfl
+
+/-- With a resident provider the guarded reset observes one destructor.
+    With an unloaded provider the client exits without testing that reset. -/
+def resetPerformed (v : Variant) : Bool := resident v
+
+def label : Variant → String
+  | .unload => "unload"
+  | .keepHandle => "keep-handle"
+  | .nodelete => "nodelete"
+
+end AbiLean.SysvCxxExceptionProviderUnload

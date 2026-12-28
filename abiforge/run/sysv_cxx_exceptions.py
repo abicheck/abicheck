@@ -33,6 +33,7 @@ from abiforge.model.sysv_cxx_exceptions import (
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.c_contract_evidence import _compare, _compile_database
 from abiforge.run.linux_calibration import _build
+from abiforge.run.sysv_cxx_elf_versions import _readelf
 from abiforge.run.sysv_cxx_reports import (
     compare_stripped_cxx,
     compile_frozen_client,
@@ -396,6 +397,7 @@ def _replay_exception_matrix(
     *,
     client_flags: tuple[str, ...] = (),
     export_map: str | None = None,
+    link_provider: bool = True,
 ) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir()
@@ -409,8 +411,15 @@ def _replay_exception_matrix(
         old, released_source, compiler, flags=provider_flags
     )
     client = compile_frozen_client(
-        old, "client", client_source, compiler=compiler, extra_flags=client_flags
+        old,
+        "client",
+        client_source,
+        compiler=compiler,
+        extra_flags=client_flags,
+        link_provider=link_provider,
     )
+    if not link_provider and "libpilot.so" in _readelf(client, "--dynamic"):
+        raise ValueError(f"{client}: unexpected startup dependency on libpilot.so")
     digest = sha256(client.read_bytes()).hexdigest()
     if observe_frozen_client(client, old) != released_observation:
         raise ValueError("released provider failed the exception contract")

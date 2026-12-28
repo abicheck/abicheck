@@ -12,6 +12,7 @@ WITNESSES = (
     "hidden-nested-rethrow",
     "hidden-exception-retention",
     "hidden-exception-destruction-thread",
+    "hidden-exception-provider-unload",
 )
 EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
@@ -124,3 +125,22 @@ class Destruction(IntEnum):
 
 
 DESTRUCTION_MODES = tuple(Destruction)
+
+
+class ExceptionPin(IntEnum):
+    UNLOAD = 0
+    KEEP_HANDLE = 1
+    NODELETE = 2
+
+    @property
+    def label(self) -> str:
+        return self.name.lower().replace("_", "-")
+
+    @property
+    def observations(self) -> tuple[int, int]:
+        # Residency and whether the client safely observed one destructor.
+        alive = int(self != ExceptionPin.UNLOAD)
+        return (alive, alive)
+
+
+EXCEPTION_PINS = tuple(ExceptionPin)
