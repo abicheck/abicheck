@@ -5629,6 +5629,31 @@ implementation-only relink preserves the result. Hidden differences in
 which types the provider consumes, or how it interprets a format string,
 require the focused L4 and frozen-client checks.
 
+### Full-width named vectors on the SysV stack
+
+The [vector stack model](../formal/lean/AbiLean/SysvVectorStack.lean) covers
+named 128-, 256-, and 512-bit vectors under translation-unit settings that
+enable their full width. A register vector spends one SSE index. A spill
+takes an aligned slot for the whole vector and can raise the required
+argument-area alignment. Lean proves translation in multiples of 64 bytes
+for finite sequences of these vectors and ordinary arguments.
+
+The 216 cases combine all ordered width pairs, six to eight occupied SSE
+registers, and every eightbyte stack phase modulo 64. A minimal 105-case
+schedule preserves both widths, relative locations, and the required frame
+alignment. The full matrix checks absolute locations. Assembly probes read
+every vector lane, trailing scalars, and the actual stack base with GCC
+and Clang in C17 and C++17. For a width the runner cannot execute, CI checks
+the emitted stack realignment and records that it did not replay those
+calls.
+
+A 256-bit vector replaced by a stack-only record of the same size and
+alignment still changes the calling convention. Both L2 frontends report
+the exposed typedef change. A released caller on an AVX host distinguishes
+the register argument from the replacement's read of the stack sentinel. A
+control relink with the other compiler preserves the result. Per-function target
+overrides and variadic vectors are handled by their separate matrices.
+
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
 Run `python -m abiforge.run.l2_representatives OUT --frontend clang` or
