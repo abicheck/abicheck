@@ -610,12 +610,15 @@ By the recorded times a night runs about 118 minutes of Linux integration test t
 and 125 of Windows.
 
 - The slices of `tests/pytest_pr_slice.py` count days (`day/2`) or weeks (`week/4`)
-  there, so no list depends on which run numbers a schedule happens to get.
+  there, so no list depends on which run numbers a schedule happens to get. The
+  count leaves out the Sundays, so a part comes back after exactly a week.
 - The nightly edit corpus draws a new covering array every night, so half of it is
   still new cells. The stripped cells, the same every night, complete in two.
 - The coverage floors need a whole tier. Saturday holds the `nightly` one, Sunday
   the `pr` one: the weekly part keeps that tier's three test files whole.
 
 **What this gives up.** Time to notice. A cell of an expensive list can fail up to a
-week after the merge that broke it, a platform-only unit failure two nights after,
-and a combination that only the full matrix holds up to four weeks after.
+week after the merge that broke it, a platform-only unit failure up to three nights
+after, and a combination that only the full matrix holds up to four weeks after. A
+rerun on a later day takes that day's part, so it can be green without having run
+the test that failed.

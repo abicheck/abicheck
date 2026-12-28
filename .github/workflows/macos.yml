@@ -68,10 +68,14 @@ env:
 jobs:
   integration:
     if: github.event.action != 'closed'
-    name: integration (macos-latest)
+    name: integration (macos-latest, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: macos-latest
-    # Every cell of the suite takes over two hours on this runner's three cores.
+    # Every cell of the suite takes over three hours on this runner's three cores.
     timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[1, 2, 3]' || '[1]') }}
     env:
       # Pull requests: only what depends on the platform.
       LANE: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'integration' || 'integration-platform' }}
@@ -98,20 +102,20 @@ jobs:
           ABICHECK_DURATIONS_JSON: integration-durations-platform.json
           # `-v` names each test as it finishes: verify.py streams it, so a
           # stalled or cancelled job still shows which tests were running.
-          PYTEST_ADDOPTS: -n auto --dist worksteal -v
+          PYTEST_ADDOPTS: -n auto --dist worksteal --collect-partition=${{ matrix.shard }}/${{ strategy.job-total }} --shard-weights=tests/shard_weights_integration.json -v
         run: python scripts/verify.py --profile full --only "$LANE" --require-complete --junit-dir .
       - name: Upload integration durations and test results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: integration-durations-macOS
+          name: integration-durations-macOS-shard${{ matrix.shard }}
           path: |
             integration-durations-platform.json
             test-results-integration*.xml
           if-no-files-found: ignore
       - name: Native Mach-O compare workflows
         # Apple clang -> .dylib, then `abicheck compare` on them.
-        if: success() || failure()
+        if: (success() || failure()) && matrix.shard == 1
         run: python scripts/verify.py --profile full --only native-compare --require-complete
 
   action:

@@ -946,7 +946,7 @@ def _namespace_steps() -> list[Step]:
             "the v1 symbol an old client imports is gone",
             kinds=(
                 "INLINE_NAMESPACE_VERSION_BUMPED INLINE_NAMESPACE_MOVED FUNC_REMOVED "
-                "FUNC_LIKELY_RENAMED",
+                "FUNC_LIKELY_RENAMED FUNC_REMOVED_ELF_ONLY",
             ),
             sibling="cxx_version_namespace_added_beside",
             edit_classes=("inline_namespace/inline_namespace_bumped",),

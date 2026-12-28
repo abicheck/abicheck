@@ -575,8 +575,10 @@ manual dispatch belongs to whoever ran it.
 
 1. **Classify the leg.** Read the step summary for the versions that ran, and the
    `canary-*.log` artifact for the first failing test. Rerun the failed leg once.
-   A red rerun is a real failure. A green rerun is a flake: note it in the PR or
-   issue that follows, and stop.
+   A red rerun is a real failure. A green rerun whose log shows the failing test
+   passed is a flake: note it in the PR or issue that follows, and stop. A rerun in
+   a later week takes another quarter of the long lists: if the test is not in its
+   log, go on to step 2.
 2. **Reproduce locally** with the tool version the leg ran, first on `PATH`.
    Then run `python scripts/verify.py --profile full --only integration`. For
    castxml, use the tarball named in the summary. For GCC, put the same

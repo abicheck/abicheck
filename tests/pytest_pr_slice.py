@@ -26,8 +26,8 @@ pull request changes (``ABICHECK_TEST_CHANGED``, its changed paths). Consecutive
 pull requests take consecutive parts. The pushes to ``main`` set no slice.
 
 The scheduled runs of the integration lanes take parts by the date (UTC):
-``day/2`` on the six nights before the weekly run, in which every test takes its
-turn, and ``week/4`` for the full matrix, which four weeks complete. The weekly
+``day/2`` on the six nights before the weekly run, so that a test waits at most a
+week, and ``week/4`` for the full matrix, which four weeks complete. The weekly
 part keeps the edit corpus's pull-request tier whole (``WEEKLY_KEPT``), since
 its coverage floor is judged on it.
 
@@ -69,9 +69,9 @@ SHARE_SECONDS = 10.0
 MOST_PARTS = 24
 #: The ``<parts>`` that the pull-request workflows pass.
 PULL_REQUEST_PARTS = 3
-#: What a scheduled run counts: the days in one step, and the ``MOST_PARTS`` that
-#: complete a round by the weekly run, or in four of them.
-PERIODS = {"day": (1, 6), "week": (7, 4)}
+#: What a scheduled run counts, and its ``MOST_PARTS``: a round of nights takes a
+#: week, one of weeks takes four.
+PERIODS = {"day": 6, "week": 4}
 SLOW_TESTS = Path(__file__).with_name("rotating_tests.json")
 _SLICED_LANES = ("integration", "slow")
 _NEVER = ("libabigail", "abicc")
@@ -94,6 +94,13 @@ def _period(environ: Mapping[str, str]) -> str:
     return name if name in PERIODS else ""
 
 
+def _count(period: str, day: date) -> int:
+    """The weeks up to *day*, or the nights without the Sundays, which are the
+    weekly run's: the sixth night after any other is then a week later."""
+    weeks, weekday = divmod(day.toordinal() - 1, 7)  # 0 is Monday
+    return weeks if period == "week" else weeks * 6 + weekday
+
+
 def parse(
     environ: Mapping[str, str] = os.environ, today: date | None = None
 ) -> tuple[int, int] | None:
@@ -103,8 +110,7 @@ def parse(
         return None
     number, _, parts = text.partition("/")
     if period := _period(environ):
-        days, _most = PERIODS[period]
-        number = str((today or datetime.now(UTC).date()).toordinal() // days)
+        number = str(_count(period, today or datetime.now(UTC).date()))
     if not (number.isdecimal() and parts.isdecimal() and int(parts) > 0):
         raise ValueError(
             f"{ENV} must be NUMBER/PARTS, day/PARTS or week/PARTS, got {text!r}"
@@ -193,7 +199,7 @@ def deselect(items: Sequence[Any], environ: Mapping[str, str] = os.environ) -> s
         changed=WEEKLY_KEPT if period == "week" else environ.get(CHANGED, "").split(),
         action=environ.get(ACTION) == "1",
         short=environ.get(SHORT_TESTS) == "1",
-        most=PERIODS[period][1] if period else MOST_PARTS,
+        most=PERIODS[period] if period else MOST_PARTS,
     )
 
 

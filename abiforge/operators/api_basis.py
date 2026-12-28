@@ -74,6 +74,7 @@ def _operator(family: Family, edit: ApiEdit) -> EditOp:
         syntax=edit.syntax,
         constructs=tuple(dict.fromkeys(c.split("/")[0] for c in edit.classes)),
         edit_classes=edit.classes,
+        names_size_t="size_t" in (edit.header or "") and "size_t" not in fixture.header,
     )
 
 

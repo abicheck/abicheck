@@ -143,24 +143,32 @@ def test_the_environment_names_the_part() -> None:
             pr_slice.parse({pr_slice.ENV: bad})
 
 
-@pytest.mark.parametrize("start", [date(2026, 12, 27), date(2027, 2, 28)])
+@pytest.mark.parametrize("start", [date(2026, 12, 28), date(2027, 3, 1)])
 def test_the_scheduled_runs_take_every_part(start: date) -> None:
-    """*start* is a Sunday: the six nights after it, or four of it, run all."""
+    """*start* is a Monday. No test waits longer than a week for its night, and
+    four Sundays run all."""
 
     def kept(spec: str, day: date) -> set[str]:
         number, parts = pr_slice.parse({pr_slice.ENV: spec}, day) or (0, 0)
-        most = pr_slice.PERIODS[spec.partition("/")[0]][1]
+        most = pr_slice.PERIODS[spec.partition("/")[0]]
         return ALL - pr_slice.leave_out(ITEMS, number, parts, slow=SLOW, most=most)
 
-    nights = [kept("day/2", start + timedelta(days=n)) for n in range(1, 7)]
-    assert set().union(*nights) == ALL and max(map(len, nights)) < len(ALL)
-    weeks = [kept("week/4", start + timedelta(weeks=n)) for n in range(4)]
+    nights = {
+        n: kept("day/2", start + timedelta(days=n)) for n in range(28) if n % 7 != 6
+    }
+    assert max(map(len, nights.values())) < len(ALL)
+    for name in ALL:
+        ran = [n for n, names in nights.items() if name in names]
+        gaps = [b - a for a, b in zip([-1, *ran], [*ran, 28], strict=True)]
+        assert max(gaps) <= 7, name
+    weeks = [kept("week/4", start + timedelta(days=6 + 7 * n)) for n in range(4)]
     assert set().union(*weeks) == ALL and max(map(len, weeks)) < len(ALL)
-    # A whole week takes one part.
-    assert {
-        pr_slice.parse({pr_slice.ENV: "week/4"}, date(2026, 12, 27) + timedelta(days=n))
+    # A late or repeated run of the same week takes the same part.
+    week = {
+        pr_slice.parse({pr_slice.ENV: "week/4"}, start + timedelta(days=n))
         for n in range(7)
-    } == {pr_slice.parse({pr_slice.ENV: "week/4"}, date(2026, 12, 27))}
+    }
+    assert len(week) == 1
 
 
 def test_the_weekly_part_keeps_the_tier_that_its_floor_judges(

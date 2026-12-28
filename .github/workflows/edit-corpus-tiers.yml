@@ -112,6 +112,8 @@ jobs:
             tier=nightly
           fi
           case "$tier" in nightly|weekly) ;; *) echo "::error::unknown tier '$tier'"; exit 1 ;; esac
+          # A nightly shard takes 27-46 minutes of its 120. Of four weekly shards
+          # none had finished half of its cells when its runner was lost.
           # Each shard takes every TOTALth cell (abiforge/run/tiers.py). A schedule
           # starts some of the shards and the next one the others; a dispatch
           # starts them all.
@@ -344,9 +346,15 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -d results/coverage ]; then echo "::error::no shard uploaded coverage records"; exit 1; fi
-          # Only a run in which every shard finished can be held to the floor.
+          # Only a run in which every shard finished is judged, and only one that
+          # started them all is held to the floor.
           check=()
-          case "$WHOLE-$CORPUS_RESULT" in true-success|true-failure) check=(--check-floor "$TIER") ;; esac
+          case "$CORPUS_RESULT" in
+            success|failure)
+              check=(--check-space)
+              if [ "$WHOLE" = true ]; then check+=(--check-floor "$TIER"); fi
+              ;;
+          esac
           python -m abiforge.coverage report results/coverage \
             --title "Edit corpus ${TIER} coverage (${CORPUS_RESULT})" \
             --summary "$GITHUB_STEP_SUMMARY" \

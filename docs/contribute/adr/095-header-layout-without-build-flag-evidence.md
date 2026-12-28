@@ -1,7 +1,7 @@
 # ADR-095: A Header-Derived Layout Without Build-Flag Evidence Cannot Back a Padding-Dependent Compatible Verdict
 
 **Date:** 2026-11-21
-**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5), 2026-12-20 (D6) and 2026-12-27 (D7). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
+**Status:** Accepted (2026-11-21) — implemented; amended 2026-12-14 (D5), 2026-12-20 (D6) and 2026-12-27 (D7, D8). New risk kind `LAYOUT_BUILD_CONFIG_UNVERIFIED` (`compare/layout_build_config.py`), abiforge expectation rule `flag_invisible_layout` (`abiforge/model/expect.py`). Plan [abicheck-abiforge-completeness](../plans/abicheck-abiforge-completeness.md) §11.2, WS-2 A3.
 
 Governed by: [ADR-028](028-source-build-evidence-pack.md) / [ADR-063](063-one-semantic-pipeline.md) (weaker evidence narrows conclusions), [ADR-064](064-canonical-gate-algorithm-and-exit-decision.md) (exit decision), [ADR-090](090-unresolved-surface-is-not-a-clean-verdict.md) (a clean claim needs type-level evidence), [ADR-093](093-declared-change-kind-relations-and-observability.md) (`observable_at`).
 
@@ -39,6 +39,8 @@ The optional binary section fact `abicheck.elf_rdi_load32_offsets` (ADR-062 D19)
 - The headers are read with the options of the least capable processor, so that a new kernel for a better one does not change the parse.
 
 The snapshot also records that the headers were scanned, which project headers could not be found, and for which records a macro changed nothing. Only with that record does "no measurement" mean "one layout". A snapshot without it, from an earlier release, causes no finding.
+
+**D8 (amendment, 2026-12-27). Two more switches that the evidence does not record.** A stripped 32-bit library without build data has its headers read for the host. An added function that takes `size_t` then has a name the library does not export, so the ceiling of such an addition rises one step, to `COMPATIBLE_WITH_RISK`. Clang writes no switches into its DWARF. A `-fpack-struct` record whose layout equals the unpacked one reads there as one of natural alignment, so as in D5 the default-layout break is an admissible answer. GCC's DWARF records the switch, and there the ceiling stands.
 
 ## Alternatives considered
 
