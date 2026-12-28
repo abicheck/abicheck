@@ -70,6 +70,7 @@ from abiforge.model.sysv_cxx_guard_versioned_plt import WITNESSES as GUARD_VERSI
 from abiforge.model.sysv_cxx_guard_weak_need import WITNESSES as GUARD_WEAK_NEED
 from abiforge.model.sysv_cxx_guard_weak_scope import WITNESSES as GUARD_WEAK_SCOPE
 from abiforge.model.sysv_cxx_indirect_membership import WITNESSES as INDIRECT_MEMBERSHIP
+from abiforge.model.sysv_cxx_invisible_call import WITNESS as INVISIBLE_CALL
 from abiforge.model.sysv_cxx_member_pointers import WITNESSES as MEMBER_POINTERS
 from abiforge.model.sysv_cxx_member_transport import WITNESSES as MEMBER_TRANSPORT
 from abiforge.model.sysv_cxx_method_vcall import WITNESS as METHOD_VCALL
@@ -167,6 +168,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         X87_TRANSPORT: "L2",
         VARIADIC_CURSOR: "L2",
         VECTOR_STACK: "L2",
+        INVISIBLE_CALL: "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

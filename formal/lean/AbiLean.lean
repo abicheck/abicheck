@@ -20,6 +20,7 @@ import AbiLean.SysvAggregateClassification
 import AbiLean.SysvX87Transport
 import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack
+import AbiLean.SysvCxxInvisibleCall
 import AbiLean.UpgradeFlags
 import AbiLean.NestedUpgrades
 import AbiLean.ConfigurationBasis

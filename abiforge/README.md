@@ -3475,6 +3475,27 @@ the checked diagnostic projection. This matrix covers the copy-parameter
 and destructor-return edits. Move-only types, deleted members, inherited
 effects, and object ownership have separate obligations.
 
+#### Composing invisible references with register pressure
+
+The [joint model](../formal/lean/AbiLean/SysvCxxInvisibleCall.lean) uses
+mixed INTEGER/SSE records. A user copy on a contained input member makes
+the wrapper pass by address. A user destructor on a contained result
+member selects a hidden result buffer. For a non-static member call that
+takes a hidden result buffer, the result address comes before `this`.
+Lean connects these decisions to the named allocator for any finite
+continuation. A spilled invisible pointer takes one stack word.
+
+The 504 cases combine both call forms, both contained-member decisions,
+and every GP/SSE pressure in the declared prefix. Fifty-two representatives
+are minimal for the hidden decisions and placement relative to that
+prefix. The full C++17 matrix checks absolute registers and stack slots,
+that the indirect lvalue argument is copied once, and that the caller
+destroys the indirect result. Both GCC and Clang run the matrix. L2 sees
+the change to the exposed parameter's call trait after the contained
+copy is made nontrivial. A frozen client loaded with the replacement
+observes the changed convention and accepts the implementation-only
+control.
+
 ### Move-only and immovable calls across GCC and Clang
 
 The base and derived records stay eight bytes wide. They share four
