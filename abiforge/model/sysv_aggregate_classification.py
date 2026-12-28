@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Naturally aligned scalar records and arrays under the SysV AMD64 ABI."""
+
+from __future__ import annotations
+
+import csv
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+from abiforge.model.sysv_call_allocation import Classified
+
+EXPORT = (
+    Path(__file__).resolve().parents[2]
+    / "formal/fixtures/sysv_aggregate_classification.csv"
+)
+WITNESS = "sysv-recursive-aggregate-classification"
+
+
+class Scalar(Enum):
+    BYTE = ("unsigned char", 1, "i")
+    HALF = ("unsigned short", 2, "i")
+    INT = ("unsigned int", 4, "i")
+    LONG = ("unsigned long", 8, "i")
+    FLOAT = ("float", 4, "s")
+    DOUBLE = ("double", 8, "s")
+
+    def __init__(self, spelling: str, width: int, kind: str):
+        self.spelling = spelling
+        self.width = width
+        self.kind = kind
+
+
+@dataclass(frozen=True)
+class Record:
+    fields: tuple[Type, ...]
+
+
+@dataclass(frozen=True)
+class Array:
+    count: int
+    element: Type
+
+
+Type = Scalar | Record | Array
+PathStep = str | int
+
+
+@dataclass(frozen=True)
+class Leaf:
+    offset: int
+    scalar: Scalar
+    path: tuple[PathStep, ...]
+
+
+@dataclass(frozen=True)
+class Layout:
+    size: int
+    alignment: int
+    leaves: tuple[Leaf, ...]
+
+    @property
+    def transport(self) -> Classified:
+        slots = (self.size + 7) // 8
+        if slots > 2:
+            return Classified(None, slots)
+        classes = []
+        for lane in range(slots):
+            present = {
+                leaf.scalar.kind
+                for leaf in self.leaves
+                if leaf.offset < (lane + 1) * 8
+                and leaf.offset + leaf.scalar.width > lane * 8
+            }
+            if present:
+                classes.append("i" if "i" in present else "s")
+        return Classified("".join(classes), slots)
+
+
+def _align_up(size: int, alignment: int) -> int:
+    return (size + alignment - 1) // alignment * alignment
+
+
+def layout(ty: Type) -> Layout:
+    if isinstance(ty, Scalar):
+        return Layout(ty.width, ty.width, (Leaf(0, ty, ()),))
+    if isinstance(ty, Array):
+        if ty.count < 1:
+            raise ValueError("an array must contain an element")
+        element = layout(ty.element)
+        return Layout(
+            ty.count * element.size,
+            element.alignment,
+            tuple(
+                Leaf(i * element.size + leaf.offset, leaf.scalar, (i, *leaf.path))
+                for i in range(ty.count)
+                for leaf in element.leaves
+            ),
+        )
+    if not ty.fields:
+        raise ValueError("a record must contain a field")
+    size, alignment = 0, 1
+    leaves: list[Leaf] = []
+    for i, field in enumerate(ty.fields):
+        member = layout(field)
+        size = _align_up(size, member.alignment)
+        leaves.extend(
+            Leaf(size + leaf.offset, leaf.scalar, (f"f{i}", *leaf.path))
+            for leaf in member.leaves
+        )
+        size += member.size
+        alignment = max(alignment, member.alignment)
+    return Layout(_align_up(size, alignment), alignment, tuple(leaves))
+
+
+FIXTURES = {
+    "integer-dominates-float": Record((Scalar.FLOAT, Scalar.INT)),
+    "integer-double": Record(
+        (Record((Scalar.BYTE, Scalar.HALF, Scalar.INT)), Scalar.DOUBLE)
+    ),
+    "double-integer": Record(
+        (Scalar.DOUBLE, Record((Scalar.BYTE, Scalar.HALF, Scalar.INT)))
+    ),
+    "float-array": Record((Array(2, Scalar.FLOAT), Scalar.DOUBLE)),
+    "nested-doubles": Record((Record((Scalar.DOUBLE,)), Record((Scalar.DOUBLE,)))),
+    "double-array": Record((Array(2, Scalar.DOUBLE),)),
+    "integer-array": Record((Array(3, Scalar.INT),)),
+    "tail-padding": Record((Scalar.LONG, Record((Scalar.BYTE, Scalar.HALF)))),
+    "three-eightbytes": Record((Array(3, Scalar.INT), Scalar.DOUBLE)),
+    "four-eightbytes": Record((Array(6, Scalar.INT), Scalar.DOUBLE)),
+    "nine-eightbytes": Record((Array(8, Scalar.DOUBLE), Scalar.BYTE)),
+    "shifted-integer-integer": Record((Scalar.INT, Record((Scalar.FLOAT, Scalar.INT)))),
+    "shifted-integer-sse": Record((Scalar.INT, Record((Scalar.INT, Scalar.FLOAT)))),
+}
+
+
+def certified_fixtures(path: Path = EXPORT) -> dict[str, Layout]:
+    layouts = {name: layout(ty) for name, ty in FIXTURES.items()}
+    expected = []
+    for name, value in layouts.items():
+        transport = value.transport
+        label = transport.payload if transport.payload is not None else "memory"
+        expected.append(
+            [
+                name,
+                str(value.size),
+                str(value.alignment),
+                label,
+                str(transport.stack_slots),
+            ]
+        )
+    with path.open(newline="", encoding="utf-8") as stream:
+        if list(csv.reader(stream)) != expected:
+            raise ValueError(f"{path}: recursive layout or transport differs from Lean")
+    return layouts

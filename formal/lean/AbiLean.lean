@@ -16,6 +16,7 @@ import AbiLean.CalibrationSelection
 import AbiLean.FamilyReduction
 import AbiLean.MixedTransport
 import AbiLean.SysvCallAllocation
+import AbiLean.SysvAggregateClassification
 import AbiLean.UpgradeFlags
 import AbiLean.NestedUpgrades
 import AbiLean.ConfigurationBasis

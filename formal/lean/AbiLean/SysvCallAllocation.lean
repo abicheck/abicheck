@@ -12,12 +12,14 @@ structure State where
   stack : Nat
   deriving DecidableEq
 
-inductive Arg
-  | int | fp | intInt | intFp | fpInt | fpFp | memory
-  deriving DecidableEq
-
 inductive Word
   | int | fp
+  deriving DecidableEq
+
+inductive Arg
+  | int | fp | intInt | intFp | fpInt | fpFp
+  | memory (slots : Nat)
+  | classified (slots : Nat) (payload : List Word)
   deriving DecidableEq
 
 inductive Slot
@@ -33,7 +35,17 @@ def words : Arg → List Word
   | .intFp => [.int, .fp]
   | .fpInt => [.fp, .int]
   | .fpFp => [.fp, .fp]
-  | .memory => [.int, .int, .int]
+  | .memory _ => []
+  | .classified _ payload => payload
+
+def stackSlots (arg : Arg) : Nat :=
+  match arg with
+  | .memory slots | .classified slots _ => slots
+  | _ => (words arg).length
+
+def registerEligible : Arg → Bool
+  | .memory _ => false
+  | _ => true
 
 def registers (s : State) : List Word → List Slot
   | [] => []
@@ -44,13 +56,13 @@ def demand (arg : Arg) : Nat × Nat :=
   ((words arg).countP (· == .int), (words arg).countP (· == .fp))
 
 def fits (s : State) (arg : Arg) : Bool :=
-  arg != .memory && decide (s.gp + (demand arg).1 ≤ 6 ∧ s.sse + (demand arg).2 ≤ 8)
+  registerEligible arg && decide (s.gp + (demand arg).1 ≤ 6 ∧ s.sse + (demand arg).2 ≤ 8)
 
 def step (s : State) (arg : Arg) : List Slot × State :=
   if fits s arg then
     (registers s (words arg), ⟨s.gp + (demand arg).1, s.sse + (demand arg).2, s.stack⟩)
   else
-    let count := (words arg).length
+    let count := stackSlots arg
     ((List.range count).map fun i => .stack (s.stack + i), { s with stack := s.stack + count })
 
 def legal (s : State) : Prop := s.gp ≤ 6 ∧ s.sse ≤ 8
@@ -133,15 +145,16 @@ theorem allocate_shift (s : State) (delta : Nat) (args : List Arg) :
   | cons arg rest ih => simp [allocate, step_shift, ih]
 
 def probe (s : State) : List Slot × List Slot × List Slot :=
-  ((step s .int).1, (step s .fp).1, (step s .memory).1)
+  ((step s .int).1, (step s .fp).1, (step s (.memory 3)).1)
 
 theorem int_slot (s : State) : (step s .int).1 =
     [if s.gp < 6 then .gp s.gp else .stack s.stack] ∨ 8 < s.sse := by
   by_cases f : s.sse ≤ 8
   · left
     by_cases g : s.gp < 6
-    · simp [step, fits, demand, words, registers, f, g, show s.gp + 1 ≤ 6 by omega]
-    · simp [step, fits, demand, words, registers, f, g, List.range_succ, show ¬ s.gp + 1 ≤ 6 by omega]
+    · simp [step, fits, registerEligible, demand, words, registers, f, g, show s.gp + 1 ≤ 6 by omega]
+    · simp [step, fits, registerEligible, demand, words, stackSlots, registers, f, g, List.range_succ,
+        show ¬ s.gp + 1 ≤ 6 by omega]
   · right; omega
 
 theorem fp_slot (s : State) : (step s .fp).1 =
@@ -149,12 +162,13 @@ theorem fp_slot (s : State) : (step s .fp).1 =
   by_cases g : s.gp ≤ 6
   · left
     by_cases f : s.sse < 8
-    · simp [step, fits, demand, words, registers, g, f, show s.sse + 1 ≤ 8 by omega]
-    · simp [step, fits, demand, words, registers, g, f, List.range_succ, show ¬ s.sse + 1 ≤ 8 by omega]
+    · simp [step, fits, registerEligible, demand, words, registers, g, f, show s.sse + 1 ≤ 8 by omega]
+    · simp [step, fits, registerEligible, demand, words, stackSlots, registers, g, f, List.range_succ,
+        show ¬ s.sse + 1 ≤ 8 by omega]
   · right; omega
 
-private theorem memory_first (s : State) : (step s .memory).1.head? = some (.stack s.stack) := by
-  simp [step, fits, words, List.range_succ]
+private theorem memory_first (s : State) : (step s (.memory 3)).1.head? = some (.stack s.stack) := by
+  simp [step, fits, registerEligible, stackSlots, List.range_succ]
 
 /-- Three singleton continuations recover the full legal state. In particular,
     forgetting stack position can silently merge observably different prefixes. -/
@@ -201,16 +215,16 @@ theorem pressure_minimum (selected : List State)
   simpa only [List.length_map, pressure_count] using
     PackIndexing.required_length _ _ unique covers
 
-def args : List Arg := [.int, .fp, .intInt, .intFp, .fpInt, .fpFp, .memory]
+def args : List Arg := [.int, .fp, .intInt, .intFp, .fpInt, .fpFp, .memory 3]
 
 def transitions : List (State × Arg) := pressures.flatMap fun s => args.map (s, ·)
 
 set_option maxRecDepth 2048 in
 theorem transition_count : transitions.length = 441 := by decide +kernel
 
-theorem transition_complete (s : State) (arg : Arg) (h : legal s) (zero : s.stack = 0) :
+theorem transition_complete (s : State) (arg : Arg) (member : arg ∈ args)
+    (h : legal s) (zero : s.stack = 0) :
     (s, arg) ∈ transitions := by
-  have member : arg ∈ args := by cases arg <;> decide
   exact List.mem_flatMap.mpr ⟨s, pressure_complete s h zero, List.mem_map.mpr ⟨arg, member, rfl⟩⟩
 
 theorem transition_in_domain (t : State × Arg) (member : t ∈ transitions) :
@@ -225,12 +239,12 @@ theorem transition_in_domain (t : State × Arg) (member : t ∈ transitions) :
 def State.origin (s : State) : State := { s with stack := 0 }
 
 /-- A transition at any stack cursor is represented by a certified row. -/
-theorem normalize_transition (s : State) (arg : Arg) (h : legal s) :
+theorem normalize_transition (s : State) (arg : Arg) (member : arg ∈ args) (h : legal s) :
     (s.origin, arg) ∈ transitions ∧
     step s arg = ((step s.origin arg).1.map (Slot.shift s.stack),
                   (step s.origin arg).2.shift s.stack) := by
   have restored : s.origin.shift s.stack = s := by cases s; simp [State.origin, State.shift]
-  refine ⟨transition_complete s.origin arg h rfl, ?_⟩
+  refine ⟨transition_complete s.origin arg member h rfl, ?_⟩
   simpa only [restored] using step_shift s.origin s.stack arg
 
 def label : Arg → String
@@ -240,7 +254,10 @@ def label : Arg → String
   | .intFp => "is"
   | .fpInt => "si"
   | .fpFp => "ss"
-  | .memory => "mmm"
+  | .memory slots => String.mk (List.replicate slots 'm')
+  | .classified _ payload => String.mk (payload.map fun word => match word with
+      | .int => 'i'
+      | .fp => 's')
 
 def slotLabel : Slot → String
   | .gp i => s!"g{i}"

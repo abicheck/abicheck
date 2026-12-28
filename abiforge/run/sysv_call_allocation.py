@@ -176,7 +176,9 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
     }
 
 
-def compare_rollback(root: Path, compiler: str, frontend: str) -> dict[str, object]:
+def compare_rollback(
+    root: Path, compiler: str, frontend: str, *, nested: bool = False
+) -> dict[str, object]:
     """Check a live L2 change that removes GP demand and shifts a later SSE argument."""
     root.mkdir()
     signature = (
@@ -184,7 +186,11 @@ def compare_rollback(root: Path, compiler: str, frontend: str) -> dict[str, obje
     )
     for label in ("released", "replacement", "control"):
         code_type = "double" if label == "replacement" else "unsigned long"
-        header = f"struct Packet {{ {code_type} key; double value; }};\n{signature}\n"
+        if nested:
+            types = f"struct Key {{ {code_type} key; }};\nstruct Packet {{ struct Key code; double value; }};"
+        else:
+            types = f"struct Packet {{ {code_type} key; double value; }};"
+        header = f"{types}\n{signature}\n"
         # The neutral relink changes implementation bytes without changing the declaration.
         result = (
             "volatile double saved = tail; return (int)saved;"
@@ -205,9 +211,10 @@ def compare_rollback(root: Path, compiler: str, frontend: str) -> dict[str, obje
     if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
         raise ValueError("rollback control did not change provider bytes")
     caller = old / "old-client.c"
+    initializer = "{{13UL}, 23.0}" if nested else "{13UL, 23.0}"
     caller.write_text(
         '#include "api.h"\n'
-        "int main(void) { struct Packet p = {13UL, 23.0};\n"
+        f"int main(void) {{ struct Packet p = {initializer};\n"
         "    return receive(1, 2, 3, 4, 5, 6, p, 41.0) != 41; }\n",
         encoding="utf-8",
     )

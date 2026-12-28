@@ -11,7 +11,7 @@ inductive Evidence
   deriving DecidableEq
 
 inductive Contract
-  | cNamedCallAllocation
+  | cNamedCallAllocation | cRecursiveAggregateClassification
   | cDeclaration | cxxDeclaration | cxxVirtualSlots | cxxVirtualDiamondDispatch | cxxNamedVttDispatch | cxxStrippedVttDispatch | cxxBaseOffsets
   | cxxNamedVttLifetime | cxxStrippedVttLifetime
   | cxxExportedNestedVtt | cxxLocalNestedVtt
@@ -57,6 +57,7 @@ inductive Contract
 def inventory : List (String × Contract) :=
   [("c-declaration", .cDeclaration), ("cxx-declaration", .cxxDeclaration),
    ("sysv-named-call-allocation-composition", .cNamedCallAllocation),
+   ("sysv-recursive-aggregate-classification", .cRecursiveAggregateClassification),
    ("virtual-slots", .cxxVirtualSlots), ("cxx-virtual-diamond-dispatch", .cxxVirtualDiamondDispatch),
    ("cxx-named-vtt-construction-dispatch", .cxxNamedVttDispatch),
    ("cxx-stripped-vtt-construction-dispatch", .cxxStrippedVttDispatch),
@@ -228,7 +229,7 @@ def minimum : Contract → Evidence
   | .tlsWeakNeedGate => .l0
   | .tlsWeakFirstAccess | .tlsWeakNeedLifecycle => .frozenClient
   | .cDeclaration | .cxxDeclaration | .cxxVirtualSlots | .cxxVirtualDiamondDispatch | .cxxBaseOffsets => .l2
-  | .cNamedCallAllocation => .l2
+  | .cNamedCallAllocation | .cRecursiveAggregateClassification => .l2
   | .cxxVirtualBaseOffsets | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
   | .cxxBaseTailPadding | .cxxOverlappingMemberPadding => .l2
   | .cxxUniqueBinding | .cxxStaticGuardExport | .cxxGuardWeakBinding | .cxxGuardNeededNode
@@ -286,7 +287,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .l0, _ => false
   | _, .tlsAlignment => changed
   | _, .cDeclaration | _, .cxxDeclaration | _, .cxxVirtualSlots | _, .cxxVirtualDiamondDispatch | _, .cxxBaseOffsets => changed
-  | _, .cNamedCallAllocation => changed
+  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification => changed
   | _, .cxxVirtualBaseOffsets | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
   | _, .cxxBaseTailPadding | _, .cxxOverlappingMemberPadding => changed
   | _, .cxxEmptyMemberIdentity | _, .cxxEmptyMemberDesignatorOrder | _, .cxxMixedEmptyBase => changed

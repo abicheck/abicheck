@@ -5527,10 +5527,26 @@ After six integer arguments the mixed aggregate spills and the following
 double uses XMM0. Retyping the aggregate to two SSE eightbytes uses XMM0 and
 XMM1, moving that same double to XMM2. L2 reports the changed argument classes,
 and the implementation-only relink compares cleanly. ELF-only evidence gives
-the same result for both replacements. The theorem starts after
-classification and covers this placement fragment. Recursive classification,
-over-aligned stack objects, SSEUP, x87, hidden returns, and variadic metadata
-require additional rules.
+the same result for both replacements.
+
+The [recursive classifier](../formal/lean/AbiLean/SysvAggregateClassification.lean)
+connects natural C/C++ arrays and nonempty records of ordinary integer,
+`float`, and `double` leaves to the allocator. It uses the recursively padded
+size and the positions of scalar leaves. INTEGER dominates SSE within an
+eightbyte. Larger objects use MEMORY and advance the symbolic stack cursor
+by their actual rounded size. Array parameters must already have undergone
+the language's parameter adjustment. The transport proof uses ordinary
+alignment of at most eight bytes. Packed and over-aligned objects, unions,
+bit-fields, inheritance, nontrivial C++ members, SSEUP, x87, hidden returns,
+and variadic metadata require additional rules.
+
+Two eight-byte children whose float and integer are in opposite orders both
+pass as INTEGER by themselves. Placing either child after a four-byte integer
+in a parent can give INTEGER/INTEGER or INTEGER/SSE. The classifier therefore
+carries positioned leaves across that boundary. Lean certifies eight transport
+representatives for the 13 fixture layouts. Native checks exercise every
+layout at five pressure settings in GCC and Clang for C17 and C++17. A nested
+leaf edit also has a separate L2 comparison and frozen-client control.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

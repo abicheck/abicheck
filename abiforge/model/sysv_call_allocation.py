@@ -34,18 +34,28 @@ class State:
     stack: int = 0
 
 
-def step(state: State, arg: Arg) -> tuple[tuple[str, ...], State]:
-    gp = state.gp + arg.count("i")
-    sse = state.sse + arg.count("s")
-    if arg == Arg.MEMORY or gp > GP_LIMIT or sse > SSE_LIMIT:
-        end = state.stack + len(arg)
+@dataclass(frozen=True)
+class Classified:
+    payload: str | None
+    stack_slots: int
+
+
+def step(state: State, arg: Arg | Classified) -> tuple[tuple[str, ...], State]:
+    if isinstance(arg, Classified):
+        payload, count = arg.payload, arg.stack_slots
+    else:
+        payload, count = (None if arg == Arg.MEMORY else str(arg)), len(arg)
+    gp = state.gp + (payload or "").count("i")
+    sse = state.sse + (payload or "").count("s")
+    if payload is None or gp > GP_LIMIT or sse > SSE_LIMIT:
+        end = state.stack + count
         return tuple(f"m{i}" for i in range(state.stack, end)), State(
             state.gp, state.sse, end
         )
 
     slots = []
     next_gp, next_sse = state.gp, state.sse
-    for word in arg:
+    for word in payload:
         if word == "i":
             slots.append(f"g{next_gp}")
             next_gp += 1
@@ -55,7 +65,9 @@ def step(state: State, arg: Arg) -> tuple[tuple[str, ...], State]:
     return tuple(slots), State(gp, sse, state.stack)
 
 
-def allocate(args: tuple[Arg, ...]) -> tuple[tuple[tuple[str, ...], ...], State]:
+def allocate(
+    args: tuple[Arg | Classified, ...],
+) -> tuple[tuple[tuple[str, ...], ...], State]:
     state = State()
     positions = []
     for arg in args:
