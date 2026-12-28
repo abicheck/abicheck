@@ -523,7 +523,7 @@ jobs:
             "" \
             "Triage (owner: maintainers): docs/contribute/agent-guide/quality-gates.md \"Toolchain canaries\"." \
             "A scheduled run takes a quarter of the long test lists. Close this issue once the log of a" \
-            "later run shows that each failed test passed on its leg; a dispatched run takes every list.")"
+            "later run shows that each failed test and check passed on its leg; a dispatched run takes every list.")"
           number="$(gh issue list --state open --search "in:title \"${TITLE}\"" \
             --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")"
           if [ -n "$number" ]; then

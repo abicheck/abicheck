@@ -620,7 +620,7 @@ and 125 of Windows.
 - A dispatch runs what no schedule does at once: every shard of a tier, the canary's
   full matrix (`matrix: full`), and the sparse integration lists whole
   (`matrix: sparse`), from which the recorded times are refreshed. The tracking
-  issues ask for the failed test itself to pass, not for any green run.
+  issues ask for the failed test or cell itself to pass, not for any green run.
 
 **What this gives up.** Time to notice. A cell of an expensive list can fail up to a
 week after the merge that broke it, a platform-only unit failure up to three nights

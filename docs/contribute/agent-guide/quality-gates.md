@@ -604,11 +604,11 @@ manual dispatch belongs to whoever ran it.
    `known-gap-canaries` gate requires. The entry names the run that found it.
    Do not reach for `xfail` to hide the leg.
 5. **Close it** when a fix merges and the log of a later canary run shows that the
-   failed test passed on that leg. A scheduled run takes a quarter of the long
+   failed test or check passed on that leg. A scheduled run takes a quarter of the long
    lists, a dispatched one takes them whole.
    Move the entry to the archive with a CLOSED status line, and turn the canary
    into a regression test. Close the `Toolchain canary failing` issue once this
-   holds for every failed test; the next red scheduled run opens a new one.
+   holds for every failed test and check; the next red scheduled run opens a new one.
 
 The canary is never the only evidence for a fix. Reproduce it in the normal PR
 gate first, and do not add a `pull_request` trigger to this workflow to make

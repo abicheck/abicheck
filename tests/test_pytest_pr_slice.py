@@ -261,7 +261,7 @@ def test_the_linux_integration_lane_runs_nightly_and_its_floor_weekly() -> None:
         "2458/3": "--check-space",
     }.items():
         run = subprocess.run(
-            ["bash", "-c", case + '\necho "${check[@]}"'],
+            [bash_executable(), "-c", case + '\necho "${check[@]}"'],
             env={**os.environ, pr_slice.ENV: slice_},
             capture_output=True,
             text=True,
