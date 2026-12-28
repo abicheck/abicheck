@@ -15,14 +15,19 @@ from abiforge.run.c_contract_evidence import EXTENDED_VARIADIC_SHAPES
 DECLARATIONS = ("c-declaration", "cxx-declaration")
 
 
-def audit(
-    inventory: Path, variadic: Path, clients: Path | None, *, backend: str
-) -> dict[str, Any]:
+def read_inventory(inventory: Path) -> dict[str, str]:
     with inventory.open(newline="", encoding="utf-8") as stream:
         entries = list(csv.reader(stream))
     floors = dict(entries)
     if len(floors) != len(entries):
         raise ValueError("duplicate witness name in the Lean evidence inventory")
+    return floors
+
+
+def audit(
+    inventory: Path, variadic: Path, clients: Path | None, *, backend: str
+) -> dict[str, Any]:
+    floors = read_inventory(inventory)
     source = json.loads(variadic.read_text(encoding="utf-8"))
     if source["backend"] != backend or (clients is None) != (backend == "castxml"):
         raise ValueError(f"unexpected receipts for {backend}")

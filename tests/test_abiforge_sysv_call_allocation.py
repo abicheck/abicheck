@@ -53,7 +53,7 @@ def test_sysv_call_allocation_replay(
     boundary = compare_rollback(tmp_path / "compare", compiler, frontend)
     assert boundary["L2"] == "BREAKING"
     assert boundary["control"] == "NO_CHANGE"
-    assert boundary["frozen_control"] == 41
+    assert boundary["frozen_exits"] == [41, 29, 41]
     (tmp_path / "sysv-call-allocation-summary.json").write_text(
         json.dumps(
             {"captures": captures, "frontend": frontend, "boundary": boundary}, indent=2

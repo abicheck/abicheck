@@ -1665,11 +1665,17 @@ jobs:
           python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py tests/test_abiforge_sysv_flexible_rows.py \
             --basetemp "$RUNNER_TEMP/vtt-dispatch" \
             -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay or test_sysv_flexible_rows_replay or test_sysv_flexible_callbacks_replay' -q
+      - name: Audit SysV transport evidence floors
+        if: matrix.backend == 'clang'
+        run: |
+          python -m abiforge.run.sysv_transport_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-transport-evidence-floors.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
           name: linux-vtt-dispatch
           path: |
+            ${{ runner.temp }}/sysv-transport-evidence-floors.json
             ${{ runner.temp }}/vtt-dispatch/**/summary.json
             ${{ runner.temp }}/vtt-dispatch/**/lifetime-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/nested-summary.json

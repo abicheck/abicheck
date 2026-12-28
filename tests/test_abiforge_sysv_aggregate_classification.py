@@ -79,9 +79,8 @@ def test_sysv_aggregate_classification_replay(
     )
     assert boundary["L2"] == "BREAKING"
     assert boundary["control"] == "NO_CHANGE"
-    assert boundary["frozen_control"] == 41
+    assert boundary["frozen_exits"] == [41, 23 if packed else 29, 41]
     if packed:
-        assert boundary["frozen_incompatible_exit"] == 1
         assert captures[0]["packed_array_route"] == captures[1]["packed_array_route"]
     prefix = "sysv-packed" if packed else "sysv"
     (tmp_path / f"{prefix}-aggregate-classification-summary.json").write_text(

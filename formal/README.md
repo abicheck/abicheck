@@ -426,6 +426,18 @@ frozen-client boundary for that backend. The inventory count in these
 artifacts describes the full Lean table. The `classes` object contains
 the entries verified by this audit.
 
+The same campaign checks 20 additional transport entries in
+`sysv-transport-evidence-floors.json`. It uses the receipts already produced
+by the GCC/CastXML and Clang replays. Both routes verify compatible controls
+and L2 diagnostics for 18 classes. The two compiler-dependent bit-field
+classes leave L2 unchanged and require a frozen client. The audit fails
+when a backend receipt or a required boundary case is missing. Wide-vector
+replay retains the compiler evidence when the host cannot execute AVX.
+The named and nested rollback clients pass two trailing doubles so the
+replacement reads a known value after the aggregate moves from the stack
+into SSE registers. Both clients return 41 on the old and compatible
+libraries and 29 on the incompatible library.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and

@@ -187,7 +187,14 @@ def compare_rollback(
     """Check a live L2 change that removes GP demand and shifts a later SSE argument."""
     root.mkdir()
     prefix = GP_LIMIT - int(packed)
-    signature = "int receive(" + "unsigned long, " * prefix + "struct Packet, double);"
+    # Keep the replacement's tail register populated by the old caller.
+    # After rollback the tail is in XMM0. When Packet uses two SSE slots,
+    # XMM2 holds the old caller's second sentinel.
+    signature = (
+        "int receive("
+        + "unsigned long, " * prefix
+        + "struct Packet, double, double, double);"
+    )
     for label in ("released", "replacement", "control"):
         code_type = "double" if label == "replacement" else "unsigned long"
         if packed:
@@ -208,7 +215,7 @@ def compare_rollback(
             '#include "api.h"\n'
             "int receive("
             + ", ".join(f"unsigned long p{i}" for i in range(prefix))
-            + f", struct Packet item, double tail) {{ {result} }}\n"
+            + f", struct Packet item, double tail, double first, double second) {{ {result} }}\n"
         )
         _build(root / label, Source(header, implementation), compiler=compiler)
 
@@ -225,7 +232,7 @@ def compare_rollback(
     caller.write_text(
         '#include "api.h"\n'
         f"int main(void) {{ struct Packet p = {initializer};\n"
-        f"    return receive({actual_prefix}, p, 41.0) != 41; }}\n",
+        f"    return receive({actual_prefix}, p, 41.0, 17.0, 29.0); }}\n",
         encoding="utf-8",
     )
     executable = (old / "old-client").resolve()
@@ -235,8 +242,12 @@ def compare_rollback(
         check=True,
         timeout=30,
     )
-    for provider in (old, control):
-        subprocess.run([executable], cwd=provider, check=True, timeout=10)
+    exits = [
+        subprocess.run([executable], cwd=provider, timeout=10).returncode
+        for provider in (old, replacement, control)
+    ]
+    if exits != [41, 23 if packed else 29, 41]:
+        raise ValueError(f"unexpected frozen rollback client results: {exits}")
     l0 = _scan(old, replacement, frontend, PROFILES["L0"], False)
     l0_neutral = _scan(old, control, frontend, PROFILES["L0"], False)
     changed = _scan(old, replacement, frontend, PROFILES["L2"], False)
@@ -266,20 +277,10 @@ def compare_rollback(
         )
     if l0 != l0_neutral or l0.findings:
         raise ValueError(f"expected the ABI change to be hidden at L0: {l0}")
-    broken_exit = None
-    if packed:
-        broken_exit = subprocess.run(
-            [executable], cwd=replacement, timeout=10
-        ).returncode
-        if broken_exit != 1:
-            raise ValueError(
-                f"expected a changed result with the frozen client: {broken_exit}"
-            )
     return {
         "L0": l0.verdict,
         "L2": changed.verdict,
         "control": neutral.verdict,
-        "frozen_control": 41,
+        "frozen_exits": exits,
         "findings": sorted(changed.kinds),
-        **({"frozen_incompatible_exit": broken_exit} if packed else {}),
     }
