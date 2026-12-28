@@ -155,6 +155,7 @@ import AbiLean.SysvCxxIndirectMembership
 import AbiLean.SysvCxxCasts
 import AbiLean.SysvCxxExceptions
 import AbiLean.SysvCxxDiamondJoint
+import AbiLean.SysvCxxDiamondRankedAccess
 import AbiLean.SysvCxxMemberPointers
 import AbiLean.SysvCxxMemberTransport
 import AbiLean.SysvCxxNestedCalls

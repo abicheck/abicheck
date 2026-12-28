@@ -5133,6 +5133,7 @@ python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
 python -m abiforge.run.sysv_cxx_exception_diamond /tmp/cxx-exception-diamond
 python -m abiforge.run.sysv_cxx_exception_diamond --axis access /tmp/cxx-exception-diamond-access
 python -m abiforge.run.sysv_cxx_exception_diamond --axis joint /tmp/cxx-exception-diamond-joint
+python -m abiforge.run.sysv_cxx_exception_diamond --axis ranked-access /tmp/cxx-exception-diamond-private
 ```
 
 [Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves the individual
@@ -5155,8 +5156,18 @@ and exact descriptions for this matrix. Lean proves minimality for this joint
 observation. Each representative runs through the CLI with the stored L2
 snapshots, and the nine live comparisons also extract L2 directly from the
 providers. The receipt maps all 256 pairs to diagnostic representatives.
-Deeper diamonds, private paths, chained rethrows, and concurrent unloading
-remain open.
+
+The [ranked-access matrix](../formal/lean/AbiLean/SysvCxxDiamondRankedAccess.lean)
+keeps both edges virtual and independently uses `public`, `protected` or
+`private` on each path. Both intermediate classes grant `Raised` friendship
+for construction and destruction with private virtual bases. The typed handler
+can match the shared base whenever one path stays public. The frozen client records 20 losses among the
+81 ordered transitions. A `protected`-to-`private` edit reports an API break and
+can preserve the handler trace. Lean proves that the two publicness bits suffice
+to detect handler loss. Exact diagnostics also need the access ranks. The minimum
+is four live comparisons for the directional traces and 26 stored comparisons
+for the traces and diagnostics together. Deeper diamonds, private access with
+mixed virtuality, chained rethrows, and concurrent unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 

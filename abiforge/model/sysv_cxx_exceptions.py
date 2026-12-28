@@ -20,6 +20,7 @@ DECLARED_CATCH = "declared-base-catch"
 DIAMOND_CATCH = "declared-diamond-base-catch"
 DIAMOND_ACCESS_CATCH = "declared-diamond-public-path-catch"
 DIAMOND_JOINT_CATCH = "declared-diamond-joint-catch"
+DIAMOND_PRIVATE_CATCH = "declared-diamond-private-path-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -154,14 +155,15 @@ class DiamondAxis(StrEnum):
     VIRTUALITY = "virtuality"
     ACCESS = "access"
     JOINT = "joint"
+    RANKED_ACCESS = "ranked-access"
 
 
 @dataclass(frozen=True, slots=True)
 class CatchDiamond:
     left_virtual: bool
     right_virtual: bool
-    left_public: bool = True
-    right_public: bool = True
+    left_access: Access = Access.PUBLIC
+    right_access: Access = Access.PUBLIC
 
     @property
     def label(self) -> str:
@@ -172,23 +174,28 @@ class CatchDiamond:
         return (self.left_virtual, self.right_virtual)
 
     @property
-    def access(self) -> tuple[bool, bool]:
-        return (self.left_public, self.right_public)
+    def access(self) -> tuple[Access, Access]:
+        return self.left_access, self.right_access
 
-    def bits(self, axis: DiamondAxis) -> tuple[bool, ...]:
+    def edge_values(self, axis: DiamondAxis) -> tuple[int, ...]:
+        if axis == DiamondAxis.RANKED_ACCESS:
+            return tuple(ACCESS_MODES.index(access) for access in self.access)
+        public = tuple(access == Access.PUBLIC for access in self.access)
         if axis == DiamondAxis.JOINT:
-            return (*self.topology, *self.access)
-        return self.topology if axis == DiamondAxis.VIRTUALITY else self.access
+            return (*self.topology, *public)
+        return self.topology if axis == DiamondAxis.VIRTUALITY else public
 
     def case_name(self, axis: DiamondAxis) -> str:
         if axis == DiamondAxis.VIRTUALITY:
             return self.label
-        return f"{axis.value}-" + "".join(str(int(bit)) for bit in self.bits(axis))
+        return f"{axis.value}-" + "".join(
+            str(int(value)) for value in self.edge_values(axis)
+        )
 
     @property
     def observes(self) -> tuple[int, int]:
         shared = self.left_virtual and self.right_virtual
-        caught = shared and (self.left_public or self.right_public)
+        caught = shared and Access.PUBLIC in self.access
         return (17 if caught else 0, int(shared))
 
 
@@ -197,11 +204,20 @@ CATCH_DIAMONDS = tuple(
 )
 ACCESS_DIAMONDS = tuple(
     CatchDiamond(True, True, left, right)
-    for left in (False, True)
-    for right in (False, True)
+    for left, right in product((Access.PROTECTED, Access.PUBLIC), repeat=2)
 )
 JOINT_DIAMONDS = tuple(
-    CatchDiamond(lv, rv, lp, rp) for lv, rv, lp, rp in product((False, True), repeat=4)
+    CatchDiamond(lv, rv, lp, rp)
+    for lv, rv, lp, rp in product(
+        (False, True),
+        (False, True),
+        (Access.PROTECTED, Access.PUBLIC),
+        (Access.PROTECTED, Access.PUBLIC),
+    )
+)
+RANKED_ACCESS_DIAMONDS = tuple(
+    CatchDiamond(True, True, left, right)
+    for left, right in product(reversed(ACCESS_MODES), repeat=2)
 )
 
 
@@ -210,7 +226,7 @@ def joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
     separate = CatchDiamond(False, False)
     inaccessible, right_public, left_public, public = ACCESS_DIAMONDS
     return (
-        (separate, CatchDiamond(False, True, True, False)),
+        (separate, CatchDiamond(False, True, Access.PUBLIC, Access.PROTECTED)),
         (separate, inaccessible),
         (separate, public),
         (inaccessible, separate),
@@ -219,4 +235,19 @@ def joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
         (public, separate),
         (public, inaccessible),
         (right_public, left_public),
+    )
+
+
+def ranked_access_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
+    """Exercise each ordered trace, including narrowing with a stable handler."""
+    private = CatchDiamond(True, True, Access.PRIVATE, Access.PRIVATE)
+    new_public = CatchDiamond(True, True, Access.PRIVATE, Access.PUBLIC)
+    protected_private = CatchDiamond(True, True, Access.PROTECTED, Access.PRIVATE)
+    public_private = CatchDiamond(True, True, Access.PUBLIC, Access.PRIVATE)
+    public_protected = CatchDiamond(True, True, Access.PUBLIC, Access.PROTECTED)
+    return (
+        (protected_private, private),
+        (private, new_public),
+        (public_private, private),
+        (public_protected, public_private),
     )

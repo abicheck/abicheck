@@ -19,11 +19,15 @@ from abiforge.checkers.abicheck_readers import (
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_DIAMONDS,
+    ACCESS_MODES,
     CATCH_DIAMONDS,
     JOINT_DIAMONDS,
+    RANKED_ACCESS_DIAMONDS,
+    Access,
     CatchDiamond,
     DiamondAxis,
     joint_diamond_basis,
+    ranked_access_diamond_basis,
 )
 from abiforge.run.c_abi_l2 import _cli, native_glibc_version
 from abiforge.run.linux_calibration import _build
@@ -67,16 +71,18 @@ int main() {
 """
 
 
-def _provider(layout: CatchDiamond, *, control: bool) -> Source:
+def _provider(layout: CatchDiamond, *, control: bool, friend_raised: bool) -> Source:
     hidden = '__attribute__((visibility("hidden")))'
     header = "struct Failure { virtual int code() const; virtual ~Failure(); };\n"
-    for name, virtual, public in zip(
+    # The most-derived constructor and destructor can reach a private virtual base
+    # through friendship. The catch still uses the public-base relation.
+    friend = "friend struct Raised; " if friend_raised else ""
+    for name, virtual, access in zip(
         _BRANCHES, layout.topology, layout.access, strict=True
     ):
         parent = "virtual Failure" if virtual else "Failure"
-        access = "public" if public else "protected"
         header += (
-            f"struct {hidden} {name} : {access} {parent} {{ int data; "
+            f"struct {hidden} {name} : {access} {parent} {{ {friend}int data; "
             "const Failure* failure() const { return this; } };\n"
         )
     header += (
@@ -133,27 +139,32 @@ def _topology(directory: Path, frontend: str) -> CatchDiamond:
         if (
             len(edges) != 1
             or edges[0][0] != "Failure"
-            or edges[0][2] not in {"public", "protected"}
+            or edges[0][2] not in ACCESS_MODES
         ):
             raise ValueError(f"{snapshot}: {name} has unexpected bases {edges}")
     left, right = graph["Left"][0], graph["Right"][0]
-    return CatchDiamond(left[1], right[1], left[2] == "public", right[2] == "public")
+    return CatchDiamond(left[1], right[1], Access(left[2]), Access(right[2]))
+
+
+def _narrowed_access(old: CatchDiamond, new: CatchDiamond) -> set[tuple[str, str, str]]:
+    return {
+        (branch, str(before), str(after))
+        for branch, before, after in zip(_BRANCHES, old.access, new.access, strict=True)
+        if ACCESS_MODES.index(before) < ACCESS_MODES.index(after)
+    }
 
 
 def _edge_findings(
     axis: DiamondAxis, old: CatchDiamond, new: CatchDiamond
 ) -> tuple[str, int, set[tuple[str, str, str]]]:
-    pairs = zip(_BRANCHES, old.bits(axis), new.bits(axis), strict=True)
-    if axis == DiamondAxis.ACCESS:
-        narrowed = {
-            (branch, "public", "protected")
-            for branch, before, after in pairs
-            if before and not after
-        }
+    if axis in {DiamondAxis.ACCESS, DiamondAxis.RANKED_ACCESS}:
+        narrowed = _narrowed_access(old, new)
         return "base_class_access_narrowed", 2 if narrowed else 0, narrowed
     changed = {
         (branch, "['Failure']" if before else "[]", "['Failure']" if after else "[]")
-        for branch, before, after in pairs
+        for branch, before, after in zip(
+            _BRANCHES, old.topology, new.topology, strict=True
+        )
         if before != after
     }
     return "base_class_virtual_changed", 4 if changed else 0, changed
@@ -187,17 +198,16 @@ def _diagnostics(old: CatchDiamond, new: CatchDiamond) -> tuple[_Diagnostic, ...
                     ),
                 )
             )
-    for branch, before, after in zip(_BRANCHES, old.access, new.access, strict=True):
-        if before and not after:
-            rows.append(
-                (
-                    "base_class_access_narrowed",
-                    branch,
-                    "public",
-                    "protected",
-                    f"Base class access narrowed: {branch}: base Failure public → protected",
-                )
+    for branch, old_access, new_access in sorted(_narrowed_access(old, new)):
+        rows.append(
+            (
+                "base_class_access_narrowed",
+                branch,
+                old_access,
+                new_access,
+                f"Base class access narrowed: {branch}: base Failure {old_access} → {new_access}",
             )
+        )
     return tuple(rows)
 
 
@@ -234,7 +244,7 @@ def _compare_diagnostics(
         expected=code,
         expected_report=output,
     )
-    report = json.loads(output.read_text())
+    report = json.loads(output.read_text(encoding="utf-8"))
     if not report_has_l2_header_evidence(report) or report["verdict"] != verdict:
         raise ValueError(f"{output}: unexpected L2 evidence or verdict")
     fields = ("kind", "symbol", "old_value", "new_value", "description")
@@ -260,12 +270,16 @@ def replay_exception_diamond(
         DiamondAxis.VIRTUALITY: CATCH_DIAMONDS,
         DiamondAxis.ACCESS: ACCESS_DIAMONDS,
         DiamondAxis.JOINT: JOINT_DIAMONDS,
+        DiamondAxis.RANKED_ACCESS: RANKED_ACCESS_DIAMONDS,
     }[axis]
     pairs = tuple(product(layouts, layouts))
-    live_pairs = joint_diamond_basis() if axis == DiamondAxis.JOINT else pairs
-    representatives = (
-        _diagnostic_representatives(pairs) if axis == DiamondAxis.JOINT else {}
-    )
+    if axis == DiamondAxis.JOINT:
+        live_pairs = joint_diamond_basis()
+    elif axis == DiamondAxis.RANKED_ACCESS:
+        live_pairs = ranked_access_diamond_basis()
+    else:
+        live_pairs = pairs
+    representatives = _diagnostic_representatives(pairs) if live_pairs != pairs else {}
     stored_pairs = tuple(dict.fromkeys(representatives.values()))
     controls = {layout for layout, after in live_pairs if layout == after} | {
         layouts[-1]
@@ -286,7 +300,9 @@ def replay_exception_diamond(
         directory = root / name
         artifact = _build(
             directory,
-            _provider(layout, control=control),
+            _provider(
+                layout, control=control, friend_raised=axis == DiamondAxis.RANKED_ACCESS
+            ),
             compiler=compiler,
             extra_flags=flags,
         )
@@ -385,7 +401,7 @@ def replay_exception_diamond(
         name = f"{before_name}:{after_name}"
         old_shape, new_shape = topologies[before_name], topologies[candidate]
         rows[name] = {
-            axis.value: [*old_shape.bits(axis), *new_shape.bits(axis)],
+            axis.value: [*old_shape.edge_values(axis), *new_shape.edge_values(axis)],
             "native": [*native[before_name], *native[candidate]],
             "handler_lost": old_shape.observes[0] > new_shape.observes[0],
             **reports.get(name, {}),
@@ -429,6 +445,7 @@ def main() -> None:
         DiamondAxis.VIRTUALITY: "exception-diamond-summary.json",
         DiamondAxis.ACCESS: "exception-diamond-access-summary.json",
         DiamondAxis.JOINT: "exception-diamond-joint-summary.json",
+        DiamondAxis.RANKED_ACCESS: "exception-diamond-ranked-access-summary.json",
     }[args.axis]
     (args.output / name).write_text(json.dumps(receipt, indent=2) + "\n")
 

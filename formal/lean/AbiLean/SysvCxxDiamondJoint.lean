@@ -154,36 +154,36 @@ def diagnosticKey (e : Edit) : DiagnosticKey :=
   (trace e, virtualEdit e.1.lv e.2.lv, virtualEdit e.1.rv e.2.rv,
    e.1.lp && !e.2.lp, e.1.rp && !e.2.rp)
 
-private def selectDiagnostics (seen : List DiagnosticKey) : List Edit → List Edit
+def selectRepresentatives [DecidableEq β] (key : α → β) (seen : List β) : List α → List α
   | [] => []
   | e :: rest =>
-    if diagnosticKey e ∈ seen then selectDiagnostics seen rest
-    else e :: selectDiagnostics (diagnosticKey e :: seen) rest
+    if key e ∈ seen then selectRepresentatives key seen rest
+    else e :: selectRepresentatives key (key e :: seen) rest
 
-def diagnosticBasis : List Edit := selectDiagnostics [] edits
+def diagnosticBasis : List Edit := selectRepresentatives diagnosticKey [] edits
 
-private theorem select_covers (seen : List DiagnosticKey) (candidates : List Edit)
-    (e : Edit) (member : e ∈ candidates) :
-    diagnosticKey e ∈ seen ∨ diagnosticKey e ∈ (selectDiagnostics seen candidates).map diagnosticKey := by
+theorem select_covers [DecidableEq β] (key : α → β) (seen : List β) (candidates : List α)
+    (e : α) (member : e ∈ candidates) :
+    key e ∈ seen ∨ key e ∈ (selectRepresentatives key seen candidates).map key := by
   induction candidates generalizing seen with
   | nil => simp at member
   | cons candidate rest ih =>
-    by_cases h : diagnosticKey candidate ∈ seen
-    · rw [selectDiagnostics, if_pos h]
+    by_cases h : key candidate ∈ seen
+    · rw [selectRepresentatives, if_pos h]
       rcases List.mem_cons.mp member with rfl | inRest
       · exact Or.inl h
       · exact ih seen inRest
-    · rw [selectDiagnostics, if_neg h, List.map_cons]
+    · rw [selectRepresentatives, if_neg h, List.map_cons]
       rcases List.mem_cons.mp member with rfl | inRest
       · exact Or.inr (List.mem_cons_self ..)
-      · rcases ih (diagnosticKey candidate :: seen) inRest with known | picked
+      · rcases ih (key candidate :: seen) inRest with known | picked
         · rcases List.mem_cons.mp known with same | previous
           · exact Or.inr (List.mem_cons.mpr (Or.inl same))
           · exact Or.inl previous
         · exact Or.inr (List.mem_cons_of_mem _ picked)
 
 theorem diagnostic_basis_covers (e : Edit) : diagnosticKey e ∈ diagnosticBasis.map diagnosticKey := by
-  simpa [diagnosticBasis] using select_covers [] edits e (enumeration e)
+  simpa [diagnosticBasis] using select_covers diagnosticKey [] edits e (enumeration e)
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 3000000 in
