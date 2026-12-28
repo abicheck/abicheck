@@ -74,10 +74,15 @@ def check_covariant_result_words(
 ) -> None:
     if old.elf is None or new.elf is None:
         return
+    thunks = {s.name for s in old.elf.symbols if s.name.startswith("_ZTc")} & {
+        s.name for s in new.elf.symbols if s.name.startswith("_ZTc")
+    }
+    thunks |= _retained_covariant_thunks(old.elf, new.elf, same_size)
+    if not thunks:
+        return
+
     before = old.elf.rtti_virtual_base_words or {}
     after = new.elf.rtti_virtual_base_words or {}
-    if not before and not after:
-        return
     old_exports = {s.name for s in old.elf.symbols}
     new_exports = {s.name for s in new.elf.symbols}
     common = old_exports & new_exports
@@ -86,7 +91,7 @@ def check_covariant_result_words(
     local_tables = (old_local.keys() | new_local.keys()) - old_exports - new_exports
     lookups = {
         lookup
-        for name in common | _retained_covariant_thunks(old.elf, new.elf, same_size)
+        for name in thunks
         if (lookup := covariant_vbase_lookup(name)) is not None and lookup[0] in common
     }
     if not lookups:
@@ -94,9 +99,6 @@ def check_covariant_result_words(
 
     tables: dict[str, str | None] = {}
     for descriptor in before.keys() | after.keys():
-        table = "_ZTV" + descriptor[4:]
-        if table not in same_size and table not in local_tables:
-            continue
         artifact, _, name = (demangle(descriptor) or "").partition(" for ")
         if artifact != "typeinfo" or not name:
             continue
@@ -107,14 +109,24 @@ def check_covariant_result_words(
         if result is None or result != _declared_result_type(new, method):
             continue
         result_descriptor = tables.get(result)
-        if result_descriptor is None:
+        table = "_ZTV" + result_descriptor[4:] if result_descriptor else None
+        if table is not None and table not in same_size and table not in local_tables:
             continue
-        left = _anchored_base(before, result_descriptor, distance)
-        right = _anchored_base(after, result_descriptor, distance)
-        if left is None and right is None:
-            continue
-        table = "_ZTV" + result_descriptor[4:]
-        if (
+        left = (
+            _anchored_base(before, result_descriptor, distance)
+            if result_descriptor
+            else None
+        )
+        right = (
+            _anchored_base(after, result_descriptor, distance)
+            if result_descriptor
+            else None
+        )
+        if table is None:
+            # The retained thunk still advertises a virtual result lookup.
+            # Missing anchors on both sides cannot establish an unchanged word.
+            detail = "result primary vtable could not be matched"
+        elif (
             left is None
             or right is None
             or left[0] != right[0]
@@ -137,7 +149,7 @@ def check_covariant_result_words(
             else:
                 continue
         record_declined(
-            table,
+            table or method,
             f"{COVARIANT_RESULT_DECLINE}of {method} ({result}*): "
             f"{detail}; replay the affected call with a released client",
             category=DeclineCategory.COVARIANT_RESULT,

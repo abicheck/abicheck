@@ -625,4 +625,41 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end LocalCovariantTableRtti
 
+
+namespace UnanchoredCovariantResult
+
+open Vcall (changed)
+
+def basis : List Vcall.Edit := [(false, false), (false, true)]
+
+def observes (e : Vcall.Edit) : List Nat × List Nat :=
+  (CovariantResult.trace e.1, CovariantResult.trace e.2)
+
+theorem missing_anchors_insufficient :
+    ¬ Exact (LocalCovariantTableRtti.recovered false false false) changed :=
+  LocalCovariantTableRtti.unmatched_table_insufficient false false false rfl
+
+theorem client_distinguishes : Exact observes changed := by
+  refine ⟨fun (left, right) => left != right, ?_⟩
+  rintro ⟨a, b⟩
+  cases a <;> cases b <;> rfl
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) : changed e ∈ basis.map changed := by
+  rcases e with ⟨a, b⟩
+  cases a <;> cases b <;> decide
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, changed e ∈ selected.map changed) :
+    2 ≤ selected.length := by
+  have distinct : (basis.map changed).Nodup := by decide
+  have subset : basis.map changed ⊆ selected.map changed := by
+    intro k member
+    obtain ⟨e, _, rfl⟩ := List.mem_map.mp member
+    exact covers e (enumeration e)
+  simpa [basis] using PackIndexing.required_length _ _ distinct subset
+
+end UnanchoredCovariantResult
+
 end AbiLean.SysvCxxSecondaryDestructors

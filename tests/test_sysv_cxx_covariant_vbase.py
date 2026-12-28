@@ -448,6 +448,64 @@ def _rejected_companions(
     return reasons
 
 
+def _replay_without_result_rtti(
+    providers: tuple[Path, Path, Path], client: Path, strict: Path, root: Path
+) -> list[dict[str, str | list[int]]]:
+    root.mkdir()
+    stripped = []
+    traces = []
+    for number, provider in enumerate(providers):
+        path = root / str(number)
+        path.mkdir()
+        library, debug = path / "libpilot.so", path / "provider.debug"
+        shutil.copyfile(provider / "libpilot.so", library)
+        shutil.copyfile(provider / "api.h", path / "api.h")
+        _native(
+            "objcopy", "--strip-symbol=_ZTI6Result", provider / "provider.debug", debug
+        )
+        _native("objcopy", "--remove-section=.gnu_debuglink", library)
+        _native("objcopy", f"--add-gnu-debuglink={debug}", library)
+        original = parse_elf_metadata(provider / "libpilot.so")
+        missing = parse_elf_metadata(library)
+        assert "_ZTI6Result" in (original.rtti_virtual_base_words or {})
+        assert "_ZTI6Result" not in (missing.rtti_virtual_base_words or {})
+        assert missing.vtt_entries == original.vtt_entries
+        assert missing.secondary_covariant_vcalls == original.secondary_covariant_vcalls
+        stripped.append(path)
+        traces.append(observe_frozen_client(client, path))
+
+    full = _schedule("unanchored_covariant_result")
+    basis = _schedule("unanchored_covariant_result_basis")
+    assert len(full) == 4 and len(basis) == 2
+    assert {row[2] for row in full} == {row[2] for row in basis} == {"same", "changed"}
+    assert {tuple(row) for row in basis} <= {tuple(row) for row in full}
+    for before, after, mode, *expected in full:
+        left, right = traces[2 * int(before)], traces[2 * int(after)]
+        assert ("same" if left == right else "changed") == mode
+        assert left + right == tuple(map(int, expected))
+    results = []
+    for before, after, mode, *expected in basis:
+        report = compare_stripped_cxx(
+            stripped[2 * int(before)],
+            stripped[int(after) + 1],
+            root,
+            headers=True,
+            expected=1,
+            config=strict,
+        )
+        assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+        assert report["analysis_assurance"]["status"] == "partial"
+        reasons = _declines(report)
+        assert reasons.keys() == {"_ZN7Factory6selectEb"}
+        reason = reasons["_ZN7Factory6selectEb"]
+        assert "result primary vtable could not be matched" in reason
+        assert "replay the affected call with a released client" in reason
+        results.append(
+            {"mode": mode, "trace": list(map(int, expected)), "reason": reason}
+        )
+    return results
+
+
 def _reject_wrong_rtti_name(provider: Path, root: Path) -> None:
     # Keep the descriptor, linked symbol, relocations and verified companion
     # unchanged. The resident type name must independently match the anchor.
@@ -727,6 +785,10 @@ def test_covariant_vbase_local_replay(
             _reject_wrong_vmi_count(adjusted, root)
         if axis == "table-rtti" and compiler == "g++":
             _check_stored(old, adjusted, strict, root, local_table=True)
+        if axis == "table-rtti":
+            summary[compiler]["unanchored_result"] = _replay_without_result_rtti(
+                (old, control, adjusted), client, strict, root / "without-result-rtti"
+            )
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
     if axis == "leaf-rtti" and "_ZTS5Token" in local:
         title = "local-leaf-name"

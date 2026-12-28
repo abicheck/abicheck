@@ -5009,6 +5009,15 @@ size and adjustment word from each release. A missing span or a size
 change leaves the comparison incomplete. Snapshots preserve the local
 sizes in an optional binary extension. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_table_rtti.csv)
 reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_table_rtti_basis.csv).
+
+A retained covariant thunk can establish that the call needs a virtual
+result adjustment even when neither image has a matching result RTTI
+anchor. Under the same verified public declaration, strict L2 marks the
+comparison incomplete and asks for released-client replay. The native
+case removes just the result RTTI symbol from each verified companion.
+Both a compatible relink and an incompatible adjustment receive the same
+incomplete diagnosis. The [four possible edits](../formal/fixtures/sysv_cxx_unanchored_covariant_result.csv)
+reduce to [two witnesses for change versus compatibility](../formal/fixtures/sysv_cxx_unanchored_covariant_result_basis.csv).
 The frozen client sees both the adjusted non-null result and preserved
 `nullptr`.
 
