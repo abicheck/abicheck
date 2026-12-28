@@ -28,6 +28,7 @@ import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack
 import AbiLean.SysvOveralignedRecords
 import AbiLean.SysvAlignedResults
+import AbiLean.SysvFlexibleRows
 import AbiLean.SysvCxxInvisibleCall
 import AbiLean.UpgradeFlags
 import AbiLean.NestedUpgrades

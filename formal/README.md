@@ -443,6 +443,15 @@ the new alignment is at most the old alignment. Lean proves that 12 of
 for every old-valid pointer. The native receipt keeps this result
 precondition separate from the placement of explicit stack arguments.
 
+The [flexible row model](lean/AbiLean/SysvFlexibleRows.lean) fixes an
+eight-byte record prefix and four-byte unsigned elements. A changed row
+width preserves the address of a common column in row zero. In any later
+row the address stays equal exactly when the widths agree. The 28 minimum
+representatives retain the ordered width pair and the same-address or
+moved outcome across 96 sampled cases. These claims concern reads within
+allocated tail storage. The exact byte offsets remain parameters of the
+indexed-address rule.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are

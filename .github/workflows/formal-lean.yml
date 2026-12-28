@@ -70,6 +70,7 @@ on:
       - 'tests/test_sysv_cxx_invisible_call.py'
       - 'tests/test_abiforge_sysv_union_transport.py'
       - 'tests/test_abiforge_sysv_bit_field_transport.py'
+      - 'tests/test_abiforge_sysv_flexible_rows.py'
       - 'tests/data/secondary_destructor_thunks/**'
       - 'tests/data/vtt_entry_target/**'
       - 'tests/data/vtt_lifetime_targets/**'
@@ -263,6 +264,10 @@ jobs:
           diff -u ../fixtures/sysv_aligned_results.csv "$RUNNER_TEMP/sysv_aligned_results.csv"
           lake env lean --run SysvAlignedResultsExport.lean basis > "$RUNNER_TEMP/sysv_aligned_results_basis.csv"
           diff -u ../fixtures/sysv_aligned_results_basis.csv "$RUNNER_TEMP/sysv_aligned_results_basis.csv"
+          lake env lean --run SysvFlexibleRowsExport.lean > "$RUNNER_TEMP/sysv_flexible_rows.csv"
+          diff -u ../fixtures/sysv_flexible_rows.csv "$RUNNER_TEMP/sysv_flexible_rows.csv"
+          lake env lean --run SysvFlexibleRowsExport.lean basis > "$RUNNER_TEMP/sysv_flexible_rows_basis.csv"
+          diff -u ../fixtures/sysv_flexible_rows_basis.csv "$RUNNER_TEMP/sysv_flexible_rows_basis.csv"
           lake env lean --run SysvAggregateClassificationExport.lean union > "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
           diff -u ../fixtures/sysv_union_aggregate_classification.csv "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
           lake env lean --run SysvAggregateClassificationExport.lean union-basis > "$RUNNER_TEMP/sysv_union_aggregate_classification_basis.csv"
@@ -1576,7 +1581,7 @@ jobs:
         # CLI used by the larger replay executes calls in forked workers.
         env:
           COVERAGE_CORE: sysmon
-          ABICHECK_MIN_EXECUTED: "42"
+          ABICHECK_MIN_EXECUTED: "43"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
@@ -1585,6 +1590,7 @@ jobs:
             tests/test_abiforge_c_contract_evidence.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py \
             tests/test_abiforge_sysv_vector_stack.py::test_sysv_overaligned_record_stack_replay \
             tests/test_abiforge_sysv_vector_stack.py::test_sysv_aligned_hidden_result_replay \
+            tests/test_abiforge_sysv_flexible_rows.py \
             tests/test_sysv_cxx_casts.py \
             tests/test_sysv_cxx_covariant_vbase.py::test_covariant_vbase_native_replay \
             tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \
@@ -1640,13 +1646,13 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "78"
+          ABICHECK_MIN_EXECUTED: "80"
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
-          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py \
+          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py tests/test_abiforge_sysv_flexible_rows.py \
             --basetemp "$RUNNER_TEMP/vtt-dispatch" \
-            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay' -q
+            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay or test_sysv_flexible_rows_replay' -q
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
@@ -1675,6 +1681,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/sysv-vector-stack-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-overaligned-records-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-aligned-result-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-flexible-rows-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-cxx-invisible-call-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-union-transport-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-bit-field-transport-summary.json

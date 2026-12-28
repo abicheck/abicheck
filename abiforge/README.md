@@ -5730,6 +5730,20 @@ compatible providers accept it, and the replacement reports the
 alignment mismatch. A caller rebuilt against the replacement supplies
 64-byte aligned storage.
 
+The [flexible row model](../formal/lean/AbiLean/SysvFlexibleRows.lean)
+keeps an eight-byte header and an inline flexible array of rows of
+four-byte elements. Lean proves that a width change preserves row zero
+and moves every later row at a column common to both versions. The full
+matrix covers widths 2, 3, 4 and 8, three row indices and two common
+columns. Its 28 minimum representatives preserve the ordered width pair
+and the address-equality decision across the 96 cases. GCC and Clang
+independently read the bytes and measure the offsets in C17 and GNU
+C++17. Both L2 frontends report the change from `[][2]` to `[][4]`
+despite the same header size and tail start. The frozen C caller observes
+17, 29 and 17 at its later-row access across the original, incompatible
+and compatible providers. The first row and the rebuilt caller preserve
+their result.
+
 The ordinary return model has seven transport routes. Six use the separate
 INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
 result takes a caller-owned destination in `RDI` and returns that address in
