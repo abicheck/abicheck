@@ -80,19 +80,21 @@ def test_sysv_cxx_vector512_matches_lean() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("compact", (False, True), ids=("full", "compact"))
 @pytest.mark.skipif(
     not native_glibc_version()
     or not all(which(tool) for tool in ("clang", "clang++", "readelf")),
     reason="requires glibc SysV AMD64 and Clang",
 )
-def test_sysv_cxx_vector512_l2_and_frozen_client(tmp_path: Path) -> None:
-    report = replay(tmp_path / "vector512")
-    assert len(report["rows"]) == 81
+def test_sysv_cxx_vector512_l2_and_frozen_client(tmp_path: Path, compact: bool) -> None:
+    report = replay(tmp_path / "vector512", compact=compact)
+    table = _table()
+    assert set(report["rows"]) == {row[int(compact)] for row in table}
     count = len(SYMBOLS)
-    for name, rep, *rest in _table():
+    for name, rep, *rest in table:
         before, after = tuple(rest[:count]), tuple(rest[count : 2 * count])
         changed, *native = rest[2 * count :]
-        row = report["rows"][name]
+        row = report["rows"][rep if compact else name]
         assert report["representatives"][name] == rep
         assert row["before"] == before
         assert row["after"] == after

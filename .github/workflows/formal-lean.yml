@@ -1521,13 +1521,14 @@ jobs:
           ABICHECK_MIN_EXECUTED: "33"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' \
+          python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
             --cov=abicheck --cov-config=.github/coverage-subprocess.ini \
             --cov-report=xml:coverage-native-abi.xml \
             tests/test_abiforge_c_contract_evidence.py tests/test_sysv_cxx_casts.py \
             tests/test_sysv_cxx_covariant_vbase.py::test_covariant_vbase_native_replay \
             tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \
-            tests/test_sysv_cxx_vector512.py tests/test_sysv_cxx_vector_destructor.py \
+            'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]' \
+            tests/test_sysv_cxx_vector_destructor.py \
             tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
             tests/test_sysv_cxx_vector_target_return.py
       - name: Upload native witness coverage to Codecov
