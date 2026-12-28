@@ -102,11 +102,9 @@ def _header_covariances(
         if owner is None or owner not in needed:
             continue
         result = _declared_result_type(snapshot, name)
-        rendered = demangle(name)
-        prefix = owner + "::"
-        if result is None or not rendered or not rendered.startswith(prefix):
+        leading, scope, signature = (demangle(name) or "").partition(owner + "::")
+        if result is None or leading or not scope:
             continue
-        signature = rendered.removeprefix(prefix)
         methods.setdefault(owner, {}).setdefault(signature, []).append((name, result))
 
     candidates: dict[str, set[tuple[str, str, str]]] = {}
@@ -135,9 +133,10 @@ def _decline_unnamed_covariances(
     # the unmatched thunk actually uses. Do not infer a binary change.
     names = demangle_batch(sorted(same_size))
     receivers = {
-        text.removeprefix("vtable for ")
+        name
         for text in names.values()
-        if text and text.startswith("vtable for ")
+        for artifact, _, name in [(text or "").partition(" for ")]
+        if artifact == "vtable" and name
     }
     before = _header_covariances(old, receivers)
     if not (before.keys() - named_methods):
@@ -161,21 +160,18 @@ def check_covariant_result_words(
 ) -> None:
     if old.elf is None or new.elf is None:
         return
-    thunks = {s.name for s in old.elf.symbols if s.name.startswith("_ZTc")} & {
-        s.name for s in new.elf.symbols if s.name.startswith("_ZTc")
-    }
-    thunks |= _retained_covariant_thunks(old.elf, new.elf, same_size)
     before = old.elf.rtti_virtual_base_words or {}
     after = new.elf.rtti_virtual_base_words or {}
     old_exports = {s.name for s in old.elf.symbols}
     new_exports = {s.name for s in new.elf.symbols}
     common = old_exports & new_exports
+    thunk_candidates = common | _retained_covariant_thunks(old.elf, new.elf, same_size)
     old_local = old.elf.rtti_local_vtable_sizes or {}
     new_local = new.elf.rtti_local_vtable_sizes or {}
     local_tables = (old_local.keys() | new_local.keys()) - old_exports - new_exports
     lookups = {
         lookup
-        for name in thunks
+        for name in thunk_candidates
         if (lookup := covariant_vbase_lookup(name)) is not None and lookup[0] in common
     }
     if same_size:

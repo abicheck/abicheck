@@ -1193,7 +1193,7 @@ A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_
 A method that persists across versions gained or lost an exported adjustment thunk. The change can come from a secondary-base override or from symbol visibility alone. Losing an exported thunk can prevent clients that link to it from loading. Check virtual dispatch separately for clients that use the vtable slot.
 
 - **Maintainer:** Keep released adjustment thunk names exported for clients that link to them. Replay virtual calls through the affected secondary base to check dispatch.
-- **Consumer:** Consumers should check how they use it.
+- **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
 ### vtt_entry_target_changed

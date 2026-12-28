@@ -352,12 +352,18 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "public_surface_shrank",
                 "public_to_internal_dependency",
                 "public_virtual_dispatch_set_changed",
-                "source_variadic_read_type_changed",
                 "template_body_changed",
                 "undocumented_export_ratio_increased",
                 "uninstantiated_template_removed",
             }
         ),
+    ),
+    ScopeBucket(
+        "variadic_source_evidence",
+        True,
+        "the C contract evidence campaign replays bounded variadic reads and checks each "
+        "changed or preserved read against a released SysV client",
+        names=frozenset({"source_variadic_read_type_changed"}),
     ),
     ScopeBucket(
         "sycl_device_source_evidence",

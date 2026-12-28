@@ -85,7 +85,7 @@ ROWS: tuple[GuidanceRow, ...] = (
         ),
     ),
     (
-        Do.CHECK_USAGE,
+        Do.REBUILD,
         "Keep released adjustment thunk names exported for clients that link to them. "
         "Replay virtual calls through the affected secondary base to check dispatch.",
         ("vtable_thunk_set_changed",),
