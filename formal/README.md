@@ -420,6 +420,12 @@ certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and
 offset remain identical.
 
+The [union bit-field matrix](lean/AbiLean/SysvUnionBitFields.lean) records
+two evidence floors. A declared named bit-field changes the carrier and
+is visible at L2. A zero-width alternative can change the carrier when
+the provider compiler changes. Native register probes and frozen clients
+verify that compiler-specific contract.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are

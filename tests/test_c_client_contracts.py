@@ -163,6 +163,10 @@ from abiforge.run.c_client_contracts import (
 )
 from abiforge.run.c_contract_evidence import EXTENDED_VARIADIC_SHAPES
 from abiforge.run.sysv_signed_bit_fields import WITNESS as SIGNED_BIT_FIELDS
+from abiforge.run.sysv_union_bit_fields import (
+    BARRIER_WITNESS as UNION_ZERO_BIT_FIELDS,
+    NAMED_WITNESS as UNION_NAMED_BIT_FIELDS,
+)
 from abiforge.run.sysv_unnamed_bit_fields import WITNESS as UNNAMED_BIT_FIELDS
 
 
@@ -186,6 +190,8 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         PACKED_BIT_FIELDS: "L2",
         UNNAMED_BIT_FIELDS: "frozen-client",
         SIGNED_BIT_FIELDS: "L2",
+        UNION_NAMED_BIT_FIELDS: "L2",
+        UNION_ZERO_BIT_FIELDS: "frozen-client",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

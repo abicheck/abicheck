@@ -310,27 +310,31 @@ def _compare_replacement(
     expected: list[int],
     *,
     expected_recompiled: int | None = None,
+    replacement_compiler: str | None = None,
+    build_flags: tuple[str, ...] = (),
+    expected_l2: str = "BREAKING",
 ) -> tuple[Judgement, dict[str, object]]:
     root.mkdir()
     released, replacement, control = (
         root / name for name in ("released", "replacement", "control")
     )
-    for provider, source in (
-        (released, released_source),
-        (replacement, changed_source),
-        (control, control_source),
+    replacement_cc = replacement_compiler or compiler
+    for provider, source, provider_cc in (
+        (released, released_source, compiler),
+        (replacement, changed_source, replacement_cc),
+        (control, control_source, compiler),
     ):
-        _build(provider, source, compiler=compiler)
+        _build(provider, source, compiler=provider_cc, extra_flags=build_flags)
     if (released / "libpilot.so").read_bytes() == (
         control / "libpilot.so"
     ).read_bytes():
         raise ValueError("bit-field control did not change provider bytes")
-    for provider in (released, replacement):
+    for provider, client_cc in ((released, compiler), (replacement, replacement_cc)):
         (provider / "client.c").write_text(
             '#include "api.h"\n' + client, encoding="utf-8"
         )
         subprocess.run(
-            [compiler, "-std=c17", "-O2", "client.c", "./libpilot.so", "-o", "client"],
+            [client_cc, "-std=c17", "-O2", "client.c", "./libpilot.so", "-o", "client"],
             cwd=provider,
             check=True,
             timeout=30,
@@ -355,7 +359,7 @@ def _compare_replacement(
     l0_control = _scan(released, control, frontend, PROFILES["L0"], False)
     changed = _scan(released, replacement, frontend, PROFILES["L2"], False)
     neutral = _scan(released, control, frontend, PROFILES["L2"], False)
-    if l0 != l0_control or l0.findings or changed.verdict != "BREAKING":
+    if l0 != l0_control or l0.findings or changed.verdict != expected_l2:
         raise ValueError(
             f"unexpected bit-field evidence: {l0}, {l0_control}, {changed}"
         )

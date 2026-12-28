@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 from abiforge.model.calibration import Source
@@ -43,28 +44,44 @@ def certified_schedule(
 
 
 def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
+    return replay_scalar_carriers(root, compiler, language, certified_schedule())
+
+
+def replay_scalar_carriers(
+    root: Path,
+    compiler: str,
+    language: str,
+    rows: Sequence[tuple[int | str, int, int, str, str]],
+    *,
+    union: bool = False,
+) -> dict[str, object]:
     if compiler not in _COMPILERS or language not in {"c17", "c++17"}:
         raise ValueError(
             f"uncertified unnamed bit-field profile: {compiler} {language}"
         )
     root.mkdir()
-    rows = certified_schedule()
     declarations: list[str] = []
     calls: list[str] = []
     aliases: list[str] = []
-    registers: dict[int, dict[str, str]] = {}
-    for width, size, alignment, gcc, clang in rows:
+    registers: dict[int | str, dict[str, str]] = {}
+    scalar = "double" if union else "float"
+    payload = "0x402a000000000000UL" if union else "0x41500000U"
+    tail = "0x4037000000000000UL" if union else "0x41b80000U"
+    cast = "" if union else "(unsigned)"
+    for index, (width, size, alignment, gcc, clang) in enumerate(rows):
         carrier = gcc if compiler == "gcc" else clang
         if carrier not in {"i", "s"}:
             raise ValueError(f"unknown carrier {carrier}")
-        datum = f"struct Datum{width}"
+        datum = f"{'union' if union else 'struct'} Datum{index}"
+        name = "other" if union and width not in {"absent", "0"} else ""
+        bit_field = "" if width == "absent" else f"unsigned long {name} : {width};"
         declarations.extend(
             (
-                f"{datum} {{ float value; unsigned long : {width}; }};",
+                f"{datum} {{ {scalar} value; {bit_field} }};",
                 f'CHECK(sizeof({datum}) == {size} && ALIGN({datum}) == {alignment}, "shape");',
                 f'CHECK(offsetof({datum}, value) == 0, "value offset");',
-                f"extern void inspect_{width}({datum}, float, unsigned long);",
-                f"extern {datum} produce_{width}(void);",
+                f"extern void inspect_{index}({datum}, {scalar}, unsigned long);",
+                f"extern {datum} produce_{index}(void);",
             )
         )
         value_slot, fp_tail, int_tail = (0, 6, 1) if carrier == "i" else (6, 7, 0)
@@ -75,17 +92,17 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         }
         calls.extend(
             (
-                f"{{ {datum} item = {{13.0f}}; inspect_{width}(item, 23.0f, 79UL);",
-                f"if ((unsigned)saved[{value_slot}] != 0x41500000U || "
-                f"(unsigned)saved[{fp_tail}] != 0x41b80000U || saved[{int_tail}] != 79UL) "
-                f"return {width + 2};",
-                f"if (produce_{width}().value != {result}) return {width + 3}; }}",
+                f"{{ {datum} item = {{13.0f}}; inspect_{index}(item, 23.0f, 79UL);",
+                f"if ({cast}saved[{value_slot}] != {payload} || "
+                f"{cast}saved[{fp_tail}] != {tail} || saved[{int_tail}] != 79UL) "
+                f"return {2 * index + 2};",
+                f"if (produce_{index}().value != {result}) return {2 * index + 3}; }}",
             )
         )
         aliases.extend(
             (
-                f".globl inspect_{width}\n.set inspect_{width}, inspect",
-                f".globl produce_{width}\n.set produce_{width}, produce",
+                f".globl inspect_{index}\n.set inspect_{index}, inspect",
+                f".globl produce_{index}\n.set produce_{index}, produce",
             )
         )
     source = root / ("probe.cpp" if language == "c++17" else "probe.c")
@@ -121,9 +138,19 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
                 _entry(0),
                 *aliases,
                 "produce:",
-                "movl $0x41b80000, %eax",
-                "movd %eax, %xmm0",
-                "movl $0x41500000, %eax",
+                *(
+                    (
+                        "movabsq $0x4037000000000000, %rax",
+                        "movq %rax, %xmm0",
+                        "movabsq $0x402a000000000000, %rax",
+                    )
+                    if union
+                    else (
+                        "movl $0x41b80000, %eax",
+                        "movd %eax, %xmm0",
+                        "movl $0x41500000, %eax",
+                    )
+                ),
                 "ret",
                 _GNU_STACK,
             )

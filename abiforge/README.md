@@ -5659,8 +5659,22 @@ GCC/CastXML and Clang both report the declared field type change at L2.
 The frozen five-bit client always decodes its low payload as 3 and
 receives results 31, 63 and 31 on the original, unsigned and compatible
 providers for its all-ones payload. The results encode the decoded
-payload plus 32. Other signed bit-field base types, packed nesting, and
-bit-fields in unions remain separate obligations.
+payload plus 32. Other signed bit-field base types and packed nesting
+remain separate obligations.
+
+The [union bit-field model](../formal/lean/AbiLean/SysvUnionBitFields.lean)
+holds a `double` at offset zero and varies an `unsigned long` alternative.
+Size and alignment stay at eight. An added named bit-field contributes
+INTEGER even when the caller uses only the `double` member. Both L2
+frontends report the new member and the change from SSE to INTEGER. With
+an unnamed zero-width alternative GCC 14.2 uses INTEGER and Clang
+19.1.7 uses SSE. The header is identical and both L2 frontends report
+`NO_CHANGE`. Frozen clients observe the cross-compiler break in both
+directions and accept the same-compiler relink. Lean proves three
+minimum representatives for these compiler pairs. Native C17 and C++17
+probes check arguments and results with no bit-field and with widths 0,
+1, 5, 32 and 64. Other union member combinations and packed unions
+require separate evidence.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

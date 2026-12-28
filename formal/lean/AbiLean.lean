@@ -22,6 +22,7 @@ import AbiLean.SysvNestedBitFields
 import AbiLean.SysvPackedBitFields
 import AbiLean.SysvUnnamedBitFields
 import AbiLean.SysvSignedBitFields
+import AbiLean.SysvUnionBitFields
 import AbiLean.SysvX87Transport
 import AbiLean.SysvVariadicCursor
 import AbiLean.SysvVectorStack

@@ -32,6 +32,12 @@ from abiforge.run.sysv_signed_bit_fields import (
     compare_signedness,
     replay as replay_signed,
 )
+from abiforge.run.sysv_union_bit_fields import (
+    certified_schedule as union_schedule,
+    compare_barrier as compare_union_barrier,
+    compare_named as compare_union_named,
+    replay as replay_union_bits,
+)
 from abiforge.run.sysv_unnamed_bit_fields import (
     certified_schedule as unnamed_schedule,
     frozen_clients as unnamed_clients,
@@ -174,6 +180,60 @@ def test_sysv_bit_field_transport_certificate_unnamed() -> None:
         (32, 8, 4, "i", "s"),
     ]
     assert [row[0] for row in unnamed_schedule(compact=True)] == [0, 8]
+
+
+def test_sysv_bit_field_transport_certificate_union() -> None:
+    assert union_schedule(compact=True) == [
+        ("absent", 8, 8, "s", "s"),
+        ("0", 8, 8, "i", "s"),
+        ("1", 8, 8, "i", "i"),
+    ]
+    assert {row[3:] for row in union_schedule()} == {("s", "s"), ("i", "s"), ("i", "i")}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), [("gcc", "castxml"), ("clang", "clang")]
+)
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(which(tool) for tool in ("gcc", "clang", "readelf")),
+    reason="requires SysV AMD64 glibc, GCC, Clang and GNU readelf",
+)
+def test_sysv_bit_field_transport_replay_union(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    if not which(frontend):
+        pytest.skip(f"requires the {frontend} frontend")
+    captures = [
+        replay_union_bits(tmp_path / language, compiler, language)
+        for language in ("c17", "c++17")
+    ]
+    assert [(row["arguments"], row["results"]) for row in captures] == [(6, 6)] * 2
+    compact = replay_union_bits(tmp_path / "compact", compiler, "c17", compact=True)
+    assert (compact["arguments"], compact["results"]) == (3, 3)
+    named = compare_union_named(tmp_path / "named", compiler, frontend)
+    barrier = compare_union_barrier(tmp_path / "barrier", compiler, frontend)
+    assert named["L2"] == "BREAKING"
+    assert barrier["L2"] == "NO_CHANGE"
+    assert barrier["frozen_client_verdict"] == "BREAKING"
+    for result in (named, barrier):
+        assert result["control"] == "NO_CHANGE"
+        assert result["frozen_exits"] == [11, 23, 11]
+    (tmp_path / "sysv-union-bit-field-transport-summary.json").write_text(
+        json.dumps(
+            {
+                "frontend": frontend,
+                "captures": captures,
+                "compact": compact,
+                "named": named,
+                "barrier": barrier,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def test_sysv_bit_field_transport_certificate_signed() -> None:
