@@ -23,11 +23,13 @@ from abiforge.model.sysv_cxx_exceptions import (
     CATCH_DIAMONDS,
     JOINT_DIAMONDS,
     RANKED_ACCESS_DIAMONDS,
+    RANKED_JOINT_DIAMONDS,
     Access,
     CatchDiamond,
     DiamondAxis,
     joint_diamond_basis,
     ranked_access_diamond_basis,
+    ranked_joint_diamond_basis,
 )
 from abiforge.run.c_abi_l2 import _cli, native_glibc_version
 from abiforge.run.linux_calibration import _build
@@ -271,12 +273,15 @@ def replay_exception_diamond(
         DiamondAxis.ACCESS: ACCESS_DIAMONDS,
         DiamondAxis.JOINT: JOINT_DIAMONDS,
         DiamondAxis.RANKED_ACCESS: RANKED_ACCESS_DIAMONDS,
+        DiamondAxis.RANKED_JOINT: RANKED_JOINT_DIAMONDS,
     }[axis]
     pairs = tuple(product(layouts, layouts))
     if axis == DiamondAxis.JOINT:
         live_pairs = joint_diamond_basis()
     elif axis == DiamondAxis.RANKED_ACCESS:
         live_pairs = ranked_access_diamond_basis()
+    elif axis == DiamondAxis.RANKED_JOINT:
+        live_pairs = ranked_joint_diamond_basis()
     else:
         live_pairs = pairs
     representatives = _diagnostic_representatives(pairs) if live_pairs != pairs else {}
@@ -301,7 +306,10 @@ def replay_exception_diamond(
         artifact = _build(
             directory,
             _provider(
-                layout, control=control, friend_raised=axis == DiamondAxis.RANKED_ACCESS
+                layout,
+                control=control,
+                friend_raised=axis
+                in {DiamondAxis.RANKED_ACCESS, DiamondAxis.RANKED_JOINT},
             ),
             compiler=compiler,
             extra_flags=flags,
@@ -342,7 +350,7 @@ def replay_exception_diamond(
     reports = {}
     edge_axes = (
         (DiamondAxis.VIRTUALITY, DiamondAxis.ACCESS)
-        if axis == DiamondAxis.JOINT
+        if axis in {DiamondAxis.JOINT, DiamondAxis.RANKED_JOINT}
         else (axis,)
     )
     for before, after in live_pairs:
@@ -446,6 +454,7 @@ def main() -> None:
         DiamondAxis.ACCESS: "exception-diamond-access-summary.json",
         DiamondAxis.JOINT: "exception-diamond-joint-summary.json",
         DiamondAxis.RANKED_ACCESS: "exception-diamond-ranked-access-summary.json",
+        DiamondAxis.RANKED_JOINT: "exception-diamond-ranked-joint-summary.json",
     }[args.axis]
     (args.output / name).write_text(json.dumps(receipt, indent=2) + "\n")
 

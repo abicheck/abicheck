@@ -21,6 +21,7 @@ DIAMOND_CATCH = "declared-diamond-base-catch"
 DIAMOND_ACCESS_CATCH = "declared-diamond-public-path-catch"
 DIAMOND_JOINT_CATCH = "declared-diamond-joint-catch"
 DIAMOND_PRIVATE_CATCH = "declared-diamond-private-path-catch"
+DIAMOND_RANKED_JOINT_CATCH = "declared-diamond-ranked-joint-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -156,6 +157,7 @@ class DiamondAxis(StrEnum):
     ACCESS = "access"
     JOINT = "joint"
     RANKED_ACCESS = "ranked-access"
+    RANKED_JOINT = "ranked-joint"
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,8 +180,11 @@ class CatchDiamond:
         return self.left_access, self.right_access
 
     def edge_values(self, axis: DiamondAxis) -> tuple[int, ...]:
-        if axis == DiamondAxis.RANKED_ACCESS:
-            return tuple(ACCESS_MODES.index(access) for access in self.access)
+        if axis in {DiamondAxis.RANKED_ACCESS, DiamondAxis.RANKED_JOINT}:
+            ranks = tuple(ACCESS_MODES.index(access) for access in self.access)
+            return (
+                (*self.topology, *ranks) if axis == DiamondAxis.RANKED_JOINT else ranks
+            )
         public = tuple(access == Access.PUBLIC for access in self.access)
         if axis == DiamondAxis.JOINT:
             return (*self.topology, *public)
@@ -219,6 +224,12 @@ RANKED_ACCESS_DIAMONDS = tuple(
     CatchDiamond(True, True, left, right)
     for left, right in product(reversed(ACCESS_MODES), repeat=2)
 )
+RANKED_JOINT_DIAMONDS = tuple(
+    CatchDiamond(lv, rv, left, right)
+    for lv, rv, left, right in product(
+        (False, True), (False, True), reversed(ACCESS_MODES), reversed(ACCESS_MODES)
+    )
+)
 
 
 def joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
@@ -251,3 +262,13 @@ def ranked_access_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ..
         (public_private, private),
         (public_protected, public_private),
     )
+
+
+def ranked_joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
+    """Replay each ordered pair of frozen-client traces with a private path."""
+    layouts = (
+        CatchDiamond(False, False, Access.PRIVATE, Access.PRIVATE),
+        CatchDiamond(True, True, Access.PRIVATE, Access.PRIVATE),
+        CatchDiamond(True, True, Access.PUBLIC, Access.PRIVATE),
+    )
+    return tuple(product(layouts, layouts))

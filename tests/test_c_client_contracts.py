@@ -35,6 +35,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     DIAMOND_CATCH,
     DIAMOND_JOINT_CATCH,
     DIAMOND_PRIVATE_CATCH,
+    DIAMOND_RANKED_JOINT_CATCH,
     EXPORTED_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
 )
@@ -162,6 +163,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         DIAMOND_CATCH: "L2",
         DIAMOND_JOINT_CATCH: "L2",
         DIAMOND_PRIVATE_CATCH: "L2",
+        DIAMOND_RANKED_JOINT_CATCH: "L2",
         MEMBER_POINTERS[0]: "L2",
         DELETED_MOVES[0]: "L2",
         DELETED_MOVES[1]: "frozen-client",

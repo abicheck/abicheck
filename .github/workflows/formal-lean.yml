@@ -309,6 +309,12 @@ jobs:
           diff -u ../fixtures/sysv_cxx_diamond_ranked_access_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_basis.csv"
           lake env lean --run SysvCxxDiamondRankedAccessExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv"
           diff -u ../fixtures/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_basis.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv"
           lake env lean --run SysvCxxMemberPointersExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
           diff -u ../fixtures/sysv_cxx_member_pointers.csv "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
           lake env lean --run SysvCxxMemberPointerLayoutsExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
@@ -1476,7 +1482,7 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "38"
+          ABICHECK_MIN_EXECUTED: "40"
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
@@ -1499,6 +1505,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-access-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-joint-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-ranked-access-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-ranked-joint-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json

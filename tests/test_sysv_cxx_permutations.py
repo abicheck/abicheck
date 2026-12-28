@@ -35,6 +35,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     DIAMOND_CATCH,
     DIAMOND_JOINT_CATCH,
     DIAMOND_PRIVATE_CATCH,
+    DIAMOND_RANKED_JOINT_CATCH,
     EXPORTED_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
 )
@@ -211,6 +212,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
             DIAMOND_CATCH,
             DIAMOND_JOINT_CATCH,
             DIAMOND_PRIVATE_CATCH,
+            DIAMOND_RANKED_JOINT_CATCH,
             *MEMBER_POINTERS,
             *MEMBER_TRANSPORT,
             *NESTED_CALLS,

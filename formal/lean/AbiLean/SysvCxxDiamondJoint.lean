@@ -182,6 +182,46 @@ theorem select_covers [DecidableEq β] (key : α → β) (seen : List β) (candi
           · exact Or.inl previous
         · exact Or.inr (List.mem_cons_of_mem _ picked)
 
+private theorem select_avoids [DecidableEq β] (key : α → β) (seen : List β)
+    (candidates : List α) {k : β} (known : k ∈ seen) :
+    k ∉ (selectRepresentatives key seen candidates).map key := by
+  induction candidates generalizing seen with
+  | nil => simp [selectRepresentatives]
+  | cons candidate rest ih =>
+    by_cases h : key candidate ∈ seen
+    · rw [selectRepresentatives, if_pos h]
+      exact ih seen known
+    · rw [selectRepresentatives, if_neg h, List.map_cons]
+      intro member
+      rcases List.mem_cons.mp member with same | picked
+      · exact h (same ▸ known)
+      · exact ih (key candidate :: seen) (List.mem_cons_of_mem _ known) picked
+
+theorem select_nodup [DecidableEq β] (key : α → β) (seen : List β) (candidates : List α) :
+    ((selectRepresentatives key seen candidates).map key).Nodup := by
+  induction candidates generalizing seen with
+  | nil => simp [selectRepresentatives]
+  | cons candidate rest ih =>
+    by_cases h : key candidate ∈ seen
+    · rw [selectRepresentatives, if_pos h]
+      exact ih seen
+    · rw [selectRepresentatives, if_neg h, List.map_cons, List.nodup_cons]
+      exact ⟨select_avoids key _ rest (List.mem_cons_self ..), ih (key candidate :: seen)⟩
+
+theorem select_subset [DecidableEq β] (key : α → β) (seen : List β) (candidates : List α) :
+    selectRepresentatives key seen candidates ⊆ candidates := by
+  induction candidates generalizing seen with
+  | nil => simp [selectRepresentatives]
+  | cons candidate rest ih =>
+    intro picked member
+    by_cases h : key candidate ∈ seen
+    · rw [selectRepresentatives, if_pos h] at member
+      exact List.mem_cons_of_mem _ (ih seen member)
+    · rw [selectRepresentatives, if_neg h] at member
+      rcases List.mem_cons.mp member with same | later
+      · exact List.mem_cons.mpr (Or.inl same)
+      · exact List.mem_cons_of_mem _ (ih (key candidate :: seen) later)
+
 theorem diagnostic_basis_covers (e : Edit) : diagnosticKey e ∈ diagnosticBasis.map diagnosticKey := by
   simpa [diagnosticBasis] using select_covers diagnosticKey [] edits e (enumeration e)
 

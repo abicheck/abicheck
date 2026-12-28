@@ -30,6 +30,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     DIAMOND_CATCH,
     DIAMOND_JOINT_CATCH,
     DIAMOND_PRIVATE_CATCH,
+    DIAMOND_RANKED_JOINT_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
 )
 from abiforge.model.sysv_cxx_guard_abort_waiter import WITNESSES as GUARD_ABORT_WAITER
@@ -305,9 +306,10 @@ OBLIGATIONS = {
             DIAMOND_ACCESS_CATCH,
             DIAMOND_JOINT_CATCH,
             DIAMOND_PRIVATE_CATCH,
+            DIAMOND_RANKED_JOINT_CATCH,
         ),
         (
-            "base-class catch matching in deeper diamonds, with private access and mixed virtuality, or across multiple provider DSOs",
+            "base-class catch matching in deeper diamonds, with non-public outer edges, or across multiple provider DSOs",
             "unwinding through more than two cleanup scopes, across multiple DSOs, or through chained handlers and rethrows",
             "exception-object ownership across multiple DSOs or runtime implementations, with concurrent owners or with repeated and concurrent provider unloads",
         ),
