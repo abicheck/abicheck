@@ -156,6 +156,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         rows = dict(csv.reader(stream))
     assert rows == {
         "c-declaration": "L2",
+        "sysv-named-call-allocation-composition": "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

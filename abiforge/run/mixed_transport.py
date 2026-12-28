@@ -14,12 +14,12 @@ from abiforge.model.mixed_transport import Pressure
 _GP = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
 
 
-def _entry() -> str:
+def _entry(stack_words: int = 4) -> str:
     # No prologue. Save all argument registers before using rax as scratch.
     code = [".text", ".globl inspect", ".type inspect,@function", "inspect:"]
     for i, reg in enumerate((*_GP, *(f"xmm{j}" for j in range(8)))):
         code.append(f"movq %{reg}, saved+{8 * i}(%rip)")
-    for i in range(4):
+    for i in range(stack_words):
         code.extend(
             [f"movq {8 * (i + 1)}(%rsp), %rax", f"movq %rax, saved+{112 + 8 * i}(%rip)"]
         )

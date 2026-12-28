@@ -5511,6 +5511,27 @@ obligations after a complete receipt check. It gives no percentage for
 all C programs or other platforms. The [C coverage plan](../docs/contribute/plans/abiforge-c-language-basis.md)
 separates compiler, loader, evidence and source-client coverage.
 
+#### Compositional SysV named-argument placement
+
+The [allocator model](../formal/lean/AbiLean/SysvCallAllocation.lean) takes
+already-classified INTEGER and SSE scalars, every two-eightbyte INTEGER/SSE
+combination, and a three-eightbyte MEMORY argument. Stack arguments occupy
+eight-byte slots. Lean proves atomic rollback, composition over arbitrary
+finite argument lists, and translation by a symbolic stack cursor. All 63
+register-bank states are reachable and necessary to preserve exact locations
+at a fixed cursor. The [441 zero-cursor transitions](../formal/fixtures/sysv_call_allocation.csv)
+and six longer or edited sequences are checked with GCC and Clang callers in
+C17 and C++17. An assembly entry captures the incoming registers and stack.
+
+After six integer arguments the mixed aggregate spills and the following
+double uses XMM0. Retyping the aggregate to two SSE eightbytes uses XMM0 and
+XMM1, moving that same double to XMM2. L2 reports the changed argument classes,
+and the implementation-only relink compares cleanly. ELF-only evidence gives
+the same result for both replacements. The theorem starts after
+classification and covers this placement fragment. Recursive classification,
+over-aligned stack objects, SSEUP, x87, hidden returns, and variadic metadata
+require additional rules.
+
 ### oneDAL-relevant L2 representatives on Linux x86-64
 
 Run `python -m abiforge.run.l2_representatives OUT --frontend clang` or
