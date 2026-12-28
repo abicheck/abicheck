@@ -8,6 +8,7 @@ excludes one is checked against the compilers, not against itself.
 
 from __future__ import annotations
 
+import itertools
 import subprocess
 from pathlib import Path
 
@@ -96,6 +97,35 @@ def test_a_coroutine_frame_crosses_compilers_on_64_bits_only(
     config, consumer = _pair(seed, flags, flags, tc, user, ustd=ustd)
     why = consumer_conflict(SEED_BY_NAME[seed], config, consumer)
     assert (why is not None) is refused
+
+
+@pytest.mark.parametrize("seed", ["cxx_language", "cxx_common"])
+@pytest.mark.parametrize("std", ["c++14", "c++17", "c++23"])
+@pytest.mark.parametrize("user", [GCC, CLANG])
+@pytest.mark.parametrize(
+    ("ours", "theirs"), itertools.product((None, 0, 11, 12, 18), repeat=2)
+)
+def test_a_class_without_copies_crosses_one_calling_rule_only(
+    seed, std, user, ours, theirs
+) -> None:
+    """``LaTicket`` of cxx_language is returned in a register up to version 11."""
+    if user is CLANG:
+        theirs = None
+    config, consumer = _pair(
+        seed, Flags(abi_version=ours), Flags(abi_version=theirs), user=user, std=std
+    )
+    why = consumer_conflict(SEED_BY_NAME[seed], config, consumer)
+    differ = (ours == 11) != (theirs == 11)
+    refused = differ and std != "c++14" and seed == "cxx_language"
+    assert ("copies are all deleted" in (why or "")) is refused
+
+
+def test_a_client_that_never_sees_the_class_has_no_conflict() -> None:
+    old, new = Flags(abi_version=11), Flags()
+    for ustd, refused in (("c++14", False), ("c++17", True)):
+        config, consumer = _pair("cxx_language", old, new, std="c++17", ustd=ustd)
+        why = consumer_conflict(SEED_BY_NAME["cxx_language"], config, consumer)
+        assert (why is not None) is refused
 
 
 def test_every_need_names_a_condition_some_flag_removes() -> None:
@@ -228,3 +258,56 @@ def test_containers_are_called_unreadable_only_where_the_compiler_says_so(
         assert containers_unreadable(SEED_BY_NAME["c_core"], tc, STD[std]) is None
     if not compared:
         pytest.skip(f"no compiler with {std} installed")
+
+
+@pytest.mark.parametrize("year", ["c89", "c99", "c23"])
+def test_an_edit_of_a_construct_needs_the_standard_that_has_it(year: str) -> None:
+    config = default_config("c", GCC).with_(std=STD[year])
+    ops = [op for op in OP_BY_NAME.values() if "flexible_array" in op.constructs]
+    assert len(ops) > 5
+    for op in ops:
+        assert (op.requires(config) is None) is (year != "c89"), op.name
+
+
+@pytest.mark.parametrize("evidence", ["binary", "dwarf", "headers"])
+@pytest.mark.parametrize("tc", [GCC, CLANG])
+@pytest.mark.parametrize("pack", [None, 1])
+def test_clang_debug_info_of_a_packed_union_may_read_as_unpacked(
+    evidence, tc, pack
+) -> None:
+    config = default_config("c", tc).with_(flags=Flags(pack=pack), evidence=evidence)
+    exp = OP_BY_NAME["union_member_raises_alignment"].expect(config)
+    if evidence == "binary":
+        assert exp.verdict_min != "BREAKING"
+        assert (exp.verdict_max is None) is (pack is None)
+    elif pack is None:
+        assert exp.verdict_min == "BREAKING"
+    else:
+        ambiguous = evidence == "dwarf" and tc is CLANG
+        assert exp.verdict_min != "BREAKING"
+        assert (exp.verdict_max is None) is ambiguous
+
+
+@pytest.mark.parametrize("bits", [32, 64])
+@pytest.mark.parametrize("stripped", [False, True])
+def test_only_a_stripped_32_bit_header_may_misname_an_added_function(
+    bits, stripped
+) -> None:
+    config = default_config("c++", GCC).with_(
+        flags=Flags(bits=bits), evidence="headers", stripped=stripped
+    )
+    exp = OP_BY_NAME["class_allocator_added"].expect(config)
+    misread = bits == 32 and stripped
+    assert exp.verdict_max == ("COMPATIBLE_WITH_RISK" if misread else "COMPATIBLE")
+    # ``unsigned long long`` has one name on every target.
+    assert OP_BY_NAME["literal_operator_added"].expect(config).verdict_max != (
+        "COMPATIBLE_WITH_RISK"
+    )
+
+
+@pytest.mark.parametrize("evidence", ["binary", "dwarf", "headers"])
+def test_the_symbol_table_alone_does_not_rule_a_false_cause_out(evidence) -> None:
+    config = default_config("c++", GCC).with_(evidence=evidence)
+    exp = OP_BY_NAME["cxx_result_became_std_string"].expect(config)
+    forbidden = [c for c in exp.claims if not c.required]
+    assert bool(forbidden) is (evidence != "binary")

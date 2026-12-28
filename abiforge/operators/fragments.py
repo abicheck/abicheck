@@ -259,14 +259,37 @@ class _Plan:
         # unobservable here (a consumer break is not a false clean), and the
         # assertion's unknown keeps the cell from reading as a pass.
         observable = not (rows and not assertion.rows)
+        ceiling = _ceiling(verdict, bool(rows))
+        if self._packing_unseen(config):
+            ceiling = None
         return {
             "observable": observable,
             "expected": frozenset(seen),
             "any_of": (),
             "verdict_min": verdict,
-            "verdict_max": _ceiling(verdict, bool(rows)),
+            "verdict_max": ceiling,
             "assertions": (assertion,),
         }
+
+    def _packing_unseen(self, config: Config) -> bool:
+        """Whether the edit may read as the alignment change it is unpacked.
+
+        Clang writes no switches into its DWARF. A packed record that has the
+        layout of an unpacked one then reads as one of natural alignment."""
+        if (
+            config.flags.pack is None
+            or config.producer.family != "clang"
+            or config.evidence_set.atoms & {"H", "D", "BD"} != {"D"}
+        ):
+            return False
+        unpacked = expected_rows(
+            self.fixture.records,
+            self.new_records,
+            old_pack=None,
+            new_pack=None,
+            producer=config.producer.family,
+        )
+        return any(row.kind == ALIGN for row in unpacked)
 
     def precondition(self, config: Config) -> str | None:
         flags = self.rebuild(config.flags) if self.rebuild else config.flags

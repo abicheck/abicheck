@@ -837,6 +837,21 @@ def _plan(tmp_path: Path, **inputs: str) -> object:
     return run_step(step, workspace=ws, env=env)
 
 
+def test_the_weekly_tier_runs_in_more_shards_than_the_nightly_one(tmp_path) -> None:
+    """The plan names every shard once, and each job divides by their number."""
+    counts = {}
+    for tier in ("nightly", "weekly"):
+        (home := tmp_path / tier).mkdir()
+        res = _plan(home, INPUT_TIER=tier)
+        shards = json.loads(res.outputs["shards"])  # type: ignore[attr-defined]
+        assert shards == list(range(1, len(shards) + 1))
+        counts[tier] = len(shards)
+    assert counts["weekly"] >= 3 * counts["nightly"]
+    text = Path(".github/workflows", _WF).read_text(encoding="utf-8")
+    total = "${{ matrix.shard }}/${{ strategy.job-total }}"
+    assert f"ABICHECK_EDIT_CORPUS_SHARD: {total}" in text
+
+
 @pytest.mark.parametrize(
     ("toolchains", "consumers", "extra"),
     [
@@ -863,8 +878,9 @@ def test_the_plan_step_installs_each_requested_versioned_toolchain(
         norm[toolchains],
         norm[consumers],
     )
-    # Exactly the five records, whatever the inputs.
-    assert len(res.output_lines) == 5  # type: ignore[attr-defined]
+    assert out["shards"] == "[1, 2, 3, 4]"
+    # Exactly the six records, whatever the inputs.
+    assert len(res.output_lines) == 6  # type: ignore[attr-defined]
     # Every name the step accepts, the harness accepts too.
     parse_selection(toolchains)
     parse_selection(consumers)

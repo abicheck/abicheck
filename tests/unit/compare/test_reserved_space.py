@@ -251,9 +251,12 @@ def test_missing_evidence_keeps_the_field_findings():
     old = (("n", "int", 0), (R, "int", 4))
     new = (("n", "int", 0), ("t", "int", 0), (R, "int", 3))
     assert _header(old, new) == [USED]
-    for drop in ("size_bits", "alignment_bits"):
+    for drop, sides in itertools.product(("size_bits", "alignment_bits"), (1, 2)):
         a, b = _record(old), _record(new)
-        setattr(a, drop, None)
+        for record in (a, b)[:sides]:
+            setattr(record, drop, None)
+        if (drop, sides) == ("alignment_bits", 2):
+            continue  # bounded by the old members, see below
         kinds = {c.kind for c in _diff_type_fields("S", a, b, C_SNAPSHOTS)}
         assert ChangeKind.TYPE_FIELD_TYPE_CHANGED in kinds
     # Without the language nobody knows whether a derived class owns the tail.
@@ -262,6 +265,107 @@ def test_missing_evidence_keeps_the_field_findings():
     # The same with a data size on both sides is known again.
     sized = [_record(f, data_size_bits=160) for f in (old, new)]
     assert [c.kind for c in _diff_type_fields("S", *sized)] == [USED]
+
+
+def _packed_header(old, new):
+    """What a dump of ``-fpack-struct`` records holds: no alignment."""
+    records = [_record(old), _record(new)]
+    for record in records:
+        record.alignment_bits = None
+    return [c.kind for c in _diff_type_fields("S", *records, C_SNAPSHOTS)]
+
+
+@pytest.mark.parametrize("element", ["char", "short", "int"])
+@pytest.mark.parametrize("added", ["char", "short", "int"])
+def test_an_unstated_header_alignment_is_bounded_by_the_old_members(element, added):
+    size = {"char": 1, "short": 2, "int": 4}
+    old = (("n", element, 0), (R, "char", 16), ("t", element, 0))
+    kept = 16 - size[added]
+    new = (("n", element, 0), ("x", added, 0), (R, "char", kept), ("t", element, 0))
+    if _at(_layout(new), "x") != _at(_layout(old), R):
+        pytest.skip("the new field does not start where the reserved bytes did")
+    if size[added] <= size[element]:
+        assert _packed_header(old, new) == [USED]
+    else:
+        assert not set(_packed_header(old, new)) <= HARMLESS
+
+
+def _placed(fields, *, size: int, debug: bool):
+    """The kinds for a record of *size* bytes given as ``(name, type, bit offset,
+    size in bits, whether it is a bit-field)``, with no alignment stated."""
+    if debug:
+        sides = [
+            DwarfMetadata(
+                has_dwarf=True,
+                structs={
+                    "S": StructLayout(
+                        "S",
+                        size,
+                        fields=[
+                            FieldInfo(n, t, at // 8, 4, 0, bits)
+                            if is_bits
+                            else FieldInfo(n, t, at // 8, bits // 8)
+                            for n, t, at, bits, is_bits in side
+                        ],
+                    )
+                },
+            )
+            for side in fields
+        ]
+        return [c.kind for c in diff_struct_layouts(*sides, snapshots=C_SNAPSHOTS)]
+    records = [
+        RecordType(
+            name="S",
+            kind="struct",
+            size_bits=size * 8,
+            fields=[
+                TypeField(
+                    n,
+                    t,
+                    at,
+                    is_bitfield=is_bits,
+                    bitfield_bits=bits if is_bits else None,
+                )
+                for n, t, at, bits, is_bits in side
+            ],
+        )
+        for side in fields
+    ]
+    return [c.kind for c in _diff_type_fields("S", *records, C_SNAPSHOTS)]
+
+
+@pytest.mark.parametrize("debug", [False, True])
+@pytest.mark.parametrize(("size", "in_registers"), [(16, True), (256, False)])
+@pytest.mark.parametrize("offset", [8, 9, 10, 12])
+def test_a_misaligned_field_sends_a_small_record_to_memory(
+    offset, size, in_registers, debug
+):
+    """gcc 13 reads ``f(struct S)`` from the stack once ``int x`` is at 9."""
+    head = ("n", "long long", 0, 64, False)
+    room = size - 8
+    old = (head, (R, f"char[{room}]", 64, room * 8, False))
+    new = [head, ("x", "int", offset * 8, 32, False)]
+    if before := offset - 8:
+        new.insert(1, (R, f"char[{before}]", 64, before * 8, False))
+    after = size - offset - 4
+    if after:
+        new.append(("reserved2", f"char[{after}]", (offset + 4) * 8, after * 8, False))
+    kinds = _placed((old, tuple(new)), size=size, debug=debug)
+    moved = in_registers and offset % 4 != 0
+    assert (kinds == [USED]) is not moved
+
+
+@pytest.mark.parametrize("debug", [False, True])
+@pytest.mark.parametrize("packed_type", ["unsigned int", "unsigned char"])
+def test_a_bit_field_bounds_the_alignment_of_no_other_field(debug, packed_type):
+    """``unsigned n:1 __attribute__((packed))`` leaves the record at alignment 1,
+    and ``int x`` raises it to 4."""
+    flag = ("n", packed_type, 0, 1, True)
+    old = (flag, (R, "char[7]", 8, 56, False))
+    wide = (flag, (R, "char[3]", 8, 24, False), ("x", "int", 32, 32, False))
+    narrow = (flag, ("x", "char", 8, 8, False), (R, "char[6]", 16, 48, False))
+    assert USED not in _placed((old, wide), size=8, debug=debug)
+    assert _placed((old, narrow), size=8, debug=debug) == [USED]
 
 
 def test_an_unstated_debug_alignment_is_bounded_by_the_old_members():
