@@ -615,7 +615,12 @@ and 125 of Windows.
 - The nightly edit corpus draws a new covering array every night, so half of it is
   still new cells. The stripped cells, the same every night, complete in two.
 - The coverage floors need a whole tier. Saturday holds the `nightly` one, Sunday
-  the `pr` one: the weekly part keeps that tier's three test files whole.
+  the `pr` one: the weekly part keeps that tier's three test files whole. A part of
+  a tier is still checked against the space model (`--check-space`).
+- A dispatch runs what no schedule does at once: every shard of a tier, the canary's
+  full matrix (`matrix: full`), and the sparse integration lists whole
+  (`matrix: sparse`), from which the recorded times are refreshed. The tracking
+  issues ask for the failed test itself to pass, not for any green run.
 
 **What this gives up.** Time to notice. A cell of an expensive list can fail up to a
 week after the merge that broke it, a platform-only unit failure up to three nights

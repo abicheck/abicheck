@@ -35,8 +35,9 @@ Parity tests against other tools are never sliced: their steps require a
 minimum count.
 
 Refresh the recorded seconds from the ``*-durations-*`` artifacts of unsliced
-runs (a push to ``main`` and a nightly integration run; tests in none of them
-keep their record)::
+runs: a push to ``main``, and an integration run dispatched with the ``sparse``
+matrix. Tests in none of them keep their record. A sliced run (nightly, weekly)
+would record a part of a list as the whole::
 
     python -m tests.pytest_pr_slice *-durations-shard*.json
 """

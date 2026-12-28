@@ -420,7 +420,8 @@ jobs:
             "" \
             "Triage: abiforge/CLAUDE.md. Fix a real abicheck bug; record a" \
             "detector gap in abiforge/known.py with its known-gaps.md row only when it" \
-            "cannot be fixed now. Close this issue once a later scheduled run is green.")"
+            "cannot be fixed now. Most scheduled runs start only some of the shards. Close this" \
+            "issue once a run of all of them is green: a dispatch, or the nightly tier on Saturday.")"
           number="$(gh issue list --state open --search "in:title \"${TITLE}\"" \
             --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")"
           if [ -n "$number" ]; then
