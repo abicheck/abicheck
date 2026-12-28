@@ -139,6 +139,66 @@ theorem minimum_comparisons (selected : List Edit)
     exact covers e (enumeration e)
   simpa [basis] using PackIndexing.required_length _ _ (by decide : (basis.map trace).Nodup) subset
 
+inductive VirtualEdit
+  | unchanged | gained | lost
+  deriving DecidableEq
+
+def virtualEdit (old new : Bool) : VirtualEdit :=
+  if old == new then .unchanged else if new then .gained else .lost
+
+/-- Virtuality direction determines the two virtuality-dependent diagnostic
+    rows per branch. Public-to-protected is the only access diagnostic. -/
+abbrev DiagnosticKey := (Shape × Shape) × VirtualEdit × VirtualEdit × Bool × Bool
+
+def diagnosticKey (e : Edit) : DiagnosticKey :=
+  (trace e, virtualEdit e.1.lv e.2.lv, virtualEdit e.1.rv e.2.rv,
+   e.1.lp && !e.2.lp, e.1.rp && !e.2.rp)
+
+private def selectDiagnostics (seen : List DiagnosticKey) : List Edit → List Edit
+  | [] => []
+  | e :: rest =>
+    if diagnosticKey e ∈ seen then selectDiagnostics seen rest
+    else e :: selectDiagnostics (diagnosticKey e :: seen) rest
+
+def diagnosticBasis : List Edit := selectDiagnostics [] edits
+
+private theorem select_covers (seen : List DiagnosticKey) (candidates : List Edit)
+    (e : Edit) (member : e ∈ candidates) :
+    diagnosticKey e ∈ seen ∨ diagnosticKey e ∈ (selectDiagnostics seen candidates).map diagnosticKey := by
+  induction candidates generalizing seen with
+  | nil => simp at member
+  | cons candidate rest ih =>
+    by_cases h : diagnosticKey candidate ∈ seen
+    · rw [selectDiagnostics, if_pos h]
+      rcases List.mem_cons.mp member with rfl | inRest
+      · exact Or.inl h
+      · exact ih seen inRest
+    · rw [selectDiagnostics, if_neg h, List.map_cons]
+      rcases List.mem_cons.mp member with rfl | inRest
+      · exact Or.inr (List.mem_cons_self ..)
+      · rcases ih (diagnosticKey candidate :: seen) inRest with known | picked
+        · rcases List.mem_cons.mp known with same | previous
+          · exact Or.inr (List.mem_cons.mpr (Or.inl same))
+          · exact Or.inl previous
+        · exact Or.inr (List.mem_cons_of_mem _ picked)
+
+theorem diagnostic_basis_covers (e : Edit) : diagnosticKey e ∈ diagnosticBasis.map diagnosticKey := by
+  simpa [diagnosticBasis] using select_covers [] edits e (enumeration e)
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 3000000 in
+theorem minimum_diagnostic_comparisons (selected : List Edit)
+    (covers : ∀ e ∈ edits, diagnosticKey e ∈ selected.map diagnosticKey) :
+    72 ≤ selected.length := by
+  have subset : diagnosticBasis.map diagnosticKey ⊆ selected.map diagnosticKey := by
+    intro k member
+    obtain ⟨e, _, rfl⟩ := List.mem_map.mp member
+    exact covers e (enumeration e)
+  have distinct : (diagnosticBasis.map diagnosticKey).Nodup := by decide
+  have count : (diagnosticBasis.map diagnosticKey).length = 72 := by decide
+  rw [← count]
+  simpa only [List.length_map] using PackIndexing.required_length _ _ distinct subset
+
 def label (v : Layout) : String := s!"joint-{v.lv.toNat}{v.rv.toNat}{v.lp.toNat}{v.rp.toNat}"
 
 def values (v : Layout) : List Nat :=

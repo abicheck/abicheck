@@ -5149,10 +5149,14 @@ facts to predict the three losses of the typed handler. The 16 virtual
 diamond access pairs likewise need both access facts. For the
 [joint matrix](../formal/lean/AbiLean/SysvCxxDiamondJoint.lean), Lean proves
 that all four observations are necessary and that nine comparisons are the
-minimum for the ordered runtime traces. This reduction preserves the
-handler and base-identity observations. Checker diagnostics are validated
-for each selected live comparison. Deeper diamonds, private paths, chained
-rethrows, and concurrent unloading remain open.
+minimum for the ordered runtime traces. The 72-comparison diagnostic schedule
+also preserves the complete set of report kinds, symbols, old and new values,
+and exact descriptions for this matrix. Lean proves minimality for this joint
+observation. Each representative runs through the CLI with the stored L2
+snapshots, and the nine live comparisons also extract L2 directly from the
+providers. The receipt maps all 256 pairs to diagnostic representatives.
+Deeper diamonds, private paths, chained rethrows, and concurrent unloading
+remain open.
 
 ### Hidden C contracts with a frozen caller
 

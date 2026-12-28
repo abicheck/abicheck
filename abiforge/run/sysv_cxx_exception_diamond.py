@@ -5,12 +5,17 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from hashlib import sha256
 from itertools import product
 from pathlib import Path
 from typing import Any
 
-from abiforge.checkers.abicheck_readers import elf_export_names, snapshot_direct_bases
+from abiforge.checkers.abicheck_readers import (
+    elf_export_names,
+    report_has_l2_header_evidence,
+    snapshot_direct_bases,
+)
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_DIAMONDS,
@@ -29,6 +34,8 @@ from abiforge.run.sysv_cxx_reports import (
 )
 
 _BRANCHES = ("Left", "Right")
+_DiamondPair = tuple[CatchDiamond, CatchDiamond]
+_Diagnostic = tuple[str, str, str, str, str]
 _EXPORTS = {
     "factory",
     "raise_error",
@@ -152,6 +159,96 @@ def _edge_findings(
     return "base_class_virtual_changed", 4 if changed else 0, changed
 
 
+def _diagnostics(old: CatchDiamond, new: CatchDiamond) -> tuple[_Diagnostic, ...]:
+    rows: list[_Diagnostic] = []
+    for branch, before, after in zip(
+        _BRANCHES, old.topology, new.topology, strict=True
+    ):
+        if before != after:
+            old_virtual = "['Failure']" if before else "[]"
+            new_virtual = "['Failure']" if after else "[]"
+            direction = "became" if after else "lost"
+            # The hierarchy row describes the non-virtual list, whose values are reversed.
+            rows.extend(
+                (
+                    (
+                        "type_base_changed",
+                        branch,
+                        new_virtual,
+                        old_virtual,
+                        f"Base classes changed: {branch}",
+                    ),
+                    (
+                        "base_class_virtual_changed",
+                        branch,
+                        old_virtual,
+                        new_virtual,
+                        f"Base class virtual inheritance changed: {branch} — {direction} virtual: ['Failure']",
+                    ),
+                )
+            )
+    for branch, before, after in zip(_BRANCHES, old.access, new.access, strict=True):
+        if before and not after:
+            rows.append(
+                (
+                    "base_class_access_narrowed",
+                    branch,
+                    "public",
+                    "protected",
+                    f"Base class access narrowed: {branch}: base Failure public → protected",
+                )
+            )
+    return tuple(rows)
+
+
+def _diagnostic_representatives(
+    pairs: tuple[_DiamondPair, ...],
+) -> dict[_DiamondPair, _DiamondPair]:
+    first: dict[
+        tuple[tuple[int, int], tuple[int, int], tuple[_Diagnostic, ...]], _DiamondPair
+    ] = {}
+    representatives: dict[_DiamondPair, _DiamondPair] = {}
+    for old, new in pairs:
+        key = (old.observes, new.observes, _diagnostics(old, new))
+        representatives[old, new] = first.setdefault(key, (old, new))
+    return representatives
+
+
+def _compare_diagnostics(
+    old: Path, new: Path, output: Path, before: CatchDiamond, after: CatchDiamond
+) -> dict[str, Any]:
+    required = _diagnostics(before, after)
+    code, verdict = (
+        (4, "BREAKING")
+        if before.topology != after.topology
+        else (2, "API_BREAK")
+        if required
+        else (0, "NO_CHANGE")
+    )
+    _cli(
+        "compare",
+        old / "headers.json",
+        new / "headers.json",
+        "-o",
+        f"json={output}",
+        expected=code,
+        expected_report=output,
+    )
+    report = json.loads(output.read_text())
+    if not report_has_l2_header_evidence(report) or report["verdict"] != verdict:
+        raise ValueError(f"{output}: unexpected L2 evidence or verdict")
+    fields = ("kind", "symbol", "old_value", "new_value", "description")
+    observed = [
+        tuple(item.get(field) for field in fields) for item in report["changes"]
+    ]
+    if Counter(observed) != Counter(required):
+        raise ValueError(f"{output}: expected {required}, observed {observed}")
+    return {
+        "verdict": verdict,
+        "diagnostics": [dict(zip(fields, row, strict=True)) for row in required],
+    }
+
+
 def replay_exception_diamond(
     root: Path,
     compiler: str,
@@ -164,11 +261,16 @@ def replay_exception_diamond(
         DiamondAxis.ACCESS: ACCESS_DIAMONDS,
         DiamondAxis.JOINT: JOINT_DIAMONDS,
     }[axis]
-    pairs = tuple(product(layouts, repeat=2))
+    pairs = tuple(product(layouts, layouts))
     live_pairs = joint_diamond_basis() if axis == DiamondAxis.JOINT else pairs
+    representatives = (
+        _diagnostic_representatives(pairs) if axis == DiamondAxis.JOINT else {}
+    )
+    stored_pairs = tuple(dict.fromkeys(representatives.values()))
     controls = {layout for layout, after in live_pairs if layout == after} | {
         layouts[-1]
     }
+    controls.update(before for before, after in stored_pairs if before == after)
     root = root.resolve()
     root.mkdir()
     script = root / "exports.map"
@@ -261,6 +363,18 @@ def replay_exception_diamond(
             observed[f"{edge_axis.value}_findings"] = sorted(findings)
         reports[name] = {"verdict": report["verdict"], **observed}
 
+    stored = {}
+    for before, after in stored_pairs:
+        before_name, after_name = before.case_name(axis), after.case_name(axis)
+        candidate = f"control-{after_name}" if before == after else after_name
+        stored[f"{before_name}:{after_name}"] = _compare_diagnostics(
+            root / before_name,
+            root / candidate,
+            root / f"stored-{before_name}-{after_name}.json",
+            before,
+            after,
+        )
+
     rows = {}
     for before, after in pairs:
         before_name, after_name = before.case_name(axis), after.case_name(axis)
@@ -276,6 +390,11 @@ def replay_exception_diamond(
             "handler_lost": old_shape.observes[0] > new_shape.observes[0],
             **reports.get(name, {}),
         }
+        if representatives:
+            first, last = representatives[before, after]
+            rows[name]["diagnostic_representative"] = (
+                f"{first.case_name(axis)}:{last.case_name(axis)}"
+            )
     if sha256(client.read_bytes()).hexdigest() != digest:
         raise ValueError("frozen catch client changed during replay")
     return {
@@ -284,6 +403,7 @@ def replay_exception_diamond(
         "client_sha256": digest,
         "binary_controls": binary,
         "live_pairs": list(reports),
+        **({"stored_diagnostics": stored} if stored else {}),
         "rows": rows,
     }
 

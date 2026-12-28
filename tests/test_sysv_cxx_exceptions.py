@@ -376,6 +376,23 @@ def test_frozen_cxx_exception_matrix_diamond(
         assert rows["joint-0011:joint-0110"]["access_findings"]
         assert rows["joint-0011:joint-0110"]["virtuality_findings"]
         assert not rows["joint-0011:joint-0110"]["handler_lost"]
+        diagnostic_basis = _exception_plan("diamond_joint_catches_diagnostics")
+        stored = result["stored_diagnostics"]
+        assert list(stored) == [name for name, _, *_ in diagnostic_basis]
+        assert len(stored) == 72
+        for row in rows.values():
+            representative = row["diagnostic_representative"]
+            assert representative in stored
+            assert row["native"] == rows[representative]["native"]
+        assert (
+            len(
+                {
+                    (tuple(rows[name]["native"]), json.dumps(report, sort_keys=True))
+                    for name, report in stored.items()
+                }
+            )
+            == 72
+        )
         receipt = "exception-diamond-joint-summary.json"
     assert result["binary_controls"] == {
         f"control-{layouts[-1].case_name(axis)}": "UNCONFIRMED",
