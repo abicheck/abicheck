@@ -448,6 +448,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "source_level_kind_changed",
         "source_surface_dso_mismatch",
         "source_to_binary_mapping_changed",
+        "source_variadic_read_type_changed",
         "standard_layout_lost",
         "static_tls_introduced",
         "static_tls_removed",
