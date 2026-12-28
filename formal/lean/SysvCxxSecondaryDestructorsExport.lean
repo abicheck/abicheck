@@ -7,7 +7,7 @@ def main (args : List String) : IO Unit :=
   if args.contains "--symbols" then
     profiles.forM fun p =>
       IO.println (String.intercalate "," ([label p] ++ (lookup AbiLean.SysvCxxSecondaryDestructors.schedule p).map (fun b => toString b.toNat)))
-  else if args.contains "--unanchored-covariant-result" then
+  else if args.contains "--unanchored-covariant-result" || args.contains "--unnamed-covariant-thunk" then
     (if args.contains "--compact" then UnanchoredCovariantResult.basis else Vcall.edits).forM fun e => do
       let (old, next) := UnanchoredCovariantResult.observes e
       let mode := if Vcall.changed e then "changed" else "same"

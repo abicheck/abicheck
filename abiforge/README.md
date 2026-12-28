@@ -5018,6 +5018,16 @@ case removes just the result RTTI symbol from each verified companion.
 Both a compatible relink and an incompatible adjustment receive the same
 incomplete diagnosis. The [four possible edits](../formal/fixtures/sysv_cxx_unanchored_covariant_result.csv)
 reduce to [two witnesses for change versus compatibility](../formal/fixtures/sysv_cxx_unanchored_covariant_result_basis.csv).
+
+If the thunk name is missing from both libraries, L2 can still identify a
+bounded obligation. Both public declarations must establish the same
+override of a direct public virtual base. The unchanged receiver vtable
+must be exported, and the returned pointer must convert to a distinct
+direct public virtual base of a non-final result. L2 then requests replay
+of the released client. The declaration identifies the conversion. It
+does not establish which adjustment word the hidden thunk uses. The
+[four edits](../formal/fixtures/sysv_cxx_unnamed_covariant_thunk.csv)
+reduce to [two client witnesses](../formal/fixtures/sysv_cxx_unnamed_covariant_thunk_basis.csv).
 The frozen client sees both the adjusted non-null result and preserved
 `nullptr`.
 

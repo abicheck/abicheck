@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..demangle import demangle
+from ..demangle import demangle, demangle_batch
+from ..diff_cxx_rules import owner_class_of
 from ..model.covariant_vbase import VbaseWord, covariant_vbase_lookup
 from ..model.decline_category import DeclineCategory
 from ..model.vocabulary import ScopeOrigin
@@ -14,6 +15,7 @@ from .exported_by_mangled import exported_functions_by_mangled
 
 if TYPE_CHECKING:
     from ..model.elf_facts import ElfMetadata
+    from ..model.entities import RecordType
     from ..model.snapshot import AbiSnapshot
 
 COVARIANT_RESULT_DECLINE = "Covariant virtual-base result "
@@ -69,6 +71,91 @@ def _retained_covariant_thunks(
     }
 
 
+def _public_virtual_bases(record: RecordType | None) -> set[str]:
+    if record is None or not record.cxx_direct_bases_fact.is_present:
+        return set()
+    return {
+        base.identity
+        for base in record.cxx_direct_bases_fact.value or ()
+        if base.virtual and base.access == "public"
+    }
+
+
+def _header_covariances(
+    snapshot: AbiSnapshot, receivers: set[str]
+) -> dict[str, set[tuple[str, str, str]]]:
+    """Public direct virtual overrides with a direct virtual result conversion."""
+    receiver_bases = {
+        owner: _public_virtual_bases(snapshot.type_by_name(owner))
+        for owner in receivers
+    }
+    needed = set().union(*receiver_bases.values())
+    if not needed:
+        return {}
+    needed.update(owner for owner, bases in receiver_bases.items() if bases)
+
+    methods: dict[str, dict[str, list[tuple[str, str]]]] = {}
+    for name, function in exported_functions_by_mangled(snapshot).items():
+        if not function.is_virtual or function.return_pointer_depth != 1:
+            continue
+        owner = owner_class_of(function)
+        if owner is None or owner not in needed:
+            continue
+        result = _declared_result_type(snapshot, name)
+        rendered = demangle(name)
+        prefix = owner + "::"
+        if result is None or not rendered or not rendered.startswith(prefix):
+            continue
+        signature = rendered.removeprefix(prefix)
+        methods.setdefault(owner, {}).setdefault(signature, []).append((name, result))
+
+    candidates: dict[str, set[tuple[str, str, str]]] = {}
+    for owner, bases in receiver_bases.items():
+        for signature, overrides in methods.get(owner, {}).items():
+            for method, result in overrides:
+                record = snapshot.type_by_name(result)
+                if record is None or record.is_final is not False:
+                    continue
+                return_bases = _public_virtual_bases(record)
+                for base in bases:
+                    for inherited, base_result in methods.get(base, {}).get(
+                        signature, ()
+                    ):
+                        if base_result != result and base_result in return_bases:
+                            candidates.setdefault(method, set()).add(
+                                (inherited, result, base_result)
+                            )
+    return candidates
+
+
+def _decline_unnamed_covariances(
+    old: AbiSnapshot, new: AbiSnapshot, same_size: set[str], named_methods: set[str]
+) -> None:
+    # Header relationships establish the obligation, not the code or word
+    # the unmatched thunk actually uses. Do not infer a binary change.
+    names = demangle_batch(sorted(same_size))
+    receivers = {
+        text.removeprefix("vtable for ")
+        for text in names.values()
+        if text and text.startswith("vtable for ")
+    }
+    before = _header_covariances(old, receivers)
+    if not (before.keys() - named_methods):
+        return
+    after = _header_covariances(new, receivers)
+    for method in sorted((before.keys() & after.keys()) - named_methods):
+        contracts = before[method]
+        if len(contracts) == 1 and contracts == after[method]:
+            _, result, base_result = next(iter(contracts))
+            record_declined(
+                method,
+                f"{COVARIANT_RESULT_DECLINE}of {method} ({result}*): "
+                f"the declared conversion to virtual base {base_result}* has no matched "
+                "covariant thunk; replay the affected call with a released client",
+                category=DeclineCategory.COVARIANT_RESULT,
+            )
+
+
 def check_covariant_result_words(
     old: AbiSnapshot, new: AbiSnapshot, same_size: set[str]
 ) -> None:
@@ -78,9 +165,6 @@ def check_covariant_result_words(
         s.name for s in new.elf.symbols if s.name.startswith("_ZTc")
     }
     thunks |= _retained_covariant_thunks(old.elf, new.elf, same_size)
-    if not thunks:
-        return
-
     before = old.elf.rtti_virtual_base_words or {}
     after = new.elf.rtti_virtual_base_words or {}
     old_exports = {s.name for s in old.elf.symbols}
@@ -94,6 +178,10 @@ def check_covariant_result_words(
         for name in thunks
         if (lookup := covariant_vbase_lookup(name)) is not None and lookup[0] in common
     }
+    if same_size:
+        _decline_unnamed_covariances(
+            old, new, same_size, {method for method, _ in lookups}
+        )
     if not lookups:
         return
 

@@ -42,6 +42,7 @@ from abicheck.diff_elf_layout import (
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol, SymbolType
 from abicheck.model import AbiSnapshot, Function, RecordType, ScopeOrigin
 from abicheck.model.decline_category import DeclineCategory
+from abicheck.model.entities import DirectBase
 from abicheck.model.fact import Fact
 
 
@@ -101,6 +102,85 @@ def test_missing_covariant_rtti_entirely(retain_thunk: bool) -> None:
             and first.category == DeclineCategory.COVARIANT_RESULT
         )
         assert "result primary vtable could not be matched" in first.reason
+    else:
+        assert not declines
+
+
+@pytest.mark.parametrize(
+    ("receiver_virtual", "result_virtual", "covariant", "refuses"),
+    [
+        (True, True, True, True),
+        (False, True, True, False),
+        (True, False, True, False),
+        (True, True, False, False),
+    ],
+)
+def test_unnamed_covariant_thunk_needs_virtual_header_relationships(
+    receiver_virtual: bool, result_virtual: bool, covariant: bool, refuses: bool
+) -> None:
+    method = "_ZN7Factory6selectEb"
+    inherited = "_ZN4View6selectEb"
+
+    def snapshot(version: str) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="lib.so",
+            version=version,
+            elf=ElfMetadata(
+                symbols=[
+                    ElfSymbol(name=name, sym_type=SymbolType.FUNC)
+                    for name in (method, inherited)
+                ]
+                + [_obj("_ZTV7Factory", 88)]
+            ),
+            functions=[
+                Function(
+                    name="select",
+                    mangled=name,
+                    return_type=result + "*",
+                    return_pointer_depth=1,
+                    origin=ScopeOrigin.PUBLIC_HEADER,
+                    is_virtual=True,
+                    binary_exported_fact=Fact.present(True),
+                    return_type_identities_fact=Fact.present((result,)),
+                )
+                for name, result in (
+                    (method, "Result" if covariant else "Token"),
+                    (inherited, "Token"),
+                )
+            ],
+            types=[
+                RecordType(
+                    "Factory",
+                    "class",
+                    cxx_direct_bases_fact=Fact.present(
+                        (DirectBase("View", receiver_virtual, "public"),)
+                    ),
+                ),
+                RecordType("View", "class"),
+                RecordType("Token", "class", is_final=False),
+                RecordType(
+                    "Result",
+                    "class",
+                    is_final=False,
+                    cxx_direct_bases_fact=Fact.present(
+                        (DirectBase("Token", result_virtual, "public"),)
+                    ),
+                ),
+            ],
+        )
+
+    with declined_scope() as declines:
+        assert not _diff_elf_layout(snapshot("old"), snapshot("new"))
+    if refuses:
+        (first,) = declines
+        assert (
+            first.entity == method
+            and first.category == DeclineCategory.COVARIANT_RESULT
+        )
+        assert (
+            "conversion to virtual base Token* has no matched covariant thunk"
+            in first.reason
+        )
     else:
         assert not declines
 

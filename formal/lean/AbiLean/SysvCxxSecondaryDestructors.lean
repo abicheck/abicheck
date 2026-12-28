@@ -662,4 +662,34 @@ theorem minimum_comparisons (selected : List Vcall.Edit)
 
 end UnanchoredCovariantResult
 
+
+namespace UnnamedCovariantThunk
+
+open Vcall (changed)
+
+/-- Without a named thunk, the header establishes the virtual conversion
+    obligation, while the retained return words cannot establish which one
+    the affected call uses. -/
+def recovered (named : Bool) (e : Vcall.Edit) : Option (Nat × Nat) :=
+  LocalCovariantTableRtti.recovered named named true e
+
+theorem unnamed_thunk_insufficient : ¬ Exact (recovered false) changed :=
+  LocalCovariantTableRtti.unmatched_table_insufficient false false true rfl
+
+theorem client_distinguishes : Exact UnanchoredCovariantResult.observes changed :=
+  UnanchoredCovariantResult.client_distinguishes
+
+theorem enumeration (e : Vcall.Edit) : e ∈ Vcall.edits := Vcall.enumeration e
+
+theorem basis_covers (e : Vcall.Edit) :
+    changed e ∈ UnanchoredCovariantResult.basis.map changed :=
+  UnanchoredCovariantResult.basis_covers e
+
+theorem minimum_comparisons (selected : List Vcall.Edit)
+    (covers : ∀ e ∈ Vcall.edits, changed e ∈ selected.map changed) :
+    2 ≤ selected.length :=
+  UnanchoredCovariantResult.minimum_comparisons selected covers
+
+end UnnamedCovariantThunk
+
 end AbiLean.SysvCxxSecondaryDestructors

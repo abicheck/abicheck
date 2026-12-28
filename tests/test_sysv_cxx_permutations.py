@@ -22,6 +22,7 @@ from abiforge.model.sysv_cxx_covariant_vbase import (
     LOCAL_TABLE_RTTI_WITNESS as LOCAL_TABLE_RTTI,
     RECEIVER_WITNESS as COVARIANT_RECEIVER,
     UNANCHORED_RESULT_WITNESS as UNANCHORED_RESULT,
+    UNNAMED_THUNK_WITNESS as UNNAMED_THUNK,
     WITNESS as COVARIANT_VBASE,
 )
 from abiforge.model.sysv_cxx_deleted_moves import WITNESSES as DELETED_MOVES
@@ -250,6 +251,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
             LOCAL_NONLEAF_RTTI,
             LOCAL_TABLE_RTTI,
             UNANCHORED_RESULT,
+            UNNAMED_THUNK,
             VIRTUAL_DIAMOND_DISPATCH,
             NAMED_VTT_DISPATCH,
             STRIPPED_VTT_DISPATCH,
@@ -360,6 +362,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
         LOCAL_NONLEAF_RTTI: "frozen-client",
         LOCAL_TABLE_RTTI: "frozen-client",
         UNANCHORED_RESULT: "frozen-client",
+        UNNAMED_THUNK: "frozen-client",
         **dict.fromkeys(
             (HIDDEN, *EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"
         ),

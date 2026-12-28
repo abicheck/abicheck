@@ -440,16 +440,22 @@ def _rejected_companions(
         assert reasons.keys() == {"_ZTV6Result"}
         assert "direct virtual-base word could not be matched" in reasons["_ZTV6Result"]
     else:
-        assert reasons.keys() == {"_ZTV7Factory"}
+        assert reasons.keys() == {"_ZTV7Factory", "_ZN7Factory6selectEb"}
         assert (
             "thunk or secondary address point could not be matched"
             in reasons["_ZTV7Factory"]
         )
+        assert "has no matched covariant thunk" in reasons["_ZN7Factory6selectEb"]
     return reasons
 
 
-def _replay_without_result_rtti(
-    providers: tuple[Path, Path, Path], client: Path, strict: Path, root: Path
+def _replay_without_covariant_anchor(
+    providers: tuple[Path, Path, Path],
+    client: Path,
+    strict: Path,
+    root: Path,
+    *,
+    drop_thunk: bool = False,
 ) -> list[dict[str, str | list[int]]]:
     root.mkdir()
     stripped = []
@@ -460,22 +466,34 @@ def _replay_without_result_rtti(
         library, debug = path / "libpilot.so", path / "provider.debug"
         shutil.copyfile(provider / "libpilot.so", library)
         shutil.copyfile(provider / "api.h", path / "api.h")
+        removed = covariance.THUNK if drop_thunk else "_ZTI6Result"
         _native(
-            "objcopy", "--strip-symbol=_ZTI6Result", provider / "provider.debug", debug
+            "objcopy", f"--strip-symbol={removed}", provider / "provider.debug", debug
         )
         _native("objcopy", "--remove-section=.gnu_debuglink", library)
         _native("objcopy", f"--add-gnu-debuglink={debug}", library)
         original = parse_elf_metadata(provider / "libpilot.so")
         missing = parse_elf_metadata(library)
-        assert "_ZTI6Result" in (original.rtti_virtual_base_words or {})
-        assert "_ZTI6Result" not in (missing.rtti_virtual_base_words or {})
+        if drop_thunk:
+            assert (
+                original.secondary_covariant_vcalls
+                and not missing.secondary_covariant_vcalls
+            )
+            assert missing.rtti_virtual_base_words == original.rtti_virtual_base_words
+        else:
+            assert "_ZTI6Result" in (original.rtti_virtual_base_words or {})
+            assert "_ZTI6Result" not in (missing.rtti_virtual_base_words or {})
+            assert (
+                missing.secondary_covariant_vcalls
+                == original.secondary_covariant_vcalls
+            )
         assert missing.vtt_entries == original.vtt_entries
-        assert missing.secondary_covariant_vcalls == original.secondary_covariant_vcalls
         stripped.append(path)
         traces.append(observe_frozen_client(client, path))
 
-    full = _schedule("unanchored_covariant_result")
-    basis = _schedule("unanchored_covariant_result_basis")
+    fixture = "unnamed_covariant_thunk" if drop_thunk else "unanchored_covariant_result"
+    full = _schedule(fixture)
+    basis = _schedule(fixture + "_basis")
     assert len(full) == 4 and len(basis) == 2
     assert {row[2] for row in full} == {row[2] for row in basis} == {"same", "changed"}
     assert {tuple(row) for row in basis} <= {tuple(row) for row in full}
@@ -498,7 +516,12 @@ def _replay_without_result_rtti(
         reasons = _declines(report)
         assert reasons.keys() == {"_ZN7Factory6selectEb"}
         reason = reasons["_ZN7Factory6selectEb"]
-        assert "result primary vtable could not be matched" in reason
+        expected_reason = (
+            "the declared conversion to virtual base Token* has no matched covariant thunk"
+            if drop_thunk
+            else "result primary vtable could not be matched"
+        )
+        assert expected_reason in reason
         assert "replay the affected call with a released client" in reason
         results.append(
             {"mode": mode, "trace": list(map(int, expected)), "reason": reason}
@@ -786,8 +809,16 @@ def test_covariant_vbase_local_replay(
         if axis == "table-rtti" and compiler == "g++":
             _check_stored(old, adjusted, strict, root, local_table=True)
         if axis == "table-rtti":
-            summary[compiler]["unanchored_result"] = _replay_without_result_rtti(
+            summary[compiler]["unanchored_result"] = _replay_without_covariant_anchor(
                 (old, control, adjusted), client, strict, root / "without-result-rtti"
+            )
+        if axis == "result":
+            summary[compiler]["unnamed_thunk"] = _replay_without_covariant_anchor(
+                (old, control, adjusted),
+                client,
+                strict,
+                root / "without-thunk-name",
+                drop_thunk=True,
             )
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
     if axis == "leaf-rtti" and "_ZTS5Token" in local:
