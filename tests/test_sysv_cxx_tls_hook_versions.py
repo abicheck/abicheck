@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -48,6 +49,9 @@ def test_sysv_cxx_tls_hook_versions_frozen_clients(
 ) -> None:
     root = tmp_path / "versions"
     report = replay(root, compiler=compiler)
+    (tmp_path / f"elf-hook-versions-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     assert set(report["frozen"]) == {"required", "weak", "lookup"}
     rows = report["rows"]
     assert len(rows) == 4

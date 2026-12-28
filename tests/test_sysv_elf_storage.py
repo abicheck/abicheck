@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -37,6 +38,9 @@ def test_sysv_elf_storage_matches_lean() -> None:
 )
 def test_sysv_elf_storage_frozen_clients(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "storage", compiler=compiler)
+    (tmp_path / f"elf-storage-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert {name: row["old_client"][:3] for name, row in rows.items()} == _table()
     assert {row["elf"]["tls_segment_alignment"] for row in rows.values()} == {64}

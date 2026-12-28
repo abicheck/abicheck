@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -50,6 +51,10 @@ def test_cxx_elf_version_schedule_matches_lean() -> None:
 def test_cxx_frozen_elf_version_bindings(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "versions"
     rows = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "elf-symbol-versions-g++.json").write_text(
+            json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+        )
     assert len(rows) == 12
     assert len(list(output.glob("compare-*"))) == (12 if audit else 7)
     assert (output / "sectionless").is_dir() == audit

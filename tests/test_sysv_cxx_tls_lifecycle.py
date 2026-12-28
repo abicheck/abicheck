@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -35,6 +36,9 @@ def test_sysv_cxx_tls_lifecycle_matches_lean() -> None:
 )
 def test_sysv_cxx_tls_lifecycle_frozen_client(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "tls-lifecycle", compiler=compiler)
+    (tmp_path / f"elf-lifecycle-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert {name: row["observations"] for name, row in rows.items()} == _table()
     assert {name for name, row in rows.items() if row["compatible"]} == {RELEASED.name}

@@ -438,6 +438,16 @@ replacement reads a known value after the aggregate moves from the stack
 into SSE registers. Both clients return 41 on the old and compatible
 libraries and 29 on the incompatible library.
 
+`sysv-elf-evidence-floors.json` checks 15 ELF binding and TLS inventory
+entries. Ten are observable through ELF at L0. Declared TLS alignment
+requires L2, with a placement-only control that keeps the same L0
+observation. Four TLS behavior cases require an old client. The audit
+checks unchanged static evidence for each of those client observations.
+The symbol-version replay uses GCC. The storage, initialization and
+interposition replays use both GCC and Clang.
+Changing the default ELF version changes unqualified lookup. The already
+versioned clients in that case still resolve the same bindings.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -45,6 +46,9 @@ def test_sysv_elf_tls_interposition_frozen_clients(
     tmp_path: Path, compiler: str
 ) -> None:
     report = replay(tmp_path / "tls-interposition", compiler=compiler)
+    (tmp_path / f"elf-interposition-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert len(rows) == 9
     for name, canonical, *values in _table():

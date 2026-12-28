@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -45,6 +46,9 @@ def test_sysv_cxx_tls_weak_need_enumeration() -> None:
 )
 def test_sysv_cxx_tls_weak_need_frozen_clients(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "tls-weak-need", compiler=compiler)
+    (tmp_path / f"elf-weak-need-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert len(report["release_clients"]) == 4
     schedule_client, default_probe = report["minimal_probes"]

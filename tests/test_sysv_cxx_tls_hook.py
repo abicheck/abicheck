@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -46,6 +47,9 @@ def test_sysv_cxx_tls_hook_matches_lean() -> None:
 )
 def test_sysv_cxx_tls_hook_frozen_clients(tmp_path: Path, compiler: str) -> None:
     report = replay(tmp_path / "tls-hook", compiler=compiler)
+    (tmp_path / f"elf-hook-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert set(rows) == set(_table())
     for name, (rep, required, weak) in _table().items():
