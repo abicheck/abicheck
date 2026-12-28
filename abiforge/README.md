@@ -5536,9 +5536,9 @@ size and the positions of scalar leaves. INTEGER dominates SSE within an
 eightbyte. Larger objects use MEMORY and advance the symbolic stack cursor
 by their actual rounded size. Array parameters must already have undergone
 the language's parameter adjustment. The transport proof uses ordinary
-alignment of at most eight bytes. Packed and over-aligned objects, unions,
-bit-fields, inheritance, nontrivial C++ members, SSEUP, x87, hidden returns,
-and variadic metadata require additional rules.
+alignment of at most eight bytes. Over-aligned objects, unions, bit-fields,
+inheritance, nontrivial C++ members, SSEUP, x87, hidden returns, and variadic
+metadata require additional rules.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer
@@ -5547,6 +5547,24 @@ carries positioned leaves across that boundary. Lean certifies eight transport
 representatives for the 13 fixture layouts. Native checks exercise every
 layout at five pressure settings in GCC and Clang for C17 and C++17. A nested
 leaf edit also has a separate L2 comparison and frozen-client control.
+
+For GNU full-record `packed`, the model places each member at effective
+alignment one and checks the natural alignment of scalar leaves at their
+absolute offsets. Two nine-byte records with declared alignment one can
+therefore differ in transport. Lean proves a minimum of five transport
+representatives for the eight admitted layouts. GCC and Clang check all
+eight at five pressure settings in C17 and C++17. L2 finds the field-offset
+change on the by-value exported function when packing its declaration. A
+frozen client accepts the implementation-only relink and detects the
+incompatible replacement. L0 sees the same symbol ABI for both replacements.
+
+A separate probe records the compiler version and argument route for an array
+of two packed records with a five-byte element stride. When the first
+`float` sits at byte 4 and the second at byte 9, GCC 14.2 passes the
+aggregate in two GP registers while Clang 19.1.7 passes it in memory.
+Both agree on the layout. This case requires compiler-specific transport
+evidence and is outside the common transport certificate. Other packing
+directives and explicit alignment attributes also require separate rules.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

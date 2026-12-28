@@ -2,6 +2,7 @@ c-declaration,L2
 cxx-declaration,L2
 sysv-named-call-allocation-composition,L2
 sysv-recursive-aggregate-classification,L2
+sysv-packed-aggregate-classification,L2
 virtual-slots,L2
 cxx-virtual-diamond-dispatch,L2
 cxx-named-vtt-construction-dispatch,L0

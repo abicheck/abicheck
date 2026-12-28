@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Naturally aligned scalar records and arrays under the SysV AMD64 ABI."""
+"""Natural and packed scalar records and arrays under the SysV AMD64 ABI."""
 
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -14,7 +15,9 @@ EXPORT = (
     Path(__file__).resolve().parents[2]
     / "formal/fixtures/sysv_aggregate_classification.csv"
 )
+PACKED_EXPORT = EXPORT.with_name("sysv_packed_aggregate_classification.csv")
 WITNESS = "sysv-recursive-aggregate-classification"
+PACKED_WITNESS = "sysv-packed-aggregate-classification"
 
 
 class Scalar(Enum):
@@ -34,6 +37,7 @@ class Scalar(Enum):
 @dataclass(frozen=True)
 class Record:
     fields: tuple[Type, ...]
+    packed: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,7 @@ class Layout:
     @property
     def transport(self) -> Classified:
         slots = (self.size + 7) // 8
-        if slots > 2:
+        if slots > 2 or any(leaf.offset % leaf.scalar.width for leaf in self.leaves):
             return Classified(None, slots)
         classes = []
         for lane in range(slots):
@@ -103,13 +107,14 @@ def layout(ty: Type) -> Layout:
     leaves: list[Leaf] = []
     for i, field in enumerate(ty.fields):
         member = layout(field)
-        size = _align_up(size, member.alignment)
+        effective_alignment = 1 if ty.packed else member.alignment
+        size = _align_up(size, effective_alignment)
         leaves.extend(
             Leaf(size + leaf.offset, leaf.scalar, (f"f{i}", *leaf.path))
             for leaf in member.leaves
         )
         size += member.size
-        alignment = max(alignment, member.alignment)
+        alignment = max(alignment, effective_alignment)
     return Layout(_align_up(size, alignment), alignment, tuple(leaves))
 
 
@@ -134,8 +139,31 @@ FIXTURES = {
 }
 
 
-def certified_fixtures(path: Path = EXPORT) -> dict[str, Layout]:
-    layouts = {name: layout(ty) for name, ty in FIXTURES.items()}
+_BYTE_FLOAT = Record((Scalar.BYTE, Scalar.FLOAT), packed=True)
+_BYTE_DOUBLE = Record((Scalar.BYTE, Scalar.DOUBLE), packed=True)
+PACKED_FIXTURES = {
+    "unaligned-float": _BYTE_FLOAT,
+    "unaligned-double": _BYTE_DOUBLE,
+    "aligned-float": Record((Array(4, Scalar.BYTE), Scalar.FLOAT), packed=True),
+    "aligned-double": Record((Scalar.DOUBLE, Scalar.BYTE), packed=True),
+    "unaligned-natural-child": Record(
+        (Scalar.BYTE, Record((Scalar.DOUBLE,))), packed=True
+    ),
+    "restored-float": Record((Array(3, Scalar.BYTE), _BYTE_FLOAT), packed=True),
+    "nested-in-natural-parent": Record((Scalar.INT, _BYTE_FLOAT)),
+    "restored-double": Record((Array(7, Scalar.BYTE), _BYTE_DOUBLE), packed=True),
+}
+
+
+PACKED_ARRAY_BOUNDARY = Record(
+    (Array(3, Scalar.BYTE), Array(2, _BYTE_FLOAT)), packed=True
+)
+
+
+def certified_fixtures(
+    path: Path = EXPORT, fixtures: Mapping[str, Record] = FIXTURES
+) -> dict[str, Layout]:
+    layouts = {name: layout(ty) for name, ty in fixtures.items()}
     expected = []
     for name, value in layouts.items():
         transport = value.transport

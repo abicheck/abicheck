@@ -177,16 +177,23 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
 
 
 def compare_rollback(
-    root: Path, compiler: str, frontend: str, *, nested: bool = False
+    root: Path,
+    compiler: str,
+    frontend: str,
+    *,
+    nested: bool = False,
+    packed: bool = False,
 ) -> dict[str, object]:
     """Check a live L2 change that removes GP demand and shifts a later SSE argument."""
     root.mkdir()
-    signature = (
-        "int receive(" + "unsigned long, " * GP_LIMIT + "struct Packet, double);"
-    )
+    prefix = GP_LIMIT - int(packed)
+    signature = "int receive(" + "unsigned long, " * prefix + "struct Packet, double);"
     for label in ("released", "replacement", "control"):
         code_type = "double" if label == "replacement" else "unsigned long"
-        if nested:
+        if packed:
+            modifier = " __attribute__((packed))" if label == "replacement" else ""
+            types = f"struct Key {{ double value; }};\nstruct{modifier} Packet {{ unsigned char tag; struct Key payload; }};"
+        elif nested:
             types = f"struct Key {{ {code_type} key; }};\nstruct Packet {{ struct Key code; double value; }};"
         else:
             types = f"struct Packet {{ {code_type} key; double value; }};"
@@ -200,7 +207,7 @@ def compare_rollback(
         implementation = (
             '#include "api.h"\n'
             "int receive("
-            + ", ".join(f"unsigned long p{i}" for i in range(GP_LIMIT))
+            + ", ".join(f"unsigned long p{i}" for i in range(prefix))
             + f", struct Packet item, double tail) {{ {result} }}\n"
         )
         _build(root / label, Source(header, implementation), compiler=compiler)
@@ -211,11 +218,14 @@ def compare_rollback(
     if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
         raise ValueError("rollback control did not change provider bytes")
     caller = old / "old-client.c"
-    initializer = "{{13UL}, 23.0}" if nested else "{13UL, 23.0}"
+    initializer = (
+        "{13, {23.0}}" if packed else "{{13UL}, 23.0}" if nested else "{13UL, 23.0}"
+    )
+    actual_prefix = ", ".join(str(i + 1) for i in range(prefix))
     caller.write_text(
         '#include "api.h"\n'
         f"int main(void) {{ struct Packet p = {initializer};\n"
-        "    return receive(1, 2, 3, 4, 5, 6, p, 41.0) != 41; }\n",
+        f"    return receive({actual_prefix}, p, 41.0) != 41; }}\n",
         encoding="utf-8",
     )
     executable = (old / "old-client").resolve()
@@ -237,19 +247,39 @@ def compare_rollback(
         or neutral.findings
     ):
         raise ValueError(f"unexpected rollback comparison: {changed}, {neutral}")
-    if not any(
-        f.kind == "VALUE_ABI_TRAIT_CHANGED" and f.symbol == "receive"
-        for f in changed.findings
-    ):
+    if packed:
+        diagnosed = any(
+            f.kind == "TYPE_FIELD_OFFSET_CHANGED"
+            and f.symbol == "Packet"
+            and f.field_name == "payload"
+            and "receive" in f.affected_symbols
+            for f in changed.findings
+        )
+    else:
+        diagnosed = any(
+            f.kind == "VALUE_ABI_TRAIT_CHANGED" and f.symbol == "receive"
+            for f in changed.findings
+        )
+    if not diagnosed:
         raise ValueError(
-            f"L2 missed the changed argument classes of receive: {changed}"
+            f"L2 missed the changed by-value contract of receive: {changed}"
         )
     if l0 != l0_neutral or l0.findings:
         raise ValueError(f"expected the ABI change to be hidden at L0: {l0}")
+    broken_exit = None
+    if packed:
+        broken_exit = subprocess.run(
+            [executable], cwd=replacement, timeout=10
+        ).returncode
+        if broken_exit != 1:
+            raise ValueError(
+                f"expected a changed result with the frozen client: {broken_exit}"
+            )
     return {
         "L0": l0.verdict,
         "L2": changed.verdict,
         "control": neutral.verdict,
         "frozen_control": 41,
         "findings": sorted(changed.kinds),
+        **({"frozen_incompatible_exit": broken_exit} if packed else {}),
     }

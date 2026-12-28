@@ -9,6 +9,9 @@ from pathlib import Path
 
 from abiforge.model.sysv_aggregate_classification import (
     FIXTURES,
+    PACKED_ARRAY_BOUNDARY,
+    PACKED_EXPORT,
+    PACKED_FIXTURES,
     Array,
     Layout,
     PathStep,
@@ -16,6 +19,7 @@ from abiforge.model.sysv_aggregate_classification import (
     Scalar,
     Type,
     certified_fixtures,
+    layout,
 )
 from abiforge.model.sysv_call_allocation import GP_LIMIT, SSE_LIMIT, Arg, allocate
 from abiforge.run.mixed_transport import _double, _entry
@@ -29,12 +33,16 @@ def _record_fields(ty: Record) -> str:
     return " ".join(_declare(field, f"f{i}") + ";" for i, field in enumerate(ty.fields))
 
 
+def _struct_prefix(ty: Record) -> str:
+    return "struct __attribute__((packed))" if ty.packed else "struct"
+
+
 def _declare(ty: Type, name: str) -> str:
     if isinstance(ty, Scalar):
         return f"{ty.spelling} {name}"
     if isinstance(ty, Array):
         return _declare(ty.element, f"{name}[{ty.count}]")
-    return f"struct {{ {_record_fields(ty)} }} {name}"
+    return f"{_struct_prefix(ty)} {{ {_record_fields(ty)} }} {name}"
 
 
 def _path(parts: tuple[PathStep, ...]) -> str:
@@ -94,9 +102,11 @@ def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
         assignments.append(f"item{_path(leaf.path)} = {literal};")
         offset, byte = divmod(leaf.offset, 8)
         mask = (1 << (8 * leaf.scalar.width)) - 1
-        outputs.append(
-            f"(saved[{_coordinates(lane_slots[offset])}] >> {byte * 8}) & 0x{mask:x}UL"
-        )
+        word = f"(saved[{_coordinates(lane_slots[offset])}] >> {byte * 8})"
+        if byte + leaf.scalar.width > 8:
+            next_word = _coordinates(lane_slots[offset + 1])
+            word = f"({word} | (saved[{next_word}] << {(8 - byte) * 8}))"
+        outputs.append(f"{word} & 0x{mask:x}UL")
         markers.append(encoded)
     outputs.extend(
         (
@@ -110,21 +120,41 @@ def _case(name: str, expected: Layout, index: int, gp: int, sse: int) -> _Case:
     return f"void observe_{index}({declare});", call, markers, end.stack
 
 
-def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
+def replay(
+    root: Path, compiler: str, language: str, *, packed: bool = False
+) -> dict[str, object]:
     if language not in {"c17", "c++17"}:
         raise ValueError(f"unsupported language: {language}")
     root.mkdir()
-    layouts = certified_fixtures()
+    fixtures = PACKED_FIXTURES if packed else FIXTURES
+    layouts = (
+        certified_fixtures(PACKED_EXPORT, fixtures) if packed else certified_fixtures()
+    )
     body: list[str] = []
     cases: list[tuple[tuple[str, int, int], _Case]] = []
-    for number, (key, ty) in enumerate(FIXTURES.items()):
+    for number, (key, ty) in enumerate(fixtures.items()):
         name = f"struct Fixture{number}"
-        body.append(f"{name} {{ {_record_fields(ty)} }};")
+        body.append(f"{_struct_prefix(ty)} Fixture{number} {{ {_record_fields(ty)} }};")
         body.extend(_layout_assertions(name, layouts[key]))
         for gp, sse in _PRESSURES:
             cases.append(
                 ((key, gp, sse), _case(name, layouts[key], len(cases), gp, sse))
             )
+
+    boundary_declarations: tuple[str, ...] = ()
+    boundary_calls: tuple[str, ...] = ()
+    if packed:
+        name = "struct ArrayBoundary"
+        ty = PACKED_ARRAY_BOUNDARY
+        body.append(f"{_struct_prefix(ty)} ArrayBoundary {{ {_record_fields(ty)} }};")
+        body.extend(_layout_assertions(name, layout(ty)))
+        boundary_declarations = (
+            f"void observe_{len(cases)}({name}, unsigned long, struct Padding);",
+        )
+        boundary_calls = (
+            f"{{ {name} item = {{0}}; observe_{len(cases)}(item, 213UL, padding); "
+            r'printf("%lx %lx\n", saved[0], saved[2]); }',
+        )
 
     capture_words = max(case[3] for _, case in cases)
     prefix = """\
@@ -149,12 +179,14 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
                 'extern "C" {',
                 "#endif",
                 *(case[0] for _, case in cases),
+                *boundary_declarations,
                 "#ifdef __cplusplus",
                 "}",
                 "#endif",
                 f"unsigned long saved[{GP_LIMIT + SSE_LIMIT + capture_words}];",
                 "int main(void) { struct Padding padding = {{0}};",
                 *(case[1] for _, case in cases),
+                *boundary_calls,
                 "return 0; }",
                 "",
             )
@@ -163,7 +195,8 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
     )
     assembly = root / "observe.S"
     aliases = "\n".join(
-        f".globl observe_{i}\n.set observe_{i}, inspect" for i in range(len(cases))
+        f".globl observe_{i}\n.set observe_{i}, inspect"
+        for i in range(len(cases) + len(boundary_calls))
     )
     assembly.write_text(
         _entry(capture_words) + aliases + '\n.section .note.GNU-stack,"",@progbits\n',
@@ -176,6 +209,19 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         timeout=60,
     )
     output = subprocess.check_output([executable], text=True, timeout=15).splitlines()
+    boundary: dict[str, str] = {}
+    if packed:
+        gp0, gp2 = (int(entry, 16) for entry in output.pop().split())
+        if (gp0 == 213) == (gp2 == 213):
+            raise ValueError(
+                f"{compiler} {language}: ambiguous packed array route {(gp0, gp2)}"
+            )
+        boundary = {
+            "packed_array_route": "memory" if gp0 == 213 else "two-gp-registers",
+            "compiler_version": subprocess.check_output(
+                [compiler, "--version"], text=True, timeout=10
+            ).splitlines()[0],
+        }
     for line, (signature, (_, _, required, _)) in zip(output, cases, strict=True):
         observed = [int(entry, 16) for entry in line.split()]
         if observed != required:
@@ -187,4 +233,5 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         "language": language,
         "layouts": len(layouts),
         "captures": len(cases),
+        **boundary,
     }

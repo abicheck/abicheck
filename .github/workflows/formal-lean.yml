@@ -203,6 +203,10 @@ jobs:
           diff -u ../fixtures/sysv_aggregate_classification.csv "$RUNNER_TEMP/sysv_aggregate_classification.csv"
           lake env lean --run SysvAggregateClassificationExport.lean basis > "$RUNNER_TEMP/sysv_aggregate_classification_basis.csv"
           diff -u ../fixtures/sysv_aggregate_classification_basis.csv "$RUNNER_TEMP/sysv_aggregate_classification_basis.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean packed > "$RUNNER_TEMP/sysv_packed_aggregate_classification.csv"
+          diff -u ../fixtures/sysv_packed_aggregate_classification.csv "$RUNNER_TEMP/sysv_packed_aggregate_classification.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean packed-basis > "$RUNNER_TEMP/sysv_packed_aggregate_classification_basis.csv"
+          diff -u ../fixtures/sysv_packed_aggregate_classification_basis.csv "$RUNNER_TEMP/sysv_packed_aggregate_classification_basis.csv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
@@ -1500,7 +1504,7 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "48"
+          ABICHECK_MIN_EXECUTED: "50"
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
@@ -1528,6 +1532,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-full-runtime-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-call-allocation-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/sysv-aggregate-classification-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-packed-aggregate-classification-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json
