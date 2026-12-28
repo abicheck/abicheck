@@ -5600,8 +5600,34 @@ uses a caller-provided result buffer. GCC and Clang test all routes in
 C17 and C++17. For a default `long double` result changed to equal-sized
 binary128, L2 identifies the exposed typedef change and the frozen caller
 detects the lost ST0 result. The relink control preserves the result.
-Alternate compiler formats, packed x87 fields and variadic use are separate
-obligations.
+Alternate compiler formats and packed x87 fields require separate rules.
+
+### SysV variadic cursor composition
+
+The [variadic cursor model](../formal/lean/AbiLean/SysvVariadicCursor.lean)
+connects the caller's allocation to `va_arg` for `unsigned long`, `double`,
+a naturally aligned INTEGER/SSE record, and default `long double`. It
+proves cursor agreement over any finite list of those types. A mixed value goes to the
+stack if either required bank lacks a slot, leaving both register cursors
+untouched. The x87 payload aligns the
+overflow cursor to 16 bytes. The required SSE count includes named as well
+as unnamed arguments. The ABI permits `%al` to report any upper bound up
+to eight.
+
+The 252 generated cases exercise every admitted named GP/SSE state, an
+odd stack cursor after a named GP spill, and all four payloads. A minimal
+25-case schedule preserves payload identity, the relative cursor updates,
+and the increase in the required SSE count. Absolute offsets are checked
+in the full matrix. GCC and Clang run the matrix in C17 and C++17. An
+assembly trampoline observes `%al`, and a separately compiled consumer
+reads and compares the original and copied lists.
+
+Moving a `double` from the ellipsis to the named prefix changes the first
+unnamed argument seen by a frozen caller, even though the symbol still
+resolves. L2 reports the changed public parameter list. A compatible
+implementation-only relink preserves the result. Hidden differences in
+which types the provider consumes, or how it interprets a format string,
+require the focused L4 and frozen-client checks.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

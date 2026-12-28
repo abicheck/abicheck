@@ -5,6 +5,7 @@ sysv-recursive-aggregate-classification,L2
 sysv-packed-aggregate-classification,L2
 sysv-aggregate-return-composition,L2
 sysv-x87-transport-composition,L2
+sysv-variadic-cursor-composition,L2
 virtual-slots,L2
 cxx-virtual-diamond-dispatch,L2
 cxx-named-vtt-construction-dispatch,L0

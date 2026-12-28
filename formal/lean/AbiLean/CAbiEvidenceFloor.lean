@@ -11,7 +11,7 @@ inductive Evidence
   deriving DecidableEq
 
 inductive Contract
-  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cX87Transport
+  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cX87Transport | cVariadicCursor
   | cDeclaration | cxxDeclaration | cxxVirtualSlots | cxxVirtualDiamondDispatch | cxxNamedVttDispatch | cxxStrippedVttDispatch | cxxBaseOffsets
   | cxxNamedVttLifetime | cxxStrippedVttLifetime
   | cxxExportedNestedVtt | cxxLocalNestedVtt
@@ -61,6 +61,7 @@ def inventory : List (String × Contract) :=
    ("sysv-packed-aggregate-classification", .cPackedAggregateClassification),
    ("sysv-aggregate-return-composition", .cAggregateReturn),
    ("sysv-x87-transport-composition", .cX87Transport),
+   ("sysv-variadic-cursor-composition", .cVariadicCursor),
    ("virtual-slots", .cxxVirtualSlots), ("cxx-virtual-diamond-dispatch", .cxxVirtualDiamondDispatch),
    ("cxx-named-vtt-construction-dispatch", .cxxNamedVttDispatch),
    ("cxx-stripped-vtt-construction-dispatch", .cxxStrippedVttDispatch),
@@ -232,7 +233,7 @@ def minimum : Contract → Evidence
   | .tlsWeakNeedGate => .l0
   | .tlsWeakFirstAccess | .tlsWeakNeedLifecycle => .frozenClient
   | .cDeclaration | .cxxDeclaration | .cxxVirtualSlots | .cxxVirtualDiamondDispatch | .cxxBaseOffsets => .l2
-  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cX87Transport => .l2
+  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cX87Transport | .cVariadicCursor => .l2
   | .cxxVirtualBaseOffsets | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
   | .cxxBaseTailPadding | .cxxOverlappingMemberPadding => .l2
   | .cxxUniqueBinding | .cxxStaticGuardExport | .cxxGuardWeakBinding | .cxxGuardNeededNode
@@ -290,7 +291,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .l0, _ => false
   | _, .tlsAlignment => changed
   | _, .cDeclaration | _, .cxxDeclaration | _, .cxxVirtualSlots | _, .cxxVirtualDiamondDispatch | _, .cxxBaseOffsets => changed
-  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cX87Transport => changed
+  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cX87Transport | _, .cVariadicCursor => changed
   | _, .cxxVirtualBaseOffsets | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
   | _, .cxxBaseTailPadding | _, .cxxOverlappingMemberPadding => changed
   | _, .cxxEmptyMemberIdentity | _, .cxxEmptyMemberDesignatorOrder | _, .cxxMixedEmptyBase => changed
