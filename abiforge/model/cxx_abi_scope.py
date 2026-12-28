@@ -26,6 +26,7 @@ from abiforge.model.sysv_cxx_elf_versions import WITNESSES as ELF_VERSIONS
 from abiforge.model.sysv_cxx_empty_members import WITNESSES as EMPTY_MEMBERS
 from abiforge.model.sysv_cxx_exceptions import (
     CATCH_MODES,
+    DIAMOND_ACCESS_CATCH,
     DIAMOND_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
 )
@@ -295,9 +296,9 @@ OBLIGATIONS = {
     ),
     "exceptions": Obligation(
         "4 Exception Handling",
-        (*EXCEPTION_WITNESSES, *CATCH_MODES, DIAMOND_CATCH),
+        (*EXCEPTION_WITNESSES, *CATCH_MODES, DIAMOND_CATCH, DIAMOND_ACCESS_CATCH),
         (
-            "base-class catch matching in deeper diamonds, mixed-access hierarchies, or across multiple provider DSOs",
+            "base-class catch matching in deeper diamonds, with both access and virtuality changing, or across multiple provider DSOs",
             "unwinding through more than two cleanup scopes, across multiple DSOs, or through chained handlers and rethrows",
             "exception-object ownership across multiple DSOs or runtime implementations, with concurrent owners or with repeated and concurrent provider unloads",
         ),

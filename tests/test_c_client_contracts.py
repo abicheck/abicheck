@@ -31,6 +31,7 @@ from abiforge.model.sysv_cxx_elf_versions import WITNESSES as ELF_VERSIONS
 from abiforge.model.sysv_cxx_empty_members import WITNESSES as EMPTY_MEMBERS
 from abiforge.model.sysv_cxx_exceptions import (
     DECLARED_CATCH,
+    DIAMOND_ACCESS_CATCH,
     DIAMOND_CATCH,
     EXPORTED_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
@@ -155,6 +156,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         EXPORTED: "L0",
         EXPORTED_CATCH: "L0",
         DECLARED_CATCH: "L2",
+        DIAMOND_ACCESS_CATCH: "L2",
         DIAMOND_CATCH: "L2",
         MEMBER_POINTERS[0]: "L2",
         DELETED_MOVES[0]: "L2",

@@ -5109,14 +5109,23 @@ handler-loss comparison both leave the result unconfirmed. CastXML supplies
 both base edges even when unrelated function facts, such as `constexpr`,
 leave the overall L2 assurance partial.
 
+The access matrix keeps both paths virtual and varies whether each branch
+inherits `Failure` publicly or with protected access. The provider-side
+pointer comparison confirms one shared base in all four layouts. The old
+typed handler matches as long as either path remains public. L2 reports
+the precise narrowed edge, including when swapping the public path preserves
+the handler. The ELF-only control and the handler-loss comparison both
+remain unconfirmed.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
 python -m abiforge.run.sysv_cxx_exception_diamond /tmp/cxx-exception-diamond
+python -m abiforge.run.sysv_cxx_exception_diamond --axis access /tmp/cxx-exception-diamond-access
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all seven
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all eight
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
@@ -5126,8 +5135,10 @@ destruction-thread pairs, one observation of the destructor thread suffices.
 The nine exception-unload pairs need one residency observation to classify
 loss of the promise. The compatible fixture records a successful destructor
 call separately. The 16 declared diamond pairs need both branch virtuality
-facts to predict the three losses of the typed handler. Deeper diamonds,
-mixed-access catch paths, chained rethrows, and concurrent unloading remain open.
+facts to predict the three losses of the typed handler. The 16 virtual
+diamond access pairs likewise need both access facts. Deeper diamonds,
+combined edits to access and virtuality, chained rethrows, and concurrent
+unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 

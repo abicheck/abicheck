@@ -295,6 +295,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_exception_provider_unload.csv "$RUNNER_TEMP/sysv_cxx_exception_provider_unload.csv"
           lake env lean --run SysvCxxDiamondCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_catches.csv"
           diff -u ../fixtures/sysv_cxx_diamond_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_catches.csv"
+          lake env lean --run SysvCxxDiamondAccessCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_access_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_access_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_access_catches.csv"
           lake env lean --run SysvCxxMemberPointersExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
           diff -u ../fixtures/sysv_cxx_member_pointers.csv "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
           lake env lean --run SysvCxxMemberPointerLayoutsExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
@@ -1462,7 +1464,7 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "32"
+          ABICHECK_MIN_EXECUTED: "34"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist
           python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py \
@@ -1481,6 +1483,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/exception-destruction-thread-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/exception-unload-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-access-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from abiforge.model.sysv_cxx_exceptions import (
+    ACCESS_DIAMONDS,
     ACCESS_MODES,
     CATCH_DIAMONDS,
     CATCH_MODES,
@@ -25,6 +26,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     RETHROWS,
     VARIANTS,
     Access,
+    DiamondAxis,
     Retention,
     Rethrow,
     base_match,
@@ -295,21 +297,30 @@ def test_frozen_cxx_exception_matrix_unload(tmp_path: Path, compiler: str) -> No
     )
 
 
-def test_cxx_exception_diamond_schedule_matches_lean() -> None:
-    plan = _exception_plan("diamond_catches")
+_DIAMOND_PLANS = {
+    DiamondAxis.VIRTUALITY: ("diamond_catches", CATCH_DIAMONDS),
+    DiamondAxis.ACCESS: ("diamond_access_catches", ACCESS_DIAMONDS),
+}
+
+
+@pytest.mark.parametrize("axis", tuple(DiamondAxis))
+def test_cxx_exception_diamond_schedule_matches_lean(axis: DiamondAxis) -> None:
+    fixture, layouts = _DIAMOND_PLANS[axis]
+    plan = _exception_plan(fixture)
     assert plan == [
         [
-            f"{old.label}:{new.label}",
+            f"{old.case_name(axis)}:{new.case_name(axis)}",
             str(old.observes[0] <= new.observes[0]).lower(),
-            *(str(int(bit)) for bit in (*old.topology, *new.topology)),
+            *(str(int(bit)) for bit in (*old.bits(axis), *new.bits(axis))),
             *(str(value) for value in (*old.observes, *new.observes)),
         ]
-        for old, new in product(CATCH_DIAMONDS, repeat=2)
+        for old, new in product(layouts, repeat=2)
     ]
     assert sum(same == "false" for _, same, *_ in plan) == 3
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("axis", tuple(DiamondAxis))
 @pytest.mark.parametrize(
     ("compiler", "frontend"), (("g++", "castxml"), ("clang++", "clang"))
 )
@@ -321,25 +332,35 @@ def test_cxx_exception_diamond_schedule_matches_lean() -> None:
     reason="requires glibc SysV AMD64, GCC, Clang, CastXML and GNU readelf",
 )
 def test_frozen_cxx_exception_matrix_diamond(
-    tmp_path: Path, compiler: str, frontend: str
+    tmp_path: Path, compiler: str, frontend: str, axis: DiamondAxis
 ) -> None:
-    result = replay_exception_diamond(tmp_path / "diamond", compiler, frontend)
+    result = replay_exception_diamond(
+        tmp_path / "diamond", compiler, frontend, axis=axis
+    )
     rows = result["rows"]
-    plan = _exception_plan("diamond_catches")
+    fixture, layouts = _DIAMOND_PLANS[axis]
+    plan = _exception_plan(fixture)
     assert set(rows) == {name for name, _, *_ in plan}
     for name, compatible, *trace in plan:
         row = rows[name]
-        assert row["virtuality"] == [bit == "1" for bit in trace[:4]]
+        assert row[axis.value] == [bit == "1" for bit in trace[:4]]
         assert row["native"] == list(map(int, trace[4:]))
         assert row["handler_lost"] == (compatible == "false")
-    assert rows["diamond-11:diamond-11"]["verdict"] == "NO_CHANGE"
-    assert rows["diamond-11:diamond-01"]["handler_lost"]
-    assert rows["diamond-00:diamond-01"]["verdict"] == "BREAKING"
-    assert not rows["diamond-00:diamond-01"]["handler_lost"]
+    if axis == DiamondAxis.VIRTUALITY:
+        assert rows["diamond-11:diamond-11"]["verdict"] == "NO_CHANGE"
+        assert rows["diamond-11:diamond-01"]["handler_lost"]
+        assert rows["diamond-00:diamond-01"]["verdict"] == "BREAKING"
+        assert not rows["diamond-00:diamond-01"]["handler_lost"]
+        receipt = "exception-diamond-summary.json"
+    else:
+        assert rows["access-11:access-10"]["verdict"] == "API_BREAK"
+        assert not rows["access-11:access-10"]["handler_lost"]
+        assert rows["access-10:access-01"]["verdict"] == "API_BREAK"
+        assert not rows["access-10:access-01"]["handler_lost"]
+        assert rows["access-01:access-00"]["handler_lost"]
+        receipt = "exception-diamond-access-summary.json"
     assert result["binary_controls"] == {
-        "control-diamond-11": "UNCONFIRMED",
-        "diamond-00": "UNCONFIRMED",
+        f"control-{layouts[-1].case_name(axis)}": "UNCONFIRMED",
+        layouts[0].case_name(axis): "UNCONFIRMED",
     }
-    (tmp_path / "exception-diamond-summary.json").write_text(
-        json.dumps(result, indent=2) + "\n"
-    )
+    (tmp_path / receipt).write_text(json.dumps(result, indent=2) + "\n")

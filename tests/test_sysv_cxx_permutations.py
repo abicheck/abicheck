@@ -31,6 +31,7 @@ from abiforge.model.sysv_cxx_elf_versions import WITNESSES as ELF_VERSIONS
 from abiforge.model.sysv_cxx_empty_members import WITNESSES as EMPTY_MEMBERS
 from abiforge.model.sysv_cxx_exceptions import (
     CATCH_MODES,
+    DIAMOND_ACCESS_CATCH,
     DIAMOND_CATCH,
     EXPORTED_CATCH,
     WITNESSES as EXCEPTION_WITNESSES,
@@ -204,6 +205,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
             *MODES,
             *EXCEPTION_WITNESSES,
             *CATCH_MODES,
+            DIAMOND_ACCESS_CATCH,
             DIAMOND_CATCH,
             *MEMBER_POINTERS,
             *MEMBER_TRANSPORT,
