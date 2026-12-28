@@ -166,10 +166,10 @@ def parse_elf_metadata(
             stored = _PARSE_MEMO.get_or_compute(
                 key, lambda: _parse_and_pickle(f, so_path)
             )
-            # nosec B301: bytes this function pickled itself, never external input
+            # Only loads bytes from _parse_and_pickle in this process's cache.
             loaded: tuple[ElfMetadata, list[str], tuple[str, int] | None, bool] = (
-                pickle.loads(stored)
-            )  # nosec B301
+                pickle.loads(stored)  # nosec B301
+            )
             meta, failures, vtt_link, needs_build_id = loaded
             if vtt_link is not None or (needs_build_id and debug_info_path is not None):
                 _read_companion_vtt(f, so_path, meta, vtt_link, debug_info_path)

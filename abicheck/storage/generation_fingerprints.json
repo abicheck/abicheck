@@ -12,7 +12,7 @@
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
       "abicheck/dwarf_utils.py": "19d9f818f043bd32b0b8ac1e2c3591f9d6f91b9efda539355d22d08a59f4a8ae",
-      "abicheck/elf_metadata.py": "a9c2e64d0feb5a663a2af2e860765b30bf319db0ea26d2a6d847fcc411201a41",
+      "abicheck/elf_metadata.py": "da8674637c9aee846adac9a8215e9c90259b7bf29e9de707414ed5753109ac85",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
       "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
@@ -460,10 +460,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "44d2550e6253c654291712e15e320bbc24d3e4d4da0dd9e320709dfe2196e542",
+    "fingerprint": "7197b50654608199c13bbf5c359af41deee6abeb0347e660153bf12592f27f16",
     "generation": 150,
     "pending_release": true,
-    "reason": "Anchor a local primary covariant-result vtable and preserve its verified span for saved comparisons."
+    "reason": "Attach the existing B301 justification to the read of the process-local ELF metadata cache."
   },
   "resolver": {
     "files": {
