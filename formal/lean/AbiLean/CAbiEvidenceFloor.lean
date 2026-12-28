@@ -11,7 +11,7 @@ inductive Evidence
   deriving DecidableEq
 
 inductive Contract
-  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cUnionTransport | cBitFieldTransport | cNestedBitFields | cPackedBitFields | cUnnamedBitFields | cSignedBitFields | cUnionNamedBitFields | cUnionZeroBitFields | cX87Transport | cVariadicCursor | cVectorStack | cOveralignedStack | cCxxInvisibleCall
+  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cUnionTransport | cBitFieldTransport | cNestedBitFields | cPackedBitFields | cUnnamedBitFields | cSignedBitFields | cUnionNamedBitFields | cUnionZeroBitFields | cX87Transport | cVariadicCursor | cVectorStack | cOveralignedStack | cAlignedHiddenResult | cCxxInvisibleCall
   | cDeclaration | cxxDeclaration | cxxVirtualSlots | cxxVirtualDiamondDispatch | cxxNamedVttDispatch | cxxStrippedVttDispatch | cxxBaseOffsets
   | cxxNamedVttLifetime | cxxStrippedVttLifetime
   | cxxExportedNestedVtt | cxxLocalNestedVtt
@@ -72,6 +72,7 @@ def inventory : List (String × Contract) :=
    ("sysv-variadic-cursor-composition", .cVariadicCursor),
    ("sysv-full-width-vector-stack-composition", .cVectorStack),
    ("sysv-overaligned-record-stack-composition", .cOveralignedStack),
+   ("sysv-aligned-hidden-result-storage", .cAlignedHiddenResult),
    ("cxx-sysv-invisible-call-composition", .cCxxInvisibleCall),
    ("virtual-slots", .cxxVirtualSlots), ("cxx-virtual-diamond-dispatch", .cxxVirtualDiamondDispatch),
    ("cxx-named-vtt-construction-dispatch", .cxxNamedVttDispatch),
@@ -244,7 +245,7 @@ def minimum : Contract → Evidence
   | .tlsWeakNeedGate => .l0
   | .tlsWeakFirstAccess | .tlsWeakNeedLifecycle => .frozenClient
   | .cDeclaration | .cxxDeclaration | .cxxVirtualSlots | .cxxVirtualDiamondDispatch | .cxxBaseOffsets => .l2
-  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cUnionTransport | .cBitFieldTransport | .cNestedBitFields | .cPackedBitFields | .cSignedBitFields | .cUnionNamedBitFields | .cX87Transport | .cVariadicCursor | .cVectorStack | .cOveralignedStack | .cCxxInvisibleCall => .l2
+  | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cUnionTransport | .cBitFieldTransport | .cNestedBitFields | .cPackedBitFields | .cSignedBitFields | .cUnionNamedBitFields | .cX87Transport | .cVariadicCursor | .cVectorStack | .cOveralignedStack | .cAlignedHiddenResult | .cCxxInvisibleCall => .l2
   | .cxxVirtualBaseOffsets | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
   | .cxxBaseTailPadding | .cxxOverlappingMemberPadding => .l2
   | .cxxUniqueBinding | .cxxStaticGuardExport | .cxxGuardWeakBinding | .cxxGuardNeededNode
@@ -302,7 +303,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .l0, _ => false
   | _, .tlsAlignment => changed
   | _, .cDeclaration | _, .cxxDeclaration | _, .cxxVirtualSlots | _, .cxxVirtualDiamondDispatch | _, .cxxBaseOffsets => changed
-  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cUnionTransport | _, .cBitFieldTransport | _, .cNestedBitFields | _, .cPackedBitFields | _, .cSignedBitFields | _, .cUnionNamedBitFields | _, .cX87Transport | _, .cVariadicCursor | _, .cVectorStack | _, .cOveralignedStack | _, .cCxxInvisibleCall => changed
+  | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cUnionTransport | _, .cBitFieldTransport | _, .cNestedBitFields | _, .cPackedBitFields | _, .cSignedBitFields | _, .cUnionNamedBitFields | _, .cX87Transport | _, .cVariadicCursor | _, .cVectorStack | _, .cOveralignedStack | _, .cAlignedHiddenResult | _, .cCxxInvisibleCall => changed
   | _, .cxxVirtualBaseOffsets | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
   | _, .cxxBaseTailPadding | _, .cxxOverlappingMemberPadding => changed
   | _, .cxxEmptyMemberIdentity | _, .cxxEmptyMemberDesignatorOrder | _, .cxxMixedEmptyBase => changed

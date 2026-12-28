@@ -435,6 +435,14 @@ state applies to a register return with six preceding integer parameters
 and to a hidden-result return with five. Native replay observes both call
 forms. Other record shapes and alignment ranges have separate coverage.
 
+The [aligned result model](lean/AbiLean/SysvAlignedResults.lean) covers
+caller-provided storage for a 64-byte MEMORY result at alignments 16, 32
+and 64. A replacement accepts every original result buffer exactly when
+the new alignment is at most the old alignment. Lean proves that 12 of
+21 address cases suffice to retain the alignment pair and its outcome
+for every old-valid pointer. The native receipt keeps this result
+precondition separate from the placement of explicit stack arguments.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are

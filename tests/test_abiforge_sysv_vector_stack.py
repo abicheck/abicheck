@@ -12,6 +12,11 @@ import pytest
 
 from abiforge.model.sysv_vector_stack import EXPORT, Fixture, certified_fixtures
 from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.sysv_aligned_results import (
+    certified_fixtures as result_fixtures,
+    compare_alignment as compare_result_alignment,
+    replay as replay_aligned_results,
+)
 from abiforge.run.sysv_overaligned_records import (
     Fixture as AlignedFixture,
     certified_fixtures as aligned_fixtures,
@@ -66,6 +71,64 @@ def test_sysv_overaligned_record_stack_certificate() -> None:
         return (f.first, f.second, *(index - f.spills for index in f.locations()))
 
     assert {relative(f) for f in full} == {relative(f) for f in compact}
+
+
+def test_sysv_aligned_hidden_result_certificate() -> None:
+    full, compact = result_fixtures(), result_fixtures(compact=True)
+    assert (len(full), len(compact)) == (21, 12)
+    assert {(f.old, f.new, f.accepts) for f in full} == {
+        (f.old, f.new, f.accepts) for f in compact
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), [("gcc", "castxml"), ("clang", "clang")]
+)
+@pytest.mark.skipif(
+    not native_glibc_version() or not which("readelf"),
+    reason="requires SysV AMD64 glibc and GNU readelf",
+)
+def test_sysv_aligned_hidden_result_replay(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    if not which(compiler) or not which(frontend):
+        pytest.skip(f"requires {compiler} and its {frontend} frontend")
+    native = [
+        replay_aligned_results(tmp_path / lang, compiler, lang)
+        for lang in ("c17", "c++17")
+    ]
+    assert [
+        (
+            row["native_callers"],
+            row["native_callees"],
+            row["frozen_phases"],
+            row["rejections"],
+        )
+        for row in native
+    ] == [(3, 3, 21, 6)] * 2
+    compact = replay_aligned_results(
+        tmp_path / "compact", compiler, "c17", compact=True
+    )
+    assert (compact["frozen_phases"], compact["rejections"]) == (12, 3)
+    boundary = compare_result_alignment(tmp_path / "boundary", compiler, frontend)
+    assert boundary["L2"] == "BREAKING"
+    assert boundary["control"] == "NO_CHANGE"
+    assert boundary["frozen_exits"] == [17, 29, 17]
+    assert boundary["recompiled_exit"] == 17
+    (tmp_path / "sysv-aligned-result-summary.json").write_text(
+        json.dumps(
+            {
+                "frontend": frontend,
+                "native": native,
+                "compact": compact,
+                "boundary": boundary,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.integration

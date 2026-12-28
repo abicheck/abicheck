@@ -1,0 +1,12 @@
+16,16,0,accept
+16,32,0,accept
+16,32,16,reject
+16,64,0,accept
+16,64,16,reject
+32,16,0,accept
+32,32,0,accept
+32,64,0,accept
+32,64,32,reject
+64,16,0,accept
+64,32,0,accept
+64,64,0,accept

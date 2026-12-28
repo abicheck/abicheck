@@ -5716,6 +5716,20 @@ argument location. Both L2 frontends report the alignment change, and
 the frozen client returns 17, 29 and 17 against the old, changed and
 compatible providers in each return mode.
 
+The [aligned result model](../formal/lean/AbiLean/SysvAlignedResults.lean)
+keeps a 64-byte return value in caller-provided storage and varies its
+alignment across 16, 32 and 64. Lean proves that a replacement accepts
+all originally valid buffers if and only if its required alignment
+does not increase. The 21 alignment-pair and address cases reduce to
+12 representatives. Native C17 and C++17 callers and providers test the
+hidden pointer in RDI, the returned address in RAX, and the placement of
+a following integer and floating argument. L2 reports the change from
+16 to 64 bytes at fixed size. The frozen client supplies a 16-byte
+aligned address with remainder 16 modulo 64. The original and
+compatible providers accept it, and the replacement reports the
+alignment mismatch. A caller rebuilt against the replacement supplies
+64-byte aligned storage.
+
 The ordinary return model has seven transport routes. Six use the separate
 INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
 result takes a caller-owned destination in `RDI` and returns that address in
