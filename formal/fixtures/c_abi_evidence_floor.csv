@@ -65,6 +65,7 @@ declared-diamond-joint-catch,L2
 declared-diamond-private-path-catch,L2
 declared-diamond-ranked-joint-catch,L2
 declared-diamond-outer-access-catch,L2
+declared-diamond-full-runtime-catch,L2
 declared-member-pointer-base-adjustment,L2
 hidden-data-member-pointer,frozen-client
 hidden-function-member-pointer,frozen-client

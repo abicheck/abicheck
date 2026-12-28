@@ -21,6 +21,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_DIAMONDS,
     ACCESS_MODES,
     CATCH_DIAMONDS,
+    FULL_DIAMONDS,
     JOINT_DIAMONDS,
     OUTER_ACCESS_DIAMONDS,
     RANKED_ACCESS_DIAMONDS,
@@ -28,6 +29,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     Access,
     CatchDiamond,
     DiamondAxis,
+    full_diamond_runtime_basis,
     joint_diamond_basis,
     outer_access_diamond_basis,
     ranked_access_diamond_basis,
@@ -308,6 +310,155 @@ def _compare_diagnostics(
     }
 
 
+def _build_diamond_provider(
+    directory: Path,
+    layout: CatchDiamond,
+    axis: DiamondAxis,
+    compiler: str,
+    flags: tuple[str, ...],
+    *,
+    control: bool,
+) -> str:
+    full_outer = axis in {DiamondAxis.OUTER_ACCESS, DiamondAxis.FULL_RUNTIME}
+    artifact = _build(
+        directory,
+        _provider(
+            layout,
+            control=control,
+            outer_access=full_outer,
+            friend_raised=full_outer
+            or axis in {DiamondAxis.RANKED_ACCESS, DiamondAxis.RANKED_JOINT},
+        ),
+        compiler=compiler,
+        extra_flags=flags,
+    )
+    if elf_export_names(directory / "libpilot.so")[1] != _EXPORTS:
+        raise ValueError(f"{directory}: unexpected ELF export set")
+    return str(artifact["elf_sha256"])
+
+
+def _export_flags(root: Path) -> tuple[str, ...]:
+    script = root / "exports.map"
+    script.write_text(
+        "{ global: " + "; ".join(sorted(_EXPORTS)) + "; local: *; };\n",
+        encoding="utf-8",
+    )
+    return (f"-Wl,--version-script={script}",)
+
+
+def _replay_full_diamond(root: Path, compiler: str, frontend: str) -> dict[str, Any]:
+    """Build each replacement once and factor old/new replay through its trace."""
+    axis = DiamondAxis.FULL_RUNTIME
+    root = root.resolve()
+    root.mkdir()
+    flags = _export_flags(root)
+    representatives = full_diamond_runtime_basis()
+    released = representatives[-1]
+    old = root / released.case_name(axis)
+    release_digest = _build_diamond_provider(
+        old, released, axis, compiler, flags, control=False
+    )
+    client = compile_frozen_client(old, "client", _CLIENT, compiler=compiler)
+    digest = sha256(client.read_bytes()).hexdigest()
+    observed = {}
+    for layout in FULL_DIAMONDS:
+        name = layout.case_name(axis)
+        provider = root / name
+        if layout != released:
+            _build_diamond_provider(
+                provider, layout, axis, compiler, flags, control=False
+            )
+        trace = observe_frozen_client(client, provider)
+        if trace != layout.observes:
+            raise ValueError(
+                f"{name}: modeled trace {layout.observes} disagrees with the frozen client {trace}"
+            )
+        observed[name] = trace
+
+    controls = {}
+    for layout in representatives:
+        label = layout.case_name(axis)
+        provider = root / label
+        control = root / f"control-{label}"
+        baseline = (
+            release_digest
+            if layout == released
+            else sha256((provider / "libpilot.so").read_bytes()).hexdigest()
+        )
+        rewritten = _build_diamond_provider(
+            control, layout, axis, compiler, flags, control=True
+        )
+        if (
+            rewritten == baseline
+            or observe_frozen_client(client, control) != observed[label]
+        ):
+            raise ValueError(
+                f"{control}: rewrite did not preserve the old-client trace"
+            )
+        for target in (provider, control):
+            if _topology(target, frontend) != layout:
+                raise ValueError(f"{target}: unexpected topology in L2 snapshot")
+        controls[label] = control
+
+    checks = {}
+    for before, after in product(representatives, representatives):
+        left, right = before.case_name(axis), after.case_name(axis)
+        candidate = controls[right] if before == after else root / right
+        report = _compare_diagnostics(
+            root / left, candidate, root / f"stored-{left}-{right}.json", before, after
+        )
+        checks[f"{left}:{right}"] = {
+            "native": (*observed[left], *observed[right]),
+            **report,
+        }
+
+    # A runtime-equivalent provider can still produce access diagnostics.
+    narrowed = CatchDiamond(
+        True, True, right_access=Access.PROTECTED, right_outer=Access.PRIVATE
+    )
+    changed = root / narrowed.case_name(axis)
+    if (
+        _topology(changed, frontend) != narrowed
+        or observed[changed.name] != observed[old.name]
+    ):
+        raise ValueError(f"{changed}: unexpected diagnostic boundary witness")
+    diagnostic_boundary = _compare_diagnostics(
+        old, changed, root / "runtime-equivalent-narrowing.json", released, narrowed
+    )
+    if not diagnostic_boundary["diagnostics"]:
+        raise ValueError(
+            f"{changed}: the runtime-equivalent narrowing must report an L2 finding"
+        )
+
+    narrow = representatives[1]
+    binary = {}
+    for candidate in (controls[old.name], root / narrow.case_name(axis)):
+        output = root / f"binary-{candidate.name}"
+        output.mkdir()
+        report = compare_stripped_cxx(old, candidate, output, headers=False, expected=1)
+        binary[candidate.name] = report["verdict"]
+
+    if sha256(client.read_bytes()).hexdigest() != digest:
+        raise ValueError("frozen catch client changed during replay")
+    trace_counts = Counter(observed.values())
+    handler_count = sum(count for trace, count in trace_counts.items() if trace[0])
+    return {
+        "compiler": compiler,
+        "frontend": frontend,
+        "client_sha256": digest,
+        "binary_controls": binary,
+        "profiles": observed,
+        "transitions": len(observed) ** 2,
+        "lost_handlers": handler_count * (len(observed) - handler_count),
+        "runtime_representatives": checks,
+        "diagnostic_boundary": {
+            "pair": f"{old.name}:{changed.name}",
+            "native": (*observed[old.name], *observed[changed.name]),
+            **diagnostic_boundary,
+        },
+    }
+
+
 def replay_exception_diamond(
     root: Path,
     compiler: str,
@@ -315,6 +466,8 @@ def replay_exception_diamond(
     *,
     axis: DiamondAxis = DiamondAxis.VIRTUALITY,
 ) -> dict[str, Any]:
+    if axis == DiamondAxis.FULL_RUNTIME:
+        return _replay_full_diamond(root, compiler, frontend)
     layouts = {
         DiamondAxis.VIRTUALITY: CATCH_DIAMONDS,
         DiamondAxis.ACCESS: ACCESS_DIAMONDS,
@@ -342,9 +495,7 @@ def replay_exception_diamond(
     controls.update(before for before, after in stored_pairs if before == after)
     root = root.resolve()
     root.mkdir()
-    script = root / "exports.map"
-    script.write_text("{ global: " + "; ".join(sorted(_EXPORTS)) + "; local: *; };\n")
-    flags = (f"-Wl,--version-script={script}",)
+    flags = _export_flags(root)
     providers: dict[str, str] = {}
     topologies = {}
     for layout, control in product(layouts, (False, True)):
@@ -353,27 +504,12 @@ def replay_exception_diamond(
         label = layout.case_name(axis)
         name = f"control-{label}" if control else label
         directory = root / name
-        artifact = _build(
-            directory,
-            _provider(
-                layout,
-                control=control,
-                friend_raised=axis
-                in {
-                    DiamondAxis.RANKED_ACCESS,
-                    DiamondAxis.RANKED_JOINT,
-                    DiamondAxis.OUTER_ACCESS,
-                },
-                outer_access=axis == DiamondAxis.OUTER_ACCESS,
-            ),
-            compiler=compiler,
-            extra_flags=flags,
+        digest = _build_diamond_provider(
+            directory, layout, axis, compiler, flags, control=control
         )
-        if elf_export_names(directory / "libpilot.so")[1] != _EXPORTS:
-            raise ValueError(f"{directory}: unexpected ELF export set")
-        if control and artifact["elf_sha256"] == providers[label]:
+        if control and digest == providers[label]:
             raise ValueError(f"{directory}: control must change generated code")
-        providers[name] = artifact["elf_sha256"]
+        providers[name] = digest
         shape = _topology(directory, frontend)
         if shape != layout:
             raise ValueError(
@@ -529,6 +665,7 @@ def main() -> None:
         DiamondAxis.RANKED_ACCESS: "exception-diamond-ranked-access-summary.json",
         DiamondAxis.RANKED_JOINT: "exception-diamond-ranked-joint-summary.json",
         DiamondAxis.OUTER_ACCESS: "exception-diamond-outer-access-summary.json",
+        DiamondAxis.FULL_RUNTIME: "exception-diamond-full-runtime-summary.json",
     }[args.axis]
     (args.output / name).write_text(json.dumps(receipt, indent=2) + "\n")
 

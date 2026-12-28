@@ -23,6 +23,7 @@ DIAMOND_JOINT_CATCH = "declared-diamond-joint-catch"
 DIAMOND_PRIVATE_CATCH = "declared-diamond-private-path-catch"
 DIAMOND_RANKED_JOINT_CATCH = "declared-diamond-ranked-joint-catch"
 DIAMOND_OUTER_ACCESS_CATCH = "declared-diamond-outer-access-catch"
+DIAMOND_FULL_RUNTIME_CATCH = "declared-diamond-full-runtime-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -160,6 +161,7 @@ class DiamondAxis(StrEnum):
     RANKED_ACCESS = "ranked-access"
     RANKED_JOINT = "ranked-joint"
     OUTER_ACCESS = "outer-access"
+    FULL_RUNTIME = "full-runtime"
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,10 +190,13 @@ class CatchDiamond:
         return self.left_outer, self.right_outer
 
     def edge_values(self, axis: DiamondAxis) -> tuple[int, ...]:
-        if axis == DiamondAxis.OUTER_ACCESS:
-            return tuple(
+        if axis in {DiamondAxis.OUTER_ACCESS, DiamondAxis.FULL_RUNTIME}:
+            ranks = tuple(
                 ACCESS_MODES.index(access)
                 for access in (*self.outer_access, *self.access)
+            )
+            return (
+                (*self.topology, *ranks) if axis == DiamondAxis.FULL_RUNTIME else ranks
             )
         if axis in {DiamondAxis.RANKED_ACCESS, DiamondAxis.RANKED_JOINT}:
             ranks = tuple(ACCESS_MODES.index(access) for access in self.access)
@@ -255,6 +260,31 @@ OUTER_ACCESS_DIAMONDS = tuple(
         (Access.PROTECTED, Access.PUBLIC),
     )
 )
+_RANKED_ACCESS = tuple(reversed(ACCESS_MODES))
+FULL_DIAMONDS = tuple(
+    CatchDiamond(lv, rv, la, ra, lo, ro)
+    for lv, rv, lo, ro, la, ra in product(
+        (False, True),
+        (False, True),
+        _RANKED_ACCESS,
+        _RANKED_ACCESS,
+        _RANKED_ACCESS,
+        _RANKED_ACCESS,
+    )
+)
+
+
+def full_diamond_runtime_basis() -> tuple[CatchDiamond, CatchDiamond, CatchDiamond]:
+    """One provider for each of the three old-client traces."""
+    return (
+        CatchDiamond(
+            False, True, Access.PUBLIC, Access.PROTECTED, Access.PRIVATE, Access.PUBLIC
+        ),
+        CatchDiamond(
+            True, True, Access.PRIVATE, Access.PUBLIC, Access.PUBLIC, Access.PROTECTED
+        ),
+        CatchDiamond(True, True),
+    )
 
 
 def joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:

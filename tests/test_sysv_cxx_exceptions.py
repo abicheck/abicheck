@@ -21,6 +21,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     DESTRUCTION_MODES,
     EXCEPTION_PINS,
     EXPORTED_CATCH,
+    FULL_DIAMONDS,
     JOINT_DIAMONDS,
     OUTER_ACCESS_DIAMONDS,
     RANKED_ACCESS_DIAMONDS,
@@ -314,7 +315,7 @@ _DIAMOND_PLANS = {
 }
 
 
-@pytest.mark.parametrize("axis", tuple(DiamondAxis))
+@pytest.mark.parametrize("axis", tuple(_DIAMOND_PLANS))
 def test_cxx_exception_diamond_schedule_matches_lean(axis: DiamondAxis) -> None:
     fixture, layouts = _DIAMOND_PLANS[axis]
     plan = _exception_plan(fixture)
@@ -340,7 +341,7 @@ def test_cxx_exception_diamond_schedule_matches_lean(axis: DiamondAxis) -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("axis", tuple(DiamondAxis))
+@pytest.mark.parametrize("axis", tuple(_DIAMOND_PLANS))
 @pytest.mark.parametrize(
     ("compiler", "frontend"), (("g++", "castxml"), ("clang++", "clang"))
 )
@@ -467,3 +468,66 @@ def test_frozen_cxx_exception_matrix_diamond(
         layouts[0].case_name(axis): "UNCONFIRMED",
     }
     (tmp_path / receipt).write_text(json.dumps(result, indent=2) + "\n")
+
+
+def test_full_cxx_diamond_schedule_matches_lean() -> None:
+    axis = DiamondAxis.FULL_RUNTIME
+    profiles = _exception_plan("diamond_full_runtime_profiles")
+    assert len(FULL_DIAMONDS) == len(set(FULL_DIAMONDS)) == len(profiles) == 324
+    assert profiles == [
+        [layout.case_name(axis), *map(str, layout.observes)] for layout in FULL_DIAMONDS
+    ]
+    distinct = {layout.observes for layout in FULL_DIAMONDS}
+    assert len(distinct) == 3
+    assert {
+        tuple(map(int, trace))
+        for _, *trace in _exception_plan("diamond_full_runtime_basis")
+    } == {(*old, *new) for old, new in product(distinct, repeat=2)}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), (("g++", "castxml"), ("clang++", "clang"))
+)
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(
+        which(tool) for tool in ("g++", "clang", "clang++", "castxml", "readelf")
+    ),
+    reason="requires glibc SysV AMD64, GCC, Clang, CastXML and GNU readelf",
+)
+def test_frozen_cxx_exception_matrix_full_runtime(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    result = replay_exception_diamond(
+        tmp_path / "diamond", compiler, frontend, axis=DiamondAxis.FULL_RUNTIME
+    )
+    assert result["profiles"] == {
+        name: tuple(map(int, trace))
+        for name, *trace in _exception_plan("diamond_full_runtime_profiles")
+    }
+    representative_traces = {
+        name: tuple(map(int, trace))
+        for name, *trace in _exception_plan("diamond_full_runtime_basis")
+    }
+    checks = result["runtime_representatives"]
+    assert {
+        name: report["native"] for name, report in checks.items()
+    } == representative_traces
+    assert result["transitions"] == 104976
+    assert result["lost_handlers"] == 5219
+    assert result["binary_controls"] == {
+        "control-full-runtime-110000": "UNCONFIRMED",
+        "full-runtime-110120": "UNCONFIRMED",
+    }
+    assert checks["full-runtime-110000:full-runtime-110000"]["verdict"] == "NO_CHANGE"
+    assert checks["full-runtime-110000:full-runtime-110120"]["verdict"] == "API_BREAK"
+    assert checks["full-runtime-110000:full-runtime-012001"]["verdict"] == "BREAKING"
+    boundary = result["diagnostic_boundary"]
+    assert boundary["pair"] == "full-runtime-110000:full-runtime-110201"
+    assert boundary["native"] == (17, 1, 17, 1)
+    assert boundary["verdict"] == "API_BREAK"
+    assert {row["symbol"] for row in boundary["diagnostics"]} == {"Raised", "Right"}
+    (tmp_path / "exception-diamond-full-runtime-summary.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
+    )
