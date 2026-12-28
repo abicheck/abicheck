@@ -11,8 +11,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from abicheck.model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
-from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
+from abiforge.checkers.abicheck_readers import (
+    report_has_l2_header_evidence,
+    vector_return_width_stamp,
+)
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_vector512 import (
     ARGUMENT_PREFIXES,
@@ -590,7 +592,7 @@ def replay(root: Path, *, compact: bool = False) -> dict[str, Any]:
             machine_observations = _lowering(folder, mode)
             for symbol, carrier in zip(SYMBOLS, placements(mode, target), strict=True):
                 if (
-                    toolchain.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + symbol)
+                    vector_return_width_stamp(toolchain, symbol)
                     != (
                         None
                         if symbol in UNATTRIBUTED_SYMBOLS

@@ -11,8 +11,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from abicheck.model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
-from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
+from abiforge.checkers.abicheck_readers import (
+    report_has_l2_header_evidence,
+    vector_return_width_stamp,
+)
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_vector_target_return import (
     PREFIXES,
@@ -399,7 +401,7 @@ def replay(root: Path, *, compact: bool = False) -> dict[str, Any]:
                 ]
                 expected = "16" if target == "no-avx" else "32"
                 for symbol in ("produce", *(p.symbol for p in PREFIXES)):
-                    if stamp.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + symbol) != expected:
+                    if vector_return_width_stamp(stamp, symbol) != expected:
                         raise ValueError(
                             f"{snapshot}: missing target width {expected} for {symbol}"
                         )

@@ -89,6 +89,24 @@ def elf_export_names(path: Path) -> tuple[str, set[str]]:
     return metadata.soname, names
 
 
+def elf_version_need(path: Path, library: str, version: str) -> tuple[bool, bool]:
+    """Return whether the reader records the version requirement and its strength."""
+    from abicheck.elf_metadata import parse_elf_metadata
+
+    metadata = parse_elf_metadata(path)
+    return (
+        version in metadata.versions_required.get(library, ()),
+        (library, version) in metadata.strong_version_needs,
+    )
+
+
+def vector_return_width_stamp(toolchain: Mapping[str, str], symbol: str) -> str | None:
+    """Read the checker-specific Clang return-width stamp for an exported symbol."""
+    from abicheck.model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
+
+    return toolchain.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + symbol)
+
+
 def pe_export_names(path: Path) -> list[tuple[str, int]]:
     """Return name and ordinal together, retaining aliases and nameless exports."""
     from abicheck.pe_metadata import parse_pe_metadata

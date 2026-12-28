@@ -352,6 +352,7 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
                 "public_surface_shrank",
                 "public_to_internal_dependency",
                 "public_virtual_dispatch_set_changed",
+                "source_variadic_read_type_changed",
                 "template_body_changed",
                 "undocumented_export_ratio_increased",
                 "uninstantiated_template_removed",

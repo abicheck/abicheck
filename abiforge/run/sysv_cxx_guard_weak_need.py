@@ -12,7 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from abicheck.elf_metadata import parse_elf_metadata
+from abiforge.checkers.abicheck_readers import elf_version_need
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_guard_needed_version import SHAPES
 from abiforge.model.sysv_cxx_guard_weak_need import PROFILES, REPRESENTATIVES, Profile
@@ -123,7 +123,7 @@ def _audit_consumer(binary: Path, p: Profile) -> dict[str, Any]:
         for line in _readelf(binary, "--relocs").splitlines()
         if f" {tag} " in line
     ]
-    metadata = parse_elf_metadata(binary)
+    has_version, strong_need = elf_version_need(binary, "libfallback.so", "SEED_1")
     if (
         len(symbols) != 1
         or symbols[0][4] != binding
@@ -134,9 +134,8 @@ def _audit_consumer(binary: Path, p: Profile) -> dict[str, Any]:
             f"name: seed_1 flags: {flag} " in " ".join(line.lower().split())
             for line in needed.splitlines()
         )
-        or "SEED_1" not in metadata.versions_required.get("libfallback.so", [])
-        or (("libfallback.so", "SEED_1") in metadata.strong_version_needs)
-        != (not p.weak_need)
+        or not has_version
+        or strong_need != (not p.weak_need)
     ):
         raise ValueError(
             f"{binary}: expected {binding} import and {flag} version need: {symbols}, {relocs}, {versions}"

@@ -374,7 +374,8 @@
     "X86_ISA_BASELINE_RAISED"
   ],
   "declared_uncovered": [
-    "FOREIGN_INCLUDE_REMOVED"
+    "FOREIGN_INCLUDE_REMOVED",
+    "SOURCE_VARIADIC_READ_TYPE_CHANGED"
   ],
   "derived_by_construction": [
     "SONAME_BUMP_RECOMMENDED"

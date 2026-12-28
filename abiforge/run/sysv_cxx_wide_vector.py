@@ -11,8 +11,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from abicheck.model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
-from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
+from abiforge.checkers.abicheck_readers import (
+    report_has_l2_header_evidence,
+    vector_return_width_stamp,
+)
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_wide_vector import (
     MODES,
@@ -259,7 +261,7 @@ def _capture(folder: Path, mode: Mode) -> Path:
         "ast_toolchain"
     ]
     for name in ("take_local_target", "give_local_target"):
-        if metadata.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + name) != "unknown":
+        if vector_return_width_stamp(metadata, name) != "unknown":
             raise ValueError(f"{snapshot}: local ISA override was lost for {name}")
     return snapshot
 

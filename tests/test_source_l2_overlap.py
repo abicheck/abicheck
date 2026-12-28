@@ -70,6 +70,7 @@ def test_l4_closure_equals_direct_source_diff_references():
     direct = _direct_refs(
         [
             buildsource / "source_diff.py",
+            buildsource / "source_diff_declarations.py",
             buildsource / "default_arguments.py",
             buildsource / "source_provenance_diff.py",
             buildsource / "concept_diff.py",

@@ -11,7 +11,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from abicheck.elf_metadata import parse_elf_metadata
+from abiforge.checkers.abicheck_readers import elf_version_need
 from abiforge.model.sysv_cxx_tls_hook import HOOK
 from abiforge.model.sysv_cxx_tls_hook_versions import RELEASED, Provider
 from abiforge.model.sysv_cxx_tls_weak_need import (
@@ -87,11 +87,11 @@ def _audit_client(
 ) -> dict[str, Any]:
     imports = dynamic_symbols(client, "--undefined-only")
     binding = "w" if weak_import else "U"
-    metadata = parse_elf_metadata(client)
+    has_version, strong_need = elf_version_need(client, _DEPENDENCY, _VERSION)
     if (
         imports.get(f"{HOOK}@{_VERSION}") != [binding]
-        or _VERSION not in metadata.versions_required.get(_DEPENDENCY, [])
-        or ((_DEPENDENCY, _VERSION) in metadata.strong_version_needs) != (not weak_need)
+        or not has_version
+        or strong_need != (not weak_need)
     ):
         raise ValueError(f"{client}: wrong GNU version requirement or symbol binding")
     return {
