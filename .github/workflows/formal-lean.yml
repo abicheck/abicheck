@@ -231,6 +231,12 @@ jobs:
           diff -u ../fixtures/sysv_bit_field_transport_basis.csv "$RUNNER_TEMP/sysv_bit_field_transport_basis.csv"
           lake env lean --run SysvBitFieldTransportExport.lean result-basis > "$RUNNER_TEMP/sysv_bit_field_transport_result_basis.csv"
           diff -u ../fixtures/sysv_bit_field_transport_result_basis.csv "$RUNNER_TEMP/sysv_bit_field_transport_result_basis.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean > "$RUNNER_TEMP/sysv_nested_bit_fields.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields.csv "$RUNNER_TEMP/sysv_nested_bit_fields.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_nested_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields_basis.csv "$RUNNER_TEMP/sysv_nested_bit_fields_basis.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean result-basis > "$RUNNER_TEMP/sysv_nested_bit_fields_result_basis.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields_result_basis.csv "$RUNNER_TEMP/sysv_nested_bit_fields_result_basis.csv"
           lake env lean --run SysvAggregateClassificationExport.lean union > "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
           diff -u ../fixtures/sysv_union_aggregate_classification.csv "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
           lake env lean --run SysvAggregateClassificationExport.lean union-basis > "$RUNNER_TEMP/sysv_union_aggregate_classification_basis.csv"
@@ -1544,7 +1550,7 @@ jobs:
         # CLI used by the larger replay executes calls in forked workers.
         env:
           COVERAGE_CORE: sysmon
-          ABICHECK_MIN_EXECUTED: "35"
+          ABICHECK_MIN_EXECUTED: "36"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
@@ -1606,7 +1612,7 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "64"
+          ABICHECK_MIN_EXECUTED: "66"
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pip install pytest pytest-timeout pytest-xdist

@@ -5596,9 +5596,26 @@ check the emitted bit masks, 55 argument placements and 11 result placements
 in each of C17 and C++17. L2 reports a width increase from 7 to 8 bits and
 the one-bit shift it causes in the next field, with the same size, alignment
 and argument carrier. The released C caller returns 22, 11 and 22 against
-the old, changed and compatible providers. Signed and unnamed nonzero
-bit-fields, packing, nested aggregates and other storage units require
-separate evidence.
+the old, changed and compatible providers.
+
+The [nested model](../formal/lean/AbiLean/SysvNestedBitFields.lean) composes
+bit positions through natural structs and arrays of those structs. Child
+layout uses its padded extent for both array stride and the next sibling.
+Lean proves that offsets add across nesting levels and that equal child
+size, alignment and register class in isolation can lead to different
+registers in a parent. Placing a child containing a `float` and an unsigned
+bit-field after a four-byte prefix yields INTEGER/INTEGER or INTEGER/SSE,
+depending on the child's field order. Both L2 frontends report the two
+field offsets and the parent parameter's change. The old executable returns
+13, 23 and 13 across the old, changed and compatible providers. Recompiling
+it against the changed provider returns 13.
+
+The 11 nested layouts have eight minimum argument representatives and
+seven minimum result representatives. The compact replay runs 40 argument
+captures and seven results instead of 55 and 11. The full replay still
+checks the layout and bit masks of all 11 fixtures. Signed bit-fields,
+unnamed nonzero fields, packing, and bit-fields in unions are separate
+obligations.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

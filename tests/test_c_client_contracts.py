@@ -15,7 +15,10 @@ from abiforge.model.sysv_aggregate_classification import (
     RETURN_WITNESS,
     UNION_WITNESS,
 )
-from abiforge.model.sysv_bit_field_transport import WITNESS as BIT_FIELD_WITNESS
+from abiforge.model.sysv_bit_field_transport import (
+    NESTED_WITNESS as NESTED_BIT_FIELDS,
+    WITNESS as BIT_FIELD_WITNESS,
+)
 from abiforge.model.sysv_cxx_casts import DECLARED, EXPORTED, HIDDEN
 from abiforge.model.sysv_cxx_covariant_returns import WITNESSES as COVARIANT_RETURNS
 from abiforge.model.sysv_cxx_covariant_vbase import (
@@ -176,6 +179,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         INVISIBLE_CALL: "L2",
         UNION_WITNESS: "L2",
         BIT_FIELD_WITNESS: "L2",
+        NESTED_BIT_FIELDS: "L2",
         "cxx-declaration": "L2",
         DECLARED: "L2",
         EXPORTED: "L0",

@@ -269,15 +269,18 @@ theorem result_basis_minimum (schedule : List (String × List Field))
   simpa only [result_basis_count, List.length_map] using
     PackIndexing.required_length _ _ unique subset
 
-def csvRow (name : String) (fields : List Field) : String :=
-  let record := declaration fields
-  let arg := lower fields
+def layoutCsvRow (name : String) (record : Decl) (leaves : List (Member × Nat)) (arg : Arg) :
+    String :=
   let label := if SysvCallAllocation.registerEligible arg then
     String.mk ((SysvCallAllocation.words arg).map fun w => if w = .int then 'i' else 's')
     else "memory"
-  let positions := "+".intercalate (record.places.map fun (m, start) =>
+  let positions := "+".intercalate (leaves.map fun (m, start) =>
     toString start ++ ":" ++ toString m.width)
   ",".intercalate [name, toString record.size, toString record.align, label,
     toString (SysvCallAllocation.stackSlots arg), positions]
+
+def csvRow (name : String) (fields : List Field) : String :=
+  let record := declaration fields
+  layoutCsvRow name record record.places (lower fields)
 
 end AbiLean.SysvBitFieldTransport

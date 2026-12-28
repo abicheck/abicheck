@@ -6,15 +6,22 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from abiforge.checkers.protocol import Judgement
 from abiforge.model.calibration import Source
 from abiforge.model.calibration_evidence import PROFILES
 from abiforge.model.sysv_aggregate_classification import result_registers
 from abiforge.model.sysv_bit_field_transport import (
+    EXPORT,
+    FIXTURES,
+    NESTED_EXPORT,
+    NESTED_FIXTURES,
     NEW_WIDTH,
     OLD_WIDTH,
+    Item,
     Layout,
+    certified_basis,
     certified_fixtures,
-    layout,
+    declare_members,
 )
 from abiforge.model.sysv_call_allocation import GP_LIMIT, SSE_LIMIT, Arg, allocate
 from abiforge.run.linux_calibration import _build, _scan
@@ -31,10 +38,6 @@ from abiforge.run.sysv_call_allocation import _coordinates
 
 _WORD_MASK = (1 << 64) - 1
 _Lanes = dict[int, tuple[int, int]]
-
-
-def _members(record: Layout) -> str:
-    return " ".join(field.declare(i) for i, (field, _) in enumerate(record.fields))
 
 
 def _argument_case(
@@ -112,7 +115,7 @@ def _result_case(
 
 
 def _record_source(
-    number: int, item: str, record: Layout
+    number: int, item: str, members: str, record: Layout
 ) -> tuple[str, _Lanes, list[str]]:
     checks = [
         f'CHECK(sizeof({item}) == {record.size}, "size");',
@@ -121,7 +124,8 @@ def _record_source(
     assignments = []
     layout_checks = []
     mask, payload = 0, 0
-    for i, (field, start) in enumerate(record.fields):
+    for i, leaf in enumerate(record.fields):
+        field, start, path = leaf.field, leaf.start, leaf.path
         if not field.width:
             continue
         full = (1 << field.width) - 1
@@ -133,12 +137,12 @@ def _record_source(
             bytes_literal = ", ".join(map(str, expected))
             layout_checks.append(
                 f"{{ {item} probe; memset(&probe, 0, sizeof(probe)); "
-                f"probe.f{i} = {full}UL; unsigned char expected[] = {{{bytes_literal}}}; "
-                f'check(!memcmp(&probe, expected, sizeof(probe)), "{item} field f{i}"); }}'
+                f"probe.{path} = {full}UL; unsigned char expected[] = {{{bytes_literal}}}; "
+                f'check(!memcmp(&probe, expected, sizeof(probe)), "{item} field {path}"); }}'
             )
         else:
-            checks.append(f'CHECK(offsetof({item}, f{i}) == {start // 8}, "offset");')
-        assignments.append(f"out.f{i} = {value};")
+            checks.append(f'CHECK(offsetof({item}, {path}) == {start // 8}, "offset");')
+        assignments.append(f"out.{path} = {value};")
         mask |= full << start
         payload |= encoded << start
     lanes = {
@@ -150,7 +154,7 @@ def _record_source(
     }
     code = "\n".join(
         (
-            f"{item} {{ {_members(record)} }};",
+            f"{item} {{ {members} }};",
             *checks,
             f"static {item} value_{number}(void) {{ {item} out = {{0}}; "
             + " ".join(assignments)
@@ -184,30 +188,61 @@ static unsigned long read_bits(const void *base, size_t offset, size_t width) {
 """
 
 
-def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
+def replay(
+    root: Path,
+    compiler: str,
+    language: str,
+    *,
+    nested: bool = False,
+    compact: bool = False,
+) -> dict[str, object]:
     if language not in {"c17", "c++17"}:
         raise ValueError(f"unsupported language: {language}")
     root.mkdir()
-    layouts = certified_fixtures()
+    fixtures = NESTED_FIXTURES if nested else FIXTURES
+    path = NESTED_EXPORT if nested else EXPORT
+    layouts = certified_fixtures(path, fixtures)
+    arguments = returns = set(layouts)
+    if compact:
+        arguments = set(certified_basis(path.with_stem(f"{path.stem}_basis"), layouts))
+        returns = set(
+            certified_basis(path.with_stem(f"{path.stem}_result_basis"), layouts)
+        )
+        if {layouts[name].transport for name in arguments} != {
+            record.transport for record in layouts.values()
+        } or {result_registers(layouts[name].transport) for name in returns} != {
+            result_registers(record.transport) for record in layouts.values()
+        }:
+            raise ValueError(f"{path}: compact schedule loses a transport route")
     records, declarations, calls, bridges = [], [], [], []
     argument_count = stack_words = 0
+    layout_count = 0
     for number, (name, record) in enumerate(layouts.items()):
+        if name not in arguments and name not in returns:
+            continue
+        layout_count += 1
         item = f"struct {name.replace('-', '_')}"
-        source, lanes, checks = _record_source(number, item, record)
+        source, lanes, checks = _record_source(
+            number, item, declare_members(fixtures[name]), record
+        )
         records.append(source)
-        group = [*checks, f"{item} item = value_{number}();"]
-        for gp, sse in _PRESSURES:
-            declaration, call, stack = _argument_case(
-                argument_count, item, record, gp, sse, lanes
-            )
+        group = list(checks)
+        if name in arguments:
+            group.append(f"{item} item = value_{number}();")
+            for gp, sse in _PRESSURES:
+                declaration, call, stack = _argument_case(
+                    argument_count, item, record, gp, sse, lanes
+                )
+                declarations.append(declaration)
+                group.append(call)
+                stack_words = max(stack_words, stack)
+                argument_count += 1
+        if name in returns:
+            declaration, call, bridge = _result_case(number, item, record, lanes)
             declarations.append(declaration)
+            bridges.append(bridge)
             group.append(call)
-            stack_words = max(stack_words, stack)
-            argument_count += 1
-        declaration, call, bridge = _result_case(number, item, record, lanes)
-        declarations.append(declaration)
-        bridges.append(bridge)
-        calls.append("{ " + " ".join((*group, call)) + " }")
+        calls.append("{ " + " ".join(group) + " }")
     program = root / ("caller.cpp" if language == "c++17" else "caller.c")
     program.write_text(
         "\n".join(
@@ -248,53 +283,96 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
     return {
         "compiler": compiler,
         "language": language,
-        "layouts": len(layouts),
+        "layouts": layout_count,
         "arguments": argument_count,
         "results": len(bridges),
     }
 
 
-def compare_bit_field(root: Path, compiler: str, frontend: str) -> dict[str, object]:
+def _compare_replacement(
+    root: Path,
+    compiler: str,
+    frontend: str,
+    released_source: Source,
+    changed_source: Source,
+    control_source: Source,
+    client: str,
+    expected: list[int],
+) -> tuple[Judgement, dict[str, object]]:
     root.mkdir()
     released, replacement, control = (
         root / name for name in ("released", "replacement", "control")
     )
-    for provider in (released, replacement, control):
-        record = layout(NEW_WIDTH if provider == replacement else OLD_WIDTH)
-        header = f"struct Datum {{ {_members(record)} }};\nint receive(struct Datum);\n"
-        body = (
-            "volatile unsigned keep = item.f1; return (int)keep;"
-            if provider == control
-            else "return (int)item.f1;"
-        )
-        code = '#include "api.h"\n' + f"int receive(struct Datum item) {{ {body} }}\n"
-        _build(provider, Source(header, code), compiler=compiler)
+    for provider, source in (
+        (released, released_source),
+        (replacement, changed_source),
+        (control, control_source),
+    ):
+        _build(provider, source, compiler=compiler)
     if (released / "libpilot.so").read_bytes() == (
         control / "libpilot.so"
     ).read_bytes():
         raise ValueError("bit-field control did not change provider bytes")
-    (released / "client.c").write_text(
-        '#include "api.h"\n'
-        "int main(void) { struct Datum item = {3, 22}; return receive(item); }\n",
-        encoding="utf-8",
-    )
-    subprocess.run(
-        [compiler, "-std=c17", "-O2", "client.c", "./libpilot.so", "-o", "client"],
-        cwd=released,
-        check=True,
-        timeout=30,
-    )
+    for provider in (released, replacement):
+        (provider / "client.c").write_text(
+            '#include "api.h"\n' + client, encoding="utf-8"
+        )
+        subprocess.run(
+            [compiler, "-std=c17", "-O2", "client.c", "./libpilot.so", "-o", "client"],
+            cwd=provider,
+            check=True,
+            timeout=30,
+        )
     executable = (released / "client").resolve()
     exits = [
         subprocess.run([executable], cwd=provider, timeout=10).returncode
         for provider in (released, replacement, control)
     ]
-    if exits != [22, 11, 22]:
+    if exits != expected:
         raise ValueError(f"unexpected frozen bit-field client outcomes: {exits}")
+    recompiled = subprocess.run(
+        [(replacement / "client").resolve()], cwd=replacement, timeout=10
+    ).returncode
+    if recompiled != expected[0]:
+        raise ValueError(
+            f"recompiled client observed {recompiled}, expected {expected[0]}"
+        )
     l0 = _scan(released, replacement, frontend, PROFILES["L0"], False)
     l0_control = _scan(released, control, frontend, PROFILES["L0"], False)
     changed = _scan(released, replacement, frontend, PROFILES["L2"], False)
     neutral = _scan(released, control, frontend, PROFILES["L2"], False)
+    if l0 != l0_control or l0.findings or changed.verdict != "BREAKING":
+        raise ValueError(
+            f"unexpected bit-field evidence: {l0}, {l0_control}, {changed}"
+        )
+    if neutral.verdict != "NO_CHANGE" or neutral.findings:
+        raise ValueError(f"unexpected bit-field control evidence: {neutral}")
+    return changed, {
+        "L0": l0.verdict,
+        "L2": changed.verdict,
+        "control": neutral.verdict,
+        "frozen_exits": exits,
+        "recompiled_exit": recompiled,
+        "findings": sorted(changed.kinds),
+    }
+
+
+def compare_bit_field(root: Path, compiler: str, frontend: str) -> dict[str, object]:
+    def provider(fields: tuple[Item, ...], body: str) -> Source:
+        header = f"struct Datum {{ {declare_members(fields)} }};\nint receive(struct Datum);\n"
+        code = '#include "api.h"\n' + f"int receive(struct Datum item) {{ {body} }}\n"
+        return Source(header, code)
+
+    changed, receipt = _compare_replacement(
+        root,
+        compiler,
+        frontend,
+        provider(OLD_WIDTH, "return (int)item.f1;"),
+        provider(NEW_WIDTH, "return (int)item.f1;"),
+        provider(OLD_WIDTH, "volatile unsigned keep = item.f1; return (int)keep;"),
+        "int main(void) { struct Datum item = {3, 22}; return receive(item); }\n",
+        [22, 11, 22],
+    )
     resized = any(
         finding.kind == "FIELD_BITFIELD_CHANGED"
         and finding.symbol == "Datum"
@@ -310,24 +388,63 @@ def compare_bit_field(root: Path, compiler: str, frontend: str) -> dict[str, obj
         and "receive" in finding.affected_symbols
         for finding in changed.findings
     )
-    if (
-        l0 != l0_control
-        or l0.findings
-        or not resized
-        or not moved
-        or changed.verdict != "BREAKING"
-    ):
-        raise ValueError(
-            f"unexpected bit-field evidence: {l0}, {l0_control}, {changed}"
+    if not resized or not moved:
+        raise ValueError(f"missing bit-field width or offset finding: {changed}")
+    return {**receipt, "old_new_width": [7, 8], "old_new_offset": [7, 8]}
+
+
+def compare_nested_bit_field(
+    root: Path, compiler: str, frontend: str
+) -> dict[str, object]:
+    def provider(child: str, body: str) -> Source:
+        header = (
+            f"struct Payload {{ {child} }};\n"
+            "struct Datum { unsigned prefix; struct Payload child; };\n"
+            "int receive(struct Datum, double);\n"
         )
-    if neutral.verdict != "NO_CHANGE" or neutral.findings:
-        raise ValueError(f"unexpected bit-field control evidence: {neutral}")
+        code = (
+            '#include "api.h"\n'
+            '_Static_assert(sizeof(struct Payload) == 8 && _Alignof(struct Payload) == 4, "child");\n'
+            '_Static_assert(sizeof(struct Datum) == 12 && _Alignof(struct Datum) == 4, "parent");\n'
+            f"int receive(struct Datum item, double tail) {{ {body} }}\n"
+        )
+        return Source(header, code)
+
+    old = "float value; unsigned tag : 5;"
+    new = "unsigned tag : 5; float value;"
+    changed, receipt = _compare_replacement(
+        root,
+        compiler,
+        frontend,
+        provider(old, "return (int)item.child.value;"),
+        provider(new, "return (int)item.child.value;"),
+        provider(old, "volatile float keep = item.child.value; return (int)keep;"),
+        # The old caller's XMM0 double has the representation of 23.0f in its low word.
+        "int main(void) { struct Datum item = {.prefix = 3, .child = {.value = 13.0f, .tag = 7}}; "
+        "return receive(item, 0x1.0000041b80000p0); }\n",
+        [13, 23, 13],
+    )
+    route = next(
+        (
+            (finding.old_value, finding.new_value)
+            for finding in changed.findings
+            if finding.kind == "VALUE_ABI_TRAIT_CHANGED" and finding.symbol == "receive"
+        ),
+        None,
+    )
+    if route != ("p0:regs(INTEGER,INTEGER)", "p0:regs(INTEGER,SSE)"):
+        raise ValueError(f"missing nested bit-field transport finding: {changed}")
+    offsets = {
+        (finding.field_name, finding.old_value, finding.new_value)
+        for finding in changed.findings
+        if finding.kind == "TYPE_FIELD_OFFSET_CHANGED"
+        and finding.symbol == "Payload"
+        and "receive" in finding.affected_symbols
+    }
+    if offsets != {("value", "0", "32"), ("tag", "32", "0")}:
+        raise ValueError(f"unexpected nested bit-field offset findings: {changed}")
     return {
-        "L0": l0.verdict,
-        "L2": changed.verdict,
-        "control": neutral.verdict,
-        "frozen_exits": exits,
-        "findings": sorted(changed.kinds),
-        "old_new_width": [7, 8],
-        "old_new_offset": [7, 8],
+        **receipt,
+        "parameter_transport": route,
+        "offsets": {"value": [0, 32], "tag": [32, 0]},
     }

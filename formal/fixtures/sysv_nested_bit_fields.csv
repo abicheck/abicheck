@@ -1,0 +1,11 @@
+nested-integer,4,4,i,1,0:5
+shifted-integer-integer,12,4,ii,2,0:32+32:32+64:5
+shifted-integer-sse,12,4,is,2,0:32+32:5+64:32
+nested-sse-integer,16,8,si,2,0:64+64:5
+child-sse,8,4,s,1,0:32+64:0
+array-sse,16,4,ss,2,0:32+64:0+64:32+128:0
+array-integer,8,4,i,1,0:5+32:5
+array-stack-three,24,8,memory,3,0:6+64:6+128:6
+array-stack-four,32,8,memory,4,0:6+64:6+128:6+192:6
+child-tail-padding,12,4,ii,2,0:5+64:0+64:5
+deeply-nested,12,4,is,2,0:32+32:5+64:32

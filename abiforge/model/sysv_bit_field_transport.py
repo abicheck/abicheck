@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Flat SysV records of scalars, unsigned bit-fields and zero-width barriers."""
+"""Natural SysV records of scalars, unsigned bit-fields and zero-width barriers."""
 
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,8 @@ EXPORT = (
     Path(__file__).resolve().parents[2] / "formal/fixtures/sysv_bit_field_transport.csv"
 )
 WITNESS = "sysv-bit-field-transport-composition"
+NESTED_EXPORT = EXPORT.with_name("sysv_nested_bit_fields.csv")
+NESTED_WITNESS = "sysv-nested-bit-field-transport"
 
 
 @dataclass(frozen=True)
@@ -31,23 +34,54 @@ class Field:
     def width(self) -> int:
         return 8 * self.scalar.width if self.bits is None else self.bits
 
-    def declare(self, index: int) -> str:
-        name = "" if self.bits == 0 else f"f{index}"
+    def declare(self, name: str) -> str:
+        name = "" if self.bits == 0 else name
         width = "" if self.bits is None else f" : {self.bits}"
         return f"{self.scalar.spelling} {name}{width};"
+
+
+@dataclass(frozen=True)
+class Group:
+    members: tuple[Item, ...]
+    count: int = 1
+
+    def __post_init__(self) -> None:
+        if self.count < 1:
+            raise ValueError("a nested record array needs a positive count")
+
+    def declare(self, name: str) -> str:
+        suffix = f"[{self.count}]" if self.count > 1 else ""
+        return f"struct {{ {declare_members(self.members)} }} {name}{suffix};"
+
+
+Item = Field | Group
+
+
+def declare_members(items: tuple[Item, ...]) -> str:
+    return " ".join(item.declare(f"f{i}") for i, item in enumerate(items))
+
+
+@dataclass(frozen=True)
+class PlacedField:
+    field: Field
+    start: int
+    path: str
+
+    def lanes(self) -> range:
+        if not self.field.width:
+            return range(0)
+        return range(self.start // 64, (self.start + self.field.width - 1) // 64 + 1)
 
 
 @dataclass(frozen=True)
 class Layout:
     size: int
     alignment: int
-    fields: tuple[tuple[Field, int], ...]
+    fields: tuple[PlacedField, ...]
 
     @property
     def lane_indices(self) -> tuple[int, ...]:
-        return tuple(
-            sorted({offset // 64 for field, offset in self.fields if field.width})
-        )
+        return tuple(sorted({lane for leaf in self.fields for lane in leaf.lanes()}))
 
     @property
     def transport(self) -> Classified:
@@ -55,11 +89,10 @@ class Layout:
         if slots > 2:
             return Classified(None, slots)
         lanes: dict[int, str] = {}
-        for field, start in self.fields:
-            if field.width:
-                lane = start // 64
+        for leaf in self.fields:
+            for lane in leaf.lanes():
                 if lanes.get(lane) != "i":
-                    lanes[lane] = field.scalar.kind
+                    lanes[lane] = leaf.field.scalar.kind
         return Classified("".join(lanes[i] for i in sorted(lanes)), slots)
 
 
@@ -67,10 +100,24 @@ def _align_up(size: int, alignment: int) -> int:
     return (size + alignment - 1) // alignment * alignment
 
 
-def layout(fields: tuple[Field, ...]) -> Layout:
+def layout(items: tuple[Item, ...]) -> Layout:
     cursor, alignment = 0, 1
-    positions = []
-    for field in fields:
+    positions: list[PlacedField] = []
+    for index, field in enumerate(items):
+        name = f"f{index}"
+        if isinstance(field, Group):
+            child = layout(field.members)
+            cursor = _align_up(cursor, 8 * child.alignment)
+            for i in range(field.count):
+                prefix = name if field.count == 1 else f"{name}[{i}]"
+                start = cursor + 8 * i * child.size
+                positions.extend(
+                    PlacedField(leaf.field, start + leaf.start, f"{prefix}.{leaf.path}")
+                    for leaf in child.fields
+                )
+            cursor += 8 * child.size * field.count
+            alignment = max(alignment, child.alignment)
+            continue
         unit = 8 * field.scalar.width
         if (
             field.bits is None
@@ -78,10 +125,12 @@ def layout(fields: tuple[Field, ...]) -> Layout:
             or (cursor // unit != (cursor + field.width - 1) // unit)
         ):
             cursor = _align_up(cursor, unit)
-        positions.append((field, cursor))
+        positions.append(PlacedField(field, cursor, name))
         cursor += field.width
         if field.bits != 0:
             alignment = max(alignment, field.scalar.width)
+    if not any(leaf.field.width for leaf in positions):
+        raise ValueError("a record must contain a nonempty member")
     return Layout(_align_up((cursor + 7) // 8, alignment), alignment, tuple(positions))
 
 
@@ -91,7 +140,7 @@ _BITS = Field(Scalar.INT, 5)
 _DOUBLE = Field(Scalar.DOUBLE)
 _FLOAT = Field(Scalar.FLOAT)
 _BARRIER = Field(Scalar.LONG, 0)
-FIXTURES = {
+FIXTURES: dict[str, tuple[Item, ...]] = {
     "same-word": OLD_WIDTH,
     "width-edit": NEW_WIDTH,
     "mixed-base": (Field(Scalar.BYTE, 7), Field(Scalar.HALF, 10)),
@@ -105,25 +154,59 @@ FIXTURES = {
     "stack-four": (_BITS, _DOUBLE, _DOUBLE, _DOUBLE),
 }
 
+_INTEGER = Field(Scalar.INT)
+_WIDE = Field(Scalar.LONG, 6)
+NESTED_FIXTURES: dict[str, tuple[Item, ...]] = {
+    "nested-integer": (Group((_BITS,)),),
+    "shifted-integer-integer": (_INTEGER, Group((_FLOAT, _BITS))),
+    "shifted-integer-sse": (_INTEGER, Group((_BITS, _FLOAT))),
+    "nested-sse-integer": (_DOUBLE, Group((_BITS,))),
+    "child-sse": (Group((_FLOAT, _BARRIER)),),
+    "array-sse": (Group((_FLOAT, _BARRIER), 2),),
+    "array-integer": (Group((_BITS,), 2),),
+    "array-stack-three": (Group((_WIDE,), 3),),
+    "array-stack-four": (Group((_WIDE,), 4),),
+    "child-tail-padding": (Group((_BITS, _BARRIER)), _BITS),
+    "deeply-nested": (_INTEGER, Group((Group((_BITS,)), _FLOAT))),
+}
 
-def certified_fixtures(path: Path = EXPORT) -> dict[str, Layout]:
-    layouts = {name: layout(fields) for name, fields in FIXTURES.items()}
-    expected = []
-    for name, record in layouts.items():
-        transport = record.transport
-        expected.append(
-            [
-                name,
-                str(record.size),
-                str(record.alignment),
-                transport.payload if transport.payload is not None else "memory",
-                str(transport.stack_slots),
-                "+".join(f"{start}:{field.width}" for field, start in record.fields),
-            ]
-        )
+
+def certified_fixtures(
+    path: Path = EXPORT, fixtures: Mapping[str, tuple[Item, ...]] = FIXTURES
+) -> dict[str, Layout]:
+    layouts = {name: layout(fields) for name, fields in fixtures.items()}
     with path.open(newline="", encoding="utf-8") as stream:
-        if list(csv.reader(stream)) != expected:
+        if list(csv.reader(stream)) != [
+            _row(name, record) for name, record in layouts.items()
+        ]:
             raise ValueError(
                 f"{path}: bit-field positions or transport differ from Lean"
             )
     return layouts
+
+
+def _row(name: str, record: Layout) -> list[str]:
+    transport = record.transport
+    return [
+        name,
+        str(record.size),
+        str(record.alignment),
+        transport.payload if transport.payload is not None else "memory",
+        str(transport.stack_slots),
+        "+".join(f"{leaf.start}:{leaf.field.width}" for leaf in record.fields),
+    ]
+
+
+def certified_basis(path: Path, layouts: Mapping[str, Layout]) -> tuple[str, ...]:
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.reader(stream))
+    names: list[str] = []
+    for row in rows:
+        if not row or row[0] not in layouts or row != _row(row[0], layouts[row[0]]):
+            raise ValueError(
+                f"{path}: representative differs from its certified fixture"
+            )
+        names.append(row[0])
+    if not names or len(names) != len(set(names)):
+        raise ValueError(f"{path}: expected a nonempty set of distinct representatives")
+    return tuple(names)
