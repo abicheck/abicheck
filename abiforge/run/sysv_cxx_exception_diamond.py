@@ -15,8 +15,10 @@ from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_exceptions import (
     ACCESS_DIAMONDS,
     CATCH_DIAMONDS,
+    JOINT_DIAMONDS,
     CatchDiamond,
     DiamondAxis,
+    joint_diamond_basis,
 )
 from abiforge.run.c_abi_l2 import _cli, native_glibc_version
 from abiforge.run.linux_calibration import _build
@@ -157,7 +159,16 @@ def replay_exception_diamond(
     *,
     axis: DiamondAxis = DiamondAxis.VIRTUALITY,
 ) -> dict[str, Any]:
-    layouts = CATCH_DIAMONDS if axis == DiamondAxis.VIRTUALITY else ACCESS_DIAMONDS
+    layouts = {
+        DiamondAxis.VIRTUALITY: CATCH_DIAMONDS,
+        DiamondAxis.ACCESS: ACCESS_DIAMONDS,
+        DiamondAxis.JOINT: JOINT_DIAMONDS,
+    }[axis]
+    pairs = tuple(product(layouts, repeat=2))
+    live_pairs = joint_diamond_basis() if axis == DiamondAxis.JOINT else pairs
+    controls = {layout for layout, after in live_pairs if layout == after} | {
+        layouts[-1]
+    }
     root = root.resolve()
     root.mkdir()
     script = root / "exports.map"
@@ -166,6 +177,8 @@ def replay_exception_diamond(
     providers: dict[str, str] = {}
     topologies = {}
     for layout, control in product(layouts, (False, True)):
+        if control and layout not in controls:
+            continue
         label = layout.case_name(axis)
         name = f"control-{label}" if control else label
         directory = root / name
@@ -208,37 +221,60 @@ def replay_exception_diamond(
         )
         binary[candidate] = report["verdict"]
 
-    rows = {}
-    for before, after in product(layouts, repeat=2):
+    reports = {}
+    edge_axes = (
+        (DiamondAxis.VIRTUALITY, DiamondAxis.ACCESS)
+        if axis == DiamondAxis.JOINT
+        else (axis,)
+    )
+    for before, after in live_pairs:
         before_name, after_name = before.case_name(axis), after.case_name(axis)
         candidate = f"control-{after_name}" if before == after else after_name
         name = f"{before_name}:{after_name}"
         output = root / f"compare-{before_name}-{after_name}"
         output.mkdir()
         old_shape, new_shape = topologies[before_name], topologies[candidate]
-        kind, expected, required = _edge_findings(axis, old_shape, new_shape)
+        edge_checks = {
+            edge_axis: _edge_findings(edge_axis, old_shape, new_shape)
+            for edge_axis in edge_axes
+        }
         # The global gate also diagnoses declaration edits which leave this handler compatible.
         report = compare_stripped_cxx(
             root / before_name,
             root / candidate,
             output,
             headers=True,
-            expected=expected,
+            expected=max(check[1] for check in edge_checks.values()),
             header_frontend=frontend,
         )
-        findings = {
-            (item["symbol"], item.get("old_value"), item.get("new_value"))
-            for item in report["changes"]
-            if item["kind"] == kind and item["symbol"] in _BRANCHES
-        }
-        if findings != required or (before == after and report["changes"]):
+        if before == after and report["changes"]:
             raise ValueError(f"{name}: unexpected L2 findings {report['changes']}")
+        observed = {}
+        for edge_axis, (kind, _, required) in edge_checks.items():
+            findings = {
+                (item["symbol"], item.get("old_value"), item.get("new_value"))
+                for item in report["changes"]
+                if item["kind"] == kind and item["symbol"] in _BRANCHES
+            }
+            if findings != required:
+                raise ValueError(f"{name}: unexpected L2 findings {report['changes']}")
+            observed[f"{edge_axis.value}_findings"] = sorted(findings)
+        reports[name] = {"verdict": report["verdict"], **observed}
+
+    rows = {}
+    for before, after in pairs:
+        before_name, after_name = before.case_name(axis), after.case_name(axis)
+        control_name = f"control-{after_name}"
+        candidate = (
+            control_name if before == after and control_name in native else after_name
+        )
+        name = f"{before_name}:{after_name}"
+        old_shape, new_shape = topologies[before_name], topologies[candidate]
         rows[name] = {
             axis.value: [*old_shape.bits(axis), *new_shape.bits(axis)],
             "native": [*native[before_name], *native[candidate]],
             "handler_lost": old_shape.observes[0] > new_shape.observes[0],
-            "verdict": report["verdict"],
-            f"{axis.value}_findings": sorted(findings),
+            **reports.get(name, {}),
         }
     if sha256(client.read_bytes()).hexdigest() != digest:
         raise ValueError("frozen catch client changed during replay")
@@ -247,6 +283,7 @@ def replay_exception_diamond(
         "frontend": frontend,
         "client_sha256": digest,
         "binary_controls": binary,
+        "live_pairs": list(reports),
         "rows": rows,
     }
 
@@ -268,11 +305,11 @@ def main() -> None:
     receipt = replay_exception_diamond(
         args.output, args.compiler, args.frontend, axis=args.axis
     )
-    name = (
-        "exception-diamond-access-summary.json"
-        if args.axis == DiamondAxis.ACCESS
-        else "exception-diamond-summary.json"
-    )
+    name = {
+        DiamondAxis.VIRTUALITY: "exception-diamond-summary.json",
+        DiamondAxis.ACCESS: "exception-diamond-access-summary.json",
+        DiamondAxis.JOINT: "exception-diamond-joint-summary.json",
+    }[args.axis]
     (args.output / name).write_text(json.dumps(receipt, indent=2) + "\n")
 
 

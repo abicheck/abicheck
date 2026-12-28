@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
+from itertools import product
 
 WITNESSES = (
     "hidden-exception-selection",
@@ -18,6 +19,7 @@ EXPORTED_CATCH = "exported-rtti-base-catch"
 DECLARED_CATCH = "declared-base-catch"
 DIAMOND_CATCH = "declared-diamond-base-catch"
 DIAMOND_ACCESS_CATCH = "declared-diamond-public-path-catch"
+DIAMOND_JOINT_CATCH = "declared-diamond-joint-catch"
 CATCH_MODES = (EXPORTED_CATCH, DECLARED_CATCH)
 
 
@@ -151,6 +153,7 @@ EXCEPTION_PINS = tuple(ExceptionPin)
 class DiamondAxis(StrEnum):
     VIRTUALITY = "virtuality"
     ACCESS = "access"
+    JOINT = "joint"
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,13 +175,15 @@ class CatchDiamond:
     def access(self) -> tuple[bool, bool]:
         return (self.left_public, self.right_public)
 
-    def bits(self, axis: DiamondAxis) -> tuple[bool, bool]:
+    def bits(self, axis: DiamondAxis) -> tuple[bool, ...]:
+        if axis == DiamondAxis.JOINT:
+            return (*self.topology, *self.access)
         return self.topology if axis == DiamondAxis.VIRTUALITY else self.access
 
     def case_name(self, axis: DiamondAxis) -> str:
         if axis == DiamondAxis.VIRTUALITY:
             return self.label
-        return f"access-{int(self.left_public)}{int(self.right_public)}"
+        return f"{axis.value}-" + "".join(str(int(bit)) for bit in self.bits(axis))
 
     @property
     def observes(self) -> tuple[int, int]:
@@ -195,3 +200,23 @@ ACCESS_DIAMONDS = tuple(
     for left in (False, True)
     for right in (False, True)
 )
+JOINT_DIAMONDS = tuple(
+    CatchDiamond(lv, rv, lp, rp) for lv, rv, lp, rp in product((False, True), repeat=4)
+)
+
+
+def joint_diamond_basis() -> tuple[tuple[CatchDiamond, CatchDiamond], ...]:
+    """One live comparison for each ordered pair of runtime trace classes."""
+    separate = CatchDiamond(False, False)
+    inaccessible, right_public, left_public, public = ACCESS_DIAMONDS
+    return (
+        (separate, CatchDiamond(False, True, True, False)),
+        (separate, inaccessible),
+        (separate, public),
+        (inaccessible, separate),
+        (inaccessible, inaccessible),
+        (inaccessible, public),
+        (public, separate),
+        (public, inaccessible),
+        (right_public, left_public),
+    )

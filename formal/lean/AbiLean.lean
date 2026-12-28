@@ -154,6 +154,7 @@ import AbiLean.SysvCxxVirtualMembership
 import AbiLean.SysvCxxIndirectMembership
 import AbiLean.SysvCxxCasts
 import AbiLean.SysvCxxExceptions
+import AbiLean.SysvCxxDiamondJoint
 import AbiLean.SysvCxxMemberPointers
 import AbiLean.SysvCxxMemberTransport
 import AbiLean.SysvCxxNestedCalls

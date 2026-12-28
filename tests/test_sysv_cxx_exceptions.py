@@ -21,6 +21,7 @@ from abiforge.model.sysv_cxx_exceptions import (
     DESTRUCTION_MODES,
     EXCEPTION_PINS,
     EXPORTED_CATCH,
+    JOINT_DIAMONDS,
     RELEASED,
     RETENTIONS,
     RETHROWS,
@@ -300,6 +301,7 @@ def test_frozen_cxx_exception_matrix_unload(tmp_path: Path, compiler: str) -> No
 _DIAMOND_PLANS = {
     DiamondAxis.VIRTUALITY: ("diamond_catches", CATCH_DIAMONDS),
     DiamondAxis.ACCESS: ("diamond_access_catches", ACCESS_DIAMONDS),
+    DiamondAxis.JOINT: ("diamond_joint_catches", JOINT_DIAMONDS),
 }
 
 
@@ -316,7 +318,9 @@ def test_cxx_exception_diamond_schedule_matches_lean(axis: DiamondAxis) -> None:
         ]
         for old, new in product(layouts, repeat=2)
     ]
-    assert sum(same == "false" for _, same, *_ in plan) == 3
+    assert sum(same == "false" for _, same, *_ in plan) == (
+        39 if axis == DiamondAxis.JOINT else 3
+    )
 
 
 @pytest.mark.integration
@@ -341,10 +345,11 @@ def test_frozen_cxx_exception_matrix_diamond(
     fixture, layouts = _DIAMOND_PLANS[axis]
     plan = _exception_plan(fixture)
     assert set(rows) == {name for name, _, *_ in plan}
+    edge_columns = 2 * len(layouts[0].bits(axis))
     for name, compatible, *trace in plan:
         row = rows[name]
-        assert row[axis.value] == [bit == "1" for bit in trace[:4]]
-        assert row["native"] == list(map(int, trace[4:]))
+        assert row[axis.value] == [bit == "1" for bit in trace[:edge_columns]]
+        assert row["native"] == list(map(int, trace[edge_columns:]))
         assert row["handler_lost"] == (compatible == "false")
     if axis == DiamondAxis.VIRTUALITY:
         assert rows["diamond-11:diamond-11"]["verdict"] == "NO_CHANGE"
@@ -352,13 +357,26 @@ def test_frozen_cxx_exception_matrix_diamond(
         assert rows["diamond-00:diamond-01"]["verdict"] == "BREAKING"
         assert not rows["diamond-00:diamond-01"]["handler_lost"]
         receipt = "exception-diamond-summary.json"
-    else:
+    elif axis == DiamondAxis.ACCESS:
         assert rows["access-11:access-10"]["verdict"] == "API_BREAK"
         assert not rows["access-11:access-10"]["handler_lost"]
         assert rows["access-10:access-01"]["verdict"] == "API_BREAK"
         assert not rows["access-10:access-01"]["handler_lost"]
         assert rows["access-01:access-00"]["handler_lost"]
         receipt = "exception-diamond-access-summary.json"
+    else:
+        basis = _exception_plan("diamond_joint_catches_basis")
+        assert result["live_pairs"] == [name for name, _, *_ in basis]
+        assert len(basis) == 9
+        assert {tuple(rows[name]["native"]) for name in result["live_pairs"]} == {
+            tuple(row["native"]) for row in rows.values()
+        }
+        assert rows["joint-1111:joint-0011"]["handler_lost"]
+        assert rows["joint-0011:joint-0110"]["verdict"] == "BREAKING"
+        assert rows["joint-0011:joint-0110"]["access_findings"]
+        assert rows["joint-0011:joint-0110"]["virtuality_findings"]
+        assert not rows["joint-0011:joint-0110"]["handler_lost"]
+        receipt = "exception-diamond-joint-summary.json"
     assert result["binary_controls"] == {
         f"control-{layouts[-1].case_name(axis)}": "UNCONFIRMED",
         layouts[0].case_name(axis): "UNCONFIRMED",

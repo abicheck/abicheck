@@ -5117,15 +5117,25 @@ the precise narrowed edge, including when swapping the public path preserves
 the handler. The ELF-only control and the handler-loss comparison both
 remain unconfirmed.
 
+The joint diamond matrix independently varies both access bits and both
+virtuality bits. GCC and Clang build all 16 layouts, and the frozen client
+and the two L2 frontends account for all 256 ordered transitions. The
+handler matches when the virtual edges share a subobject and at least one
+path is public. The nine selected live L2 comparisons cover every ordered
+pair of the three runtime traces. They include a simultaneous access and
+virtuality edit that changes the ABI report while preserving the handler's
+fallback outcome.
+
 ```sh
 python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
 python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
 python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
 python -m abiforge.run.sysv_cxx_exception_diamond /tmp/cxx-exception-diamond
 python -m abiforge.run.sysv_cxx_exception_diamond --axis access /tmp/cxx-exception-diamond-access
+python -m abiforge.run.sysv_cxx_exception_diamond --axis joint /tmp/cxx-exception-diamond-joint
 ```
 
-[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves all eight
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves the individual
 enumerations. The first hidden matrix needs two observations even if the
 schedule can also count handled exceptions. The declared base matrix needs one
 typed-handler observation. For the 16 nested rethrow pairs, both recorded
@@ -5136,9 +5146,13 @@ The nine exception-unload pairs need one residency observation to classify
 loss of the promise. The compatible fixture records a successful destructor
 call separately. The 16 declared diamond pairs need both branch virtuality
 facts to predict the three losses of the typed handler. The 16 virtual
-diamond access pairs likewise need both access facts. Deeper diamonds,
-combined edits to access and virtuality, chained rethrows, and concurrent
-unloading remain open.
+diamond access pairs likewise need both access facts. For the
+[joint matrix](../formal/lean/AbiLean/SysvCxxDiamondJoint.lean), Lean proves
+that all four observations are necessary and that nine comparisons are the
+minimum for the ordered runtime traces. This reduction preserves the
+handler and base-identity observations. Checker diagnostics are validated
+for each selected live comparison. Deeper diamonds, private paths, chained
+rethrows, and concurrent unloading remain open.
 
 ### Hidden C contracts with a frozen caller
 
