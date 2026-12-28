@@ -447,7 +447,7 @@ def host_supports_avx2() -> bool:
         return False
     return any(
         "avx2" in line.split()
-        for line in Path("/proc/cpuinfo").read_text().splitlines()
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
         if line.startswith("flags")
     )
 
