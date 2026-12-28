@@ -163,6 +163,7 @@ from abiforge.run.c_client_contracts import (
 )
 from abiforge.run.c_contract_evidence import EXTENDED_VARIADIC_SHAPES
 from abiforge.run.sysv_aligned_results import WITNESS as ALIGNED_HIDDEN_RESULT
+from abiforge.run.sysv_flexible_callbacks import WITNESS as FLEXIBLE_CALLBACKS
 from abiforge.run.sysv_flexible_rows import WITNESS as FLEXIBLE_ROWS
 from abiforge.run.sysv_overaligned_records import WITNESS as OVERALIGNED_STACK
 from abiforge.run.sysv_signed_bit_fields import WITNESS as SIGNED_BIT_FIELDS
@@ -189,6 +190,7 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         OVERALIGNED_STACK: "L2",
         ALIGNED_HIDDEN_RESULT: "L2",
         FLEXIBLE_ROWS: "L2",
+        FLEXIBLE_CALLBACKS: "L2",
         INVISIBLE_CALL: "L2",
         UNION_WITNESS: "L2",
         BIT_FIELD_WITNESS: "L2",

@@ -10,6 +10,11 @@ from shutil import which
 import pytest
 
 from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.sysv_flexible_callbacks import (
+    certified_matrix as callback_matrix,
+    compare_callback,
+    replay as replay_callbacks,
+)
 from abiforge.run.sysv_flexible_rows import (
     Fixture,
     certified_fixtures,
@@ -27,6 +32,52 @@ def test_sysv_flexible_rows_certificate() -> None:
         return f.old, f.new, old == new
 
     assert {key(f) for f in full} == {key(f) for f in basis}
+
+
+def test_sysv_flexible_callbacks_certificate() -> None:
+    full, basis = callback_matrix(), callback_matrix(compact=True)
+    assert (len(full), len(basis)) == (16, 4)
+    assert {tuple(row[4:]) for row in full} == {tuple(row[4:]) for row in basis}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("compiler", "frontend"), [("gcc", "castxml"), ("clang", "clang")]
+)
+@pytest.mark.skipif(
+    not native_glibc_version() or not which("readelf"),
+    reason="requires SysV AMD64 glibc and GNU readelf",
+)
+def test_sysv_flexible_callbacks_replay(
+    tmp_path: Path, compiler: str, frontend: str
+) -> None:
+    if not which(compiler) or not which(frontend):
+        pytest.skip(f"requires {compiler} and its {frontend} frontend")
+    native = [
+        replay_callbacks(tmp_path / lang, compiler, lang) for lang in ("c17", "gnu++17")
+    ]
+    assert [(r["native_signatures"], r["certified_transitions"]) for r in native] == [
+        (4, 16)
+    ] * 2
+    boundary = {}
+    for name, signature, exit_code in (
+        ("argument", ("s", "i"), 29),
+        ("result", ("i", "s"), 31),
+        ("both", ("s", "s"), 31),
+    ):
+        receipt = compare_callback(tmp_path / name, compiler, frontend, signature)
+        assert receipt["L0"] == "NO_CHANGE"
+        assert receipt["L2"] == "BREAKING"
+        assert receipt["control"] == "NO_CHANGE"
+        assert receipt["frozen_exits"] == [17, exit_code, 17]
+        boundary[name] = receipt
+    (tmp_path / "sysv-flexible-callbacks-summary.json").write_text(
+        json.dumps(
+            {"frontend": frontend, "native": native, "boundary": boundary}, indent=2
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.integration

@@ -18,6 +18,7 @@ sysv-full-width-vector-stack-composition,L2
 sysv-overaligned-record-stack-composition,L2
 sysv-aligned-hidden-result-storage,L2
 sysv-flexible-array-row-stride,L2
+sysv-flexible-array-callback-transport,L2
 cxx-sysv-invisible-call-composition,L2
 virtual-slots,L2
 cxx-virtual-diamond-dispatch,L2

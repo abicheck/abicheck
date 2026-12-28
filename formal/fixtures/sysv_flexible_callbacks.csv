@@ -1,0 +1,16 @@
+i,i,i,i,same,same
+i,i,i,s,same,result
+i,i,s,i,arg,same
+i,i,s,s,arg,result
+i,s,i,i,same,result
+i,s,i,s,same,same
+i,s,s,i,arg,result
+i,s,s,s,arg,same
+s,i,i,i,arg,same
+s,i,i,s,arg,result
+s,i,s,i,same,same
+s,i,s,s,same,result
+s,s,i,i,arg,result
+s,s,i,s,arg,same
+s,s,s,i,same,result
+s,s,s,s,same,same

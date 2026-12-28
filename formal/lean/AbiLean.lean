@@ -29,6 +29,7 @@ import AbiLean.SysvVectorStack
 import AbiLean.SysvOveralignedRecords
 import AbiLean.SysvAlignedResults
 import AbiLean.SysvFlexibleRows
+import AbiLean.SysvFlexibleCallbacks
 import AbiLean.SysvCxxInvisibleCall
 import AbiLean.UpgradeFlags
 import AbiLean.NestedUpgrades

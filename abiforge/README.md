@@ -5744,6 +5744,18 @@ despite the same header size and tail start. The frozen C caller observes
 and compatible providers. The first row and the rebuilt caller preserve
 their result.
 
+The [flexible callback model](../formal/lean/AbiLean/SysvFlexibleCallbacks.lean)
+keeps the same eight-byte record prefix and pointer slots. It varies
+the first callback argument and the result between `unsigned long` and
+`double`. Lean proves the argument and result changes are independent,
+and four representatives cover the change decisions for all 16
+ordered signature pairs. GCC and Clang exercise the four typed calls
+in C17 and GNU C++17. An assembly callback captures the integer and
+SSE arguments and returns distinct values in RAX and XMM0. Frozen
+callers distinguish changes to the argument, result or both and
+accept an implementation-only relink. Both L2 frontends identify
+the declared callback type change at the unchanged array slot.
+
 The ordinary return model has seven transport routes. Six use the separate
 INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
 result takes a caller-owned destination in `RDI` and returns that address in

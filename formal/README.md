@@ -452,6 +452,13 @@ moved outcome across 96 sampled cases. These claims concern reads within
 allocated tail storage. The exact byte offsets remain parameters of the
 indexed-address rule.
 
+The [flexible callback model](lean/AbiLean/SysvFlexibleCallbacks.lean)
+keeps every pointer slot at the same offset and compares the SysV
+argument and result carriers of the stored callback. It proves four
+minimal representatives for the two independent change decisions in
+the 16 ordered scalar signature pairs. Native replay observes both
+register banks, and L2 tracks the declared callback signature.
+
 ## TLA+ models: TLC and the Python checkers
 
 **Trace validation (E11).** Besides model checking, real pipeline runs are
