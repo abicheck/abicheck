@@ -11,7 +11,7 @@ inductive Evidence
   deriving DecidableEq
 
 inductive Contract
-  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cUnionTransport | cBitFieldTransport | cNestedBitFields | cPackedBitFields | cX87Transport | cVariadicCursor | cVectorStack | cCxxInvisibleCall
+  | cNamedCallAllocation | cRecursiveAggregateClassification | cPackedAggregateClassification | cAggregateReturn | cUnionTransport | cBitFieldTransport | cNestedBitFields | cPackedBitFields | cUnnamedBitFields | cX87Transport | cVariadicCursor | cVectorStack | cCxxInvisibleCall
   | cDeclaration | cxxDeclaration | cxxVirtualSlots | cxxVirtualDiamondDispatch | cxxNamedVttDispatch | cxxStrippedVttDispatch | cxxBaseOffsets
   | cxxNamedVttLifetime | cxxStrippedVttLifetime
   | cxxExportedNestedVtt | cxxLocalNestedVtt
@@ -64,6 +64,7 @@ def inventory : List (String × Contract) :=
    ("sysv-bit-field-transport-composition", .cBitFieldTransport),
    ("sysv-nested-bit-field-transport", .cNestedBitFields),
    ("sysv-packed-bit-field-transport", .cPackedBitFields),
+   ("sysv-unnamed-bit-field-compiler-transport", .cUnnamedBitFields),
    ("sysv-x87-transport-composition", .cX87Transport),
    ("sysv-variadic-cursor-composition", .cVariadicCursor),
    ("sysv-full-width-vector-stack-composition", .cVectorStack),
@@ -263,7 +264,7 @@ def minimum : Contract → Evidence
   | .cxxMoveConstructorCall => .l2
   | .offsetZeroCovariance | .adjustedCovariance | .virtualBaseCovariance => .l2
   | .copiedList | .crossFileReader | .indirectReader | .literalTag | .literalFormat => .l4
-  | .ownership | .capacity | .callback | .lifecycle | .cxxHiddenCast => .frozenClient
+  | .ownership | .capacity | .callback | .lifecycle | .cxxHiddenCast | .cUnnamedBitFields => .frozenClient
   | .cxxNestedRethrow | .cxxExceptionRetention | .cxxExceptionDestructionThread | .cxxExceptionProviderUnload => .frozenClient
   | .cxxExceptionSelection | .cxxUnwindCleanup | .cxxStrippedVttDispatch | .cxxStrippedVttLifetime => .frozenClient
   | .cxxLocalNestedVtt => .frozenClient

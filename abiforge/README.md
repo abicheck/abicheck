@@ -5632,8 +5632,22 @@ bit 40 to bit 32 while keeping size 16 and alignment one. Both L2
 frontends report the width, float offset, and parameter transition from
 MEMORY to INTEGER/INTEGER. The released client returns 13, 23 and 13
 against the old, changed and compatible providers. The recompiled client
-returns 13 against the changed provider. Packed nesting, signed and unnamed
-nonzero fields, and bit-fields in unions are separate obligations.
+returns 13 against the changed provider.
+
+The [unnamed bit-field matrix](../formal/lean/AbiLean/SysvUnnamedBitFields.lean)
+fixes a float at offset zero and varies the width of a trailing unnamed
+`unsigned long` field through 0, 8 and 32 bits. Size eight and alignment four
+agree on both compilers. GCC 14.2 and Clang 19.1.7 use the same SSE argument
+and return routes at width zero. At widths 8 and 32, GCC uses INTEGER and
+Clang uses SSE. Lean proves that widths 0 and 8 are necessary and
+sufficient to represent the observed compiler pairs in this domain.
+Assembly probes independently verify both directions of transport in C17
+and C++17. A frozen client returns 13 on the released library and its
+same-compiler relink. After changing compiler it returns 23 at width 8
+and 13 at width zero, with the same header. Both L2 frontends give
+`NO_CHANGE` in those comparisons. The measured transport is
+compiler-version evidence for these declarations. Other widths, packed
+nesting, signed fields, and bit-fields in unions remain separate cases.
 
 Two eight-byte children whose float and integer are in opposite orders both
 pass as INTEGER by themselves. Placing either child after a four-byte integer

@@ -27,6 +27,11 @@ from abiforge.run.sysv_bit_field_transport import (
     compare_packed_bit_field,
     replay,
 )
+from abiforge.run.sysv_unnamed_bit_fields import (
+    certified_schedule as unnamed_schedule,
+    frozen_clients as unnamed_clients,
+    replay as replay_unnamed,
+)
 
 
 @pytest.mark.parametrize("profile", ["flat", "nested", "packed"])
@@ -151,6 +156,55 @@ def test_sysv_bit_field_transport_replay(
                 "boundary": boundary,
             },
             indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def test_sysv_bit_field_transport_certificate_unnamed() -> None:
+    assert unnamed_schedule() == [
+        (0, 8, 4, "s", "s"),
+        (8, 8, 4, "i", "s"),
+        (32, 8, 4, "i", "s"),
+    ]
+    assert [row[0] for row in unnamed_schedule(compact=True)] == [0, 8]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("frontend", ["castxml", "clang"])
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(which(tool) for tool in ("gcc", "clang", "readelf")),
+    reason="requires SysV AMD64 glibc, GCC, Clang and GNU readelf",
+)
+def test_sysv_bit_field_transport_replay_unnamed(tmp_path: Path, frontend: str) -> None:
+    if not which(frontend):
+        pytest.skip(f"requires the {frontend} frontend")
+    captures = [
+        replay_unnamed(tmp_path / f"{cc}-{language}", cc, language)
+        for cc in ("gcc", "clang")
+        for language in ("c17", "c++17")
+    ]
+    assert [(row["arguments"], row["results"]) for row in captures] == [(3, 3)] * 4
+    boundary = unnamed_clients(tmp_path / "frozen", frontend)
+    assert [
+        (row["width"], row["old"], row["L2"], row["frozen_exits"]) for row in boundary
+    ] == [
+        (0, "gcc", "NO_CHANGE", [13, 13, 13]),
+        (0, "clang", "NO_CHANGE", [13, 13, 13]),
+        (8, "gcc", "NO_CHANGE", [13, 23, 13]),
+        (8, "clang", "NO_CHANGE", [13, 23, 13]),
+    ]
+    assert [row["frozen_client_verdict"] for row in boundary] == [
+        "NO_CHANGE",
+        "NO_CHANGE",
+        "BREAKING",
+        "BREAKING",
+    ]
+    (tmp_path / "sysv-unnamed-bit-field-transport-summary.json").write_text(
+        json.dumps(
+            {"frontend": frontend, "captures": captures, "boundary": boundary}, indent=2
         )
         + "\n",
         encoding="utf-8",

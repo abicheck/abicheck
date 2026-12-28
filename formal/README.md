@@ -381,7 +381,7 @@ individual witnesses outside these compositional models.
 
 | ABI obligation | Compositional coverage | Separate evidence or remaining composition |
 | --- | --- | --- |
-| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. [Default bit-field transport](lean/AbiLean/SysvBitFieldTransport.lean) models unsigned fields and zero-width separators. [Nested records and arrays](lean/AbiLean/SysvNestedBitFields.lean) compose their positions and strides. [Flat packed bit-fields](lean/AbiLean/SysvPackedBitFields.lean) add split eightbytes and scalar misalignment. | Odd-stride packed arrays can need compiler-specific lowering evidence. Packed nesting and unions, bit-fields in unions, explicit over-alignment and union alternatives using vectors or x87 need further classification rules. |
+| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. [Default bit-field transport](lean/AbiLean/SysvBitFieldTransport.lean) models unsigned fields and zero-width separators. [Nested records and arrays](lean/AbiLean/SysvNestedBitFields.lean) compose their positions and strides. [Flat packed bit-fields](lean/AbiLean/SysvPackedBitFields.lean) add split eightbytes and scalar misalignment. | [Trailing unnamed bit-fields](lean/AbiLean/SysvUnnamedBitFields.lean) and odd-stride packed arrays have compiler-specific lowering. Packed nesting and unions, bit-fields in unions, explicit over-alignment and union alternatives using vectors or x87 need further classification rules. |
 | Returns and hidden parameters | [Ordinary aggregate results](lean/AbiLean/SysvAggregateClassification.lean) and [default x87 results](lean/AbiLean/SysvX87Transport.lean) cover the admitted register and result-buffer routes. | [Contained C++ special members](lean/AbiLean/SysvCxxInvisibleCall.lean) compose with the allocator for the mixed input and result records, including a receiver. Other source class forms have [separate special-member witnesses](../abiforge/README.md#special-members-and-invisible-references-on-sysv-amd64). |
 | Wide stack arguments | [Full-width named vector placement](lean/AbiLean/SysvVectorStack.lean) handles register allocation, whole-vector spills, frame alignment and relative positions for arbitrary prior spill counts. | [Local target overrides](lean/AbiLean/SysvCxxVector512.lean) may use split carriers and have their own matrix. A unified classifier for vector fields inside arbitrary aggregates remains open. |
 | Variadic argument consumption | [Variadic cursor composition](lean/AbiLean/SysvVariadicCursor.lean) relates `%al`, register-save offsets and overflow offsets for the four admitted promoted payloads. | [Variadic vector and over-aligned witnesses](../abiforge/model/c_abi_l2_inventory.py) exercise additional operand classes. Hidden format and value-consumption protocols need focused L4 or frozen-client evidence. |
@@ -403,6 +403,17 @@ offsets, symbol names and similar operands can remain parameters of a finite
 set of rules. The inventory is complete for a profile when every admitted
 operation has that proof and replay. Hidden protocols and behavioral promises
 have their own declared observation and evidence boundary.
+
+The [minimum-evidence inventory](fixtures/c_abi_evidence_floor.csv) records
+the first checked evidence profile that distinguishes each bounded change
+from its compatible control. L0 uses ELF metadata such as exported names,
+versions and loader dependencies. L2 adds headers for declared layouts and
+calling conventions. L4 adds focused source observations of protocols such
+as variadic consumption and forwarding. Frozen clients observe the deployed
+binary contract for a particular input or sequence. Native register probes
+can identify the cause of a failure before a client runs. The unnamed
+bit-field receipt records the verified argument and result registers, the
+L2 verdict and the frozen-client verdict for the same upgrade.
 
 ## TLA+ models: TLC and the Python checkers
 

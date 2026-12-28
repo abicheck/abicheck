@@ -8,6 +8,7 @@ sysv-union-transport-composition,L2
 sysv-bit-field-transport-composition,L2
 sysv-nested-bit-field-transport,L2
 sysv-packed-bit-field-transport,L2
+sysv-unnamed-bit-field-compiler-transport,frozen-client
 sysv-x87-transport-composition,L2
 sysv-variadic-cursor-composition,L2
 sysv-full-width-vector-stack-composition,L2
