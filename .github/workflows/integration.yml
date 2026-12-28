@@ -27,7 +27,7 @@ name: Integration
 #   * nightly: the same subset of the whole lane, on Linux and Windows. The long
 #     and slow lists take turns over the six nights;
 #   * weekly: every cell, a quarter of each long list at a time;
-#   * on dispatch, and on a PR labelled `ci:full`: every cell.
+#   * on dispatch (unless it asks for `sparse`), and on a PR labelled `ci:full`: every cell.
 # Nothing runs on a push to main: the pull request already tested the merge
 # commit, and the next one catches two merges that break each other or a
 # runner-image change.
@@ -64,6 +64,12 @@ on:
     # The full matrix: ABICHECK_TEST_MATRIX below names this cron.
     - cron: '37 2 * * 0'
   workflow_dispatch:
+    inputs:
+      matrix:
+        description: "full: every cell. sparse: a pull request's cells without its turns, for the recorded times (tests/pytest_pr_slice.py)."
+        type: choice
+        options: [full, sparse]
+        default: full
 
 concurrency:
   # PRs by number; scheduled and manual runs isolated by run_id.
@@ -75,7 +81,7 @@ permissions:
 
 env:
   LINUX_INTEGRATION_SHARDS: ${{ (github.event.schedule == '37 2 * * 1-6' || github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && '2' || '4' }}
-  ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
+  ABICHECK_TEST_MATRIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.matrix != 'sparse' || github.event.schedule == '37 2 * * 0' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'full' || 'sparse' }}
   # One part of the long and slow test lists per pull request, night and week
   # (tests/pytest_pr_slice.py).
   ABICHECK_TEST_SLICE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('{0}/3', github.event.pull_request.number) || github.event.schedule == '37 2 * * 1-6' && 'day/2' || github.event.schedule == '37 2 * * 0' && 'week/4' || '' }}
@@ -538,17 +544,17 @@ jobs:
             echo "::error::no Linux shard uploaded edit corpus coverage records"
             exit 1
           fi
-          floor=(--check-floor pr)
+          check=(--check-floor pr)
           case "${ABICHECK_TEST_SLICE:-}" in
             # The weekly part keeps this tier whole.
             '' | week/*) ;;
             # A pull request or a night ran a part of it.
-            *) floor=() ;;
+            *) check=(--check-space) ;;
           esac
           python -m abiforge.coverage report edit-corpus-coverage \
             --title "Edit corpus PR-tier coverage (all shards)" \
             --summary "$GITHUB_STEP_SUMMARY" --json edit-corpus-coverage-report.json \
-            ${floor[@]+"${floor[@]}"}
+            "${check[@]}"
       - name: Upload the PR-tier coverage report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4

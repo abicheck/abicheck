@@ -46,6 +46,12 @@ on:
   schedule:
     - cron: '23 5 * * 2'
   workflow_dispatch:
+    inputs:
+      matrix:
+        description: "sparse: the covering subset. full: every combination."
+        type: choice
+        options: [sparse, full]
+        default: sparse
 
 # One canary run at a time per ref; a second dispatch queues behind the
 # first instead of cancelling a scheduled run mid-way.
@@ -58,8 +64,9 @@ permissions:
 
 env:
   # A change in a tool's output shows in any cell, so the canary runs the
-  # covering subset, and a quarter of each long list a week.
-  ABICHECK_TEST_MATRIX: sparse
+  # covering subset, and a quarter of each long list a week. A dispatch runs the
+  # long lists whole, and every combination when asked.
+  ABICHECK_TEST_MATRIX: ${{ inputs.matrix || 'sparse' }}
   ABICHECK_TEST_SLICE: ${{ github.event_name == 'schedule' && 'week/4' || '' }}
 
 jobs:
@@ -68,10 +75,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     # integration.yml's own budget for one shard of this suite. At 40 minutes
     # every Linux leg was cancelled mid-suite, and a cancelled run reports
-    # neither its failures nor (through `notify`) itself. Four shards keep a
-    # leg well inside it; `-v` leaves the failing test's name in the log even
+    # neither its failures nor (through `notify`) itself. The full matrix took
+    # four such shards a leg, so its two get twice the time. `-v` leaves the failing test's name in the log even
     # when a leg is cut short.
-    timeout-minutes: 140
+    timeout-minutes: ${{ inputs.matrix == 'full' && 300 || 140 }}
     strategy:
       fail-fast: false
       matrix:
@@ -515,7 +522,8 @@ jobs:
             "The scheduled toolchain canary run failed: ${RUN_URL}" \
             "" \
             "Triage (owner: maintainers): docs/contribute/agent-guide/quality-gates.md \"Toolchain canaries\"." \
-            "Close this issue once a later scheduled run is green on every leg.")"
+            "A scheduled run takes a quarter of the long test lists. Close this issue once the log of a" \
+            "later run shows that each failed test and check passed on its leg; a dispatched run takes every list.")"
           number="$(gh issue list --state open --search "in:title \"${TITLE}\"" \
             --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")"
           if [ -n "$number" ]; then

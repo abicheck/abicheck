@@ -251,9 +251,36 @@ def test_the_linux_integration_lane_runs_nightly_and_its_floor_weekly() -> None:
         for step in jobs["edit-corpus-coverage"]["steps"]
         if "--check-floor" in step.get("run", "")
     )
-    assert "floor=(--check-floor pr)" in floor
-    # Judged on the parts that hold the whole tier.
-    assert "'' | week/*) ;;" in floor and "*) floor=() ;;" in floor
+    # Judged on the parts that hold the whole tier; every part is held to the model.
+    case = floor[floor.index("check=(") : floor.index("esac") + len("esac")]
+    require_bash()
+    for slice_, check in {
+        "": "--check-floor pr",
+        "week/4": "--check-floor pr",
+        "day/2": "--check-space",
+        "2458/3": "--check-space",
+    }.items():
+        run = subprocess.run(
+            [bash_executable(), "-c", case + '\necho "${check[@]}"'],
+            env={**os.environ, pr_slice.ENV: slice_},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert run.stdout.strip() == check, slice_
+    assert '"${check[@]}"' in floor
+
+
+def test_a_dispatch_can_run_what_the_turns_leave_out() -> None:
+    for name, default in {
+        "integration.yml": "full",
+        "toolchain-canary.yml": "sparse",
+    }.items():
+        doc = _workflow(name)
+        matrix = doc.get("on", doc.get(True))["workflow_dispatch"]["inputs"]["matrix"]
+        assert matrix["default"] == default
+        assert set(matrix["options"]) == {"full", "sparse"}
+        assert "inputs.matrix" in doc["env"]["ABICHECK_TEST_MATRIX"]
 
 
 def _witnesses(out: Path, slice_: str, changed: str) -> dict[str, str]:
