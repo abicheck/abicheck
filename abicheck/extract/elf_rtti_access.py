@@ -13,6 +13,7 @@ from elftools.elf.sections import SymbolTableSection
 
 from ..model.covariant_vbase import VbaseWord, VbaseWords
 from .elf_bulk_entries import relocations_of, symbol_at, symbols_of
+from .elf_verified_vcall import is_simple_owned_method
 from .elf_vtt_entries import _backed, _companion_sections
 from .parse_failures import export_read_failed
 
@@ -56,14 +57,19 @@ def attach_rtti_layout(elf: Any, meta: ElfMetadata, *, companion: Any = None) ->
         log.debug("RTTI access flags unavailable: %s", exc)
         return
     if found is not None:
-        access, offsets, words, local_sizes = found
+        access, offsets, words, local_sizes, secondary_offsets = found
         if companion is None:
             meta.rtti_access = access
             meta.rtti_base_offsets = offsets
             meta.rtti_virtual_base_words = words
             meta.rtti_local_vtable_sizes = local_sizes or None
+            meta.rtti_verified_virtual_base_offsets = secondary_offsets or None
         else:
             meta.rtti_virtual_base_words = (meta.rtti_virtual_base_words or {}) | words
+            if secondary_offsets:
+                meta.rtti_verified_virtual_base_offsets = (
+                    meta.rtti_verified_virtual_base_offsets or {}
+                ) | secondary_offsets
             if local_sizes:
                 meta.rtti_local_vtable_sizes = (
                     meta.rtti_local_vtable_sizes or {}
@@ -246,7 +252,7 @@ def _local_rtti_matches(
 
 def _edges(
     elf: Any, companion: Any
-) -> tuple[Access, Offsets, VbaseWords, dict[str, int]] | None:
+) -> tuple[Access, Offsets, VbaseWords, dict[str, int], Offsets] | None:
     syms = elf.get_section_by_name(".dynsym")
     rels = elf.get_section_by_name(".rela.dyn")
     if (
@@ -257,10 +263,11 @@ def _edges(
         return None
     # Restrict the initial table scan to files that actually reference base-bearing RTTI.
     if not any(sym.name in (_VMI, _SI) for sym in symbols_of(syms)):
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     by_address: dict[int, int | None] = {}
     dynamic_addresses: set[int] = set()
     dynamic_names: set[str] = set()
+    methods_by_address: dict[int, str | None] = {}
     vtables: dict[str, _Descriptor | None] = {}
     descriptors: list[_Descriptor] = []
     for symbol_index, sym in enumerate(symbols_of(syms)):
@@ -272,6 +279,14 @@ def _edges(
         if size > 0:
             dynamic_addresses.add(start)
         is_object = sym["st_info"]["type"] == "STT_OBJECT"
+        if (
+            sym["st_info"]["type"] == "STT_FUNC"
+            and size > 0
+            and sym.name.startswith("_ZN")
+        ):
+            methods_by_address[start] = (
+                sym.name if start not in methods_by_address else None
+            )
         if sym.name.startswith("_ZTV"):
             vtables[sym.name] = (
                 _Descriptor(sym.name, index, start, size)
@@ -315,6 +330,7 @@ def _edges(
     placed: Offsets = {}
     vbase_words: VbaseWords = {}
     local_sizes: dict[str, int] = {}
+    secondary_offsets: Offsets = {}
     seen = set()
     for descriptor in descriptors:
         name, start, size = descriptor.name, descriptor.start, descriptor.size
@@ -322,6 +338,7 @@ def _edges(
             result.pop(name, None)
             placed.pop(name, None)
             vbase_words.pop(name, None)
+            secondary_offsets.pop(name, None)
             local_sizes.pop("_ZTV" + name[4:], None)
             continue
         seen.add(name)
@@ -396,17 +413,26 @@ def _edges(
             table = local_table or vtables.get(table_name)
             if lookups and table is not None:
                 try:
-                    words = _virtual_words(
-                        elf, table, descriptor, lookups, refs, packed_slots
+                    words, verified = _virtual_words(
+                        elf,
+                        table,
+                        descriptor,
+                        lookups,
+                        refs,
+                        packed_slots,
+                        syms,
+                        methods_by_address,
                     )
                 except Exception:  # noqa: BLE001 - preserve the independently read RTTI edges
                     log.debug("Could not read vbase words for %s", name)
                 else:
                     if words:
                         vbase_words[name] = words
+                        if verified:
+                            secondary_offsets[name] = verified
                         if local_table is not None:
                             local_sizes[table_name] = local_table.size
-    return result, placed, vbase_words, local_sizes
+    return result, placed, vbase_words, local_sizes, secondary_offsets
 
 
 def _virtual_words(
@@ -416,7 +442,9 @@ def _virtual_words(
     lookups: dict[str, int],
     refs: dict[int, Reference | None],
     packed_slots: set[int],
-) -> dict[str, VbaseWord]:
+    syms: Any,
+    methods_by_address: dict[int, str | None],
+) -> tuple[dict[str, VbaseWord], dict[str, int]]:
     base, size = table.start, table.size
     section = elf.get_section(table.section)
     offset = base - section["sh_addr"]
@@ -427,29 +455,48 @@ def _virtual_words(
         or size % 8
         or offset + size > section["sh_size"]
     ):
-        return {}
+        return {}, {}
     raw = _loaded_bytes(elf, base, size)
     if len(raw) != size:
-        return {}
+        return {}, {}
     address_point = None
+    secondary: dict[str, set[int]] = {}
     for at in range(8, size - 8, 8):
-        if (
-            base + at - 8 in refs
-            or base + at - 8 in packed_slots
-            or struct.unpack_from("<q", raw, at - 8)[0] != 0
-        ):
+        if base + at - 8 in refs or base + at - 8 in packed_slots:
             continue
         target = _reference_at(refs, packed_slots, base, raw, at)
         if target != ("address", descriptor.start, 0) and (
             descriptor.index is None or target != ("symbol", descriptor.index, 0)
         ):
             continue
-        if address_point is not None:
-            return {}
-        address_point = at + 8
+        top = struct.unpack_from("<q", raw, at - 8)[0]
+        if top == 0:
+            if address_point is not None:
+                return {}, {}
+            address_point = at + 8
+        elif -(10**9) < top < 0:
+            first_slot = _reference_at(refs, packed_slots, base, raw, at + 8)
+            if first_slot is None or first_slot[2] != 0:
+                continue
+            mode, method_ref, _ = first_slot
+            if mode == "symbol":
+                if not 0 < method_ref < syms.num_symbols():
+                    continue
+                declaration = symbol_at(syms, method_ref)
+                if (
+                    declaration["st_info"]["type"] != "STT_FUNC"
+                    or not isinstance(declaration["st_shndx"], int)
+                    or declaration["st_shndx"] == 0
+                ):
+                    continue
+                method = declaration.name
+            else:
+                method = methods_by_address.get(method_ref)
+            if method:
+                secondary.setdefault(method, set()).add(-top)
     if address_point is None:
-        return {}
-    return {
+        return {}, {}
+    words = {
         base_type: (
             distance,
             address_point - distance,
@@ -461,3 +508,14 @@ def _virtual_words(
         for base_type, distance in lookups.items()
         if distance <= address_point
     }
+    expected = {}
+    for base_type in words:
+        offsets = {
+            offset
+            for name, positions in secondary.items()
+            if is_simple_owned_method(name, base_type[4:])
+            for offset in positions
+        }
+        if len(offsets) == 1:
+            expected[base_type] = offsets.pop()
+    return words, expected

@@ -293,6 +293,8 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "secondary_method_vcalls",
                 "secondary_covariant_vcalls",
                 "secondary_verified_vcall_tops",
+                "secondary_verified_covariant_results",
+                "rtti_verified_virtual_base_offsets",
                 "version_imports",
                 "unversioned_imports",
                 "object_alias_groups",
@@ -407,6 +409,10 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return {
             "_ZTV7Factory": {"80": ("_ZTcv0_n32_v0_n24_N7Factory6selectEb", 72, -24)}
         }
+    if fname == "secondary_verified_covariant_results":
+        return {"_ZTV7Factory": {"80": 24}}
+    if fname == "rtti_verified_virtual_base_offsets":
+        return {"_ZTI6Result": {"_ZTI5Token": 16}}
     if fname == "secondary_verified_vcall_tops":
         return {"_ZTV1D": {"80": -16}}
     if fname == "secondary_method_vcalls":

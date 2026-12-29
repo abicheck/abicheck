@@ -288,6 +288,25 @@ inductive Probe
 
 def word (adjusted : Bool) : Nat := if adjusted then 48 else 16
 
+/-- A verified result thunk checks null before reading the adjustment word. -/
+def adjustedResult (address : Option Nat) (offset : Nat) : Option Nat :=
+  address.map fun base => base + offset
+
+theorem verified_result_preserves_null (offset : Nat) :
+    adjustedResult none offset = none := rfl
+
+/-- Stable secondary-table geometry determines the result pointer expected by
+    the virtual-base conversion. A different loaded word displaces it. -/
+theorem incorrect_nonnull_result (address expected loaded : Nat) (mismatch : loaded ≠ expected) :
+    adjustedResult (some address) loaded ≠ adjustedResult (some address) expected := by
+  simp [adjustedResult, mismatch]
+
+theorem verified_result_words_suffice :
+    Exact (fun e : Vcall.Edit => (word e.1, word e.2)) (fun e => !e.1 && e.2) := by
+  refine ⟨fun pair => pair.1 == 16 && pair.2 != 16, ?_⟩
+  rintro ⟨old, new⟩
+  cases old <;> cases new <;> rfl
+
 /-- The result's two live Token subobjects are 32 bytes apart.
     The thunk must also preserve null before reading either adjustment. -/
 def event (adjusted : Bool) : Probe → Nat

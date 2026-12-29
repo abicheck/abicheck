@@ -222,7 +222,7 @@ def _covariant_evidence(receipts: Path) -> dict[str, Any]:
                 rows["00", replacement],
                 table,
                 value,
-                verified=compiler == "g++" and replacement == "10",
+                verified=True,
             )
 
     for name, variants in (
@@ -249,7 +249,7 @@ def _covariant_evidence(receipts: Path) -> dict[str, Any]:
                     local_rows["01"],
                     table,
                     value,
-                    verified=compiler == "g++" and variant == "receiver",
+                    verified=True,
                 )
 
     for name, variant, key, reason in (

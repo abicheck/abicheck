@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 from ..demangle import demangle, demangle_batch
 from ..diff_cxx_rules import owner_class_of
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.covariant_vbase import VbaseWord, covariant_vbase_lookup
 from ..model.decline_category import DeclineCategory
 from ..model.vocabulary import ScopeOrigin
@@ -155,11 +157,69 @@ def _decline_unnamed_covariances(
             )
 
 
+def _verified_result_lookups(
+    old: ElfMetadata, new: ElfMetadata, tables: set[str]
+) -> set[tuple[str, int]]:
+    before = old.secondary_covariant_vcalls or {}
+    after = new.secondary_covariant_vcalls or {}
+    expected = old.secondary_verified_covariant_results or {}
+    current = new.secondary_verified_covariant_results or {}
+    lookups: set[tuple[str, int]] = set()
+    for table in tables & expected.keys() & current.keys():
+        for slot, distance in expected[table].items():
+            left = before.get(table, {}).get(slot)
+            right = after.get(table, {}).get(slot)
+            if left is None or right is None or left[:2] != right[:2]:
+                continue
+            lookup = covariant_vbase_lookup(left[0])
+            if lookup is not None and lookup[1] == distance == current[table].get(slot):
+                lookups.add(lookup)
+    return lookups
+
+
+def _verified_result_mismatch(
+    old: ElfMetadata,
+    new: ElfMetadata,
+    *,
+    method: str,
+    table: str,
+    descriptor: str,
+    base: str,
+    offset: int,
+    before: int,
+    after: int,
+) -> Change | None:
+    old_expected = (
+        (old.rtti_verified_virtual_base_offsets or {}).get(descriptor, {}).get(base)
+    )
+    new_expected = (
+        (new.rtti_verified_virtual_base_offsets or {}).get(descriptor, {}).get(base)
+    )
+    if (
+        old_expected is None
+        or old_expected <= 0
+        or before != old_expected
+        or new_expected != old_expected
+    ):
+        return None
+    return Change(
+        kind=ChangeKind.VTABLE_THUNK_OFFSET_CHANGED,
+        symbol=method,
+        field_name=f"{table} virtual result word at byte offset {offset}",
+        old_value=str(before),
+        new_value=str(after),
+        description=(
+            f"Covariant result of {method} uses {after:+d} from {table} "
+            f"instead of the verified adjustment {before:+d} to {base}."
+        ),
+    )
+
+
 def check_covariant_result_words(
     old: AbiSnapshot, new: AbiSnapshot, same_size: set[str]
-) -> None:
+) -> list[Change]:
     if old.elf is None or new.elf is None:
-        return
+        return []
     before = old.elf.rtti_virtual_base_words or {}
     after = new.elf.rtti_virtual_base_words or {}
     old_exports = {s.name for s in old.elf.symbols}
@@ -179,8 +239,10 @@ def check_covariant_result_words(
             old, new, same_size, {method for method, _ in lookups}
         )
     if not lookups:
-        return
+        return []
 
+    changes: list[Change] = []
+    verified = _verified_result_lookups(old.elf, new.elf, same_size)
     tables: dict[str, str | None] = {}
     for descriptor in before.keys() | after.keys():
         artifact, _, name = (demangle(descriptor) or "").partition(" for ")
@@ -229,6 +291,21 @@ def check_covariant_result_words(
             if old_word is None or new_word is None:
                 detail = f"vbase word at byte offset {offset} was unavailable"
             elif old_word != new_word:
+                if (method, distance) in verified and result_descriptor is not None:
+                    finding = _verified_result_mismatch(
+                        old.elf,
+                        new.elf,
+                        method=method,
+                        table=table,
+                        descriptor=result_descriptor,
+                        base=left[0],
+                        offset=offset,
+                        before=old_word,
+                        after=new_word,
+                    )
+                    if finding is not None:
+                        changes.append(finding)
+                        continue
                 detail = f"vbase word at byte offset {offset} changed from {old_word:+d} to {new_word:+d}"
             else:
                 continue
@@ -238,3 +315,4 @@ def check_covariant_result_words(
             f"{detail}; replay the affected call with a released client",
             category=DeclineCategory.COVARIANT_RESULT,
         )
+    return changes

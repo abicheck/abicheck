@@ -532,7 +532,7 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         }
         changes.extend(check_secondary_destructor_slots(old.elf, new.elf, same_size))
         changes.extend(check_secondary_method_vcalls(old.elf, new.elf, same_size))
-        check_covariant_result_words(old, new, same_size)
+        changes.extend(check_covariant_result_words(old, new, same_size))
     for key in sorted(old_vt.keys() & new_vt.keys()):
         o_size, n_size = old_vt[key], new_vt[key]
         if o_size == n_size or _span_uncorroborated(old, new, "_ZTV" + key):

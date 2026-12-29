@@ -21,11 +21,13 @@ __all__ = [
     "ELF_RTTI_BASE_OFFSETS",
     "ELF_RTTI_LOCAL_VTABLE_SIZES",
     "ELF_RTTI_VIRTUAL_BASE_WORDS",
+    "ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS",
     "ELF_SECONDARY_COVARIANT_VCALLS",
     "ELF_SECONDARY_DESTRUCTOR_SLOTS",
     "ELF_SECONDARY_DESTRUCTOR_VCALLS",
     "ELF_SECONDARY_METHOD_VCALLS",
     "ELF_SECONDARY_VERIFIED_VCALL_TOPS",
+    "ELF_SECONDARY_VERIFIED_COVARIANT_RESULTS",
     "apply_elf_access_facts",
     "sync_elf_access_facts",
 ]
@@ -194,6 +196,31 @@ ELF_SECONDARY_DESTRUCTOR_VCALLS: ExtensionFact[dict[str, dict[str, int]]] = (
 )
 
 
+ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS: ExtensionFact[dict[str, dict[str, int]]] = (
+    ExtensionFact(
+        name="abicheck.elf_rtti_verified_virtual_base_offsets",
+        section="binary",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="virtual-base positions were not independently corroborated",
+        owner="ADR-062",
+        encode=ELF_RTTI_BASE_OFFSETS.encode,
+        decode=ELF_RTTI_BASE_OFFSETS.decode,
+    )
+)
+
+ELF_SECONDARY_VERIFIED_COVARIANT_RESULTS: ExtensionFact[dict[str, dict[str, int]]] = (
+    ExtensionFact(
+        name="abicheck.elf_secondary_verified_covariant_results",
+        section="binary",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="covariant return-adjustment instructions were not verified",
+        owner="ADR-062",
+        encode=_secondary_vcalls_codec,
+        decode=_secondary_vcalls_codec,
+    )
+)
+
+
 ELF_SECONDARY_VERIFIED_VCALL_TOPS: ExtensionFact[dict[str, dict[str, int]]] = (
     ExtensionFact(
         name="abicheck.elf_secondary_verified_vcall_tops",
@@ -343,6 +370,7 @@ _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("rtti_access", ELF_RTTI_ACCESS),
     ("rtti_base_offsets", ELF_RTTI_BASE_OFFSETS),
     ("rtti_virtual_base_words", ELF_RTTI_VIRTUAL_BASE_WORDS),
+    ("rtti_verified_virtual_base_offsets", ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS),
     ("rtti_local_vtable_sizes", ELF_RTTI_LOCAL_VTABLE_SIZES),
     ("rdi_load32_offsets", ELF_RDI_LOAD32_OFFSETS),
     ("secondary_destructor_slots", ELF_SECONDARY_DESTRUCTOR_SLOTS),
@@ -350,6 +378,7 @@ _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("secondary_method_vcalls", ELF_SECONDARY_METHOD_VCALLS),
     ("secondary_covariant_vcalls", ELF_SECONDARY_COVARIANT_VCALLS),
     ("secondary_verified_vcall_tops", ELF_SECONDARY_VERIFIED_VCALL_TOPS),
+    ("secondary_verified_covariant_results", ELF_SECONDARY_VERIFIED_COVARIANT_RESULTS),
 )
 
 

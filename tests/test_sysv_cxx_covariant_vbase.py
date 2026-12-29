@@ -149,7 +149,13 @@ def _check_stored(
         "_ZTV7Factory": {"80": [covariance.THUNK, 72, -24]}
     }
     assert not facts["abicheck.elf_secondary_method_vcalls"]
-    cases = [(snapshots[0], {"_ZTV6Result": "changed from +16 to +48"})]
+    assert facts["abicheck.elf_rtti_verified_virtual_base_offsets"]["_ZTI6Result"] == {
+        "_ZTI5Token": 16
+    }
+    assert facts["abicheck.elf_secondary_verified_covariant_results"] == {
+        "_ZTV7Factory": {"80": 24}
+    }
+    cases = [(snapshots[0], {})]
     if not local_table:
         assert facts.pop("abicheck.elf_secondary_verified_vcall_tops") == {
             "_ZTV7Factory": {"80": -24}
@@ -181,7 +187,7 @@ def _check_stored(
         )
     report = root / "stored-report.json"
     for before, details in cases:
-        verified = before == snapshots[0] and not local_table
+        verified = before == snapshots[0]
         _cli(
             "compare",
             before,
@@ -195,10 +201,17 @@ def _check_stored(
             expected=4 if verified else 1,
         )
         result = json.loads(report.read_text())
-        assert result["analysis_assurance"]["status"] == "partial"
+        assert result["analysis_assurance"]["status"] == (
+            "complete" if verified else "partial"
+        )
         assert result["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
         if verified:
-            assert result["changes"][0]["kind"] == "vtable_thunk_offset_changed"
+            expected_symbols = {"_ZN7Factory6selectEb"}
+            if not local_table:
+                expected_symbols.add(covariance.THUNK)
+            assert {(f["kind"], f["symbol"]) for f in result["changes"]} == {
+                ("vtable_thunk_offset_changed", symbol) for symbol in expected_symbols
+            }
         reasons = _declines(result)
         assert reasons.keys() == details.keys()
         assert all(detail in reasons[table] for table, detail in details.items())
@@ -330,11 +343,11 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
 
         results = []
         for before, after, receiver, result, *observed in basis:
-            verified = (
-                compiler == "g++" and not declared[before][0] and declared[after][0]
-            )
-            declined = result != "unchanged" or (
-                receiver != "unchanged" and not verified
+            verified_receiver = not declared[before][0] and declared[after][0]
+            verified_result = not declared[before][1] and declared[after][1]
+            verified = verified_receiver or verified_result
+            declined = (result != "unchanged" and not verified_result) or (
+                receiver != "unchanged" and not verified_receiver
             )
             report = compare_stripped_cxx(
                 providers[before],
@@ -347,13 +360,20 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
             assurance = report["analysis_assurance"]["status"]
             assert assurance == ("partial" if declined else "complete")
             assert report["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
-            if verified:
-                (finding,) = report["changes"]
-                assert finding["kind"] == "vtable_thunk_offset_changed"
-                assert finding["symbol"] == covariance.THUNK
-                assert finding["old_value"] == "-24" and finding["new_value"] == "8"
-            else:
-                assert not report["changes"]
+            findings = {
+                (f["kind"], f["symbol"], f["old_value"], f["new_value"])
+                for f in report["changes"]
+            }
+            wanted = set()
+            if verified_receiver:
+                wanted.add(
+                    ("vtable_thunk_offset_changed", covariance.THUNK, "-24", "8")
+                )
+            if verified_result:
+                wanted.add(
+                    ("vtable_thunk_offset_changed", "_ZN7Factory6selectEb", "16", "48")
+                )
+            assert findings == wanted
             reasons = _declines(report)
             expected = {
                 table
@@ -361,7 +381,11 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
                     ("_ZTV7Factory", receiver),
                     ("_ZTV6Result", result),
                 )
-                if route != "unchanged" and not (table == "_ZTV7Factory" and verified)
+                if route != "unchanged"
+                and not (
+                    (table == "_ZTV7Factory" and verified_receiver)
+                    or (table == "_ZTV6Result" and verified_result)
+                )
             }
             assert reasons.keys() == expected
             for axis, (table, route, word, offset, kind) in enumerate(
@@ -385,11 +409,11 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
                     "findings": report["changes"],
                 }
             )
+        binary = compare_stripped_cxx(
+            providers["00"], providers["10"], root, headers=False, expected=4
+        )
+        assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
         if compiler == "g++":
-            binary = compare_stripped_cxx(
-                providers["00"], providers["10"], root, headers=False, expected=4
-            )
-            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
             _check_stored(providers["00"], providers["11"], strict, root)
         summary[compiler] = {"traces": traces, "basis": results}
     (tmp_path / "covariant-vbase-summary.json").write_text(
@@ -424,6 +448,7 @@ def _rejected_companions(
         elf = parse_elf_metadata(path)
         if hidden_rtti:
             assert "_ZTI6Result" not in (elf.rtti_virtual_base_words or {})
+            assert "_ZTI6Result" not in (elf.rtti_verified_virtual_base_offsets or {})
             assert "_ZTV6Result" not in (elf.rtti_local_vtable_sizes or {})
         else:
             assert elf.secondary_covariant_vcalls == {}
@@ -480,6 +505,7 @@ def _replay_without_covariant_anchor(
     root: Path,
     *,
     drop_thunk: bool = False,
+    verify_restored: bool = False,
 ) -> list[dict[str, str | list[int]]]:
     root.mkdir()
     stripped = []
@@ -550,6 +576,32 @@ def _replay_without_covariant_anchor(
         results.append(
             {"mode": mode, "trace": list(map(int, expected)), "reason": reason}
         )
+    if verify_restored:
+        restored = []
+        for index, (unanchored, provider) in enumerate(
+            zip(stripped, providers, strict=True)
+        ):
+            verified = root / f"verified-{index}"
+            verified.mkdir()
+            binary = verified / "libpilot.so"
+            companion = verified / "provider.debug"
+            shutil.copyfile(unanchored / binary.name, binary)
+            shutil.copyfile(unanchored / "api.h", verified / "api.h")
+            shutil.copyfile(provider / companion.name, companion)
+            _native("objcopy", "--remove-section=.gnu_debuglink", binary)
+            _native("objcopy", f"--add-gnu-debuglink={companion}", binary)
+            assert observe_frozen_client(client, verified) == traces[index]
+            restored.append(verified)
+        compatible = compare_stripped_cxx(
+            restored[0], restored[1], root, headers=True, expected=0, config=strict
+        )
+        assert not compatible["changes"]
+        incompatible = compare_stripped_cxx(
+            restored[0], restored[2], root, headers=True, expected=4, config=strict
+        )
+        (change,) = incompatible["changes"]
+        assert change["kind"] == "vtable_thunk_offset_changed"
+        assert change["symbol"] == "_ZN7Factory6selectEb"
     return results
 
 
@@ -572,6 +624,7 @@ def _reject_wrong_rtti_name(provider: Path, root: Path) -> None:
     )
     recovered = parse_elf_metadata(library)
     assert "_ZTI6Result" not in (recovered.rtti_virtual_base_words or {})
+    assert "_ZTI6Result" not in (recovered.rtti_verified_virtual_base_offsets or {})
     assert "_ZTI7Factory" in (recovered.rtti_virtual_base_words or {})
 
 
@@ -602,6 +655,7 @@ def _reject_wrong_vmi_count(provider: Path, root: Path) -> None:
     )
     recovered = parse_elf_metadata(library)
     assert "_ZTI6Result" not in (recovered.rtti_virtual_base_words or {})
+    assert "_ZTI6Result" not in (recovered.rtti_verified_virtual_base_offsets or {})
     assert "_ZTI7Factory" in (recovered.rtti_virtual_base_words or {})
 
 
@@ -789,9 +843,7 @@ def test_covariant_vbase_local_replay(
         results = []
         for before, after, kind, *observed in basis:
             left, right = int(before), int(after)
-            verified = (
-                compiler == "g++" and axis == "receiver" and (left, right) == (0, 1)
-            )
+            verified = (left, right) == (0, 1)
             declined = left != right and not verified
             report = compare_stripped_cxx(
                 (old, adjusted)[left],
@@ -807,7 +859,9 @@ def test_covariant_vbase_local_replay(
             if verified:
                 (finding,) = report["changes"]
                 assert finding["kind"] == "vtable_thunk_offset_changed"
-                assert finding["symbol"] == covariance.THUNK
+                assert finding["symbol"] == (
+                    covariance.THUNK if axis == "receiver" else "_ZN7Factory6selectEb"
+                )
             else:
                 assert not report["changes"]
             reasons = _declines(report)
@@ -831,7 +885,7 @@ def test_covariant_vbase_local_replay(
                     "findings": report["changes"],
                 }
             )
-        if axis == "receiver" and compiler == "g++":
+        if axis == "receiver":
             binary = compare_stripped_cxx(
                 old, adjusted, root, headers=False, expected=4
             )
@@ -850,7 +904,11 @@ def test_covariant_vbase_local_replay(
             _check_stored(old, adjusted, strict, root, local_table=True)
         if axis == "table-rtti":
             summary[compiler]["unanchored_result"] = _replay_without_covariant_anchor(
-                (old, control, adjusted), client, strict, root / "without-result-rtti"
+                (old, control, adjusted),
+                client,
+                strict,
+                root / "without-result-rtti",
+                verify_restored=True,
             )
         if axis == "result":
             summary[compiler]["unnamed_thunk"] = _replay_without_covariant_anchor(
@@ -859,6 +917,7 @@ def test_covariant_vbase_local_replay(
                 strict,
                 root / "without-thunk-name",
                 drop_thunk=True,
+                verify_restored=True,
             )
     title = "both-rtti" if axis == "base-rtti" and len(local) == 2 else axis
     if axis == "leaf-rtti" and "_ZTS5Token" in local:

@@ -300,6 +300,11 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Direct virtual base -> position corroborated by its secondary table's method.
+    rtti_verified_virtual_base_offsets: dict[str, dict[str, int]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # ── Itanium VTT entry targets ────────────────────────────────────────
     # ``{_ZTT symbol: one target per pointer-sized entry}``, read from the
     # dynamic relocations (extract/elf_vtt_entries.py). Includes exported
@@ -336,6 +341,11 @@ class ElfMetadata:
 
     # Secondary vtable slot -> offset-to-top, for a verified direct receiver thunk.
     secondary_verified_vcall_tops: dict[str, dict[str, int]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
+    # Secondary slot -> verified virtual return-adjustment lookup distance.
+    secondary_verified_covariant_results: dict[str, dict[str, int]] | None = field(
         default=None, kw_only=True, metadata={"wire": False}
     )
 

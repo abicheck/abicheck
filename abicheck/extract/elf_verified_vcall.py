@@ -9,6 +9,7 @@ from typing import Any
 from elftools.common.exceptions import ELFError
 from elftools.elf.dynamic import DynamicSegment
 
+from ..model.covariant_vbase import covariant_vbase_lookup
 from ..model.elf_facts import BENIGN_OSABI, ElfMetadata
 from .elf_bulk_entries import symbols_of
 from .elf_rdi_load import _ENDBR64, _executable_ranges
@@ -22,6 +23,20 @@ _FORWARD_THIS_AND_BOOL = bytes.fromhex(
 )
 _NAME = re.compile(r"([1-9][0-9]{0,3})([A-Za-z_][A-Za-z0-9_]*)")
 _CLANG_FRAME = bytes.fromhex("55 48 89 e5 48 89 7d f8 48 8b 7d f8")
+_RETURN_GUARD = bytes.fromhex("48 85 c0 75 07 b8 00 00 00 00 eb 10")
+_RETURN_READ = bytes.fromhex("48 89 c2 48 8b 12 48 83 ea")
+_RETURN_ADD = bytes.fromhex("48 8b 12 48 01 d0 c9 c3")
+_CLANG_COVARIANT_RECEIVER = bytes.fromhex(
+    "55 48 89 e5 48 83 ec 20 40 88 f0 48 89 7d f8 24 01 88 45 f7 "
+    "48 8b 7d f8 48 8b 07 48 03 78"
+)
+_CLANG_COVARIANT_CALL = bytes.fromhex("8a 45 f7 24 01 0f b6 f0 e8")
+_CLANG_COVARIANT_RESULT = bytes.fromhex(
+    "48 89 45 e8 48 83 f8 00 74 11 48 8b 45 e8 48 8b 08 48 03 41"
+)
+_CLANG_COVARIANT_TAIL = bytes.fromhex(
+    "48 89 45 e0 eb 08 31 c0 48 89 45 e0 eb 00 48 8b 45 e0 48 83 c4 20 5d c3"
+)
 _METHOD = re.compile(r"([1-9][0-9]{0,3})([A-Za-z_][A-Za-z0-9_]*)E.*")
 
 
@@ -35,9 +50,12 @@ def targets_complete_owner(thunk: str, table: str) -> bool:
     lookup = _lookup(thunk)
     if lookup is None or not table.startswith("_ZTV"):
         return False
-    owner = table[4:]
+    return is_simple_owned_method(lookup[1], table[4:])
+
+
+def is_simple_owned_method(target: str, owner: str) -> bool:
+    """Match a method of a simple Itanium class without inheriting a name prefix."""
     enclosing = _NAME.fullmatch(owner)
-    target = lookup[1]
     if (
         enclosing is None
         or int(enclosing[1]) != len(enclosing[2])
@@ -85,28 +103,64 @@ def _code_at(
 
 
 def _body(elf: Any, start: int, size: int, ranges: list[tuple[int, int, int]]) -> bytes:
-    if size not in {9, 12, 13, 16, 25, 28, 29, 32}:
+    if size not in {9, 12, 13, 16, 25, 28, 29, 32, 89, 93}:
         return b""
     return _code_at(elf, start, size, ranges)
 
 
+def _inline_covariant_call(
+    code: bytes, start: int, receiver_distance: int
+) -> tuple[int, int] | None:
+    """Check the frame, null branch and both signed offsets of an inline thunk."""
+    body = code.removeprefix(_ENDBR64)
+    if not body.startswith(_CLANG_COVARIANT_RECEIVER):
+        return None
+    first = len(_CLANG_COVARIANT_RECEIVER)
+    receiver = int.from_bytes(body[first : first + 1], "little", signed=True)
+    if receiver != -receiver_distance or not body[first + 1 :].startswith(
+        _CLANG_COVARIANT_CALL
+    ):
+        return None
+    call = first + 1 + len(_CLANG_COVARIANT_CALL)
+    returned = body[call + 4 :]
+    if not returned.startswith(_CLANG_COVARIANT_RESULT):
+        return None
+    result = len(_CLANG_COVARIANT_RESULT)
+    if returned[result + 1 :] != _CLANG_COVARIANT_TAIL:
+        return None
+    offset = int.from_bytes(returned[result : result + 1], "little", signed=True)
+    end = start + len(code) - len(body) + call + 4
+    target = end + int.from_bytes(body[call : call + 4], "little", signed=True)
+    return target, -offset
+
+
 def _result_wrapper_call(
     elf: Any, address: int, ranges: list[tuple[int, int, int]]
-) -> int | None:
-    """Check that the result-adjustment wrapper forwards the receiver unchanged."""
-    code = _code_at(elf, address, 40, ranges)
+) -> tuple[int, int | None] | None:
+    """Verify the wrapper's receiver forwarding and, when present, result adjustment."""
+    code = _code_at(elf, address, 72, ranges)
     prefix = code[:4] if code.startswith(_ENDBR64) else b""
     body = code[len(prefix) :]
     if not body.startswith(_RESULT_FRAME):
         return None
     rest = body[len(_RESULT_FRAME) :]
     for call in (_FORWARD_THIS, _FORWARD_THIS_AND_BOOL):
-        if rest.startswith(call) and len(rest) >= len(call) + 4:
-            end = len(prefix) + len(_RESULT_FRAME) + len(call) + 4
-            displacement = int.from_bytes(
-                rest[len(call) : len(call) + 4], "little", signed=True
+        if not rest.startswith(call) or len(rest) < len(call) + 4:
+            continue
+        end = len(prefix) + len(_RESULT_FRAME) + len(call) + 4
+        displacement = int.from_bytes(
+            rest[len(call) : len(call) + 4], "little", signed=True
+        )
+        tail = code[end:]
+        base = len(_RETURN_GUARD) + len(_RETURN_READ)
+        result_distance = None
+        if tail.startswith(_RETURN_GUARD + _RETURN_READ) and tail[
+            base + 1 :
+        ].startswith(_RETURN_ADD):
+            result_distance = int.from_bytes(
+                tail[base : base + 1], "little", signed=True
             )
-            return address + end + displacement
+        return address + end + displacement, result_distance
     return None
 
 
@@ -171,7 +225,7 @@ def read_verified_virtual_thunks(
     metadata: ElfMetadata,
     candidates: set[str],
     local_thunks: dict[tuple[int, str], int],
-) -> set[tuple[int | None, str]]:
+) -> tuple[set[tuple[int | None, str]], set[tuple[int | None, str]]]:
     """Verify a tail jump to the named export, directly or through its PLT relocation."""
     if (
         (not candidates and not local_thunks)
@@ -180,7 +234,7 @@ def read_verified_virtual_thunks(
         or metadata.is_pie
         or elf.header.e_type != "ET_DYN"
     ):
-        return set()
+        return set(), set()
     claims = {
         candidate: lookup
         for candidate in [(None, name) for name in candidates] + list(local_thunks)
@@ -206,6 +260,7 @@ def read_verified_virtual_thunks(
             exports[symbol.name] = entry
     ranges = _executable_ranges(elf)
     result: set[tuple[int | None, str]] = set()
+    verified_wrapper: set[tuple[int | None, str]] = set()
     indirect: dict[tuple[int | None, str], tuple[int, str]] = {}
     for reference, (distance, target) in claims.items():
         local_address, name = reference
@@ -222,9 +277,20 @@ def read_verified_virtual_thunks(
         destination = method["st_value"]
         if not any(lo <= destination < hi for lo, hi, _ in ranges):
             continue
-        jump = _jump_target(_body(elf, start, size, ranges), start, distance)
-        if jump is not None and name.startswith("_ZTc"):
-            jump = _result_wrapper_call(elf, jump, ranges)
+        code = _body(elf, start, size, ranges)
+        jump = _jump_target(code, start, distance)
+        if name.startswith("_ZTc"):
+            wrapper = (
+                _result_wrapper_call(elf, jump, ranges)
+                if jump is not None
+                else _inline_covariant_call(code, start, distance)
+            )
+            if wrapper is None:
+                continue
+            jump, result_distance = wrapper
+            return_lookup = covariant_vbase_lookup(name)
+            if return_lookup == (target, result_distance):
+                verified_wrapper.update((reference, (start, name)))
         if jump == destination:
             result.add(reference)
             result.add((start, name))
@@ -234,10 +300,10 @@ def read_verified_virtual_thunks(
     try:
         relocations = _plt_targets(elf, dynsym, {slot for slot, _ in indirect.values()})
     except (ELFError, OSError, ValueError, OverflowError):
-        return result
+        return result, result & verified_wrapper
     result.update(
         reference
         for reference, (slot, target) in indirect.items()
         if relocations.get(slot) == target
     )
-    return result
+    return result, result & verified_wrapper

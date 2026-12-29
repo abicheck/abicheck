@@ -14,7 +14,7 @@ from typing import Any
 from elftools.elf.constants import SH_FLAGS
 from elftools.elf.sections import SymbolTableSection
 
-from ..model.covariant_vbase import covariant_receiver_lookup
+from ..model.covariant_vbase import covariant_receiver_lookup, covariant_vbase_lookup
 from ..model.elf_facts import ElfMetadata
 from ..model.secondary_destructors import (
     MethodVcall,
@@ -39,6 +39,7 @@ SecondaryFacts = tuple[
     MethodVcalls,
     MethodVcalls,
     dict[str, dict[str, int]],
+    dict[str, dict[str, int]],
 ]
 
 
@@ -53,8 +54,10 @@ def attach_secondary_vtables(
             meta.secondary_method_vcalls,
             meta.secondary_covariant_vcalls,
             verified_tops,
+            verified_results,
         ) = facts
         meta.secondary_verified_vcall_tops = verified_tops or None
+        meta.secondary_verified_covariant_results = verified_results or None
 
 
 def _read_secondary_vtables(
@@ -69,7 +72,7 @@ def _read_secondary_vtables(
     methods = exported_virtual_methods(exports)
     exported_tables = {name for name in exports if name.startswith("_ZTV")}
     if not exported_tables:
-        return {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}
     try:
         return _read(elf, meta, exports, exported_tables, pairs, methods, companion)
     except Exception as exc:  # noqa: BLE001 - optional evidence
@@ -107,7 +110,7 @@ def _read(
         thunk for rows in pairs.values() for pair in rows for thunk in pair
     }
     local_methods = _local_covariant_receivers(elf, exports, symbol_sources)
-    verified_thunks = read_verified_virtual_thunks(
+    verified_thunks, verified_wrappers = read_verified_virtual_thunks(
         elf,
         dynsym,
         meta,
@@ -115,7 +118,7 @@ def _read(
         {reference: size for reference, (_, size) in local_methods.items() if size > 0},
     )
     if not pairs and not methods and not local_methods:
-        return {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}
     spans: dict[str, tuple[int, int, int] | None] = {}
     wanted = exported_tables if methods or local_methods else pairs
     for sym in symbols_of(dynsym):
@@ -143,7 +146,7 @@ def _read(
         for offset in range(0, size, _WORD)
     }
     if not slots:
-        return {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}
     relocs = _slot_relocations(elf, slots)
     if relocs is None:
         return None
@@ -166,6 +169,7 @@ def _read(
     method_vcalls: MethodVcalls = {}
     covariant_vcalls: MethodVcalls = {}
     verified_tops: dict[str, dict[str, int]] = {}
+    verified_results: dict[str, dict[str, int]] = {}
     for table, vtable_span in spans.items():
         if vtable_span is None:
             continue
@@ -233,6 +237,12 @@ def _read(
                         and isinstance(relocation[1], int)
                     ):
                         address = relocation[1]
+                    if (address, thunk) in verified_wrappers:
+                        result_lookup = covariant_vbase_lookup(thunk)
+                        if result_lookup is not None:
+                            verified_results.setdefault(table, {})[str(slot)] = (
+                                result_lookup[1]
+                            )
                     if (address, thunk) in verified_thunks and targets_complete_owner(
                         thunk, table
                     ):
@@ -276,7 +286,14 @@ def _read(
                 vcalls.setdefault(table, {})[str(word)] = int.from_bytes(
                     raw[word : word + _WORD], "little", signed=True
                 )
-    return result, vcalls, method_vcalls, covariant_vcalls, verified_tops
+    return (
+        result,
+        vcalls,
+        method_vcalls,
+        covariant_vcalls,
+        verified_tops,
+        verified_results,
+    )
 
 
 def _local_covariant_receivers(
