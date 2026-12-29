@@ -24,13 +24,14 @@ deployment's loader references and flags. None of the pairs supplies a
 startup executable or a protected factory called unconditionally by an
 exported cross-cast wrapper.
 
-Two additional real build controls exercise automatic decisions. Paired
-startup executables with a mandatory version need yield a breaking verdict
-for their compared startup closure. A public cross-cast wrapper yields a
-breaking verdict for that entry point using L4 and L5. Their controls leave
-the result unknown when the relevant provider is ambiguous or the factory
-can be interposed. These controls extend the evidence available to the
-checker without changing the 38-pair measurement.
+Additional native builds exercise automatic decisions. A mandatory version
+need can produce a breaking verdict for an executable startup closure or a
+DSO load closure. Loading the supplied entry DSO confirmed the break through
+an indirect dependency. The controls include an already failing baseline, a
+replacement eligible for unversioned fallback, and an ambiguous provider.
+A public cross-cast wrapper yields a breaking verdict for that entry point
+using L4 and L5 when its factory cannot be interposed. The original 38 pairs
+still yield the measured results above.
 
 The inventory contains native observations under alternative external
 contexts for these exact scenarios. The remaining facts in each row

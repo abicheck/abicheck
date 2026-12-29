@@ -360,3 +360,110 @@ def test_automatic_startup_version_need_from_paired_executables(tmp_path: Path) 
         {"provider": pair, "also_provider": pair}, [], startup_roots=roots
     )
     assert all(row.outcome == "unknown" for row in ambiguous)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not native_glibc_version() or which("gcc") is None,
+    reason="requires native GCC on glibc x86-64",
+)
+@pytest.mark.parametrize(
+    ("old_version", "new_version", "breaking"),
+    [("V1", "V2", True), ("V0", "V2", False), ("V1", "", False)],
+    ids=["removed-version", "already-missing", "unversioned-fallback"],
+)
+def test_automatic_version_need_from_paired_shared_libraries(
+    tmp_path: Path, old_version: str, new_version: str, breaking: bool
+) -> None:
+    import os
+    import sys
+
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    def library(directory: Path, name: str, source: str, *flags: str) -> Path:
+        code, output = directory / f"{name}.c", directory / f"lib{name}.so"
+        code.write_text(source)
+        run(
+            [
+                "gcc",
+                "-shared",
+                "-fPIC",
+                str(code),
+                f"-Wl,-soname,{output.name}",
+                *flags,
+                "-o",
+                str(output),
+            ],
+            check=True,
+            timeout=30,
+        )
+        return output
+
+    old, new, link = (tmp_path / name for name in ("old", "new", "link"))
+    for directory, version in ((old, old_version), (new, new_version), (link, "V1")):
+        directory.mkdir()
+        flags = []
+        if version:
+            script = directory / "versions.map"
+            script.write_text(f"{version} {{ global: seed; local: *; }};\n")
+            flags.append(f"-Wl,--version-script={script}")
+        library(directory, "pilot", "int seed(void) { return 7; }", *flags)
+    for directory in (old, new):
+        library(
+            directory,
+            "bridge",
+            "extern int seed(void); int bridge(void) { return seed(); }",
+            f"-L{link}",
+            "-lpilot",
+        )
+        library(
+            directory,
+            "entry",
+            "extern int bridge(void); int entry(void) { return bridge(); }",
+            f"-L{directory}",
+            "-lbridge",
+        )
+        result = run(
+            [
+                sys.executable,
+                "-c",
+                'import ctypes; assert ctypes.CDLL("libentry.so").entry() == 7',
+            ],
+            env=os.environ | {"LD_LIBRARY_PATH": str(directory)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        version = old_version if directory == old else new_version
+        if version and version != "V1":
+            assert result.returncode != 0 and "version `V1' not found" in result.stderr
+        else:
+            assert result.returncode == 0, result.stderr
+
+    pairs = {
+        role: (old / f"lib{role}.so", new / f"lib{role}.so")
+        for role in ("pilot", "bridge", "entry")
+    }
+    findings, verdicts = decide_builds(pairs, [])
+    if not new_version:
+        # glibc permits unversioned fallback when the DSO has no DT_VERDEF.
+        assert all(
+            row.check != "static-guard-unversioned-needed-fallback" for row in findings
+        )
+    load = {row.scenario: row for row in verdicts if row.outcome == "breaking"}
+    expected = {"compared DSO load closure: bridge", "compared DSO load closure: entry"}
+    assert load.keys() == (expected if breaking else set())
+    for row in load.values():
+        assert row.target == (
+            "static-guard-unversioned-needed-fallback",
+            "pilot",
+            "seed@V1",
+        )
+        fact = row.facts["loaded_dependent_requires_missing_version"]
+        assert (
+            fact.value
+            and "loaded role bridge" in fact.source
+            and "DT_VERNEED" in fact.source
+        )
+    _, ambiguous = decide_builds(pairs | {"other": pairs["pilot"]}, [])
+    assert all(row.outcome != "breaking" for row in ambiguous)

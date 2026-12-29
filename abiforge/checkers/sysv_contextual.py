@@ -112,11 +112,15 @@ def _missing_strong_need(
     scenario: Scenario,
     build: dict[str, ElfMetadata],
     *,
-    previous_provider: ElfMetadata | None = None,
+    previous_closure: dict[str, ElfMetadata] | None = None,
 ) -> Fact | None:
     provider = build[finding.component]
     soname = provider.soname
-    if not soname or sum(elf.soname == soname for elf in build.values()) != 1:
+    if (
+        not soname
+        or not provider.versions_defined
+        or sum(elf.soname == soname for elf in build.values()) != 1
+    ):
         return None
     symbol, separator, version = finding.subject.rpartition("@")
     for role in scenario.loaded_dependents:
@@ -137,16 +141,34 @@ def _missing_strong_need(
                 if (imported.name, imported.version, imported.version_soname)
                 == (symbol, version, soname)
             }
-        if previous_provider is not None:
-            missing &= {
-                imported.version
-                for imported in dependent.imports
-                if imported.version_soname == soname
-                and any(
-                    row.sym_type == imported.sym_type and not row.version
-                    for row in previous_provider.symbol_aliases.get(imported.name, ())
-                )
-            }
+        if missing and previous_closure is not None:
+            previous = previous_closure[finding.component]
+            prior_dependent = previous_closure.get(role)
+            if (
+                previous.soname != soname
+                or prior_dependent is None
+                or soname not in prior_dependent.needed
+            ):
+                continue
+            # Compare the admission check on the same dependency edge. A
+            # missing version in both builds is not a replacement regression.
+            if previous.versions_defined:
+                if any(
+                    name == soname and needed not in previous.versions_defined
+                    for name, needed in prior_dependent.strong_version_needs
+                ):
+                    continue
+                missing.intersection_update(previous.versions_defined)
+            else:
+                missing &= {
+                    imported.version
+                    for imported in dependent.imports
+                    if imported.version_soname == soname
+                    and any(
+                        row.sym_type == imported.sym_type and not row.version
+                        for row in previous.symbol_aliases.get(imported.name, ())
+                    )
+                }
         if missing:
             return Fact(
                 True,
@@ -186,7 +208,7 @@ def _artifact_facts(
     return result
 
 
-def _startup_closure(
+def _dependency_closure(
     role: str,
     root: ElfMetadata,
     build: dict[str, ElfMetadata],
@@ -208,46 +230,57 @@ def _startup_closure(
     return reachable
 
 
-def _startup_verdicts(
+def _load_verdicts(
     findings: list[ConditionalFinding],
     old: dict[str, ElfMetadata],
     new: dict[str, ElfMetadata],
     roots: dict[str, tuple[Path, Path]],
 ) -> list[Verdict]:
     results = []
+    root_metadata = []
     for role, (left, right) in roots.items():
         if role in new:
             raise ValueError(
                 f"startup root role {role!r} collides with a provider role"
             )
-        old_closure = _startup_closure(
-            role, _parse_binary(left, startup_root=True), old
+        root_metadata.append(
+            (
+                f"compared startup closure: {role}",
+                role,
+                _parse_binary(left, startup_root=True),
+                _parse_binary(right, startup_root=True),
+            )
         )
-        new_closure = _startup_closure(
-            role, _parse_binary(right, startup_root=True), new
-        )
-        for finding in findings:
+    version_findings = [
+        finding
+        for finding in findings
+        if finding.check == "static-guard-unversioned-needed-fallback"
+    ]
+    if not version_findings:
+        return results
+    root_metadata.extend(
+        (f"compared DSO load closure: {role}", role, old[role], elf)
+        for role, elf in new.items()
+        if elf.needed
+    )
+    for name, role, left, right in root_metadata:
+        old_closure = _dependency_closure(role, left, old)
+        new_closure = _dependency_closure(role, right, new)
+        shared_roles = old_closure.keys() & new_closure.keys()
+        for finding in version_findings:
             component = finding.component
-            if (
-                finding.check != "static-guard-unversioned-needed-fallback"
-                or component not in old_closure.keys() & new_closure.keys()
-            ):
-                continue
-            # The old provider must have been eligible to satisfy an unversioned
-            # fallback. A root that already lacks the required version has no
-            # admission regression to prove here.
-            if old[component].versions_defined:
+            if component not in shared_roles:
                 continue
             scenario = Scenario(
-                f"compared startup closure: {role}",
+                name,
                 finding.check,
                 component,
                 finding.subject,
                 {},
-                tuple(sorted(new_closure)),
+                tuple(sorted(shared_roles)),
             )
             if need := _missing_strong_need(
-                finding, scenario, new | new_closure, previous_provider=old[component]
+                finding, scenario, new | new_closure, previous_closure=old_closure
             ):
                 results.append(
                     evaluate_scenario(
@@ -256,7 +289,7 @@ def _startup_verdicts(
                         {
                             "loaded_dependent_requires_missing_version": Fact(
                                 True,
-                                f"paired ELF startup roots for {role}: {need.source}",
+                                f"{name}: {need.source}",
                             ),
                         },
                     )
@@ -337,5 +370,5 @@ def decide_builds(
                             },
                         )
                     )
-    verdicts.extend(_startup_verdicts(findings, old, build, startup_roots or {}))
+    verdicts.extend(_load_verdicts(findings, old, build, startup_roots or {}))
     return findings, verdicts

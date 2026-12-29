@@ -179,7 +179,10 @@ def _definition_loss(
         if left.soname
         else []
     )
-    if export.version not in right.versions_defined:
+    missing_admission_version = bool(right.versions_defined) and (
+        export.version not in right.versions_defined
+    )
+    if missing_admission_version:
         if any(
             (left.soname, export.version) in new[dependent].strong_version_needs
             for dependent, _ in borrowers
@@ -205,7 +208,7 @@ def _definition_loss(
         ):
             continue
         strong = (left.soname, export.version) in borrower.strong_version_needs
-        if strong and export.version not in right.versions_defined:
+        if strong and missing_admission_version:
             continue
         transitively_needed = bool(
             borrower.soname

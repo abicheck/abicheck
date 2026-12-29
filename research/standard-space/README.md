@@ -207,12 +207,13 @@ return paths. It can prove a lost cross-cast on a public wrapper that
 directly returns that cast in both builds when the exact call graph edge
 leads to a protected factory. The verdict is scoped to calling that wrapper.
 
-For startup analysis, repeat `--startup-root ROLE OLD_EXE NEW_EXE` with
-actual executables from the two builds. The checker follows uniquely
-matched ELF `DT_NEEDED` entries and can prove a version admission failure
-when the supplied replacement provider lacks a mandatory version. The
-result is scoped to the supplied startup closure. Only the files shipped
-in the two compared builds participate in the analysis.
+The checker follows uniquely matched ELF `DT_NEEDED` entries from each
+paired DSO. When a dependency's mandatory version is available in the
+baseline and absent from the replacement's version definitions, the checker
+can prove a version admission failure for loading that DSO with the supplied
+dependencies. Repeat `--startup-root ROLE OLD_EXE NEW_EXE` to run the same
+check for executable startup closures. Each verdict names its root and the
+ELF metadata that proves the failure.
 
 The [automatic audit of the 38 provider pairs](contextual-automatic-audit.md)
 records verdict counts and the remaining facts by class.
