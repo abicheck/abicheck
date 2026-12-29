@@ -44,7 +44,7 @@ archive inputs, and an example of gating on a missing export, see
 
 ## Build-option hazards
 
-[Witnessed compiler experiments](../contribute/adr/098-witnessed-compatibility-knowledge-pack.md)
+[ABIForge compiler experiments](https://github.com/abicheck/abicheck/tree/main/abiforge/receipts/knowledge)
 supply rules for layouts that can depend on build options. The audit checks
 direct by-value members of non-opaque records. When the public surface can be
 resolved, it restricts the search to records reachable from that surface.
