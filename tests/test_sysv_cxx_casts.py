@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 from shutil import which
@@ -55,6 +56,9 @@ def test_cxx_dynamic_cast_schedule_matches_lean() -> None:
 )
 def test_l2_and_frozen_client_on_cross_casts(tmp_path: Path, mode: str) -> None:
     rows = replay(tmp_path / mode, mode)
+    (tmp_path / f"cast-{mode}-summary.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(rows) == 16
     assert Counter(bool(row["lost_targets"]) for row in rows.values()) == {
         True: 7,

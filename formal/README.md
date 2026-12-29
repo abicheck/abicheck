@@ -468,6 +468,20 @@ compatible relink with the same partial assurance as a real changed
 target. The export-removal controls preserve virtual destructor behavior
 while the directly linked loader probe loses the removed thunk.
 
+`sysv-cxx-rtti-evidence-floors.json` checks 18 cast and exception
+entries. Exported RTTI signals two classes at L0. Nine declared
+inheritance contracts have L2 findings, including access narrowing that
+can remove an old typed handler. Seven hidden classes require the frozen
+client. The hidden cast control has the same source finding as the
+incompatible pair but keeps every previously available target. Throw,
+cleanup, destruction-thread and unload replays supply the other
+client-observable distinctions.
+
+`sysv-evidence-progress.json` lists the Lean entries audited by the
+workflow, their source reports and the remaining entries by floor. The
+workflow rejects duplicate classes, inventory drift and floor mismatches.
+The counts measure native audit coverage of the declared inventory.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and

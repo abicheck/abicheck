@@ -80,6 +80,9 @@ def test_cxx_exception_schedule_matches_lean() -> None:
 )
 def test_frozen_cxx_exception_and_cleanup_replay(tmp_path: Path) -> None:
     result = replay(tmp_path / "exceptions")
+    (tmp_path / "exception-cleanup-summary.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
+    )
     assert result["native_pairs"] == {
         name: label == "true" for name, label, *_ in _lean_plan()
     }
@@ -121,6 +124,9 @@ def test_cxx_base_catch_schedule_matches_lean() -> None:
 )
 def test_frozen_cxx_base_catch_replay(tmp_path: Path, mode: str) -> None:
     rows = replay_base_catches(tmp_path / mode, mode)["rows"]
+    (tmp_path / f"{mode}-summary.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     plan = _base_plan()
     assert set(rows) == {name for name, *_ in plan}
     for name, lost, narrowed, old_match, new_match in plan:
