@@ -6,7 +6,6 @@ from itertools import product
 
 import pytest
 
-from abicheck.policy.exit_decision_precedence import EXIT_EVIDENCE_CONTRACT_ERROR
 from abiforge.run.two_build_profiles import classify_profiles
 
 AXES = ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
@@ -82,7 +81,7 @@ def test_matching_kind_with_different_operands_cannot_certify_exact_diagnostic()
 def test_rejected_evidence_contract_counts_as_measured_but_cannot_be_sufficient():
     before, after = measurements()
     rejected = next(row for row in after if row["flags"] == (True, False, True, False))
-    rejected["exit"] = EXIT_EVIDENCE_CONTRACT_ERROR
+    rejected["status"] = "rejected-evidence-contract"
     result = classify_profiles(AXES, before, after, REFERENCE, KIND, "BREAKING")
     assert ["new.DWARF", "old.DWARF"] not in result["minimal_exact_profiles"]
     assert result["valid_pairs"] == 16

@@ -256,9 +256,10 @@ def _compare_profile(
         }
         for change in data["changes"]
     ]
+    rejected = "evidence_contract_error" in data.get("exit", {}).get("reasons", ())
     return {
         "flags": flags,
-        "status": "compared",
+        "status": "rejected-evidence-contract" if rejected else "compared",
         "verdict": data["verdict"],
         "findings": findings,
         "exit": code,

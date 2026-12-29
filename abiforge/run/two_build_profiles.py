@@ -8,8 +8,6 @@ from collections.abc import Iterable, Mapping
 from itertools import combinations
 from typing import Any
 
-from abicheck.policy.exit_decision_precedence import EXIT_EVIDENCE_CONTRACT_ERROR
-
 Profile = frozenset[str]
 _DIAGNOSTIC_FIELDS = (
     "kind",
@@ -20,6 +18,7 @@ _DIAGNOSTIC_FIELDS = (
     "description",
 )
 _CONTROL_VERDICTS = {"NO_CHANGE", "UNCONFIRMED", "COMPATIBLE", "COMPATIBLE_WITH_RISK"}
+_OBSERVED = {"compared", "rejected-evidence-contract"}
 
 
 def _diagnostics(report: Mapping[str, Any], kind: str, symbol: str | None) -> list[str]:
@@ -74,9 +73,15 @@ def classify_profiles(
         return result
 
     before, after = index(controls), index(breaks)
-    valid = {
+    observed = {
         profile
         for profile in before.keys() & after.keys()
+        if before[profile]["status"] in _OBSERVED
+        and after[profile]["status"] in _OBSERVED
+    }
+    valid = {
+        profile
+        for profile in observed
         if before[profile]["status"] == after[profile]["status"] == "compared"
     }
     if reference not in valid:
@@ -88,10 +93,6 @@ def classify_profiles(
         not target
         or after[reference]["verdict"] != verdict
         or before[reference]["verdict"] not in _CONTROL_VERDICTS
-        or any(
-            report[reference].get("exit") == EXIT_EVIDENCE_CONTRACT_ERROR
-            for report in (before, after)
-        )
         or _diagnostics(before[reference], kind, symbol)
     ):
         raise ValueError(
@@ -103,10 +104,6 @@ def classify_profiles(
         for profile in valid
         if before[profile]["verdict"] in _CONTROL_VERDICTS
         and not _diagnostics(before[profile], kind, symbol)
-        and all(
-            report[profile].get("exit") != EXIT_EVIDENCE_CONTRACT_ERROR
-            for report in (before, after)
-        )
         and after[profile]["verdict"] == verdict
         and _diagnostics(after[profile], kind, symbol) == target
     }
@@ -116,7 +113,7 @@ def classify_profiles(
     ):
         if any(other < profile for other in sufficient):
             continue
-        missing = sum(subset not in valid for subset in _proper_subsets(profile))
+        missing = sum(subset not in observed for subset in _proper_subsets(profile))
         inputs = sorted(profile)
         if missing:
             unresolved.append({"inputs": inputs, "unobserved_subsets": missing})
@@ -126,6 +123,6 @@ def classify_profiles(
         "reference_kind": kind,
         "minimal_exact_profiles": minima,
         "sufficient_profiles_with_incomplete_subsets": unresolved,
-        "valid_pairs": len(valid),
+        "valid_pairs": len(observed),
         "exact_matches": len(sufficient),
     }

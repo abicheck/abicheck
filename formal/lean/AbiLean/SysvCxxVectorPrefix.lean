@@ -129,4 +129,43 @@ theorem destructor_minimum_joint (qs : List Transition)
   obtain ⟨q, hq, same⟩ := covers p
   exact ⟨q, hq, (representative_exact q p).mpr ((destructor_representative_exact q p).mp same)⟩
 
+/- The live comparator checks this classification against all 64 availability
+   profiles of a breaking AVX prefix edit and its compatible control. Both
+   builds supply ELF. The six flags below name the supplemental artifacts. -/
+structure InputProfile where
+  oldDwarf : Bool
+  oldHeaders : Bool
+  oldBuild : Bool
+  newDwarf : Bool
+  newHeaders : Bool
+  newBuild : Bool
+  deriving DecidableEq
+
+def minimumPrefixInputs : InputProfile := ⟨false, true, true, false, true, true⟩
+
+def exactPrefixProfiles : List InputProfile :=
+  [minimumPrefixInputs, ⟨true, true, true, false, true, true⟩,
+    ⟨false, true, true, true, true, true⟩, ⟨true, true, true, true, true, true⟩]
+
+def Includes (available required : InputProfile) : Prop :=
+  (required.oldDwarf = true → available.oldDwarf = true) ∧
+  (required.oldHeaders = true → available.oldHeaders = true) ∧
+  (required.oldBuild = true → available.oldBuild = true) ∧
+  (required.newDwarf = true → available.newDwarf = true) ∧
+  (required.newHeaders = true → available.newHeaders = true) ∧
+  (required.newBuild = true → available.newBuild = true)
+
+/-- The exact diagnostic and compatible control are preserved precisely when
+    the available artifacts include the proposed minimum. -/
+theorem exact_prefix_inputs (p : InputProfile) :
+    p ∈ exactPrefixProfiles ↔ Includes p minimumPrefixInputs := by
+  unfold Includes
+  rcases p with ⟨d, h, b, d', h', b'⟩
+  cases d <;> cases h <;> cases b <;> cases d' <;> cases h' <;> cases b' <;> decide
+
+theorem minimum_prefix_inputs :
+    minimumPrefixInputs ∈ exactPrefixProfiles ∧
+      ∀ p ∈ exactPrefixProfiles, Includes p minimumPrefixInputs :=
+  ⟨by decide, fun p hp => (exact_prefix_inputs p).mp hp⟩
+
 end AbiLean.SysvCxxVectorPrefix
