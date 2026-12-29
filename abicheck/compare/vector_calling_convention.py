@@ -14,8 +14,8 @@ from ..model.sysv_aggregate import classify_record
 from .record_return_convention import return_convention
 from .vector_registers import (
     _aggregate_return_transport,
+    _comparable_register_profiles,
     _place_registers,
-    _register_profile,
     _RegisterProfile,
     _RegisterUse,
     _return_transport,
@@ -614,10 +614,10 @@ def _cpp_local_vector_arguments(
 def vector_calling_convention_change(
     symbol: str, before: Function, after: Function, old: AbiSnapshot, new: AbiSnapshot
 ) -> Change | None:
-    old_profile = _register_profile(old, before)
-    new_profile = _register_profile(new, after)
-    if old_profile is None or new_profile is None:
+    profiles = _comparable_register_profiles(old, before, new, after)
+    if profiles is None:
         return None
+    old_profile, new_profile = profiles
     old_abi, new_abi = old_profile.convention, new_profile.convention
     old_width, new_width = old_profile.arguments, new_profile.arguments
     old_result, new_result = old_profile.result, new_profile.result

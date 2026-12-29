@@ -152,6 +152,7 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
     "abicheck/buildsource/abi_flags.py",
     "abicheck/buildsource/header_compiler.py",
     "abicheck/buildsource/source_abi.py",
+    "abicheck/buildsource/source_abi_payload.py",
     "abicheck/buildsource/source_link.py",
     "abicheck/buildsource/source_replay.py",
     "abicheck/buildsource/source_replay_shared.py",

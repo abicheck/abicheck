@@ -11,13 +11,15 @@ from shutil import which
 import pytest
 
 from abiforge.model.sysv_cxx_wide_vector import (
+    OPTIONS,
     REPRESENTATIVES,
     TRANSITIONS,
     broken,
     case_name,
     representative,
 )
-from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.c_abi_l2 import _cli, native_glibc_version
+from abiforge.run.c_contract_evidence import _compile_database
 from abiforge.run.sysv_cxx_wide_vector import replay
 
 
@@ -68,6 +70,7 @@ def test_sysv_cxx_wide_vector_matches_lean() -> None:
 )
 def test_sysv_cxx_wide_vector_l2_and_frozen_clients(tmp_path: Path) -> None:
     report = replay(tmp_path / "wide-vector")
+    _check_build_context(tmp_path / "wide-vector")
     rows = report["rows"]
     assert len(rows) == 9
     for (
@@ -149,3 +152,88 @@ def test_sysv_cxx_wide_vector_l2_and_frozen_clients(tmp_path: Path) -> None:
     (tmp_path / "sysv-cxx-wide-vector-summary.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
+
+
+def _check_build_context(root: Path) -> None:
+    for side, mode in (
+        ("old", "base"),
+        ("old", "avx"),
+        ("new", "base"),
+        ("new", "avx"),
+    ):
+        folder = root / f"{side}-{mode}"
+        _compile_database(
+            folder,
+            "pilot.cpp",
+            [
+                "clang++",
+                "-std=c++17",
+                *OPTIONS[mode],
+                "-O2",
+                "-shared",
+                "-fPIC",
+                "pilot.cpp",
+                "-o",
+                "libpilot.so",
+            ],
+        )
+
+    for old_mode, new_mode, build_sides, expected_break in (
+        ("avx", "avx", ("old",), False),
+        ("avx", "avx", ("new",), False),
+        ("avx", "avx", ("old", "new"), False),
+        ("base", "avx", ("new",), False),
+        ("avx", "base", ("old",), False),
+        ("base", "avx", ("old", "new"), True),
+        ("avx", "base", ("old", "new"), True),
+    ):
+        old, new = root / f"old-{old_mode}", root / f"new-{new_mode}"
+        args: list[str | Path] = [
+            "compare",
+            old / "libpilot.so",
+            new / "libpilot.so",
+            "--depth",
+            "build",
+            "--set",
+            "compile.lang=c++",
+            "--set",
+            "compile.std=c++17",
+            "--set",
+            "compile.frontend=clang",
+            "--header",
+            f"old={old / 'api.h'}",
+            "--header",
+            f"new={new / 'api.h'}",
+        ]
+        for side, build in (("old", old), ("new", new)):
+            if side in build_sides:
+                args.extend(
+                    ("--build-info", f"{side}={build / 'compile_commands.json'}")
+                )
+        transition = f"{old_mode}-to-{new_mode}"
+        output = root / f"actual-build-{transition}-{'-'.join(build_sides)}.json"
+        expected_exit = 7 if len(build_sides) == 1 else (4 if expected_break else 0)
+        _cli(*args, "-o", f"json={output}", expected=expected_exit)
+        data = json.loads(output.read_text(encoding="utf-8"))
+        assert data["exit"]["compatibility_contribution"] == (
+            4 if expected_break else 0
+        )
+        if len(build_sides) == 1:
+            assert data["exit"]["evidence_contract_error_contribution"] == 7
+        findings = {
+            change["symbol"]: change["description"]
+            for change in data["changes"]
+            if change["kind"] == "calling_convention_changed"
+        }
+        expected = {}
+        if expected_break:
+            reference = json.loads(
+                (root / transition / "option-aware.json").read_text(encoding="utf-8")
+            )
+            expected = {
+                change["symbol"]: change["description"]
+                for change in reference["changes"]
+                if change["kind"] == "calling_convention_changed"
+            }
+            assert len(expected) == 4
+        assert findings == expected

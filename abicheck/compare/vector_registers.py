@@ -6,7 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
+from ..model.call_interface import (
+    CLANG_VECTOR_RETURN_WIDTH_PREFIX,
+    CLANG_VECTOR_TARGET_FLAGS,
+)
 from ..model.cc_attributes import header_default_callback_abi, is_cc_attribute
 
 if TYPE_CHECKING:
@@ -64,6 +67,30 @@ def _register_profile(snapshot: AbiSnapshot, fn: Function) -> _RegisterProfile |
         int(result) if result in {"16", "32", "64"} else None,
         snapshot.language_profile == "cpp" and local_target in metadata,
     )
+
+
+def _comparable_register_profiles(
+    old: AbiSnapshot, before: Function, new: AbiSnapshot, after: Function
+) -> tuple[_RegisterProfile, _RegisterProfile] | None:
+    old_profile, new_profile = (
+        _register_profile(old, before),
+        _register_profile(new, after),
+    )
+    if old_profile is None or new_profile is None:
+        return None
+    if (
+        old_profile.arguments != new_profile.arguments
+        and old.parsed_with_build_context != new.parsed_with_build_context
+        and any(
+            not snapshot.parsed_with_build_context
+            and not (snapshot.ast_toolchain or {}).get(CLANG_VECTOR_TARGET_FLAGS)
+            for snapshot in (old, new)
+        )
+    ):
+        # A header probe's default target is ambiguous when the other side
+        # uses its actual build flags. Both builds may use the same ISA.
+        return None
+    return old_profile, new_profile
 
 
 @dataclass(frozen=True, slots=True)
