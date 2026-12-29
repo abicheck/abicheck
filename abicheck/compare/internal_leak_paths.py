@@ -353,6 +353,96 @@ def _enqueue_typedef_targets(
             queue.append((cand, path + step, scope, ()))
 
 
+# A resolved type name, and the scope its typedef target is read in (``None``
+# for a name that is no typedef: a record's own references carry their scope).
+_Node = tuple[str, str | None]
+
+
+class _TypeGraph:
+    """The types a walk can step through, each expanded once.
+
+    What a type leads to does not depend on the entry point that reached it,
+    and an entry point reaches a large part of the surface: expanding per
+    entry point made the walk quadratic in the public surface.
+    """
+
+    def __init__(
+        self,
+        type_map: dict[str, RecordType],
+        typedefs: dict[str, str],
+        resolver: TypeResolver | None,
+        is_internal: Callable[[str], bool],
+    ) -> None:
+        self._type_map = type_map
+        self._typedefs = typedefs
+        self._resolver = resolver
+        self._is_internal = is_internal
+        # Precomputed once: a scan of *type_map* per name would be quadratic
+        # (see _build_suffix_index).
+        self._suffix_index = _build_suffix_index(type_map)
+        self._edges: dict[_Node, list[tuple[_Node, list[str]]]] = {}
+        self._internal: dict[str, bool] = {}
+
+    def internal(self, name: str) -> bool:
+        known = self._internal.get(name)
+        if known is None:
+            known = self._internal[name] = self._is_internal(name)
+        return known
+
+    def node(self, spelling: str, scope: _Scope, ids: tuple[str, ...]) -> _Node:
+        """The type *spelling* names (frontend-independent: castxml's bare leaf
+        and identities, clang's scope-relative spelling, DWARF's bare name)."""
+        where = None
+        if self._resolver is not None:
+            where = scope() if callable(scope) else scope
+            spelling = self._resolver.resolve(spelling, where, ids)
+        name = _resolve_type_name(spelling, self._type_map, self._suffix_index)
+        return name, where if self._typedefs.get(name) else None
+
+    def edges(self, node: _Node) -> list[tuple[_Node, list[str]]]:
+        """What *node* leads to, each with the path steps that lead there."""
+        known = self._edges.get(node)
+        if known is None:
+            name, where = node
+            out: collections.deque[_Item] = collections.deque()
+            _enqueue_typedef_targets(name, self._typedefs, [], out, where)
+            rec = self._type_map.get(name)
+            if rec is not None:
+                _enqueue_record_children(rec, [name], out)
+            known = self._edges[node] = [
+                (self.node(spelling, scope, ids), steps)
+                for spelling, steps, scope, ids in out
+                if spelling
+            ]
+        return known
+
+    def leading_to_internal(self, seeds: Iterable[_Node]) -> set[str]:
+        """The names from which some internal type is reached.
+
+        By name, not by node: the walk visits a name once per entry point
+        whatever scope it was reached with, so one may only be left out when
+        it leads nowhere in every scope.
+        """
+        parents: dict[str, set[str]] = collections.defaultdict(set)
+        seen = set(seeds)
+        todo = list(seen)
+        while todo:
+            node = todo.pop()
+            for child, _steps in self.edges(node):
+                parents[child[0]].add(node[0])
+                if child not in seen:
+                    seen.add(child)
+                    todo.append(child)
+        live = {name for name, _where in seen if self.internal(name)}
+        names = list(live)
+        while names:
+            for parent in parents.get(names.pop(), ()):
+                if parent not in live:
+                    live.add(parent)
+                    names.append(parent)
+        return live
+
+
 def _bfs_collect_paths(
     queue: collections.deque[_Item],
     type_map: dict[str, RecordType],
@@ -364,54 +454,48 @@ def _bfs_collect_paths(
     """Drive the BFS walk; return raw (un-deduped) internal-type paths."""
     paths: dict[str, list[list[str]]] = collections.defaultdict(list)
     visited: set[tuple[str, str, bool]] = set()
-    # Precompute the final-segment index once; the resolver is called for every
-    # dequeued node, so a per-call scan of *type_map* would be quadratic on a
-    # large surface (see _build_suffix_index).
-    suffix_index = _build_suffix_index(type_map)
+    graph = _TypeGraph(
+        type_map,
+        typedefs or {},
+        resolver,
+        lambda name: INTERNAL_NAMESPACE.matches(
+            name, internal_namespaces=internal_set, qualified_index=qualified_index
+        ),
+    )
+    todo = collections.deque(
+        (
+            graph.node(spelling, scope, ids),
+            path,
+            any(s.startswith("indirect:") for s in path),
+        )
+        for spelling, path, scope, ids in queue
+        if spelling
+    )
+    queue.clear()
+    live = graph.leading_to_internal(node for node, _path, _ptr in todo)
 
-    while queue:
-        typename, path, scope, ids = queue.popleft()
-        if not typename:
+    while todo:
+        node, path, behind_ptr = todo.popleft()
+        typename = node[0]
+        if typename not in live:
             continue
-        # Resolve the spelling to the record it names (frontend-independent:
-        # castxml's bare leaf + identities, clang's scope-relative spelling,
-        # DWARF's bare name) before we record / enqueue children.
-        if resolver is not None:
-            where = scope() if callable(scope) else scope
-            typename = resolver.resolve(typename, where, ids)
-        typename = _resolve_type_name(typename, type_map, suffix_index)
-        # Cycle protection: visit each (entry_point, typename, behind_pointer)
+        # Recorded on every visit: paths vary by entry point.
+        if graph.internal(typename):
+            paths[typename].append(path + [typename])
+        # Cycle protection: expand each (entry_point, typename, behind_pointer)
         # triple at most once. The entry-point scope lets two public roots each
         # walk a shared intermediate; the behind-pointer bit additionally lets the
         # SAME intermediate be walked once via a pointer and once by value, so a
         # by-value alternative path to a nested child is never dropped by dedup
         # (Codex review / per-hop path model).
-        behind_ptr = any(s.startswith("indirect:") for s in path)
         key: tuple[str, str, bool] = (path[0] if path else "", typename, behind_ptr)
         if key in visited:
-            # Still record the leak if this typename is internal — paths
-            # vary by entry point, but the *first* recorded one is enough
-            # for user-facing reporting.
-            if INTERNAL_NAMESPACE.matches(
-                typename,
-                internal_namespaces=internal_set,
-                qualified_index=qualified_index,
-            ):
-                paths[typename].append(list(path + [typename]))
             continue
         visited.add(key)
-
-        _enqueue_typedef_targets(typename, typedefs or {}, path, queue, scope)
-
-        if INTERNAL_NAMESPACE.matches(
-            typename, internal_namespaces=internal_set, qualified_index=qualified_index
-        ):
-            paths[typename].append(list(path + [typename]))
-
-        rec = type_map.get(typename)
-        if rec is None:
-            continue
-        _enqueue_record_children(rec, path + [typename], queue)
+        for child, steps in graph.edges(node):
+            if child[0] in live:
+                ptr = behind_ptr or any(s.startswith("indirect:") for s in steps)
+                todo.append((child, path + steps, ptr))
 
     return paths
 

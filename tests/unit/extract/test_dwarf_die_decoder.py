@@ -8,6 +8,7 @@ The oracle is ``DIE(cu, stream, offset)``, which shares no code with
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,10 @@ from abicheck import demangle as demangle_module
 from abicheck.extract import dwarf_demangle_ahead, dwarf_die_decoder
 from abicheck.extract.dwarf_subtree_index import open_indexed_dwarf_info, parent_die
 from tests.test_dwarf_subtree_index import _BUILDS, _all_dies, _build
+
+pytestmark = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="compiles ELF shared objects"
+)
 
 _GCC = [b for b in _BUILDS if b[0] == "g++"] + [
     ("g++", ["-O2", "-gdwarf-5", "-gdwarf64"]),
@@ -120,3 +125,14 @@ def test_unexported_functions_share_one_demangler_run(
     assert answers == ["f1()", *[""] * (count - 2)]
     ask("_Z7unknownv")
     assert singles == ["_Z7unknownv"]
+
+
+def test_reference_mode_reads_through_pyelftools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    path = _build(tmp_path, "g++", ["-O0", "-gdwarf-5"])
+    with path.open("rb") as fh:
+        for cu in open_indexed_dwarf_info(ELFFile(fh)).iter_CUs():
+            assert _all_dies(cu)
+            assert not {"_get_cached_DIE", "_abicheck_children"} & set(vars(cu))

@@ -218,6 +218,8 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.surface_reconcile::instance_memo::PAIR_MEMO": R,
     "abicheck.elf_symbol_filter::instance_memo::_EXPORTED_NAMES_MEMO": B,
     "abicheck.model.export_index::instance_memo::_ELF_INDEX_MEMO": B,
+    "abicheck.model.macro_definitions::instance_memo::_CONSTANT_MEMO": "UNCOVERED: one reading of a macro per immutable MacroTable; which macros a compare reads twice is no axis of a cell. Pinned by tests/unit/compare/test_comparison_shared_work.py",
+    "abicheck.model.macro_definitions::instance_memo::_MEANING_MEMO": "UNCOVERED: one reading of a macro per immutable MacroTable; which macros a compare reads twice is no axis of a cell. Pinned by tests/unit/compare/test_comparison_shared_work.py",
     "abicheck.extract.dwarf_subtree_index::instance_memo::_INDEX_MEMO": B,
     # ---- registered engines (own storage, central switch) ----
     "abicheck.compare.spelling_match_cache::registered::_MATCH_STATS": "UNCOVERED: spelling-pattern matching runs only with an L5 type-reachability graph (#1336's cache); its thread-safety is owned by test_spelling_match_cache_concurrency.py",

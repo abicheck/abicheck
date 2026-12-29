@@ -61,12 +61,12 @@ def _run_once(temp: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("sig", [signal.SIGKILL, signal.SIGTERM])
+@pytest.mark.parametrize("signame", ["SIGKILL", "SIGTERM"])
 def test_the_next_run_removes_what_a_killed_one_left(
-    owner: tuple[subprocess.Popen[str], Path], tmp_path: Path, sig: signal.Signals
+    owner: tuple[subprocess.Popen[str], Path], tmp_path: Path, signame: str
 ) -> None:
     child, path = owner
-    child.send_signal(sig)
+    child.send_signal(getattr(signal, signame))
     child.wait()
     assert (path / "ast.json").is_file()  # nothing ran on the way out
     _age(path)

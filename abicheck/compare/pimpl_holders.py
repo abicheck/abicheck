@@ -15,24 +15,24 @@ if TYPE_CHECKING:
 
 
 def public_pimpl_holders(
-    types: Iterable[RecordType],
-    internal_type_name: str,
-    namespaces: tuple[str, ...],
-) -> set[str]:
-    """Match entire types, including scoped arguments of smart pointers."""
+    types: Iterable[RecordType], namespaces: tuple[str, ...]
+) -> dict[str, set[str]]:
+    """Every type a public record points to, with the records that do.
+
+    Matches entire types, including scoped arguments of smart pointers. Built
+    whole: resolving the records again for every renamed member made a compare
+    with thousands of them run for many minutes.
+    """
     resolver = TypeResolver(types)
-    found = set()
+    found: dict[str, set[str]] = {}
     for rec in resolver.records.values():
         name = record_key(rec)
         if INTERNAL_NAMESPACE.matches(name, internal_namespaces=namespaces):
             continue
         for fld in rec.fields:
             ids = _identities(fld.type_identities_fact)
-            if any(
-                indirect
-                and resolver.resolve(candidate, name, ids) == internal_type_name
-                for candidate, indirect in _candidate_type_names_indirect(fld.type)
-            ):
-                found.add(name)
-                break
+            for candidate, indirect in _candidate_type_names_indirect(fld.type):
+                if indirect:
+                    target = resolver.resolve(candidate, name, ids)
+                    found.setdefault(target, set()).add(name)
     return found

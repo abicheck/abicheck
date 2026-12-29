@@ -69,8 +69,8 @@ from .compare.naming_conventions import (  # noqa: F401 -- re-exported
     _isa_token_in_symbol as _isa_token_in_symbol,
     sycl_entity_stem,
 )
-from .compare.pimpl_holders import public_pimpl_holders as _find_public_pimpl_holders
-from .compare.record_qualified_name import qualify_record_name
+from .compare.pimpl_holders import public_pimpl_holders
+from .compare.record_qualified_name import record_name_qualifier
 from .compare.tag_rename_evidence import tag_rename_symbol_evidence
 from .compare.template_surface import (
     reconciled_abi_visible_functions,
@@ -626,18 +626,18 @@ def _emit_inline_body_findings(
     """
     findings: list[Change] = []
     seen: set[tuple[str, str, str]] = set()
-    records = [*old_types.values(), *new_types.values()]
+    if not rename_candidates:
+        return []
+    qualify = record_name_qualifier([*old_types.values(), *new_types.values()])
     names = {type_map_key(t): t.name for t in old_types.values()}
     accessors = _inline_accessors_for(old_functions, set(names))
+    holders = public_pimpl_holders(old_types.values(), namespaces)
     for leaf_or_qualified, old_field, new_field in rename_candidates:
         # A header-AST rename names the leaf; the internal-namespace test
         # needs the scope (compare/record_qualified_name.py).
-        internal_type = qualify_record_name(leaf_or_qualified, records)
+        internal_type = qualify(leaf_or_qualified)
         # Only the old holder can have shipped inline code for the old field.
-        public_holders = _find_public_pimpl_holders(
-            old_types.values(), internal_type, namespaces
-        )
-        for holder in sorted(public_holders):
+        for holder in sorted(holders.get(internal_type, ())):
             inline_funcs = accessors.get(holder, [])
             if not PIMPL_RENAMED_MEMBER.confirmed(
                 internal_type, ({holder}, inline_funcs), internal_namespaces=namespaces

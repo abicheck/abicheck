@@ -56,6 +56,7 @@ def test_the_cache_persists_unless_turned_off(
     raw: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.delenv(PERSISTENT_CACHE_ENV, raising=False)
     if raw is not None:
         monkeypatch.setenv(PERSISTENT_CACHE_ENV, raw)
@@ -142,3 +143,18 @@ def test_a_dump_records_the_same_and_leaves_nothing(tmp_path: Path) -> None:
     without, with_cache = (snapshot.declarations for snapshot in snapshots)
     assert without.functions and without.types
     assert without == with_cache
+
+
+def test_an_unusable_run_directory_is_not_replaced_by_a_lasting_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.storage import ast_cache_location
+
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    (tmp_path / "file").write_text("")
+    monkeypatch.setattr(
+        ast_cache_location, "run_cache_base", lambda: tmp_path / "file" / "cache"
+    )
+    with pytest.raises(OSError):
+        backend_cache_dir("clang")
+    assert [p.name for p in tmp_path.iterdir()] == ["file"]

@@ -157,6 +157,8 @@ def backend_cache_dir(backend: str) -> Path:
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
+        if run_base is not None:
+            raise  # the shared fallback would outlive the run
         fallback = Path(tempfile.gettempdir()) / "abi_check" / backend
         log.warning(
             "AST cache directory %s is unavailable (%s); using %s",

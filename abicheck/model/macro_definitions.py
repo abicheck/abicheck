@@ -13,6 +13,8 @@ import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 
+from .execution_cache import request_key
+from .execution_cache_scoped import InstanceMemo
 from .macro_constants import Constant, evaluate, widths_of
 from .public_macro_values import (
     INCLUDED_MACRO_PREFIX,
@@ -25,6 +27,9 @@ from .public_macro_values import (
 )
 
 __all__ = ["Definition", "MacroTable", "Meaning", "decode", "encode", "tokens_of"]
+
+_CONSTANT_MEMO = InstanceMemo("model.macro_constant", "_constant_memo")
+_MEANING_MEMO = InstanceMemo("model.macro_meaning", "_meaning_memo")
 
 _TOKEN = re.compile(
     r"""(?P<string>(?:u8|[uUL])?"(?:\\.|[^"\\])*")
@@ -191,8 +196,6 @@ class MacroTable:
         self._public = frozenset(owners[""] | owners[SHIPPED_MACRO_PREFIX])
         self._included = frozenset(owners[INCLUDED_MACRO_PREFIX])
         self._system = frozenset(owners[SYSTEM_MACRO_PREFIX])
-        self._meanings: dict[tuple[str, frozenset[str]], Meaning] = {}
-        self._constants: dict[tuple[str, bool], Constant | None] = {}
         #: What the target of the parse makes of ``long`` and of a pointer.
         self.widths = widths_of(entries.get(WIDTHS_KEY, ""))
 
@@ -238,19 +241,20 @@ class MacroTable:
 
     def constant(self, name: str, *, cxx: bool) -> Constant | None:
         """The constant a use of *name* is, for the target of the parse."""
-        key = (name, cxx)
-        if key not in self._constants:
-            self._constants[key] = evaluate(
-                self.expansion(name), cxx=cxx, widths=self.widths
-            )
-        return self._constants[key]
+        return _CONSTANT_MEMO.get_or_compute(
+            self,
+            request_key(name=name, cxx=cxx),
+            lambda: evaluate(self.expansion(name), cxx=cxx, widths=self.widths),
+        )
 
     def meaning(self, name: str, opaque: Collection[str] = ()) -> Meaning:
         """What a use of *name* stands for. A name in *opaque* stays as it is."""
-        key = (name, frozenset(opaque))
-        if key not in self._meanings:
-            self._meanings[key] = self._meaning(*key)
-        return self._meanings[key]
+        hidden = frozenset(opaque)
+        return _MEANING_MEMO.get_or_compute(
+            self,
+            request_key(name=name, opaque=hidden),
+            lambda: self._meaning(name, hidden),
+        )
 
     def _meaning(self, name: str, opaque: frozenset[str]) -> Meaning:
         d = self._macros[name]

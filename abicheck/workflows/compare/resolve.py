@@ -448,7 +448,11 @@ def _resolve_compare_request_once(
         parse_performance_profile,
         tuning_for,
     )
-    from ..side_isolation import concurrent_children_apply, run_cold_isolated
+    from ..side_isolation import (
+        concurrent_children_apply,
+        read_separate_headers,
+        run_cold_isolated,
+    )
 
     tuning = tuning_for(
         parse_performance_profile(request.performance_profile)
@@ -470,7 +474,7 @@ def _resolve_compare_request_once(
             concurrent=not tuning.isolate_sides,
             # Sides that read one header set wait on each other's parse lock,
             # so neither may also wait for the other to end.
-            may_wait=set(request.old.headers).isdisjoint(request.new.headers),
+            may_wait=read_separate_headers(request.old.headers, request.new.headers),
         )
 
     def _again(
