@@ -37,7 +37,6 @@ _FILE = re.compile(
 _CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
 _DETECTORS = {
     "linux-coverage-map": {
-        ".github/coverage-warm-subprocess.ini",
         "abiforge/checkers/sysv_contextual.py",
         "abiforge/checkers/sysv_contextual_control.py",
         "abiforge/checkers/sysv_contextual_destructors.py",
