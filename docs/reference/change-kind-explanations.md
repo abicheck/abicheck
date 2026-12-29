@@ -2982,7 +2982,7 @@ A retained C function changed its direct calls involving a parameter. Ownership,
 
 ### source_scalar_history_return_changed
 
-A retained C function returns a different value after a bounded sequence of calls from its initial local state. A caller may rely on the earlier result.
+A retained C or C++ function returns a different scalar value after a bounded sequence from its initial state or on the first call in a thread. A caller may rely on the earlier result.
 
 - **Maintainer:** Verify that callers can still use the function after the reported call sequence.
 - **Consumer:** Consumers should check how they use it.

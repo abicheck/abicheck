@@ -9,6 +9,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .fact_set import FactCompatibility
 from .source_abi import EVIDENCE_TIER_L4, SourceAbiSurface, SourceEntity
+from .source_abi_payload import TLS_FIRST_CALL
 
 
 def source_location(entity: SourceEntity) -> str:
@@ -191,22 +192,27 @@ def diff_scalar_histories(
         for trace in sorted(
             before_cases.keys() & after_cases.keys(), key=lambda s: (len(s), s)
         ):
-            selections = trace.split(",")
-            if len(selections) > 4 or any(
-                selector not in {"0", "1", "2"} for selector in selections
-            ):
-                continue
+            if trace == TLS_FIRST_CALL:
+                label = "first call in a thread"
+                condition = f"on the {label}."
+            else:
+                selections = trace.split(",")
+                if len(selections) > 4 or any(
+                    selector not in {"0", "1", "2"} for selector in selections
+                ):
+                    continue
+                label = f"parameter[0] history ({', '.join(selections)})"
+                condition = f"after {label} from the initial state."
             before, current = before_cases[trace], after_cases[trace]
             if before == current:
                 continue
-            label = f"parameter[0] history ({', '.join(selections)})"
             changes.append(
                 Change(
                     kind=ChangeKind.SOURCE_SCALAR_HISTORY_RETURN_CHANGED,
                     symbol=symbol,
                     field_name=label,
                     description=f"{symbol!r} returns {current!r} instead of {before!r} "
-                    + f"after {label} from the initial state.",
+                    + condition,
                     old_value=before,
                     new_value=current,
                     source_location=source_location(after),

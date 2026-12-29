@@ -343,6 +343,29 @@ def _observe(report: dict[str, Any], witness: Witness) -> dict[str, Any]:
             raise ValueError(f"{witness.name}: missing NODELETE evidence")
     else:
         compared_levels = _STATIC_LEVELS.get(witness.suite, ("L0", "L2", "L4+L5"))
+        if witness.name == "hidden-tls-initial-value":
+            compared_levels = ("L0", "L2")
+            source = two["L4+L5"]
+            findings = source["diagnostics"]
+            if (
+                one["L4+L5"]["diagnostics"]
+                or source["verdict"] != "COMPATIBLE_WITH_RISK"
+                or [
+                    (f["kind"], f["symbol"], f["old_value"], f["new_value"])
+                    for f in findings
+                ]
+                != [
+                    (
+                        "source_scalar_history_return_changed",
+                        "tls_step",
+                        str(before),
+                        str(after),
+                    )
+                ]
+            ):
+                raise ValueError(
+                    f"{witness.name}: missing first per-thread return diagnostic"
+                )
         for level in compared_levels:
             if _static_signature(one, level) != _static_signature(two, level):
                 raise ValueError(f"{witness.name}: the static {level} evidence differs")

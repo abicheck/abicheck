@@ -35,6 +35,19 @@ def schedule : List Probe := [.initial, .exit]
 
 def broken (p : Profile) : Bool := p != released
 
+/-- The value observed by the first call isolates initialization from
+    callback delivery at thread exit. -/
+theorem first_return_distinguishes_initial_value :
+    Exact (fun p => native p .initial) (fun p => p.1 != released.1) := by
+  refine ⟨fun value => value != native released .initial, ?_⟩
+  intro ⟨initial, delivery⟩
+  cases initial <;> cases delivery <;> rfl
+
+theorem first_return_does_not_distinguish_callback_delivery :
+    ¬ Exact (fun p => native p .initial) broken := by
+  intro observation
+  cases observation.same_label released (true, false) rfl
+
 def caseName (p : Profile) : String :=
   toString (native p .initial) ++ "-" ++ (if p.2 then "deliver" else "omit")
 

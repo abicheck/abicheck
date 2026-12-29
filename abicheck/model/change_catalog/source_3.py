@@ -91,8 +91,9 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "source_scalar_history_return_changed",
         _R,
-        impact="A retained C function returns a different value after a bounded sequence "
-        "of calls from its initial local state. A caller may rely on the earlier result.",
+        impact="A retained C or C++ function returns a different scalar value after a "
+        "bounded sequence from its initial state or on the first call in a thread. "
+        "A caller may rely on the earlier result.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

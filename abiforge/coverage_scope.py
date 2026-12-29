@@ -368,8 +368,8 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
     ScopeBucket(
         "c_source_effects",
         True,
-        "the C contract evidence campaign checks direct parameter effects and "
-        "bounded initial-state call histories against generated native callers",
+        "the source campaigns check direct C parameter effects, bounded C call histories, "
+        "and the first C++ return from TLS against generated native callers",
         names=frozenset(
             {"source_parameter_effect_changed", "source_scalar_history_return_changed"}
         ),

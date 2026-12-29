@@ -150,6 +150,7 @@ from .clang_public_roots import (  # noqa: F401
 )
 from .clang_scalar_history import collect_scalar_histories
 from .clang_source_edges import build_source_edges
+from .clang_tls_first_return import collect_tls_first_returns
 from .clang_typedefs import emit_typedef as _emit_typedef
 from .clang_variadic import collect_variadic_protocols
 from .concept_constraints import emit_concept as _emit_concept
@@ -157,11 +158,8 @@ from .launcher_env import effective_directory
 
 #: clang extractor schema/behaviour version, recorded in the dump provenance and
 #: folded into the per-TU cache key (ADR-030 D8). Bump on ANY recipe change so a
-#: stale ``--cache-dir`` never reuses an old dump. 0.8: also folds in the
-#: resolved compiler override (Codex review). 0.9: the reconstructed command now
-#: appends ``-fsycl-host-only`` for a SYCL-enabled Intel oneAPI invocation
-#: (Codex review) -- a pre-0.9 cache entry for the same TU was built without
-#: that flag and must not be reused as-is. 0.10/0.11: a real build's own
+#: stale ``--cache-dir`` never reuses an old dump. 0.8 includes the compiler
+#: override. 0.9 adds replay's explicit ``-fsycl-host-only`` selection. 0.10/0.11: a real build's own
 #: recorded ``-fsycl-host-only``/``-fsycl-device-only`` (Intel-only SYCL
 #: pass-selector flags carried through via ``abi_relevant_flags``) on a
 #: non-Intel invoked binary now degrades that one TU (a clear
@@ -181,7 +179,7 @@ from .launcher_env import effective_directory
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
 #: 0.40 records bounded C++ pointer-to-member selections.
-CLANG_EXTRACTOR_VERSION = "0.40"
+CLANG_EXTRACTOR_VERSION = "0.41"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -311,6 +309,7 @@ def source_abi_from_clang_ast(
         tu.scalar_histories = collect_scalar_histories(ast_root)
     if ctx.is_cxx and not sycl_device and not diagnostics:
         tu.member_pointer_targets = collect_member_pointer_targets(ast_root)
+        tu.scalar_histories = collect_tls_first_returns(ast_root)
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

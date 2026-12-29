@@ -1635,6 +1635,7 @@ jobs:
             tests/test_sysv_cxx_casts.py \
             tests/test_sysv_cxx_covariant_vbase.py \
             tests/test_sysv_cxx_member_pointers.py \
+            tests/test_sysv_cxx_tls_lifecycle.py \
             tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_verified_debuglink \
             tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_resolved_build_id \
             tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \

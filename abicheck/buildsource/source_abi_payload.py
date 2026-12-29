@@ -21,6 +21,9 @@ _VOLATILE_COVERAGE_KEYS = frozenset(
 )
 
 
+TLS_FIRST_CALL = "thread:first"
+
+
 def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Ignore run-specific counters in each projection for content hashing."""
     normalized = _normalize_projection_coverage(payload)

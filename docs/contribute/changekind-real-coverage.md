@@ -544,7 +544,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
 | `source_member_pointer_target_changed` | RISK | 0 | 0 | 1 |
 | `source_parameter_effect_changed` | RISK | 0 | 0 | 1 |
-| `source_scalar_history_return_changed` | RISK | 0 | 0 | 1 |
+| `source_scalar_history_return_changed` | RISK | 0 | 0 | 2 |
 | `source_surface_dso_mismatch` | RISK | 0 | 0 | 1 |
 | `source_variadic_read_type_changed` | RISK | 0 | 0 | 1 |
 | `template_body_changed` | RISK | 0 | 0 | 2 |

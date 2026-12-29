@@ -216,7 +216,28 @@ def replay(root: Path, *, compiler: str) -> dict[str, Any]:
             language="c++",
             operands=(old, candidate),
         )
-        if source["verdict"] != "NO_CHANGE" or source["changes"]:
+        changed_value = profile.initial_value != RELEASED.initial_value
+        findings = [
+            (item["kind"], item["symbol"], item.get("old_value"), item.get("new_value"))
+            for item in source["changes"]
+        ]
+        expected = (
+            [
+                (
+                    "source_scalar_history_return_changed",
+                    "tls_step",
+                    str(RELEASED.initial_value),
+                    str(profile.initial_value),
+                )
+            ]
+            if changed_value
+            else []
+        )
+        if (
+            source["verdict"]
+            != ("COMPATIBLE_WITH_RISK" if changed_value else "NO_CHANGE")
+            or findings != expected
+        ):
             raise ValueError(f"{candidate}/L4+L5: unexpected {source['changes']}")
         levels["L4+L5"] = {
             "verdict": source["verdict"],
