@@ -108,3 +108,14 @@ def fold_variadic_reads(
             if cases.setdefault(symbol, branches) != branches:
                 cases[symbol] = {}
     return reads, {symbol: branches for symbol, branches in cases.items() if branches}
+
+
+def fold_parameter_effects(
+    tus: list[SourceAbiTu], exported: set[str]
+) -> dict[str, dict[str, str]]:
+    effects: dict[str, dict[str, str]] = {}
+    for tu in tus:
+        for symbol, cases in tu.parameter_effects.items():
+            if symbol in exported and effects.setdefault(symbol, cases) != cases:
+                effects[symbol] = {}
+    return {symbol: cases for symbol, cases in effects.items() if cases}

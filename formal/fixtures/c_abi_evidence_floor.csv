@@ -180,7 +180,7 @@ cross-tu,L4
 indirect,L4
 format-selector,L4
 format-string,L4
-ownership,frozen-client
-capacity,frozen-client
-callback,frozen-client
+ownership,L4
+capacity,L4
+callback,L4
 lifecycle,frozen-client

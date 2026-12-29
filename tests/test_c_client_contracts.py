@@ -321,8 +321,9 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
             "L2",
         ),
         **{shape: "L4" for shape in EXTENDED_VARIADIC_SHAPES},
+        **dict.fromkeys(("ownership", "capacity", "callback"), "L4"),
         **dict.fromkeys(
-            (*FAMILIES, *EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"
+            ("lifecycle", *EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"
         ),
     }
 
@@ -343,12 +344,23 @@ def test_frozen_c_clients_distinguish_hidden_contracts(
         "old_client_exits": [17, 17],
         "L2": "NO_CHANGE",
         "L4+L5": "NO_CHANGE",
+        "L4_findings": [],
     }
-    assert rows["hidden"] == {
-        "old_client_exits": [17, 29],
-        "L2": "NO_CHANGE",
-        "L4+L5": "NO_CHANGE",
-    }
+    hidden = rows["hidden"]
+    assert hidden["old_client_exits"] == [17, 29]
+    assert hidden["L2"] == "NO_CHANGE"
+    if family == "lifecycle":
+        assert hidden["L4+L5"] == "NO_CHANGE"
+        assert hidden["L4_findings"] == []
+    else:
+        assert hidden["L4+L5"] == "COMPATIBLE_WITH_RISK"
+        [(kind, symbol, guard, before, after)] = hidden["L4_findings"]
+        assert (kind, symbol, guard) == (
+            "source_parameter_effect_changed",
+            "entry",
+            "parameter[0] == 1",
+        )
+        assert before != after
 
 
 @pytest.mark.integration

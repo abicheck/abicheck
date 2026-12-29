@@ -66,6 +66,21 @@ _OBS_BHS = observable(
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
+        "source_parameter_effect_changed",
+        _R,
+        impact="A retained C function changed its direct calls involving a parameter. "
+        "Ownership, write length or callback counts may differ for existing callers.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(
+            observable(
+                ("B", "H", "BD", "S"),
+                rationale="requires the exported declaration and replayed C function body",
+            ),
+        ),
+    ),
+    _E(
         "source_variadic_read_type_changed",
         _R,
         impact="An exported C function reads its unnamed argument with a different "

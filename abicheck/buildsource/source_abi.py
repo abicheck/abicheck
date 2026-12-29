@@ -432,6 +432,9 @@ class SourceAbiTu:
     variadic_reads: dict[str, str] = field(default_factory=dict)
     #: Read types keyed by external symbol and fixed parameter index/value.
     variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Direct call summaries by linker name and selector. An empty function
+    #: map records an unsupported definition and must not imply no effects.
+    parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
     diagnostics: list[str] = field(default_factory=list)
     #: Linker names of private/protected members declared in public headers.
     non_public_members: list[str] = field(default_factory=list)
@@ -491,6 +494,11 @@ class SourceAbiTu:
             ),
             "diagnostics": list(self.diagnostics),
             **(
+                {"parameter_effects": self.parameter_effects}
+                if self.parameter_effects
+                else {}
+            ),
+            **(
                 {"variadic_cases": _variadic_cases(self.variadic_cases)}
                 if self.variadic_cases
                 else {}
@@ -535,6 +543,7 @@ class SourceAbiTu:
             source_edges=_edge_list(d.get("source_edges")),
             variadic_reads=_string_dict(d.get("variadic_reads")),
             variadic_cases=_variadic_cases(d.get("variadic_cases")),
+            parameter_effects=_variadic_cases(d.get("parameter_effects")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -605,6 +614,7 @@ class SourceAbiSurface:
     source_edges: list[dict[str, Any]] = field(default_factory=list)
     variadic_reads: dict[str, str] = field(default_factory=dict)
     variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
+    parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
     #: decl_to_binary_symbol maps qualified_name -> exported symbol ("" when the
     #: declaration has no exported symbol, i.e. a public decl that is not shipped)
     mappings: dict[str, Any] = field(
@@ -692,6 +702,11 @@ class SourceAbiSurface:
                 for k in _SURFACE_MAPPING_KEYS
                 if k in self.mappings
             },
+            **(
+                {"parameter_effects": self.parameter_effects}
+                if self.parameter_effects
+                else {}
+            ),
             **(
                 {"variadic_cases": _variadic_cases(self.variadic_cases)}
                 if self.variadic_cases
@@ -789,6 +804,7 @@ class SourceAbiSurface:
             source_edges=_edge_list(d.get("source_edges")),
             variadic_reads=_string_dict(d.get("variadic_reads")),
             variadic_cases=_variadic_cases(d.get("variadic_cases")),
+            parameter_effects=_variadic_cases(d.get("parameter_effects")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),

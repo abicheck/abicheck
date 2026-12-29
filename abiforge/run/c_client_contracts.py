@@ -17,6 +17,17 @@ from abiforge.run.c_hidden_clients import build_family
 from abiforge.run.linux_calibration import _build
 
 FAMILIES = ("ownership", "capacity", "callback", "lifecycle")
+SOURCE_EFFECTS = {
+    "ownership": ("no modeled direct calls", "call free on parameter[1]"),
+    "capacity": (
+        "call memset on parameter[1] with length parameter[2]",
+        "call memset on parameter[1] with length parameter[2] + 1",
+    ),
+    "callback": (
+        "invoke callback parameter[1]",
+        "invoke callback parameter[1]; invoke callback parameter[1]",
+    ),
+}
 
 
 def replay_declared_export(root: Path, *, cpp: bool) -> dict[str, Any]:
@@ -145,9 +156,35 @@ def replay_family(root: Path, family: str) -> dict[str, Any]:
             report = _compare(
                 root, "clang", "libpilot.so", source=source, replacement=name
             )
-            if report["verdict"] != "NO_CHANGE" or report["changes"]:
+            effect = SOURCE_EFFECTS.get(family) if source and name == "hidden" else None
+            changes = [
+                (
+                    change["kind"],
+                    change["symbol"],
+                    change.get("field_name"),
+                    change.get("old_value"),
+                    change.get("new_value"),
+                )
+                for change in report["changes"]
+            ]
+            wanted_changes = (
+                [
+                    (
+                        "source_parameter_effect_changed",
+                        "entry",
+                        "parameter[0] == 1",
+                        *effect,
+                    )
+                ]
+                if effect
+                else []
+            )
+            verdict = "COMPATIBLE_WITH_RISK" if effect else "NO_CHANGE"
+            if report["verdict"] != verdict or changes != wanted_changes:
                 raise ValueError(f"{family}/{name}/{mode}: {report['changes']}")
             checked[name][mode] = report["verdict"]
+            if source:
+                checked[name]["L4_findings"] = changes
     return {"client_sha256": builds["old"]["client_sha256"], "versions": checked}
 
 

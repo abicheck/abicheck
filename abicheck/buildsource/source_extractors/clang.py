@@ -123,6 +123,7 @@ from .clang_nodes import (
     _subtree_hash,
     _template_params,
 )
+from .clang_parameter_effects import collect_parameter_effects
 
 # Public-header-root equivalence + path classification was split into a leaf
 # sibling module (``clang_public_roots``) to keep this file under the size cap.
@@ -179,7 +180,7 @@ from .launcher_env import effective_directory
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
-CLANG_EXTRACTOR_VERSION = "0.37"
+CLANG_EXTRACTOR_VERSION = "0.38"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -305,6 +306,7 @@ def source_abi_from_clang_ast(
     _walk(ast_root, ctx, tu, scope=[], current_file="")
     if not ctx.is_cxx and not sycl_device and not diagnostics:
         tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
+        tu.parameter_effects = collect_parameter_effects(ast_root)
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

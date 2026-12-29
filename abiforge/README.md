@@ -3051,8 +3051,9 @@ Run the dedicated native campaign on glibc Linux x86-64. It runs the same old
 client against both sides. C and C++ field-order changes keep their ELF export
 and receive an unconfirmed binary-only result. L2 reports the changed offsets.
 Ownership, capacity, callback count and lifecycle each have a compatible
-rewrite and a failing replacement. Their L2 and L4/L5 reports are clean even
-when the old client detects the broken promise.
+rewrite and a failing replacement. Clang L4 flags changes to direct calls
+on parameters for the first three cases and accepts their controls. L2
+leaves all four unchanged. The lifecycle case tests a sequence of calls.
 The Linux ABI map job runs this campaign and uploads its summary.
 
 ```sh

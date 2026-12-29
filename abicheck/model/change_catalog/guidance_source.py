@@ -77,6 +77,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Check callers that rely on parameter ownership, write lengths or callback counts.",
+        ("source_parameter_effect_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Test calls through this virtual function with the new set of overriders.",
         ("public_virtual_dispatch_set_changed",),
     ),

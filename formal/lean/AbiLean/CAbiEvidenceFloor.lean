@@ -271,7 +271,8 @@ def minimum : Contract → Evidence
   | .cxxMoveConstructorCall => .l2
   | .offsetZeroCovariance | .adjustedCovariance | .virtualBaseCovariance => .l2
   | .copiedList | .crossFileReader | .indirectReader | .literalTag | .literalFormat => .l4
-  | .ownership | .capacity | .callback | .lifecycle | .cxxHiddenCast | .cUnnamedBitFields | .cUnionZeroBitFields => .frozenClient
+  | .ownership | .capacity | .callback => .l4
+  | .lifecycle | .cxxHiddenCast | .cUnnamedBitFields | .cUnionZeroBitFields => .frozenClient
   | .cxxNestedRethrow | .cxxExceptionRetention | .cxxExceptionDestructionThread | .cxxExceptionProviderUnload => .frozenClient
   | .cxxExceptionSelection | .cxxUnwindCleanup | .cxxStrippedVttDispatch | .cxxStrippedVttLifetime => .frozenClient
   | .cxxLocalNestedVtt => .frozenClient
@@ -323,6 +324,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .frozenClient, _ => changed
   | .l4, .copiedList | .l4, .crossFileReader | .l4, .indirectReader
   | .l4, .literalTag | .l4, .literalFormat => changed
+  | .l4, .ownership | .l4, .capacity | .l4, .callback => changed
   | _, _ => false
 
 /-- Check the independently listed projection against the evidence table

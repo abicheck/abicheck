@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Match retained L4 declarations and compare their direct variadic reads."""
+"""Match retained L4 declarations and compare their bounded source facts."""
 
 from __future__ import annotations
+
+from collections.abc import Iterator
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
@@ -62,20 +64,13 @@ def _richer(candidate: SourceEntity, current: SourceEntity) -> bool:
     return _score(candidate) > _score(current)
 
 
-def diff_variadic_reads(
-    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
-) -> list[Change]:
-    if (
-        not compat.structured_facts_comparable
-        or not old.variadic_reads
-        or not new.variadic_reads
-    ):
-        return []
+def _retained_exports(
+    old: SourceAbiSurface, new: SourceAbiSurface
+) -> Iterator[tuple[str, SourceEntity]]:
     old_exports = old.mappings.get("source_decl_to_binary_symbol", {})
     new_exports = new.mappings.get("source_decl_to_binary_symbol", {})
     old_decls = by_identity(old.reachable_declarations)
     new_decls = by_identity(new.reachable_declarations)
-    changes = []
     seen = set()
     for identity in sorted(old_decls.keys() & new_decls.keys()):
         before, after = old_decls[identity], new_decls[identity]
@@ -90,6 +85,25 @@ def diff_variadic_reads(
         ):
             continue
         seen.add(symbol)
+        yield symbol, after
+
+
+def _selector_label(selector: str) -> str:
+    index, _, value = selector.partition(":")
+    return f"parameter[{index}] == {value}" if selector else ""
+
+
+def diff_variadic_reads(
+    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
+) -> list[Change]:
+    if (
+        not compat.structured_facts_comparable
+        or not old.variadic_reads
+        or not new.variadic_reads
+    ):
+        return []
+    changes = []
+    for symbol, after in _retained_exports(old, new):
         old_cases = {
             "": old.variadic_reads.get(symbol, ""),
             **old.variadic_cases.get(symbol, {}),
@@ -102,8 +116,7 @@ def diff_variadic_reads(
             old_type, new_type = old_cases[selector], new_cases[selector]
             if not old_type or not new_type or old_type == new_type:
                 continue
-            index, _, value = selector.partition(":")
-            label = f"parameter[{index}] == {value}" if selector else ""
+            label = _selector_label(selector)
             changes.append(
                 Change(
                     kind=ChangeKind.SOURCE_VARIADIC_READ_TYPE_CHANGED,
@@ -118,6 +131,46 @@ def diff_variadic_reads(
                     ),
                     old_value=old_type,
                     new_value=new_type,
+                    source_location=source_location(after),
+                )
+            )
+    return changes
+
+
+def diff_parameter_effects(
+    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
+) -> list[Change]:
+    if not compat.structured_facts_comparable or not (
+        old.parameter_effects and new.parameter_effects
+    ):
+        return []
+    changes = []
+    for symbol, after in _retained_exports(old, new):
+        before_cases = old.parameter_effects.get(symbol, {})
+        after_cases = new.parameter_effects.get(symbol, {})
+        if "" not in before_cases or "" not in after_cases:
+            continue
+        # Each summary admits at most one selector parameter. Comparing
+        # different selector parameters would require a joint partition.
+        selectors = before_cases.keys() | after_cases.keys()
+        if len({key.partition(":")[0] for key in selectors if key}) > 1:
+            continue
+        for selector in sorted(selectors):
+            before = before_cases.get(selector, before_cases[""])
+            current = after_cases.get(selector, after_cases[""])
+            if current == before:
+                continue
+            label = _selector_label(selector)
+            changes.append(
+                Change(
+                    kind=ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
+                    symbol=symbol,
+                    field_name=label or None,
+                    description=f"Direct calls on parameters of {symbol!r}"
+                    + (f" for {label}" if label else "")
+                    + f" changed from {before!r} to {current!r}.",
+                    old_value=before,
+                    new_value=current,
                     source_location=source_location(after),
                 )
             )
