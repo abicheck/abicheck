@@ -6,55 +6,16 @@ yet: no prior release, no `accepted-main` history, nothing. This is scenario S5,
 comparison — advisory by default, since there is no baseline-drift verdict
 to gate CI on in the first place.
 
-## The declared target: `compare --no-baseline`
-
-This scenario is a *scope* of the one comparison product rather than a
-second command: `abicheck compare --no-baseline CANDIDATE`, with OLD recorded in the `declared_absent` acquisition state. `scan` is retired with **no deprecation
-window** once that migration completes, so treat
-`compare --no-baseline` as where this scenario is going.
-
-**It gets you there now.** The two defects that made this section read
-"use `scan` instead" until 2026-09-09 — a stored `.abi.json` candidate
-aborting with an `AssertionError`, and a live binary plus `-H` rendering an
-empty result — are both fixed, and
-`tests/parity/test_no_baseline_audit_corpus_parity.py` pins that
-`compare --no-baseline` reports at least every check `scan` does — counted
-per finding kind, so no capability is lost — across all eleven G20 audit
-fixtures, while manufacturing no comparison of its own. It is a
-no-capability-loss floor, not an assertion that the two produce
-byte-identical reports: `scan`'s per-check coverage rows (status/detail/
-providers) have no audit-report equivalent yet, see
-[`known-gaps.md`](../../contribute/known-gaps.md).
-
 ## The CLI path: `compare --no-baseline`
 
 ```bash
 abicheck compare --no-baseline build/libfoo.so -H include/
 ```
 
-This runs the same cross-source/single-release checks
-(`CROSS_SOURCE_EVOLUTION_CHECKS`, e.g. `exported_not_public`,
-`private_header_leak`, `unversioned_exported_symbol`,
-`rtti_for_internal_type`, `public_not_exported`,
-`public_to_internal_dependency`, and the rest of the registered set) that
-`scan CANDIDATE` (no `--against`) runs, and reports whatever it finds under
-`findings[]`.
-
-It also runs the **build-option hazard lint**. A public record whose member
-is `wchar_t`, `long double` or a libstdc++ container (`std::vector`,
-`std::map`, `std::unordered_map` and the other node or sequence
-containers) can change size when a build or consumer uses a different
-`-fshort-wchar`, `-mlong-double-64` or `-D_GLIBCXX_DEBUG` setting (padding
-can absorb the member's change, so not every such record does). Only records
-the public headers reach are reported. Real gcc
-and clang runs witnessed each of those effects, and each is shipped as a
-rule in abicheck's knowledge pack. Each matching record gets one
-`build_config_layout_hazard` finding per rule. The finding is
-`COMPATIBLE_WITH_RISK` and marked `candidate_side_enrichment`, and its
-`observed_value` names the rule. Members behind a pointer, `std::string` and
-`std::array` are not reported, because those options leave their size alone.
-Members reached through a typedef or a nested record are not seen, so a clean
-lint is a lower bound. `long double` is reported only for x86-64 binaries.
+The [single-build ABI lint reference](../../use/abi-lints.md) lists the
+checks, the evidence they require, and the bounds of the build-option hazard
+rules. Use the report's evidence and coverage warnings to interpret the
+candidate-side findings.
 
 Two things to know about the report shape, both direct consequences of treating an audit as a comparison scope:
 
@@ -62,11 +23,9 @@ Two things to know about the report shape, both direct consequences of treating 
   reports no addition, no removal, and no compatibility verdict — the
   candidate-side findings live under `findings[]`. A consumer parsing
   `changes` off this report is reading the wrong key.
-- **Every finding carries an evolution state**, which with OLD
-  `declared_absent` is always `persistent` (the check fired) or
-  `not_evaluated` (the check's evidence gate closed). `introduced` and
-  `resolved` are unreachable here by construction: both assert something
-  about a baseline this run was told does not exist.
+- **Cross-source findings use `not_evaluated` for evolution.** The audit
+  can observe a candidate-side finding. An evolution state such as
+  `introduced` or `resolved` requires a baseline.
 
 `--header`/`--include`, `--sources`/`--build-info`, `--depth`, `--contract`,
 `--policy`/`--suppress`, `--dry-run` and `-o/--output` all work. The export

@@ -25,7 +25,8 @@ automatically, then runs ABI comparison and reports results.
 > covers the root Action as one step. For a project's whole CI integration
 > lifecycle — multiple targets, build profiles, baseline channels, and the
 > `check-project.yml` matrix — see
-> [Which Scenario Am I?](../integration/index.md).
+> [Project Integration](../integration/index.md), which links to the
+> Integration Lab’s working GitHub Actions workflows and PR reports.
 
 ## Quick start
 

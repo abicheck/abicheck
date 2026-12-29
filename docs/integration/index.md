@@ -34,6 +34,13 @@ channel, check, run plan, ...).
 > names a row in
 > the full scenario catalog, independent of which page currently hosts the answer.
 
+For working GitHub Actions workflows, explore the
+[Integration Lab](https://github.com/abicheck/integration-lab). It checks a
+small C++ library built with Bazel, CMake, or Make and shows how baseline
+selection and PR reporting work on real pull requests. Its
+[known gaps](https://github.com/abicheck/integration-lab/blob/main/docs/known-gaps.md)
+describe the limits of those examples.
+
 ## Which Actions building block do I use?
 
 Every scenario below eventually points at one of three composition layers.
