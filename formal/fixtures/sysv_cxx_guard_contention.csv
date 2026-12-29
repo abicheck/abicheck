@@ -1,0 +1,4 @@
+wait-serial,wait-serial,false,73,73,73,1,-1,0
+wait-overlap,wait-overlap,false,73,73,73,1,0,0
+bypass-serial,wait-serial,false,73,73,73,1,-1,0
+bypass-overlap,bypass-overlap,true,73,-1,73,1,-1,1

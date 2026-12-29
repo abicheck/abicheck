@@ -28,6 +28,7 @@ from the end of :func:`build_source_graph` there.
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Any
 
 from ..model.graph_entity_identity import declaration_identity, type_identity
@@ -100,15 +101,15 @@ def _file_in_project(caller_file: str, project_files: frozenset[str]) -> bool:
 
     Build-evidence sources are often repo-relative (``src/foo.cc``) while the
     clang AST emits an absolute path (``/work/src/foo.cc``); match on a path
-    suffix either way (mirrors ``source_replay._path_matches``). A function whose
-    body is in one of these files is project-defined; one in a third-party/system
-    header (Boost/Abseil/libstdc++) is not.
+    suffix either way (mirrors ``source_replay._path_matches``). Expand the
+    redacted home prefix only for the match. A function whose body is in one
+    of these files is project-defined.
     """
     if not caller_file:
         return False
-    c = caller_file.replace("\\", "/").lstrip("./")
+    c = os.path.expanduser(caller_file.replace("\\", "/")).lstrip("./")
     for pf in project_files:
-        n = pf.replace("\\", "/").lstrip("./")
+        n = os.path.expanduser(pf.replace("\\", "/")).lstrip("./")
         if c == n or c.endswith("/" + n) or n.endswith("/" + c):
             return True
     return False

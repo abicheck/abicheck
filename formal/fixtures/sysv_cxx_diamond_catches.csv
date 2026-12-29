@@ -1,0 +1,16 @@
+diamond-00:diamond-00,true,0,0,0,0,0,0,0,0
+diamond-00:diamond-01,true,0,0,0,1,0,0,0,0
+diamond-00:diamond-10,true,0,0,1,0,0,0,0,0
+diamond-00:diamond-11,true,0,0,1,1,0,0,17,1
+diamond-01:diamond-00,true,0,1,0,0,0,0,0,0
+diamond-01:diamond-01,true,0,1,0,1,0,0,0,0
+diamond-01:diamond-10,true,0,1,1,0,0,0,0,0
+diamond-01:diamond-11,true,0,1,1,1,0,0,17,1
+diamond-10:diamond-00,true,1,0,0,0,0,0,0,0
+diamond-10:diamond-01,true,1,0,0,1,0,0,0,0
+diamond-10:diamond-10,true,1,0,1,0,0,0,0,0
+diamond-10:diamond-11,true,1,0,1,1,0,0,17,1
+diamond-11:diamond-00,false,1,1,0,0,17,1,0,0
+diamond-11:diamond-01,false,1,1,0,1,17,1,0,0
+diamond-11:diamond-10,false,1,1,1,0,17,1,0,0
+diamond-11:diamond-11,true,1,1,1,1,17,1,17,1

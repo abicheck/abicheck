@@ -132,7 +132,11 @@ executable for each of the two tested imports in each released library.
 The executable holds an ELF relocation and resolves it at startup.
 All imports resolve against the release. A replacement either satisfies the
 relocation or yields an undefined-symbol diagnostic naming that import.
-The audit does not call the imported functions.
+The import probe resolves symbols without calling them. Separate old
+clients call the public functions only in the four histories where the
+fixture returns to its released effective settings. They check the C
+integer results and pass real std::string and std::vector objects to the
+C++ provider and check its results.
 
     python -m abiforge.run.clang_abi_refusals /tmp/clang-full.json /tmp/clang-refusals.json --cc clang-19
 
@@ -141,6 +145,80 @@ all 32 guarded histories. For 28 histories at least one released import
 cannot resolve. Four histories with a cancelled macro setting retain both
 imports. A successful import probe establishes symbol availability for this
 fixture. The L2 profile guard still applies to the comparison.
+
+## Joint packing and width switches on three Linux ELF targets
+
+The joint grid combines packing, enum width and wchar width for one
+by-value C aggregate. Each axis has four ordered histories on x86-64,
+AArch64 and i386, for 192 profiles. The [Lean projection](../formal/lean/AbiLean/ClangJointABI.lean)
+selects 24 configurations and proves the lower bound when the target and
+observed layout distinguish the keys. Lean counts 21 representatives with
+changed settings and three controls. The full replay checks the partition
+against LLVM layout and caller/callee transport, stripped ELF digests and
+the L2 results under three ways of supplying header context.
+
+On x86-64, packing alone passes and returns the aggregate in memory.
+With both narrow widths it fits into a register. On AArch64, several
+layouts share the released register signature. The frozen client checks
+both layout and transport before it runs. It executes the transformation
+with every equivalent replacement, on AArch64 and i386 through QEMU.
+In the recorded run, L2 with provider flags found all 168 changed profiles.
+The 24 equivalent profiles passed the client. The default scan reported
+no change for the 168 changed profiles. The public dump path reading each
+build's `compile_commands.json` recovered all 168, with the same findings
+and exact diagnostic text as the explicit-flags path.
+
+    python -m abiforge.run.clang_joint_abi /tmp/joint-short.json
+    python -m abiforge.run.clang_joint_abi /tmp/joint-full.json --full
+
+Use Clang 19 and LLD 19 on Linux x86-64. Put qemu-aarch64 and qemu-i386
+on PATH to execute the cross-target clients. The compiled and L2 observations
+also run without the emulators.
+The compiler matrix runs the compact schedule with both emulators on
+affected pull requests and checks it against the full schedule on weekly
+and manual runs.
+
+## Directed upgrades of zlib and liblzma
+
+Use each release's matching public headers and shared library. The harness
+compiles two translation units against the starting public header and
+checks the client's dynamic imports before replaying it against both
+libraries. Each target has two compiler profiles. On x86-64 these are
+Clang at -O2 and GCC at -O0. On AArch64 both are Clang profiles, and the
+frozen clients run under QEMU.
+
+| Release pair | Tested contracts | Verified imports | L2 upgrade | L2 downgrade |
+|---|---|---:|---|---|
+| zlib 1.2.13 and 1.3.1 | Stream and flush, bad stream size, buffer, gzip file access, checksum composition | 23 | COMPATIBLE | API_BREAK |
+| liblzma 5.4.1 and 5.8.1 | XZ stream, buffer, memory and output limits, filter properties, incremental checksums | 14 | COMPATIBLE | BREAKING |
+
+All five checks per library passed for the common API on both targets and
+in both directions. This gives 16 frozen clients, 32 executions, and 160
+runtime checks. The zlib downgrade decreases public version macro values.
+The liblzma downgrade removes symbols and ELF version nodes. In a separate
+control on both targets, a frozen client using the new
+lzma_mt_block_size@XZ_5.6.0 function completes on 5.8.1 and the 5.4.1 loader
+rejects its required version. The report checks that L2 identifies the
+lost function and version node.
+
+On AArch64, readelf confirms the presence of BTI and PAC in the newer
+release of each library and their absence in the older one. The harness
+checks the L2 GNU property finding against those notes in both directions.
+
+    python -m abiforge.run.zlib_upgrade /tmp/zlib-upgrade.json \
+      --old-header /path/to/old/include/zlib.h --old-library /path/to/old/lib/libz.so.1 \
+      --new-header /path/to/new/include/zlib.h --new-library /path/to/new/lib/libz.so.1
+
+    python -m abiforge.run.lzma_upgrade /tmp/xz-upgrade-aarch64.json \
+      --target aarch64-linux-gnu --sysroot /path/to/sysroot \
+      --old-header /path/to/old/include/lzma.h --old-library /path/to/old/lib/liblzma.so.5 \
+      --new-header /path/to/new/include/lzma.h --new-library /path/to/new/lib/liblzma.so.5
+
+Swap the two release inputs to test the downgrade. For AArch64 use Clang 19,
+LLD 19 and qemu-aarch64. The tested sysroot has Debian AArch64 glibc 2.41
+headers and libraries plus GCC 14 startup files. Its lib directory exposes
+ld-linux-aarch64.so.1. The GCC toolchain prefix defaults to the sysroot's
+usr directory and can be set with the gcc-toolchain option.
 
 ## Driver inventory and limits
 

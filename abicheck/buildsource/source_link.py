@@ -28,7 +28,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
 
 from ..extract.source.export_ownership_hints import (
     belongs_to_source_namespace,
@@ -44,6 +43,11 @@ from . import ctor_export_match
 from .declaration_collisions import DeclarationCollisions
 from .fact_set import fact_set_rollup_is_inconsistent, rollup_coverage, rollup_fact_set
 from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
+from .source_link_metadata import (
+    fold_function_observations,
+    fold_tu_source_edges,
+    fold_variadic_reads,
+)
 
 
 def _try_demangle(demangler: Callable[[str], str | None], symbol: str) -> str | None:
@@ -1116,70 +1120,6 @@ def _is_public(entity: SourceEntity) -> bool:
     return bool(loc and loc.origin in ("PUBLIC_HEADER", "GENERATED"))
 
 
-def _valid_source_edge(edge: Any) -> tuple[str, str, str, str] | None:
-    """``(edge, src, dst)`` for a well-formed source-edge record, else ``None``."""
-    if not isinstance(edge, dict):
-        return None
-    name, src, dst = edge.get("edge"), edge.get("src"), edge.get("dst")
-    if not (
-        isinstance(name, str)
-        and name
-        and isinstance(src, str)
-        and src
-        and isinstance(dst, str)
-        and dst
-    ):
-        return None
-    attrs = edge.get("attrs")
-    role = attrs.get("role", "") if isinstance(attrs, dict) else ""
-    return (name, src, dst, str(role))
-
-
-def _merge_dst_file(existing: dict[str, Any], edge: dict[str, Any]) -> None:
-    """Fill a missing ``attrs.dst_file`` on the surviving duplicate edge.
-
-    A later TU's copy of the same logical ``(edge, src, dst)`` may resolve a
-    ``dst_file`` the first-seen copy couldn't (e.g. only this TU's AST carries
-    the callee/type's declaring file) -- fill it into the surviving row rather
-    than silently keeping the poorer one (Codex review): otherwise the
-    surviving row's missing ``dst_file`` means ``fold_source_edges()`` can
-    never mark that endpoint ``defined_in_project``, and
-    ``PUBLIC_API_INTERNAL_DEPENDENCY_ADDED`` is skipped for a dependency the
-    graph otherwise has full evidence for.
-    """
-    new_attrs = edge.get("attrs")
-    new_dst_file = new_attrs.get("dst_file") if isinstance(new_attrs, dict) else None
-    if not new_dst_file:
-        return
-    existing_attrs = existing.get("attrs")
-    if not isinstance(existing_attrs, dict):
-        existing_attrs = {}
-        existing["attrs"] = existing_attrs
-    if not existing_attrs.get("dst_file"):
-        existing_attrs["dst_file"] = new_dst_file
-
-
-def _fold_tu_source_edges(tus: list[SourceAbiTu]) -> list[dict[str, Any]]:
-    """Every TU's graph-edge facts, deduplicated on ``(edge, src, dst, role)``.
-
-    TUs that share a public header re-emit the same edges, hence the dedup.
-    """
-    edge_by_key: dict[tuple[str, str, str, str], dict[str, Any]] = {}
-    source_edges: list[dict[str, Any]] = []
-    for tu in tus:
-        for edge in tu.source_edges:
-            edge_key = _valid_source_edge(edge)
-            if edge_key is None:
-                continue
-            existing = edge_by_key.get(edge_key)
-            if existing is not None:
-                _merge_dst_file(existing, edge)
-                continue
-            edge_by_key[edge_key] = edge
-            source_edges.append(edge)
-    return source_edges
-
-
 def _is_duplicate_entity(entity: SourceEntity, state: _LinkState) -> bool:
     """True for a byte-identical entity already routed from another TU.
 
@@ -1236,7 +1176,17 @@ def link_source_abi(
         exact_index=_build_exact_index(exported),
         ctor_dtor_owner_index=ctor_export_match.build_ctor_dtor_owner_index(exported),
     )
-    source_edges = _fold_tu_source_edges(tus)
+    surface.source_edges = fold_tu_source_edges(tus)
+    surface.variadic_reads, surface.variadic_cases = fold_variadic_reads(tus, exported)
+    surface.parameter_effects = fold_function_observations(
+        (tu.parameter_effects for tu in tus), exported
+    )
+    surface.scalar_histories = fold_function_observations(
+        (tu.scalar_histories for tu in tus), exported
+    )
+    surface.member_pointer_targets = fold_function_observations(
+        (tu.member_pointer_targets for tu in tus), exported
+    )
     record_non_public_members(surface, tus)
     for tu in tus:
         for header in tu.public_header_roots:
@@ -1250,7 +1200,6 @@ def link_source_abi(
                 continue
             state.public_decl_ids.append(entity.id)
             _route_entity(entity, surface, state)
-    surface.source_edges = source_edges
     surface.roots["public_header_declarations"] = sorted(set(state.public_decl_ids))
     # Second tier: rescue decls whose mangled name differs textually from the export
     # (ABI-tag / substitution drift) via demangled identity; third: drop a still-

@@ -1,0 +1,8 @@
+per-slot-same-0,per-slot-same-0,false,0,0,100,-1,100,71,1,0,1,0
+per-slot-same-1,per-slot-same-1,false,1,0,101,-1,101,70,1,0,1,0
+per-slot-peer-0,per-slot-peer-0,false,0,1,100,71,100,71,1,1,1,1
+per-slot-peer-1,per-slot-peer-1,false,1,1,101,70,101,70,1,1,1,1
+global-same-0,per-slot-same-0,false,0,0,100,-1,100,71,1,0,1,0
+global-same-1,per-slot-same-1,false,1,0,101,-1,101,70,1,0,1,0
+global-peer-0,global-peer-0,true,0,1,100,-1,100,71,1,0,1,0
+global-peer-1,global-peer-1,true,1,1,101,-1,101,70,1,0,1,0

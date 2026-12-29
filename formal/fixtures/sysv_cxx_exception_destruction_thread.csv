@@ -1,0 +1,9 @@
+worker-drop:worker-drop,true,1,1,1,1
+worker-drop:worker-drain,true,1,1,1,2
+worker-drop:main-drain,false,1,2,1,3
+worker-drain:worker-drop,true,1,1,2,1
+worker-drain:worker-drain,true,1,1,2,2
+worker-drain:main-drain,false,1,2,2,3
+main-drain:worker-drop,false,2,1,3,1
+main-drain:worker-drain,false,2,1,3,2
+main-drain:main-drain,true,2,2,3,3

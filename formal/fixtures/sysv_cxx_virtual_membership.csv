@@ -1,0 +1,10 @@
+virtual-base-insertion-0,16,24,30
+virtual-base-removal-0,24,16,20
+virtual-base-insertion-1,16,24,10
+virtual-base-removal-1,24,16,10
+virtual-base-insertion-2,16,24,10
+virtual-base-removal-2,24,16,10
+control-0,16,16,10
+control-1,24,24,10
+control-2,24,24,10
+control-3,24,24,10

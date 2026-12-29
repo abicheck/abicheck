@@ -333,10 +333,13 @@ def _pe_debug_sidecar(req: DumpCacheRequest) -> list[Path]:
 
 def _elf_debug_inputs(req: DumpCacheRequest) -> list[Path]:
     """The debug-link, split-DWARF and dwz files an ELF dump reads beside the
-    binary; a symbols-only dump reads none."""
-    from ....extract.debug_link import elf_debug_inputs
+    binary. Symbols-only dumps can read the debug-link symbol table for VTTs."""
+    from ....extract.debug_link import elf_debug_inputs, linked_debug_file
 
-    return [] if req.symbols_only else elf_debug_inputs(req.path)
+    if req.symbols_only:
+        linked = linked_debug_file(req.path)
+        return [linked] if linked is not None else []
+    return elf_debug_inputs(req.path)
 
 
 def _mach_o_debug_inputs(req: DumpCacheRequest) -> list[Path]:

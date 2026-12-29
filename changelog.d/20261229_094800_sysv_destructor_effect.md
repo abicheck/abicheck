@@ -1,0 +1,1 @@
+Report when a verified secondary C++ destructor entry changes an update to state exposed by a retained accessor. The ELF detector follows the vtable slot relocation and checks the live machine instructions, including when the replacement target has no retained name.

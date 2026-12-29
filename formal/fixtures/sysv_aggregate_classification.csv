@@ -1,0 +1,13 @@
+integer-dominates-float,8,4,i,1
+integer-double,16,8,is,2
+double-integer,16,8,si,2
+float-array,16,8,ss,2
+nested-doubles,16,8,ss,2
+double-array,16,8,ss,2
+integer-array,12,4,ii,2
+tail-padding,16,8,ii,2
+three-eightbytes,24,8,memory,3
+four-eightbytes,32,8,memory,4
+nine-eightbytes,72,8,memory,9
+shifted-integer-integer,12,4,ii,2
+shifted-integer-sse,12,4,is,2

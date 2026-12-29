@@ -17,6 +17,22 @@ from abiforge.run.c_abi_l2_probe import frozen_register_client
 from abiforge.run.l2_mechanisms import _pack, _receipt
 from abiforge.run.linux_calibration import _build
 
+EXTENDED_VARIADIC_SHAPES = (
+    "copy",
+    "cross-tu",
+    "indirect",
+    "format-selector",
+    "format-string",
+)
+VARIADIC_SOURCE_PROFILES = ("L2–L5", "L1–L5")
+VARIADIC_SHAPES = (
+    "direct",
+    "conditional",
+    "switch",
+    "forwarded",
+    *EXTENDED_VARIADIC_SHAPES,
+)
+
 
 def packing(root: Path, backend: str, pack: int) -> dict[str, Any]:
     """Replay the hidden-flag probe with the actual switch on each side."""
@@ -56,19 +72,30 @@ def packing(root: Path, backend: str, pack: int) -> dict[str, Any]:
 
 
 def _compare(
-    root: Path, backend: str, binary: str, *, source: bool = False, expected: int = 0
+    root: Path,
+    backend: str,
+    binary: str,
+    *,
+    source: bool = False,
+    source_report: str = "source.json",
+    expected: int = 0,
+    replacement: str = "new",
+    language: str = "c",
+    operands: tuple[Path, Path] | None = None,
 ) -> dict[str, Any]:
+    old_folder, new_folder = (
+        operands if operands is not None else (root / "old", root / replacement)
+    )
     args: list[str | Path] = [
         "compare",
-        root / "old" / binary,
-        root / "new" / binary,
+        old_folder / binary,
+        new_folder / binary,
         "--set",
-        "compile.lang=c",
+        f"compile.lang={language}",
         "--set",
         f"compile.frontend={backend}",
     ]
-    for side in ("old", "new"):
-        folder = root / side
+    for side, folder in (("old", old_folder), ("new", new_folder)):
         args.extend(["--header", f"{side}={folder / 'api.h'}"])
         if source:
             args.extend(
@@ -81,7 +108,9 @@ def _compare(
             )
     if source:
         args.extend(["--depth", "source"])
-    path = root / ("source.json" if source else binary + ".json")
+    path = root / (source_report if source else binary + ".json")
+    if replacement != "new":
+        path = path.with_name(f"{replacement}-{path.name}")
     _cli(*args, "-o", f"json={path}", expected=expected)
     report = json.loads(path.read_text())
     layers = {row["layer"]: row["status"] for row in report["layer_coverage"]}
@@ -91,6 +120,8 @@ def _compare(
         "L2": "present",
         "L4_source_abi": "present" if source else "not_collected",
     }
+    if source:
+        requested.update(L3_build="present", L5_source_graph="present")
     if any(layers.get(k) != v for k, v in requested.items()):
         raise ValueError(f"unexpected evidence in {path}: {layers}")
     if report["exit"]["code"] != expected:
@@ -98,8 +129,10 @@ def _compare(
     return report
 
 
-def _observe_client(folder: Path, client: str, expected: tuple[int, int]) -> list[int]:
-    executable = (folder / "client").resolve()
+def _observe_client(
+    folder: Path, client: str, expected: tuple[int, int], *, name: str = "client"
+) -> list[int]:
+    executable = (folder / name).resolve()
     subprocess.run(
         [
             "gcc",
@@ -131,7 +164,61 @@ def _observe_client(folder: Path, client: str, expected: tuple[int, int]) -> lis
     return values
 
 
-def variadic(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
+def _variadic_body(ty: str, qualifier: str, shape: str, *, extra: bool) -> str:
+    prefix = '#include "api.h"\n#include <stdarg.h>\n'
+    start = "int entry(unsigned key, ...) { va_list ap; va_start(ap,key); "
+    finish = "va_end(ap); return (int)value;"
+    if shape == "direct":
+        return (
+            prefix + start + f"{qualifier}{ty} value = va_arg(ap,{ty}); {finish} }}\n"
+        )
+    if shape == "switch":
+        return (
+            prefix
+            + start
+            + "switch (key) { "
+            + (f"case 2: {{ int value = va_arg(ap,int); {finish} }} " if extra else "")
+            + f"case 1: {{ {ty} value = va_arg(ap,{ty}); {finish} }} "
+            + "default: { va_end(ap); return -1; } } }\n"
+        )
+    if shape in {"forwarded", "indirect"}:
+        prefix += f"static {ty} reader(va_list list) {{ return va_arg(list, {ty}); }}\n"
+    if shape == "cross-tu":
+        prefix += f'__attribute__((visibility("hidden"))) {ty} reader(va_list);\n'
+    expr = "reader(ap)" if shape in {"forwarded", "cross-tu"} else f"va_arg(ap,{ty})"
+    if shape == "indirect":
+        start += f"{ty} (*const consume)(va_list) = reader; "
+        expr = "consume(ap)"
+    if shape == "copy":
+        start += "va_list copy; va_copy(copy,ap); "
+        expr = f"va_arg(copy,{ty})"
+        finish = "va_end(copy); " + finish
+    guard1, guard2 = "key == 1", "key == 2"
+    if shape == "format-selector":
+        start = start.replace("unsigned key", "const char *key")
+        guard1, guard2 = '!__builtin_strcmp(key,"%f")', '!__builtin_strcmp(key,"%d")'
+    selected = f"{ty} value = {expr}; {finish}"
+    additional = (
+        f"int value = va_arg({'copy' if shape == 'copy' else 'ap'},int); {finish}"
+    )
+    if shape == "format-string":
+        prefix += "#include <stdio.h>\n"
+        fmt = "%f" if ty == "double" else "%d"
+        selected = f'char b[32]; int value = __builtin_vsnprintf(b,32,"{fmt}",ap); va_end(ap); return value < 0 ? -1 : b[0];'
+        additional = 'char b[32]; int value = __builtin_vsnprintf(b,32,"%d",ap); va_end(ap); return value < 0 ? -1 : b[0];'
+    return (
+        prefix
+        + start
+        + (f"if ({guard2}) {{ {additional} }} " if extra else "")
+        + f"if ({guard1}) {{ {selected} }} "
+        + ("va_end(copy); " if shape == "copy" else "")
+        + "va_end(ap); return -1; }\n"
+    )
+
+
+def variadic(
+    root: Path, backend: str, *, change: bool, shape: str = "direct"
+) -> dict[str, Any]:
     """The old machine caller places 17 in XMM0 and a sentinel in RSI.
 
     A new callee consuming int instead of double reads the sentinel. No C
@@ -139,46 +226,56 @@ def variadic(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
     rewrite changes machine code while keeping the old argument protocol.
     """
     folder = root / ("variadic-break" if change else "variadic-control")
-    folder.mkdir()
-    header = "int entry(unsigned key, ...);\n"
+    folder.mkdir(parents=True)
+    header = f"int entry({'const char *' if shape == 'format-selector' else 'unsigned '}key, ...);\n"
     for side in ("old", "new"):
         ty = "int" if change and side == "new" else "double"
         qualifier = "volatile " if not change and side == "new" else ""
-        body = (
-            '#include "api.h"\n#include <stdarg.h>\n'
-            "int entry(unsigned key, ...) { va_list ap; va_start(ap,key); "
-            f"{qualifier}{ty} value = va_arg(ap,{ty}); "
-            "va_end(ap); return (int)value; }\n"
-        )
+        body = _variadic_body(ty, qualifier, shape, extra=not change and side == "new")
         d = folder / side
         d.mkdir()
         (d / "api.h").write_text(header)
         (d / "api.c").write_text(body)
-        subprocess.run(
-            [
-                "gcc",
-                "-O2",
-                "-std=c17",
-                "-shared",
-                "-fPIC",
-                "-gdwarf-5",
-                "api.c",
-                "-o",
-                "debug.so",
-            ],
-            cwd=d,
-            check=True,
-            timeout=30,
+        args = [
+            "gcc",
+            "-O2",
+            "-std=c17",
+            "-shared",
+            "-fPIC",
+            "-gdwarf-5",
+            "api.c",
+            "-o",
+            "debug.so",
+        ]
+        _compile_database(
+            d, "api.c", args, extra_sources=("reader.c",) if shape == "cross-tu" else ()
         )
+        if shape == "cross-tu":
+            (d / "reader.c").write_text(
+                "#include <stdarg.h>\n"
+                f'__attribute__((visibility("hidden"))) {ty} reader(va_list list) {{ return va_arg(list, {ty}); }}\n'
+            )
+            args.insert(-2, "reader.c")
+        subprocess.run(args, cwd=d, check=True, timeout=30)
         subprocess.run(
             ["strip", "--strip-all", "-o", "libpilot.so", "debug.so"],
             cwd=d,
             check=True,
             timeout=30,
         )
+    key = (
+        (
+            ".pushsection .rodata",
+            ".Lformat: .byte 37,102,0",
+            ".popsection",
+            "leaq .Lformat(%rip),%rdi",
+        )
+        if shape == "format-selector"
+        else ("mov $1,%edi",)
+    )
     client = frozen_register_client(
         (
-            "mov $1,%edi",
+            *key,
             "mov $29,%esi",
             "mov $17,%edx",
             "cvtsi2sd %edx,%xmm0",
@@ -186,26 +283,118 @@ def variadic(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
         ),
         (),
     )
-    values = _observe_client(folder, client, (17, 29 if change else 17))
+    old_value, changed_value = (49, 50) if shape == "format-string" else (17, 29)
+    values = _observe_client(
+        folder, client, (old_value, changed_value if change else old_value)
+    )
+    new_format = None
+    if shape != "direct" and not change:
+        new_format = _observe_client(
+            folder,
+            '#include "api.h"\nint main(void) { return entry('
+            + ('"%d"' if shape == "format-selector" else "2")
+            + ",29); }\n",
+            (255, changed_value),
+            name="new-format-client",
+        )
     reports = {}
-    for profile, lib in (("L2", "libpilot.so"), ("L1+L2", "debug.so")):
-        report = _compare(folder, backend, lib)
+    source_description = None
+    for profile, lib, source in (
+        ("L2", "libpilot.so", False),
+        ("L1+L2", "debug.so", False),
+        (VARIADIC_SOURCE_PROFILES[0], "libpilot.so", True),
+        (VARIADIC_SOURCE_PROFILES[1], "debug.so", True),
+    ):
+        report = _compare(
+            folder,
+            backend,
+            lib,
+            source=source,
+            source_report="source-stripped.json"
+            if lib == "libpilot.so"
+            else "source.json",
+        )
         notes = [
             s
             for s in report["analysis_assurance"]["notes"]
             if "variadic argument protocols" in s
         ]
+        detected = source and backend == "clang" and change
+        expected = (
+            [("source_variadic_read_type_changed", "entry", "double", "int")]
+            if detected
+            else []
+        )
+        context = [
+            c
+            for c in report["changes"]
+            if shape in {"forwarded", "cross-tu", "indirect"}
+            and source
+            and c["kind"] == "public_to_internal_dependency"
+            and c["symbol"] == "entry"
+            and c.get("new_value") == "reader"
+            and c.get("cross_source_evolution") == "persistent"
+            and c.get("gate_contribution") == 0
+        ]
+        protocol_findings = [c for c in report["changes"] if c not in context]
+        findings = [
+            (c["kind"], c["symbol"], c.get("old_value"), c.get("new_value"))
+            for c in protocol_findings
+        ]
         if (
-            report["verdict"] != "NO_CHANGE"
-            or report["changes"]
+            report["verdict"] != ("COMPATIBLE_WITH_RISK" if detected else "NO_CHANGE")
+            or findings != expected
             or len(notes) != 1
             or "entry" not in notes[0]
         ):
             raise ValueError(
-                f"expected one scope note without a claimed break: {profile}, {notes}, {report['changes']}"
+                f"unexpected variadic result: {profile}, {notes}, {report['changes']}"
             )
-        reports[profile] = {"verdict": report["verdict"], "scope": notes[0]}
-    return {"old_client": values, "protocol_changed": change, "reports": reports}
+        if (
+            detected
+            and shape != "direct"
+            and protocol_findings[0].get("field_name")
+            != (
+                'parameter[0] == "%f"'
+                if shape == "format-selector"
+                else "parameter[0] == 1"
+            )
+        ):
+            raise ValueError(f"wrong variadic selector: {report['changes']}")
+        if detected:
+            description = protocol_findings[0]["description"]
+            if source_description is not None and source_description != description:
+                raise ValueError("DWARF changed the variadic diagnostic text")
+            source_description = description
+        reports[profile] = {
+            "verdict": report["verdict"],
+            "scope": notes[0],
+            "findings": findings,
+            **({"context_findings": [c["kind"] for c in context]} if context else {}),
+        }
+    return {
+        "old_client": values,
+        "protocol_changed": change,
+        "reports": reports,
+        **({"new_format_client": new_format} if new_format is not None else {}),
+    }
+
+
+def _compile_database(
+    folder: Path, source: str, args: list[str], *, extra_sources: tuple[str, ...] = ()
+) -> None:
+    (folder / "compile_commands.json").write_text(
+        json.dumps(
+            [
+                {
+                    "file": str((folder / filename).resolve()),
+                    "directory": str(folder.resolve()),
+                    "arguments": [filename if arg == source else arg for arg in args],
+                }
+                for filename in (source, *extra_sources)
+            ]
+        )
+    )
 
 
 def macro(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
@@ -224,17 +413,7 @@ def macro(root: Path, backend: str, *, change: bool) -> dict[str, Any]:
         )
         build = _build(d, source)
         args = ["gcc", *build["flags"], "pilot.c", "-o", "libpilot.so"]
-        (d / "compile_commands.json").write_text(
-            json.dumps(
-                [
-                    {
-                        "file": str((d / "pilot.c").resolve()),
-                        "directory": str(d.resolve()),
-                        "arguments": args,
-                    }
-                ]
-            )
-        )
+        _compile_database(d, "pilot.c", args)
         client = '#include "api.h"\nint main(void) { return GET(entry()); }\n'
         proc = subprocess.run(
             ["gcc", "-std=c17", "-Werror", "-fsyntax-only", "-x", "c", "-"],
@@ -282,6 +461,13 @@ def main() -> None:
         "backend": args.backend,
         "packing": [packing(out, args.backend, n) for n in (1, 2, 4)],
         "variadic": [variadic(out, args.backend, change=v) for v in (False, True)],
+        "variadic_selectors": {
+            shape: [
+                variadic(out / shape, args.backend, change=v, shape=shape)
+                for v in (False, True)
+            ]
+            for shape in VARIADIC_SHAPES[1:]
+        },
         "macro": [macro(out, args.backend, change=v) for v in (False, True)],
     }
     (out / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")

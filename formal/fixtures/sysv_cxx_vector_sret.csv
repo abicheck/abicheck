@@ -1,0 +1,12 @@
+base-direct-to-direct,base-direct-to-direct,false,false,false,false,false,false,false,false,0,97,133
+base-direct-to-sret,base-direct-to-sret,false,false,false,true,true,false,true,false,13,97
+base-sret-to-direct,base-sret-to-direct,true,true,false,false,false,false,true,false,13,97
+base-sret-to-sret,base-sret-to-sret,true,true,false,true,true,false,false,false,0,97,133
+avx-direct-to-direct,base-direct-to-direct,false,false,false,false,false,false,false,false,0,97,133
+avx-direct-to-sret,avx-direct-to-sret,false,false,false,true,true,true,true,true,14,97
+avx-sret-to-direct,avx-sret-to-direct,true,true,true,false,false,false,true,true,14,97
+avx-sret-to-sret,avx-sret-to-sret,true,true,true,true,true,true,false,false,0,97,133
+avx2-direct-to-direct,base-direct-to-direct,false,false,false,false,false,false,false,false,0,97,133
+avx2-direct-to-sret,avx-direct-to-sret,false,false,false,true,true,true,true,true,14,97
+avx2-sret-to-direct,avx-sret-to-direct,true,true,true,false,false,false,true,true,14,97
+avx2-sret-to-sret,avx-sret-to-sret,true,true,true,true,true,true,false,false,0,97,133

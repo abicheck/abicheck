@@ -1,0 +1,12 @@
+hidden-local-now,false,false,0,1,1,1,1,0,0,2,-1,17,17
+hidden-local-lazy-cold,false,false,0,0,0,0,1,0,0,2,-1,17,17
+hidden-local-lazy-warm,false,false,0,0,1,1,1,0,0,2,17,17,17
+hidden-global-now,false,false,1,1,1,1,1,0,0,2,-1,17,17
+hidden-global-lazy-cold,false,false,1,0,0,0,1,0,0,2,-1,17,17
+hidden-global-lazy-warm,false,false,1,0,1,1,1,0,0,2,17,17,17
+exposed-local-now,true,false,0,1,1,1,1,0,0,2,-1,17,17
+exposed-local-lazy-cold,true,false,0,0,0,0,1,0,0,2,-1,17,17
+exposed-local-lazy-warm,true,false,0,0,1,1,1,0,0,2,17,17,17
+exposed-global-now,true,false,1,1,1,1,1,0,0,2,-1,17,17
+exposed-global-lazy-cold,true,true,1,0,0,0,2,0,0,2,-1,41,41
+exposed-global-lazy-warm,true,false,1,0,1,1,1,0,0,2,17,17,17

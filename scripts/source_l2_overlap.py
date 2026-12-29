@@ -314,6 +314,19 @@ _JUDGED: dict[str, Row] = {
         L4_ONLY, note="declaration without its binary symbol"
     ),
     "SOURCE_FACT_COVERAGE_INCOMPLETE": Row(L4_ONLY, note="fact-coverage meta finding"),
+    "SOURCE_VARIADIC_READ_TYPE_CHANGED": Row(
+        L4_ONLY, note="the selected variadic argument type is recorded from the body"
+    ),
+    "SOURCE_PARAMETER_EFFECT_CHANGED": Row(
+        L4_ONLY,
+        note="direct calls involving retained parameters are read from the body",
+    ),
+    "SOURCE_MEMBER_POINTER_TARGET_CHANGED": Row(
+        L4_ONLY, note="the selected member is observed in the function definition"
+    ),
+    "SOURCE_SCALAR_HISTORY_RETURN_CHANGED": Row(
+        L4_ONLY, note="the modeled call history uses the definition and its local state"
+    ),
     "STRUCT_PACKING_CHANGED": Row(
         L2_ONLY, note="header-visible packing; the source tier keeps no packing fact"
     ),

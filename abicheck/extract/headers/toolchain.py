@@ -58,6 +58,7 @@ from ..toolchain_identity import (
 from .ast_config import (
     _exported_symbols_indicate_cpp,
     _header_declared_identifiers,
+    clang_module_input,
 )
 from .backend_plan import (
     allow_unsupported_castxml_enabled,
@@ -499,6 +500,35 @@ def _extract_explicit_std_value(
 #: ``"gnu++20"`` -- so a probed value can never collide with, or be mistaken
 #: for, a user-given one.
 _PROBED_STANDARD_PREFIX = "probed:"
+
+
+def resolve_clang_langmode(
+    lang: str | None,
+    headers: list[Path],
+    clang_bin: str,
+    gcc_options: str | None = None,
+    gcc_option_tokens: tuple[str, ...] = (),
+    exported_symbols: frozenset[str] = frozenset(),
+) -> tuple[bool, bool, bool, str]:
+    """Return ``(force_cpp, force_cpp20, explicit_c_request, cc_id)`` for the TU.
+
+    ``explicit_c_request`` records whether C was *explicitly* requested
+    (``--lang c``) vs auto-detected — both leave ``force_cpp`` False, but the
+    C→C++ self-heal treats them differently (warning vs debug; Codex review).
+
+    ``exported_symbols``: see :func:`_resolve_force_cpp`'s own docstring —
+    the binary's already-observed export table, checked as C++ evidence when
+    the header content alone gives no signal.
+    """
+    force_cpp = _resolve_force_cpp(
+        lang, headers, gcc_options, gcc_option_tokens, exported_symbols
+    )
+    force_cpp20 = force_cpp and (
+        clang_module_input(headers) is not None or _detect_cpp20_headers(headers)
+    )
+    explicit_c_request = bool(lang) and not force_cpp
+    cc_id = "msvc" if Path(clang_bin).name.lower() in ("cl", "cl.exe") else "gnu"
+    return force_cpp, force_cpp20, explicit_c_request, cc_id
 
 
 def _resolve_force_cpp(

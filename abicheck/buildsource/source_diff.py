@@ -57,6 +57,14 @@ from .source_abi import (
     SourceAbiSurface,
     SourceEntity,
 )
+from .source_diff_declarations import (
+    by_identity as _by_identity,
+    diff_member_pointer_targets,
+    diff_parameter_effects,
+    diff_scalar_histories,
+    diff_variadic_reads,
+    source_location as _loc,
+)
 from .source_exclusion_compare import withhold_newly_excluded
 from .source_provenance_diff import _diff_provenance
 from .template_signature import template_change
@@ -80,62 +88,9 @@ def _header_basename(path: str) -> str:
     return re.split(r"[\\/]", path)[-1] if path else ""
 
 
-def _loc(entity: SourceEntity) -> str:
-    """Render a source location stamped with the L4 evidence-tier boundary (D10)."""
-    base = ""
-    if entity.source_location and entity.source_location.path:
-        base = entity.source_location.path
-        if entity.source_location.line:
-            base += f":{entity.source_location.line}"
-    return f"{base} [{EVIDENCE_TIER_L4}]" if base else f"[{EVIDENCE_TIER_L4}]"
-
-
 #: Entity kinds that can carry a default argument (so a ``value`` change is a
 #: default-argument change, not a variable-initializer or constant change).
 _FUNCTION_KINDS = frozenset({"function", "method"})
-
-
-def _by_identity(entities: list[SourceEntity]) -> dict[str, SourceEntity]:
-    """Index entities by stable identity so C++ overloads stay distinct.
-
-    Keying by ``qualified_name`` alone would collapse overloads (``f(int)`` and
-    ``f(double)`` share a name), dropping all but the last and risking comparing
-    two different overloads across versions. ``SourceEntity.identity()`` keys by
-    mangled name when present, falling back to ``qualified_name#signature_hash``
-    (or the bare qualified name when there is no signature), so each overload —
-    including unmangled ones like castxml's constructors — is matched to its own
-    counterpart.
-
-    When two entities share one identity — clang emits both the in-class
-    *declaration* (which carries the default argument) and the out-of-line inline
-    *definition* (no default) of the same constructor/method — prefer the one
-    that carries the richer value/body/type information, so a default-argument
-    change on an inline-defined member is not masked by the value-less definition
-    overwriting it (Codex review #339, P2).
-    """
-    out: dict[str, SourceEntity] = {}
-    for e in entities:
-        key = e.identity()
-        if not key:
-            continue
-        prev = out.get(key)
-        if prev is None or _richer(e, prev):
-            out[key] = e
-    return out
-
-
-def _richer(candidate: SourceEntity, current: SourceEntity) -> bool:
-    """Whether ``candidate`` carries more comparable detail than ``current``.
-
-    Breaks identity collisions toward the entity that actually bears the
-    value/body/type fingerprint the diff compares, rather than keeping the last
-    one seen.
-    """
-
-    def _score(e: SourceEntity) -> int:
-        return sum(bool(v) for v in (e.value, e.body_hash, e.type_hash))
-
-    return _score(candidate) > _score(current)
 
 
 def _diff_fact_coverage(
@@ -269,6 +224,7 @@ _REVISION_SKIPPED_CHECKS = (
     "macro value and removal",
     "concept tightening",
     "declaration default-argument and constexpr value",
+    "variadic argument read types by selector",
     "inline body and removal",
     "template body and removal",
     "source-to-binary symbol mapping",
@@ -311,15 +267,12 @@ def _revision_mismatch_coverage(old: SourceAbiSurface, new: SourceAbiSurface) ->
 
 
 def diff_source_abi(
-    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared = ({}, {})
+    old: SourceAbiSurface,
+    new: SourceAbiSurface,
+    declared: Declared = ({}, {}),
+    gnu_tls: bool = False,
 ) -> list[Change]:
-    """Return source-replay findings for the old→new source-surface transition.
-
-    *declared* names what the header tier saw declared in the headers of each side.
-
-    The result is an ordinary list of :class:`Change` objects ready to fold into
-    a ``DiffResult`` and run through the existing verdict/policy pipeline.
-    """
+    """Compare source surfaces using each side's header declarations and runtime evidence."""
     compat = check_fact_compatibility(
         surface_fact_set(old),
         surface_fact_set(new),
@@ -338,6 +291,10 @@ def diff_source_abi(
     changes.extend(_diff_macros(old, new, compat, declared))
     changes.extend(_diff_concepts(old, new, _loc))
     changes.extend(_diff_declarations(old, new))
+    changes.extend(diff_variadic_reads(old, new, compat))
+    changes.extend(diff_parameter_effects(old, new, compat, gnu_tls))
+    changes.extend(diff_scalar_histories(old, new, compat))
+    changes.extend(diff_member_pointer_targets(old, new, compat))
     changes.extend(_diff_inline_bodies(old, new, compat))
     changes.extend(_diff_templates(old, new, compat))
     changes.extend(_diff_mappings(old, new, compat.structured_facts_comparable))

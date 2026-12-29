@@ -70,6 +70,7 @@ from .extract.debug_section_presence import (
 )
 from .extract.dwarf_reduced_units import record_vocabulary
 from .extract.dwarf_subtree_index import open_indexed_dwarf_info
+from .extract.dwarf_sysv_entry_carrier import SysvEntryCarriers
 from .extract.parse_failures import note_debug_info_read_failure
 from .extract.pe_dwarf import read_pe_dwarf
 from .extract.progress import timed
@@ -386,6 +387,16 @@ def parse_dwarf_from_session(
     )
     adv.target_arch = session.arch
     low_memory = dwarf_low_memory_mode(session.dwarf)
+    elf = session.elf
+    entry_carriers = (
+        SysvEntryCarriers(elf, session.dwarf)
+        if elf is not None
+        and elf["e_machine"] == "EM_X86_64"
+        and elf.elfclass == 64
+        and elf["e_type"] == "ET_DYN"
+        and elf["e_ident"]["EI_OSABI"] in {"ELFOSABI_SYSV", "ELFOSABI_LINUX"}
+        else None
+    )
 
     # Per-binary type-resolution cache: (cu_offset, die_offset) → (type_name, byte_size).
     # DIE offsets are only unique within one ELF file — do not share across binaries.
@@ -404,6 +415,13 @@ def parse_dwarf_from_session(
         except (ELFError, OSError, ValueError, KeyError) as exc:
             log.warning("parse_dwarf: adv CU skipped in %s: %s", session.path, exc)
             note_debug_info_read_failure(f"CU at {CU.cu_offset} unreadable: {exc!r}")
+        if entry_carriers is not None:
+            try:
+                entry_carriers.collect(CU, adv.sysv_entry_carriers)
+            except (ELFError, OSError, ValueError, KeyError) as exc:
+                log.debug(
+                    "parse_dwarf: entry locations skipped in %s: %s", session.path, exc
+                )
         if low_memory:
             free_cu_die_cache(CU)
 

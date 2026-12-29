@@ -18,6 +18,7 @@ from abiforge.checkers.kind_catalog import default_verdict
 from abiforge.model.config import STANDARD_BY_NAME, Config
 from abiforge.model.l2_catalog import (
     ALTERNATIVES,
+    BINARY_TRIALS,
     CASTXML_GAPS,
     GAPS,
     LIMITS,
@@ -33,7 +34,7 @@ from abiforge.model.l2_header_trials import TRIALS
 from abiforge.model.opkit import EditOp
 from abiforge.model.seeds import Seed
 from abiforge.operators import matrix
-from abiforge.run import l2_checklist, l2_header_trials
+from abiforge.run import l2_checklist, l2_destructor_trial, l2_header_trials
 from abiforge.run.cells import CellContext, run_cell
 from abiforge.run.harness import abicheck_judgement, build, label_toolchain
 from abiforge.run.l2_checklist import _config, _observe, _record
@@ -52,6 +53,7 @@ SAMPLE = frozenset(
         "PUBLIC_MACRO_REMOVED",
         "PUBLIC_MACRO_VALUE_CHANGED",
         "DEDUCTION_GUIDE_SET_CHANGED",
+        "SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED",
     }
 )
 # Three selected edits lose their trigger under -O2. Keep the providers
@@ -218,7 +220,7 @@ def _plan(
         if k not in checklist:
             grouped.setdefault((target.seed, target.edit), set()).add(k)
     for pair, kinds in grouped.items():
-        if pair[0] == "header":
+        if pair[0] in {"header", "binary"}:
             continue
         op, seed = cases[pair]
         cfg = _profile(seed.lang, op.name, backend)
@@ -259,6 +261,10 @@ def audit(root: Path, backend: str, mode: str) -> dict[str, Any]:
                 positive, control, evidence = l2_header_trials.replay(
                     root / edit, edit, backend
                 )
+            elif name == "binary":
+                positive, control, evidence = l2_destructor_trial.replay(
+                    root / edit, backend
+                )
             else:
                 op, seed = cases[pair]
                 cfg = _profile(seed.lang, op.name, backend)
@@ -270,7 +276,7 @@ def audit(root: Path, backend: str, mode: str) -> dict[str, Any]:
             }
             for kind in kinds:
                 status, reason = assess(kind, rows[kind]["symbol"], positive, control)
-                if name != "header" and (
+                if name not in {"header", "binary"} and (
                     evidence["classification"] not in {"agree", "non-observable"}
                     or evidence["known"]
                 ):
@@ -300,7 +306,7 @@ def errors(report: dict[str, Any], *, require_libcxx: bool = False) -> list[str]
     """Fail closed on missing outcomes, regressions, or a shrunken plan."""
     rows = report["diagnostics"]
     checklist = targets()
-    extended = {**REGISTRY, **SURFACE}
+    extended = {**REGISTRY, **SURFACE, **BINARY_TRIALS}
     expected = set(checklist) | extended.keys() | TRIALS.keys() | LIMITS.keys()
     if expected != rows.keys():
         return [f"catalog drift: {sorted(expected ^ rows.keys())}"]

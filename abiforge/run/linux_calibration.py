@@ -73,14 +73,19 @@ def release_sections(table: str) -> list[str]:
 
 
 def _build(
-    directory: Path, source: Source, *, extra_flags: tuple[str, ...] = ()
+    directory: Path,
+    source: Source,
+    *,
+    extra_flags: tuple[str, ...] = (),
+    compiler: str | None = None,
 ) -> dict[str, Any]:
     directory.mkdir()
     header = directory / "api.h"
     header.write_text(source.header, encoding="utf-8")
-    compiler, standard, filename = (
+    default_compiler, standard, filename = (
         ("g++", "c++17", "pilot.cpp") if source.is_cxx else ("gcc", "c17", "pilot.c")
     )
+    compiler = compiler or default_compiler
     (directory / filename).write_text(source.implementation, encoding="utf-8")
     so = directory / "libpilot.so"
     flags = (f"-std={standard}", *_FLAGS, *extra_flags)

@@ -1,0 +1,16 @@
+mask-0-unloadable/first-first,mask-0-unloadable/first-first,true,3,0,3,0,3,0,3,0,3,0,0
+mask-0-unloadable/second-first,mask-0-unloadable/first-first,true,3,0,3,0,3,0,3,0,3,0,0
+mask-0-nodelete/first-first,mask-0-nodelete/first-first,true,0,1,0,1,0,1,0,1,0,1,1
+mask-0-nodelete/second-first,mask-0-nodelete/first-first,true,0,1,0,1,0,1,0,1,0,1,1
+mask-1-unloadable/first-first,mask-1-unloadable/first-first,true,0,1,1,1,13,0,13,0,13,0,0
+mask-1-unloadable/second-first,mask-1-unloadable/second-first,true,0,1,0,1,0,1,1,1,13,0,0
+mask-1-nodelete/first-first,mask-1-nodelete/first-first,true,0,1,1,1,1,1,1,1,1,1,1
+mask-1-nodelete/second-first,mask-1-nodelete/second-first,true,0,1,0,1,0,1,1,1,1,1,1
+mask-2-unloadable/first-first,mask-2-unloadable/first-first,true,0,1,0,1,0,1,2,1,23,0,0
+mask-2-unloadable/second-first,mask-2-unloadable/second-first,true,0,1,2,1,23,0,23,0,23,0,0
+mask-2-nodelete/first-first,mask-2-nodelete/first-first,true,0,1,0,1,0,1,2,1,2,1,1
+mask-2-nodelete/second-first,mask-2-nodelete/second-first,true,0,1,2,1,2,1,2,1,2,1,1
+mask-3-unloadable/first-first,mask-3-unloadable/first-first,false,0,1,1,1,1,1,12,1,123,0,0
+mask-3-unloadable/second-first,mask-3-unloadable/second-first,false,0,1,2,1,2,1,21,1,213,0,0
+mask-3-nodelete/first-first,mask-3-nodelete/first-first,true,0,1,1,1,1,1,12,1,12,1,1
+mask-3-nodelete/second-first,mask-3-nodelete/second-first,true,0,1,2,1,2,1,21,1,21,1,1

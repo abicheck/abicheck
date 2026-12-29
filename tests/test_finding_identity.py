@@ -933,13 +933,13 @@ class TestResolveChangeIdentity:
         # real producer's shape -- _check_gained_gnu_unique's actual
         # make_change() call formats the sampled symbol into `description`
         # via the registry template ("Symbol binding became GNU_UNIQUE:
-        # {name} -- inhibits dlclose() on this library"), which `entity_symbol`
+        # {name} — can inhibit dlclose() in its link namespace"), which `entity_symbol`
         # alone doesn't strip from `discriminator`. Reproducing that exact
         # shape and changing only the sampled export must not change the
         # resolved identity at all.
         description_template = (
             "Symbol binding became GNU_UNIQUE: {name} "
-            "-- inhibits dlclose() on this library"
+            "— can inhibit dlclose() in its link namespace"
         )
         first = Change(
             kind=ChangeKind.SYMBOL_BINDING_BECAME_UNIQUE,

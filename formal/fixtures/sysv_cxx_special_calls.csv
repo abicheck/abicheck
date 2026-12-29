@@ -1,0 +1,16 @@
+trivial-copy-trivial-destructor-to-trivial-copy-trivial-destructor,trivial-copy-trivial-destructor-to-trivial-copy-trivial-destructor,false,1,1,23
+trivial-copy-trivial-destructor-to-trivial-copy-destructor,trivial-copy-trivial-destructor-to-trivial-copy-destructor,true,1,0,61
+trivial-copy-trivial-destructor-to-copy-trivial-destructor,trivial-copy-trivial-destructor-to-copy-trivial-destructor,true,2,1,23
+trivial-copy-trivial-destructor-to-copy-destructor,trivial-copy-trivial-destructor-to-copy-destructor,true,2,0,61
+trivial-copy-destructor-to-trivial-copy-trivial-destructor,trivial-copy-destructor-to-trivial-copy-trivial-destructor,true,1,0,23
+trivial-copy-destructor-to-trivial-copy-destructor,trivial-copy-trivial-destructor-to-trivial-copy-trivial-destructor,false,1,1,23
+trivial-copy-destructor-to-copy-trivial-destructor,trivial-copy-destructor-to-copy-trivial-destructor,true,2,0,23
+trivial-copy-destructor-to-copy-destructor,trivial-copy-trivial-destructor-to-copy-trivial-destructor,true,2,1,23
+copy-trivial-destructor-to-trivial-copy-trivial-destructor,copy-trivial-destructor-to-trivial-copy-trivial-destructor,true,0,1,23
+copy-trivial-destructor-to-trivial-copy-destructor,copy-trivial-destructor-to-trivial-copy-destructor,true,0,0,61
+copy-trivial-destructor-to-copy-trivial-destructor,trivial-copy-trivial-destructor-to-trivial-copy-trivial-destructor,false,1,1,23
+copy-trivial-destructor-to-copy-destructor,trivial-copy-trivial-destructor-to-trivial-copy-destructor,true,1,0,61
+copy-destructor-to-trivial-copy-trivial-destructor,copy-destructor-to-trivial-copy-trivial-destructor,true,0,0,23
+copy-destructor-to-trivial-copy-destructor,copy-trivial-destructor-to-trivial-copy-trivial-destructor,true,0,1,23
+copy-destructor-to-copy-trivial-destructor,trivial-copy-destructor-to-trivial-copy-trivial-destructor,true,1,0,23
+copy-destructor-to-copy-destructor,trivial-copy-trivial-destructor-to-trivial-copy-trivial-destructor,false,1,1,23

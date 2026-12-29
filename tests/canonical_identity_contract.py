@@ -146,6 +146,9 @@ VALUE_INSENSITIVE = frozenset(
 #: See the module docstring — a backlog that may only shrink deliberately.
 UNVERIFIED = frozenset(
     {
+        "source_parameter_effect_changed",
+        "source_member_pointer_target_changed",
+        "source_scalar_history_return_changed",
         # ADR-098 slice 5: new_value is the citing knowledge-pack rule id, not a
         # type spelling, so two hazards on one record (wchar_t and long double)
         # stay distinct findings. Spelling-sensitive by design.
@@ -610,6 +613,8 @@ UNVERIFIED = frozenset(
         "vptr_introduced",
         "vtable_slot_count_changed",
         "vtable_symbol_identity_changed",
+        # These values are verified state updates, not C/C++ type spellings.
+        "secondary_destructor_entry_effect_changed",
         "vtable_thunk_offset_changed",
         "vtable_thunk_set_changed",
         "vtt_slot_count_changed",

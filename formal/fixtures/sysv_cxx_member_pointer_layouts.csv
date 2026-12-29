@@ -1,0 +1,4 @@
+left-first-to-left-first,false,24,24,16,16
+left-first-to-right-first,true,24,8,16,0
+right-first-to-left-first,true,8,24,0,16
+right-first-to-right-first,false,8,8,0,0

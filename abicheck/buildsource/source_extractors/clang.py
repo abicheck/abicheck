@@ -87,6 +87,8 @@ from .clang_fingerprint_norm import authored_record
 from .clang_inline_asm import inline_asm_relation
 from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
+from .clang_member_pointer import collect_member_pointer_targets
+from .clang_nested_rethrow import collect_nested_rethrows
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
     _child_access,
@@ -123,6 +125,7 @@ from .clang_nodes import (
     _subtree_hash,
     _template_params,
 )
+from .clang_parameter_effects import collect_parameter_effects
 
 # Public-header-root equivalence + path classification was split into a leaf
 # sibling module (``clang_public_roots``) to keep this file under the size cap.
@@ -146,18 +149,19 @@ from .clang_public_roots import (  # noqa: F401
     _strip_leading_sample_dir,
     clang_cache_identity_extra,
 )
+from .clang_scalar_history import collect_scalar_histories
 from .clang_source_edges import build_source_edges
+from .clang_tls_first_return import collect_tls_first_returns
+from .clang_tls_teardown import collect_tls_teardown
 from .clang_typedefs import emit_typedef as _emit_typedef
+from .clang_variadic import collect_variadic_protocols
 from .concept_constraints import emit_concept as _emit_concept
 from .launcher_env import effective_directory
 
 #: clang extractor schema/behaviour version, recorded in the dump provenance and
 #: folded into the per-TU cache key (ADR-030 D8). Bump on ANY recipe change so a
-#: stale ``--cache-dir`` never reuses an old dump. 0.8: also folds in the
-#: resolved compiler override (Codex review). 0.9: the reconstructed command now
-#: appends ``-fsycl-host-only`` for a SYCL-enabled Intel oneAPI invocation
-#: (Codex review) -- a pre-0.9 cache entry for the same TU was built without
-#: that flag and must not be reused as-is. 0.10/0.11: a real build's own
+#: stale ``--cache-dir`` never reuses an old dump. 0.8 includes the compiler
+#: override. 0.9 adds replay's explicit ``-fsycl-host-only`` selection. 0.10/0.11: a real build's own
 #: recorded ``-fsycl-host-only``/``-fsycl-device-only`` (Intel-only SYCL
 #: pass-selector flags carried through via ``abi_relevant_flags``) on a
 #: non-Intel invoked binary now degrades that one TU (a clear
@@ -171,65 +175,22 @@ from .launcher_env import effective_directory
 #: more than once (e.g. ``-fno-sycl -fsycl -fno-sycl``), and the old dedup
 #: silently dropped every repeat, corrupting last-flag-wins state for any
 #: such pair, not just SYCL (Codex review). 0.13: ``_stamp_fact_set_and_
-#: coverage`` now stamps a real ``compiler_family`` (``"intel-llvm"`` for
-#: Intel's oneAPI fork, ``"clang"`` unchanged otherwise) instead of always
-#: the ``default_fact_set`` default -- a cache entry produced under 0.12 or
-#: earlier carries the stale ``"clang"`` label baked into its persisted
-#: ``fact_set`` and, on a cache HIT, is returned as-is by
-#: ``source_replay._replay_cache_lookup`` without ever re-running
-#: ``_stamp_fact_set_and_coverage`` (Codex review, PR #756: a persistent
-#: ``--source-abi-cache-dir``/``ABICHECK_L4_CACHE_DIR`` reused across an
-#: abicheck upgrade would otherwise silently keep serving the old label
-#: forever, since ``compute_tu_cache_key`` doesn't fold ``compiler_family``
-#: in on its own -- only the extractor version invalidates it).
-#: 0.21 records direct integer and character results beside the raw initializer.
-#: 0.22 records jumps, 0.23–0.24 ignore unused binding attributes, 0.25 resolves local packs.
-#: 0.26 handles control scopes and implicit declarations. 0.27–0.29 handle lambda captures.
+#: coverage`` stamps the compiler family so cached TUs preserve Intel LLVM provenance.
+#: 0.21–0.29 add expression, control-scope, pack and lambda facts.
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
-CLANG_EXTRACTOR_VERSION = "0.34"
+#: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
+#: 0.40 records bounded C++ pointer-to-member selections.
+CLANG_EXTRACTOR_VERSION = "0.42"
 
 
 @memoized(maxsize=8, witness=path_witness)
 def _clang_compiler_family(clang_bin: str) -> str:
-    """The ``compiler_family`` label for *clang_bin* (ADR-038 C.8 fact_set).
+    """Return the provenance label for the LLVM driver's compiler family.
 
-    Defaults to ``"clang"`` for an ordinary vanilla/Apple/Debian Clang, but
-    reports ``"intel-llvm"`` for Intel's oneAPI DPC++/C++ Compiler fork.
-    Primarily resolved the same way ``actions/collect-facts/run.sh``'s
-    ``_is_intel_llvm_compiler`` does: probing for the ``__INTEL_LLVM_COMPILER``
-    predefined macro (``clang_bin -dM -E -x c++ -``), a vendor-scoped signal
-    that recognizes the fork regardless of how the binary is named/invoked
-    (a conventional ``clang``/``clang++`` symlink or a custom-named toolchain
-    wrapper included) -- unlike a name-based check, which cannot. Cached per
-    binary path (``model.execution_cache.memoized``, re-probed when the executable changes; mirroring :func:`_clang_compiler_
-    version`'s identical cost shape at the same per-TU call site, so this
-    costs one extra subprocess call per unique *clang_bin* for a whole scan,
-    not one per TU). Falls back to :func:`abicheck.dumper_clang.
-    is_intel_sycl_driver`'s name-based recognition (icx/icpx/dpcpp/dpcpp-cl)
-    only if the macro probe itself fails to run at all (compiler not found,
-    times out, or rejects ``-dM -E``) -- a real, if weaker, signal is still
-    better than silently defaulting to "clang" (Codex review: an earlier
-    revision used the name check as primary and never attempted the macro
-    probe, missing Intel's fork whenever it's invoked through a
-    conventionally-named symlink or wrapper).
-
-    Without this, ``default_fact_set``'s ``compiler_family`` default of
-    ``"clang"`` silently collapsed every Intel oneAPI wrapper-collected
-    fact_set to the same generic label a vanilla Clang run would carry --
-    confirmed on a real ``abicheck-cc icpx`` wrapper pack (source_facts
-    recorded ``"compiler_family": "clang", "compiler_version": "22.1.0"``,
-    with no trace that the frontend was actually a downstream fork). This
-    silence mattered concretely for two reasons: (1) two source_facts.jsonl
-    files collected under a vanilla-clang wrapper and an icpx wrapper looked
-    fact-set-identical to ``check_fact_set_compatibility``'s rule 2
-    (``compiler_family_mismatch`` — a real signal per this codebase's own
-    ADR-038 C.8 design, silently unavailable for the one fork most likely to
-    have real, documented frontend-behavior differences, per contrib/
-    abicheck-clang-plugin/README.md's Intel oneAPI section); and (2) a
-    release build without DWARF debug info had no other producer-identity
-    signal at all to recover it from (DWARF's own ``DW_AT_producer`` string
-    is a separate, independent identity source that isn't always present).
+    Probe the Intel compiler's predefined macro with an empty translation unit.
+    The cache is keyed by executable identity, so replacements are re-probed.
+    Fall back to the driver name when the probe cannot complete.
     """
     try:
         r = run_bounded(
@@ -311,6 +272,16 @@ def source_abi_from_clang_ast(
         diagnostics=list(diagnostics or []),
     )
     _walk(ast_root, ctx, tu, scope=[], current_file="")
+    if not ctx.is_cxx and not sycl_device and not diagnostics:
+        tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
+        tu.parameter_effects = collect_parameter_effects(ast_root)
+        tu.scalar_histories = collect_scalar_histories(ast_root)
+    if ctx.is_cxx and not sycl_device and not diagnostics:
+        tu.member_pointer_targets = collect_member_pointer_targets(ast_root)
+        tu.scalar_histories = collect_tls_first_returns(ast_root)
+        tu.parameter_effects = collect_tls_teardown(ast_root) | collect_nested_rethrows(
+            ast_root
+        )
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

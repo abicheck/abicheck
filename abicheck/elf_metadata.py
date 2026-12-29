@@ -42,6 +42,8 @@ from elftools.elf.gnuversions import (
 )
 from elftools.elf.sections import SymbolTableSection
 
+from .extract.debug_link import elf_debug_link, open_debug_file, open_debug_link
+from .extract.dwarf_companion_files import build_id
 from .extract.elf_abi_flags import _decode_abi_flags as _decode_abi_flags
 from .extract.elf_code_hash import CodeHasher
 from .extract.elf_dynamic_tags import (
@@ -64,7 +66,8 @@ from .extract.elf_public_symbols import (
     parse_dynsym_entries,
 )
 from .extract.elf_rdi_load import read_rdi_load32_offsets
-from .extract.elf_rtti_access import read_rtti_access
+from .extract.elf_rtti_access import attach_rtti_layout
+from .extract.elf_secondary_destructors import attach_secondary_vtables
 from .extract.elf_static_tls import has_static_tls_relocation
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
@@ -136,8 +139,13 @@ _PARSE_MEMO: MemoryCache[bytes] = MemoryCache(
 )
 
 
-def parse_elf_metadata(so_path: Path) -> ElfMetadata:
+def parse_elf_metadata(
+    so_path: Path, *, debug_info_path: Path | None = None
+) -> ElfMetadata:
     """Extract ELF dynamic + symbol metadata from *so_path* using pyelftools.
+
+    A resolved *debug_info_path* can supply VTT symbols for a stripped
+    image without a debug link when both build IDs match.
 
     Returns an empty ``ElfMetadata`` on any parse error (logged as WARNING).
     Uses fstat() after open() to prevent TOCTOU symlink/FIFO attacks.
@@ -158,9 +166,13 @@ def parse_elf_metadata(so_path: Path) -> ElfMetadata:
             stored = _PARSE_MEMO.get_or_compute(
                 key, lambda: _parse_and_pickle(f, so_path)
             )
-            # nosec B301: bytes this function pickled itself, never external input
-            loaded: tuple[ElfMetadata, list[str]] = pickle.loads(stored)  # nosec B301
-            meta, failures = loaded
+            # Only loads bytes from _parse_and_pickle in this process's cache.
+            loaded: tuple[ElfMetadata, list[str], tuple[str, int] | None, bool] = (
+                pickle.loads(stored)  # nosec B301
+            )
+            meta, failures, vtt_link, needs_build_id = loaded
+            if vtt_link is not None or (needs_build_id and debug_info_path is not None):
+                _read_companion_vtt(f, so_path, meta, vtt_link, debug_info_path)
             # Replayed on every call, memo hit or not, so a recording caller
             # sees the failures of a parse an earlier caller paid for.
             for reason in failures:
@@ -174,15 +186,89 @@ def parse_elf_metadata(so_path: Path) -> ElfMetadata:
 
 def _parse_and_pickle(f: IO[bytes], so_path: Path) -> bytes:
     """Parse *f* and pickle the metadata with the export-read failures seen."""
+    elf = ELFFile(f)
     with recording_export_read_failures() as failures:
-        meta = _parse(f, so_path)
-    return pickle.dumps((meta, failures), protocol=pickle.HIGHEST_PROTOCOL)
+        meta = _parse(f, so_path, elf=elf)
+    link = None
+    needs_build_id = False
+    if (
+        meta.vtt_entries is not None
+        or meta.secondary_destructor_slots is not None
+        or meta.secondary_method_vcalls is not None
+        or meta.rtti_virtual_base_words is not None
+    ) and any(s.name.startswith(("_ZTV", "_ZTT")) and s.size > 0 for s in meta.symbols):
+        try:
+            if elf.get_section_by_name(".symtab") is None:
+                link = elf_debug_link(elf)
+                needs_build_id = elf.get_section_by_name(".gnu_debuglink") is None
+        except Exception as exc:  # noqa: BLE001 - a companion is optional evidence
+            log.debug("VTT debug link not read: %s", exc)
+    return pickle.dumps(
+        (meta, failures, link, needs_build_id), protocol=pickle.HIGHEST_PROTOCOL
+    )
 
 
-def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
+def _read_companion_vtt(
+    f: IO[bytes],
+    so_path: Path,
+    meta: ElfMetadata,
+    link: tuple[str, int] | None,
+    debug_info_path: Path | None,
+) -> None:
+    # The memo stores only the image facts and the debug-link descriptor.
+    # Resolve the companion afresh so removal/replacement cannot return stale facts.
+    try:
+        f.seek(0)
+        image = ELFFile(f)
+        if link is not None:
+            with open_debug_link(so_path, link) as opened:
+                if opened is not None:
+                    _apply_companion_vtt(
+                        image, meta, opened[0], opened[1], require_id=False
+                    )
+        elif debug_info_path is not None:
+            with open_debug_file(debug_info_path) as stream:
+                if stream is not None:
+                    _apply_companion_vtt(
+                        image, meta, debug_info_path, stream, require_id=True
+                    )
+    except Exception as exc:  # noqa: BLE001 - preserve the image-only evidence
+        log.debug("VTT debug companion not read for %s: %s", so_path, exc)
+
+
+def _apply_companion_vtt(
+    image: ELFFile,
+    meta: ElfMetadata,
+    path: Path,
+    stream: IO[bytes],
+    *,
+    require_id: bool,
+) -> None:
+    companion = ELFFile(stream)
+    identity = build_id(image)
+    if (
+        companion.elfclass != image.elfclass
+        or companion.little_endian != image.little_endian
+        or companion["e_machine"] != image["e_machine"]
+        or (identity and build_id(companion) != identity)
+        or (require_id and not identity)
+    ):
+        log.warning(
+            "VTT debug companion %s has no matching image identity; ignored", path
+        )
+        return
+    entries = read_vtt_entries(image, meta, companion=companion)
+    if entries is not None:
+        meta.vtt_entries = entries
+    attach_secondary_vtables(image, meta, companion=companion)
+    attach_rtti_layout(image, meta, companion=companion)
+
+
+def _parse(f: IO[bytes], so_path: Path, *, elf: ELFFile | None = None) -> ElfMetadata:
     """Read exports before interpreting relocations and finalizing hardening facts."""
     meta = ElfMetadata()
-    elf = ELFFile(f)
+    if elf is None:
+        elf = ELFFile(f)
 
     meta.pointer_size = _read_pointer_size(elf, so_path)
     _read_identity(elf, meta, so_path)
@@ -204,9 +290,10 @@ def _parse(f: IO[bytes], so_path: Path) -> ElfMetadata:
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rdi_load32_offsets = read_rdi_load32_offsets(elf, dynsym_section, meta)
-    meta.rtti_access, meta.rtti_base_offsets = read_rtti_access(elf)
+    attach_rtti_layout(elf, meta)
     attach_sycl_evidence(elf, meta)
     meta.vtt_entries = read_vtt_entries(elf, meta)
+    attach_secondary_vtables(elf, meta)
 
     # Finalize hardening now that segments, dynamic flags and symbols are read.
     _finalize_hardening(meta, has_relro_segment=has_relro_segment, is_et_dyn=is_et_dyn)

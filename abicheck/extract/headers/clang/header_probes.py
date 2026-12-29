@@ -60,6 +60,10 @@ def record_header_probes(
                 )
             record_i386_calls(root, headers, command, manifest)
         return
+    if ordinary_driver:
+        record_c_target_vector_widths(
+            root, headers, command, run_ast, manifest, cxx=True
+        )
     ordinary_manifest = manifest if ordinary_driver else None
     record_noexcept_values(root, headers, command, run_ast, ordinary_manifest)
     if ordinary_manifest is None:

@@ -98,6 +98,10 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/callback_noexcept.py",
     # Both header readers use this grammar to recover exact member-pointer types.
     "model/member_pointer_reference.py",
+    # The same thunk recognizer selects secondary slot evidence for extraction
+    # and identifies the compiler-emitted anchor at comparison time.
+    "model/secondary_destructors.py",
+    "model/covariant_vbase.py",
     # The clang reader records a template default with its trait shorthands expanded.
     "model/type_trait_shorthands.py",
     # The DPC++ producer stamp determines the per-image aspect layout fact.
@@ -148,6 +152,7 @@ SOURCE_TIER_FILES: tuple[str, ...] = (
     "abicheck/buildsource/abi_flags.py",
     "abicheck/buildsource/header_compiler.py",
     "abicheck/buildsource/source_abi.py",
+    "abicheck/buildsource/source_abi_payload.py",
     "abicheck/buildsource/source_link.py",
     "abicheck/buildsource/source_replay.py",
     "abicheck/buildsource/source_replay_shared.py",

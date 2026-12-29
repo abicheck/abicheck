@@ -1,0 +1,16 @@
+no-guard-no-storage-local-left-first,false,false,false,0,0,0,17,17,29,1,1,0,1,0,0,1
+no-guard-no-storage-local-right-first,false,false,false,0,0,0,29,29,17,1,1,1,0,0,1,0
+no-guard-no-storage-global-left-first,false,false,false,1,0,0,17,17,29,1,1,0,1,0,0,1
+no-guard-no-storage-global-right-first,false,false,false,1,0,0,29,29,17,1,1,1,0,0,1,0
+no-guard-storage-local-left-first,false,true,false,0,0,0,17,17,29,1,1,0,1,0,0,1
+no-guard-storage-local-right-first,false,true,false,0,0,0,29,29,17,1,1,1,0,0,1,0
+no-guard-storage-global-left-first,false,true,true,1,0,1,17,29,29,1,1,2,2,0,0,1
+no-guard-storage-global-right-first,false,true,true,1,0,1,29,17,17,1,1,2,2,0,1,0
+guard-no-storage-local-left-first,true,false,false,0,0,0,17,17,29,1,1,0,1,0,0,1
+guard-no-storage-local-right-first,true,false,false,0,0,0,29,29,17,1,1,1,0,0,1,0
+guard-no-storage-global-left-first,true,false,true,1,0,0,17,17,0,1,0,0,1,1,2,2
+guard-no-storage-global-right-first,true,false,true,1,0,0,29,29,0,1,0,1,0,1,2,2
+guard-storage-local-left-first,true,true,false,0,0,0,17,17,29,1,1,0,1,0,0,1
+guard-storage-local-right-first,true,true,false,0,0,0,29,29,17,1,1,1,0,0,1,0
+guard-storage-global-left-first,true,true,true,1,0,1,17,17,17,1,0,2,2,1,2,2
+guard-storage-global-right-first,true,true,true,1,0,1,29,29,29,1,0,2,2,1,2,2

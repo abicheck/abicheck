@@ -1,0 +1,8 @@
+unaligned-float,5,1,memory,1
+unaligned-double,9,1,memory,2
+aligned-float,8,1,i,1
+aligned-double,9,1,si,2
+unaligned-natural-child,9,1,memory,2
+restored-float,8,1,i,1
+nested-in-natural-parent,12,4,memory,2
+restored-double,16,1,is,2

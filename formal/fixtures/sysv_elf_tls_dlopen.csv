@@ -1,0 +1,8 @@
+local-default,local-default,false,0,0,0,17,29,41,59
+local-symbolic,local-symbolic,false,0,0,0,17,29,41,59
+global-default,global-default,false,1,1,1,17,17,59,59
+global-symbolic,global-symbolic,true,1,1,0,17,29,41,59
+early-default,global-default,false,1,1,1,17,17,59,59
+early-symbolic,global-symbolic,true,1,1,0,17,29,41,59
+late-default,late-default,false,0,1,0,17,29,41,59
+late-symbolic,late-symbolic,false,0,1,0,17,29,41,59

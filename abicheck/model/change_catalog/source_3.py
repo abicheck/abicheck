@@ -63,8 +63,53 @@ _OBS_BHS = observable(
     ("B", "H", "S"),
     rationale="single-TU source fact: carried by the translation unit's sources",
 )
+_OBS_L4 = observable(
+    ("B", "H", "BD", "S"), rationale="needs the source translation unit (S)"
+)
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
+    _E(
+        "source_parameter_effect_changed",
+        _R,
+        impact="A retained C or C++ function changed a proven parameter effect. "
+        "Ownership, write length, callback traces, or exception cleanup may differ for existing callers.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_L4,),
+    ),
+    _E(
+        "source_member_pointer_target_changed",
+        _R,
+        impact="A retained C++ function returns a pointer to a different data member "
+        "or member function. Existing callers may rely on the previous target.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_L4,),
+    ),
+    _E(
+        "source_scalar_history_return_changed",
+        _R,
+        impact="A retained C or C++ function returns a different scalar value after a "
+        "bounded sequence from its initial state or on the first call in a thread. "
+        "A caller may rely on the earlier result.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_L4,),
+    ),
+    _E(
+        "source_variadic_read_type_changed",
+        _R,
+        impact="An exported C function reads its unnamed argument with a different "
+        "type under the same prototype. Existing callers may pass a different "
+        "representation than the new implementation reads.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_L4,),
+    ),
     _E(
         "fortran_module_record_components_changed",
         _A,

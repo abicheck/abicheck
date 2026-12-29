@@ -55,6 +55,7 @@ from .callback_noexcept_specs import CALLBACK_NOEXCEPT_SPECS, MEMBER_POINTER_SPE
 from .castxml_source_contracts import CASTXML_SOURCE_CONTRACTS
 from .debug_extension_values import (
     DWARF_QUALIFIED_MEMBER_TYPES,
+    DWARF_SYSV_ENTRY_CARRIERS,
     DWARF_VECTOR_PLACES,
     char_encodings as _char_encodings,
     stack_protector_census as _stack_protector_census,
@@ -64,6 +65,16 @@ from .elf_access_facts import (
     ELF_RDI_LOAD32_OFFSETS,
     ELF_RTTI_ACCESS,
     ELF_RTTI_BASE_OFFSETS,
+    ELF_RTTI_LOCAL_VTABLE_SIZES,
+    ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS,
+    ELF_RTTI_VIRTUAL_BASE_WORDS,
+    ELF_SECONDARY_COVARIANT_VCALLS,
+    ELF_SECONDARY_DESTRUCTOR_PREFIXES,
+    ELF_SECONDARY_DESTRUCTOR_SLOTS,
+    ELF_SECONDARY_DESTRUCTOR_VCALLS,
+    ELF_SECONDARY_METHOD_VCALLS,
+    ELF_SECONDARY_VERIFIED_COVARIANT_RESULTS,
+    ELF_SECONDARY_VERIFIED_VCALL_TOPS,
 )
 from .elf_object_alias_fact import (
     ELF_OBJECT_ALIAS_GROUPS,
@@ -267,7 +278,7 @@ def _vtt_entries_codec(value: Any) -> Any:
 
 
 #: ADR-062 D19 extension fact: the logical target of each entry of every
-#: exported Itanium VTT (``ElfMetadata.vtt_entries``, read by
+#: exported or eligible local Itanium VTT (``ElfMetadata.vtt_entries``, read by
 #: ``extract/elf_vtt_entries.py``). Absent, the map stays None -- not read --
 #: and the VTT entry comparison declines the pair instead of reading it as
 #: unchanged.
@@ -721,6 +732,16 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         ELF_RDI_LOAD32_OFFSETS,
         ELF_RTTI_ACCESS,
         ELF_RTTI_BASE_OFFSETS,
+        ELF_RTTI_VIRTUAL_BASE_WORDS,
+        ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS,
+        ELF_RTTI_LOCAL_VTABLE_SIZES,
+        ELF_SECONDARY_COVARIANT_VCALLS,
+        ELF_SECONDARY_DESTRUCTOR_PREFIXES,
+        ELF_SECONDARY_DESTRUCTOR_SLOTS,
+        ELF_SECONDARY_DESTRUCTOR_VCALLS,
+        ELF_SECONDARY_METHOD_VCALLS,
+        ELF_SECONDARY_VERIFIED_VCALL_TOPS,
+        ELF_SECONDARY_VERIFIED_COVARIANT_RESULTS,
         ELF_OBJECT_ALIAS_GROUPS,
         ELF_WEAK_OBJECT_ALIAS_GROUPS,
         ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
@@ -735,6 +756,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         LEGACY_BITFIELD_UNITS,
         DWARF_QUALIFIED_MEMBER_TYPES,
         DWARF_VECTOR_PLACES,
+        DWARF_SYSV_ENTRY_CARRIERS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,

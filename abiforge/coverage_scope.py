@@ -359,6 +359,29 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         ),
     ),
     ScopeBucket(
+        "variadic_source_evidence",
+        True,
+        "the C contract evidence campaign replays bounded variadic reads and checks each "
+        "changed or preserved read against a released SysV client",
+        names=frozenset({"source_variadic_read_type_changed"}),
+    ),
+    ScopeBucket(
+        "c_source_effects",
+        True,
+        "the source campaigns check direct C parameter effects, bounded C call histories, "
+        "and the first C++ return from TLS against generated native callers",
+        names=frozenset(
+            {"source_parameter_effect_changed", "source_scalar_history_return_changed"}
+        ),
+    ),
+    ScopeBucket(
+        "cxx_member_pointer_source_evidence",
+        True,
+        "the SysV C++ campaign compares bounded member-pointer selections "
+        "against generated native callers and compatible provider rewrites",
+        names=frozenset({"source_member_pointer_target_changed"}),
+    ),
+    ScopeBucket(
         "sycl_device_source_evidence",
         True,
         "the SPIR64 source replay campaign changes device-only constants and "

@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from .model import CoverageStatus, DataLayer, ExtractorRecord, LayerCoverage
 from .pack import BuildSourcePack
 from .pack_io import _payload_sha256
-from .source_abi import normalize_source_abi_payload
+from .source_abi_payload import normalize_source_abi_payload
 
 if TYPE_CHECKING:
     pass

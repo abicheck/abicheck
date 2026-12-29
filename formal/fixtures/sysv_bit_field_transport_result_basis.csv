@@ -1,0 +1,7 @@
+same-word,4,4,i,1,0:7+7:5
+next-integer-lane,16,8,ii,2,0:61+64:6
+integer-sse,16,8,is,2,0:5+64:64
+sse-integer,16,8,si,2,0:64+64:5
+barrier-tail,8,4,s,1,0:32+64:0
+barrier-middle,12,4,ss,2,0:32+64:0+64:32
+stack-three,24,8,memory,3,0:5+64:64+128:64

@@ -1,0 +1,1 @@
+Compare bounded C++ callback schedules when a TLS destructor initializes another TLS object under glibc. The source finding distinguishes initialization from thread exit and requires the GNU thread-exit runtime import in both builds.

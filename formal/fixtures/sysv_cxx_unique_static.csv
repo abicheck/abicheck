@@ -1,0 +1,8 @@
+unique-unique-same,false,false,false,0,1,17,17,59,59
+unique-unique-separate,false,false,false,1,0,17,17,41,59
+unique-weak-same,true,false,true,0,0,17,17,41,59
+unique-weak-separate,false,false,true,1,0,17,17,41,59
+weak-unique-same,true,true,false,0,0,17,17,41,59
+weak-unique-separate,false,true,false,1,0,17,17,41,59
+weak-weak-same,true,true,true,0,0,17,17,41,59
+weak-weak-separate,false,true,true,1,0,17,17,41,59

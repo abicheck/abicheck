@@ -1,0 +1,12 @@
+base-padded-to-padded,base-padded-to-padded,false,false,false,false,0,0,97,32
+base-padded-to-destructor,base-padded-to-destructor,false,false,true,false,1,0,97
+base-destructor-to-padded,base-destructor-to-padded,true,false,false,false,2,0,97
+base-destructor-to-destructor,base-destructor-to-destructor,true,false,true,false,0,0,97,32
+avx-padded-to-padded,base-padded-to-padded,false,false,false,false,0,0,97,32
+avx-padded-to-destructor,avx-padded-to-destructor,false,false,true,true,1,15,97
+avx-destructor-to-padded,avx-destructor-to-padded,true,true,false,false,2,15,97
+avx-destructor-to-destructor,avx-destructor-to-destructor,true,true,true,true,0,0,97,32
+avx2-padded-to-padded,base-padded-to-padded,false,false,false,false,0,0,97,32
+avx2-padded-to-destructor,avx-padded-to-destructor,false,false,true,true,1,15,97
+avx2-destructor-to-padded,avx-destructor-to-padded,true,true,false,false,2,15,97
+avx2-destructor-to-destructor,avx-destructor-to-destructor,true,true,true,true,0,0,97,32

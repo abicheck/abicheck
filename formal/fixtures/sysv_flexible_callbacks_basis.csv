@@ -1,0 +1,4 @@
+i,i,i,i,same,same
+i,i,i,s,same,result
+i,i,s,i,arg,same
+i,i,s,s,arg,result

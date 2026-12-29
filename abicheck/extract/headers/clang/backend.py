@@ -90,12 +90,16 @@ from ..backend_protocol import HeaderParseRequest
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
 from ..toolchain import (
     _configured_target_triple,
-    _resolve_force_cpp,
     _stamp_ast_parser,
     _tool_identity,
+    resolve_clang_langmode,
 )
 from .abi_target import exported_cxx_abi, with_binary_abi_target
-from .c_target_vector_probe import c_target_vector_metadata, c_target_vector_widths
+from .c_target_vector_probe import (
+    c_target_vector_metadata,
+    c_target_vector_widths,
+    cxx_target_vector_metadata,
+)
 from .c_typeof_probe import (
     C_TYPEOF_GAP_KEY,
     C_TYPEOF_TYPE_GAP,
@@ -137,35 +141,6 @@ def _builtin_abi_for_context(
     ):
         cache_dep_manifest.note_uncacheable()
     return builtin_abi
-
-
-def resolve_clang_langmode(
-    lang: str | None,
-    headers: list[Path],
-    clang_bin: str,
-    gcc_options: str | None = None,
-    gcc_option_tokens: tuple[str, ...] = (),
-    exported_symbols: frozenset[str] = frozenset(),
-) -> tuple[bool, bool, bool, str]:
-    """Return ``(force_cpp, force_cpp20, explicit_c_request, cc_id)`` for the TU.
-
-    ``explicit_c_request`` records whether C was *explicitly* requested
-    (``--lang c``) vs auto-detected — both leave ``force_cpp`` False, but the
-    C→C++ self-heal treats them differently (warning vs debug; Codex review).
-
-    ``exported_symbols``: see :func:`_resolve_force_cpp`'s own docstring —
-    the binary's already-observed export table, checked as C++ evidence when
-    the header content alone gives no signal.
-    """
-    force_cpp = _resolve_force_cpp(
-        lang, headers, gcc_options, gcc_option_tokens, exported_symbols
-    )
-    force_cpp20 = force_cpp and (
-        clang_module_input(headers) is not None or _detect_cpp20_headers(headers)
-    )
-    explicit_c_request = bool(lang) and not force_cpp
-    cc_id = "msvc" if Path(clang_bin).name.lower() in ("cl", "cl.exe") else "gnu"
-    return force_cpp, force_cpp20, explicit_c_request, cc_id
 
 
 def clang_header_dump(
@@ -789,6 +764,11 @@ class ClangBackend:
                 target_triple=established_triple,
                 frontend_context=resolved_kind,
                 header_metadata={
+                    **(
+                        cxx_target_vector_metadata(ast_root)
+                        if resolved_force_cpp
+                        else {}
+                    ),
                     **c_target_vector_metadata(c_target_vector_widths(ast_root)),
                     **c_union_argument_metadata(ast_root),
                     **deleted_metadata(ast_root),

@@ -44,7 +44,7 @@ Deployment Risk Changes:
   descending::{lambda(int, int)#1}::operator()(int, int) const (lambda
   closure) — its mangled name is compiler-ordering-fragile
 - symbol_binding_became_unique: Symbol binding became GNU_UNIQUE: descending
-  — inhibits dlclose() on this library
+  — can inhibit dlclose() in its link namespace
 
 Additions:
 - func_added: New public function: pick_by_policy

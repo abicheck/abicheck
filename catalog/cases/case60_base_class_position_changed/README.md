@@ -38,11 +38,11 @@ Verdict: BREAKING (exit 4)
   Affected symbols: widget_click, widget_create, widget_destroy, widget_draw, widget_get_id
 - type_field_offset_changed: Field offset changed: Widget::widget_id (224 -> 256 bits)
 - base_class_offset_changed: Base class 'Clickable' moved within 'Widget' (128 -> 0 bits).
-  > The this-pointer adjustment for that base and the offset of every field
-    after it shift; existing binaries read the wrong addresses.
+  > Existing binaries can use the old this-pointer adjustment and
+    address the wrong base subobject.
 - base_class_offset_changed: Base class 'Drawable' moved within 'Widget' (0 -> 128 bits)
-- base_class_position_changed: Base class order reordered: Widget — this-pointer
-  adjustments changed (['Drawable', 'Clickable'] -> ['Clickable', 'Drawable'])
+- base_class_position_changed: Base class order changed: Widget.
+  Old order: ['Drawable', 'Clickable']. New order: ['Clickable', 'Drawable'].
 ```
 
 ## Minimum evidence

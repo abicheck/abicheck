@@ -1,0 +1,4 @@
+registered-unloadable,false,1,0,1,1,12,0
+registered-nodelete,true,1,0,1,1,1,1
+skipped-unloadable,true,0,2,2,0,2,0
+skipped-nodelete,true,1,0,0,1,0,1

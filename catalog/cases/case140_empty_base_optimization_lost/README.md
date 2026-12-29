@@ -53,9 +53,8 @@ Verdict: BREAKING (exit 4)
 - type_field_offset_changed: Field offset changed: Widget::extra (64 -> 128 bits)
   > Old code reads/writes fields at stale offsets; silent data corruption.
 - base_class_offset_changed: Base class 'Payload' moved within 'Widget'
-  (0 -> 64 bits). The this-pointer adjustment for that base and the offset
-  of every field after it shift; existing binaries read the wrong
-  addresses.
+  (0 -> 64 bits). Existing binaries can use the old this-pointer adjustment
+  and address the wrong base subobject.
 
 Additions:
 - type_field_added_compatible: Field added: Tag::state

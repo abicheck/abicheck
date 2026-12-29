@@ -27,7 +27,9 @@ from tempfile import TemporaryDirectory
 from .._compiler_options import split_gcc_options
 from ..deadline import PROBE_HANG_TIMEOUT_S, run_bounded
 from ..errors import SnapshotError
+from ..model.call_interface import CLANG_VECTOR_TARGET_FLAGS
 from ..model.execution_cache import memoized, path_witness
+from .build.compile_db_flags import has_vector_selection
 from .builtin_abi import sysv_long_double_from_macros
 from .castxml_compiler_emulation import emulation_arguments
 from .dpcpp_jobs import sycl_context_replay_jobs
@@ -97,9 +99,13 @@ def recorded_target_platform(
                         platform["sysv_long_double_encoding"] = encoding.value
                         platform["sysv_long_double_bytes"] = size
                         break
-        vector_width = None if cxx else _clang_sysv_vector_width(macros)
+        vector_width = (
+            _clang_sysv_vector_width(macros) if not cxx or producer == "clang" else None
+        )
         if vector_width:
             platform["clang_sysv_vector_register_bytes"] = str(vector_width)
+            if has_vector_selection(probe_args):
+                platform[CLANG_VECTOR_TARGET_FLAGS] = "explicit"
     return platform
 
 

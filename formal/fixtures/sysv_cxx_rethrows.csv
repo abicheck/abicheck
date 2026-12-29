@@ -1,0 +1,16 @@
+original-before:original-before,true,17,17,1,1
+original-before:original-during,false,17,17,1,2
+original-before:replacement-before,false,17,29,1,1
+original-before:replacement-during,false,17,29,1,2
+original-during:original-before,false,17,17,2,1
+original-during:original-during,true,17,17,2,2
+original-during:replacement-before,false,17,29,2,1
+original-during:replacement-during,false,17,29,2,2
+replacement-before:original-before,false,29,17,1,1
+replacement-before:original-during,false,29,17,1,2
+replacement-before:replacement-before,true,29,29,1,1
+replacement-before:replacement-during,false,29,29,1,2
+replacement-during:original-before,false,29,17,2,1
+replacement-during:original-during,false,29,17,2,2
+replacement-during:replacement-before,false,29,29,2,1
+replacement-during:replacement-during,true,29,29,2,2

@@ -3,70 +3,29 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..diff_helpers import make_change
 from ..model.abi_fundamental import AbiFundamental, FundamentalEncoding, Indirection
-from ..model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
-from ..model.cc_attributes import header_default_callback_abi, is_cc_attribute
+from ..model.availability import FactStatus
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.fact import Fact
 from ..model.sysv_aggregate import classify_record
 from .record_return_convention import return_convention
+from .vector_registers import (
+    _aggregate_return_transport,
+    _comparable_register_profiles,
+    _place_registers,
+    _RegisterProfile,
+    _RegisterUse,
+    _return_transport,
+)
 
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.declarations import Function, Param
     from ..model.entities import RecordType
     from ..model.snapshot import AbiSnapshot
-
-
-@dataclass(frozen=True, slots=True)
-class _RegisterProfile:
-    convention: str
-    compiler: str
-    arguments: int
-    result: int | None
-
-
-def _register_profile(snapshot: AbiSnapshot, fn: Function) -> _RegisterProfile | None:
-    elf = snapshot.elf
-    conventions = {
-        attr for attr in fn.contract_attributes or () if is_cc_attribute(attr)
-    }
-    if (
-        not fn.is_extern_c
-        or snapshot.language_profile != "c"
-        or elf is None
-        or elf.elf_class != 64
-        or elf.machine != "EM_X86_64"
-        or fn.mangled not in elf.symbol_aliases
-        or len(conventions) > 1
-        or conventions - {"sysv_abi", "ms_abi"}
-    ):
-        return None
-    convention = next(iter(conventions), "sysv_abi")
-    metadata = snapshot.ast_toolchain or {}
-    width = metadata.get(f"gcc_sysv_vector_register_bytes:{fn.mangled}")
-    if metadata.get("producer") == "gcc-experimental" and width in {"16", "32", "64"}:
-        return (
-            _RegisterProfile(convention, "gcc", int(width), int(width))
-            if convention == "sysv_abi"
-            else None
-        )
-    if header_default_callback_abi(snapshot) != "sysv_abi":
-        return None
-    width = metadata.get("clang_sysv_vector_register_bytes")
-    if width not in {"16", "32", "64"}:
-        return None
-    result = metadata.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + fn.mangled, width)
-    return _RegisterProfile(
-        convention,
-        "clang",
-        int(width),
-        int(result) if result in {"16", "32", "64"} else None,
-    )
 
 
 def _vector_bytes(fact: Fact[AbiFundamental] | None) -> int | None:
@@ -129,13 +88,6 @@ def _aggregate_vector_bytes(
         widths.add(width)
     memo[key] = next(iter(widths)) if len(widths) == 1 else None
     return memo[key]
-
-
-@dataclass(frozen=True, slots=True)
-class _RegisterUse:
-    integer: int = 0
-    sse: int = 0
-    wide_bytes: int = 0
 
 
 def _record(snapshot: AbiSnapshot, spelling: str) -> RecordType | None:
@@ -261,40 +213,11 @@ def _integer_bank_size(
 def _vector_registers(
     snapshot: AbiSnapshot, fn: Function, width: int, compiler: str
 ) -> tuple[tuple[_RegisterUse, bool], ...]:
-    integer = _integer_bank_size(snapshot, fn, width, compiler)
-    sse = 8
-    result = []
-    for param in fn.params:
-        use = _parameter_register_use(snapshot, param)
-        if use is None or (integer is None and use.integer and use.sse):
-            break
-        placed = (
-            use.wide_bytes <= width
-            and use.sse <= sse
-            and (integer is None or use.integer <= integer)
-        )
-        if placed:
-            sse -= use.sse
-            if integer is not None:
-                integer -= use.integer
-        result.append((use, placed))
-    return tuple(result)
-
-
-def _return_transport(size: int, register_width: int, compiler: str) -> str:
-    if size > register_width and compiler == "gcc":
-        return "hidden result pointer"
-    return f"{min(size, register_width) * 8}-bit vector registers"
-
-
-def _aggregate_return_transport(size: int, profile: _RegisterProfile) -> str | None:
-    # Clang first chooses the IR result shape using translation-unit features.
-    # A function target applies later to register legalization of a direct result.
-    if size > profile.arguments:
-        return "hidden result pointer"
-    if profile.result is None:
-        return None
-    return _return_transport(size, profile.result, profile.compiler)
+    return _place_registers(
+        (_parameter_register_use(snapshot, param) for param in fn.params),
+        width,
+        _integer_bank_size(snapshot, fn, width, compiler),
+    )
 
 
 def _ms_wide_parameter_change(
@@ -326,18 +249,470 @@ def _ms_wide_parameter_change(
     return None
 
 
+def _cpp_wide_float_record(record: RecordType | None, width: int = 32) -> bool:
+    """Recognize a fully aligned wrapper around one wide float vector."""
+    if (
+        record is None
+        or record.kind != "struct"
+        or any(
+            fact is None or fact.status is not FactStatus.PRESENT or fact.value != []
+            for fact in (record.bases_fact, record.virtual_bases_fact)
+        )
+        or record.size_bits != width * 8
+        or record.alignment_bits != width * 8
+        or len(record.fields) != 1
+    ):
+        return False
+    field = record.fields[0]
+    fact = field.type_abi_fact
+    value = (
+        fact.value if fact is not None and fact.status is FactStatus.PRESENT else None
+    )
+    return (
+        field.offset_bits == 0
+        and not field.is_bitfield
+        and value is not None
+        and value.indirection == Indirection.NONE
+        and value.encoding == FundamentalEncoding.FLOAT
+        and value.size == width
+        and value.lanes == width // 4
+    )
+
+
+def _cpp_trivial_argument(param: Param) -> bool:
+    trait = param.trivial_for_calls_fact
+    return (
+        param.kind == "value"
+        and not param.pointer_depth
+        and trait is not None
+        and trait.status is FactStatus.PRESENT
+        and trait.value is True
+    )
+
+
+def _cpp_prefix_register_use(
+    snapshot: AbiSnapshot, param: Param
+) -> _RegisterUse | None:
+    if param.kind != "value" or param.pointer_depth:
+        return None
+    if param.type in {"double", "unsigned long"}:
+        fact = param.type_abi_fact
+        if fact is not None and fact.status is FactStatus.PRESENT:
+            return _parameter_register_use(snapshot, param)
+        return None
+    trait = param.trivial_for_calls_fact
+    if trait is None or trait.status is not FactStatus.PRESENT or trait.value is None:
+        return None
+    record = _record(snapshot, param.type)
+    if (
+        record is None
+        or record.kind != "struct"
+        or record.size_bits != 128
+        or record.alignment_bits not in {64, 128}
+        or any(
+            fact is None or fact.status is not FactStatus.PRESENT or fact.value != []
+            for fact in (record.bases_fact, record.virtual_bases_fact)
+        )
+        or any(
+            field.is_bitfield
+            or field.type_abi_fact is None
+            or field.type_abi_fact.status is not FactStatus.PRESENT
+            for field in record.fields
+        )
+    ):
+        return None
+    if len(record.fields) == 1 and record.alignment_bits == 128:
+        field = record.fields[0]
+        value = field.type_abi_fact.value if field.type_abi_fact is not None else None
+        if (
+            field.offset_bits == 0
+            and field.type == "double"
+            and value is not None
+            and value.encoding == FundamentalEncoding.FLOAT
+            and value.size == 8
+            and not value.lanes
+            and value.indirection == Indirection.NONE
+        ):
+            # The aligned tail is padding (NO_CLASS), not a second SSE slot.
+            # A non-trivial by-value record first becomes an invisible
+            # reference. It consumes an INTEGER slot if one is available.
+            return _RegisterUse(sse=1) if trait.value else _RegisterUse(integer=1)
+    if (
+        not trait.value
+        or [field.offset_bits for field in record.fields] != [0, 64]
+        or {field.type for field in record.fields} != {"unsigned long", "double"}
+    ):
+        return None
+    use = _record_register_use(snapshot, param.type)
+    return use if use == _RegisterUse(integer=1, sse=1) else None
+
+
+def _cpp_argument_integer_slots(snapshot: AbiSnapshot, fn: Function) -> int | None:
+    if fn.return_type == "int":
+        return 6
+    by_value = fn.return_by_value_fact
+    if (
+        fn.return_pointer_depth
+        or by_value is None
+        or by_value.status is not FactStatus.PRESENT
+        or by_value.value is not True
+    ):
+        return None
+    record = _record(snapshot, fn.return_type)
+    if (
+        record is None
+        or record.kind != "struct"
+        or record.trivial_for_calls is None
+        or record.size_bits != 64
+        or record.alignment_bits != 64
+        or len(record.fields) != 1
+        or any(
+            fact is None or fact.status is not FactStatus.PRESENT or fact.value != []
+            for fact in (record.bases_fact, record.virtual_bases_fact)
+        )
+    ):
+        return None
+    field = record.fields[0]
+    fact = field.type_abi_fact
+    value = (
+        fact.value if fact is not None and fact.status is FactStatus.PRESENT else None
+    )
+    if (
+        field.offset_bits != 0
+        or field.is_bitfield
+        or value is None
+        or value.size != 8
+        or value.encoding != FundamentalEncoding.UNSIGNED
+        or value.indirection != Indirection.NONE
+        or value.lanes
+    ):
+        return None
+    # The trivial aggregate returns in RAX. Its non-trivial counterpart
+    # receives a destination address in RDI before any explicit argument.
+    return 6 if record.trivial_for_calls else 5
+
+
+def _cpp_wide_float_argument(
+    snapshot: AbiSnapshot,
+    fn: Function,
+    width: int,
+    *,
+    vector_widths: tuple[int, ...] = (32,),
+) -> tuple[tuple[_RegisterUse, bool], ...] | None:
+    """Place the trailing vector after supported scalars and trivial mixed records."""
+    integer_slots = _cpp_argument_integer_slots(snapshot, fn)
+    vector_count = len(vector_widths)
+    if integer_slots is None or len(fn.params) < vector_count:
+        return None
+    prefix, vectors = fn.params[:-vector_count], fn.params[-vector_count:]
+    if any(
+        not _cpp_trivial_argument(p)
+        or not _cpp_wide_float_record(_record(snapshot, p.type), vector_bytes)
+        for p, vector_bytes in zip(vectors, vector_widths, strict=True)
+    ):
+        return None
+    uses = [_cpp_prefix_register_use(snapshot, p) for p in prefix]
+    uses.extend(_RegisterUse(sse=1, wide_bytes=size) for size in vector_widths)
+    placed = _place_registers(uses, width, integer_slots)
+    return placed if len(placed) == len(uses) else None
+
+
+def _cpp_prefix_transport(use: _RegisterUse, registers: bool) -> str:
+    if not registers:
+        return "stack"
+    return "INTEGER/SSE registers" if use.integer else "SSE register"
+
+
+def _cpp_prefix_change(
+    symbol: str,
+    before: Function,
+    after: Function,
+    old_arguments: tuple[tuple[_RegisterUse, bool], ...],
+    new_arguments: tuple[tuple[_RegisterUse, bool], ...],
+) -> Change | None:
+    for index, ((old_use, old_reg), (new_use, new_reg)) in enumerate(
+        zip(old_arguments[:-1], new_arguments[:-1]), start=1
+    ):
+        old_param, new_param = before.params[index - 1], after.params[index - 1]
+        if (
+            old_param.type != new_param.type
+            or not _cpp_trivial_argument(old_param)
+            or not _cpp_trivial_argument(new_param)
+        ):
+            # Call-triviality changes have their own value-ABI finding.
+            continue
+        old_transport = _cpp_prefix_transport(old_use, old_reg)
+        new_transport = _cpp_prefix_transport(new_use, new_reg)
+        if old_transport != new_transport:
+            return make_change(
+                ChangeKind.CALLING_CONVENTION_CHANGED,
+                symbol=symbol,
+                name=before.name,
+                old=old_transport,
+                new=new_transport,
+                description=f"C++ aggregate parameter {index} changed from {old_transport} to {new_transport}",
+            )
+    return None
+
+
+def _cpp_wide_float_result_width(snapshot: AbiSnapshot, fn: Function) -> int | None:
+    value = fn.return_by_value_fact
+    if (
+        fn.params
+        or fn.return_pointer_depth
+        or value is None
+        or value.status is not FactStatus.PRESENT
+        or value.value is not True
+    ):
+        return None
+    record = _record(snapshot, fn.return_type)
+    if record is None or record.trivial_for_calls is not True:
+        return None
+    width = record.size_bits
+    if width in {256, 512} and _cpp_wide_float_record(record, width // 8):
+        return width // 8
+    return None
+
+
+def _wide_argument_change(
+    symbol: str,
+    name: str,
+    index: int,
+    width: int,
+    old_in_register: bool,
+    new_in_register: bool,
+) -> Change:
+    register = f"{width * 8}-bit vector register"
+    old_arg = register if old_in_register else "stack"
+    new_arg = register if new_in_register else "stack"
+    return _wide_argument_transport_change(symbol, name, index, old_arg, new_arg)
+
+
+def _wide_argument_transport_change(
+    symbol: str, name: str, index: int, old_arg: str, new_arg: str
+) -> Change:
+    return make_change(
+        ChangeKind.CALLING_CONVENTION_CHANGED,
+        symbol=symbol,
+        name=name,
+        old=old_arg,
+        new=new_arg,
+        description=f"Wide vector parameter {index} changed from {old_arg} to {new_arg}",
+    )
+
+
+def _cpp_local_vector_arguments(
+    snapshot: AbiSnapshot, fn: Function, profile: _RegisterProfile
+) -> tuple[str, ...] | None:
+    # Clang classifies the wrapper with the translation unit's features,
+    # then legalizes the direct vector using the function's own features.
+    if fn.return_pointer_depth or profile.result is None:
+        return None
+    widths = []
+    for param in reversed(fn.params[-2:]):
+        record = _record(snapshot, param.type)
+        if _cpp_wide_float_record(record, 64):
+            widths.append(64)
+        elif _cpp_wide_float_record(record):
+            widths.append(32)
+        else:
+            break
+    if not widths:
+        return None
+    vector_widths = tuple(reversed(widths))
+    vector_count = len(vector_widths)
+    vector_bytes = max(vector_widths)
+    prefix = fn.params[:-vector_count]
+    count = len(prefix)
+    if vector_bytes == 64 and vector_count == 2:
+        supported = {0, 4, 6, 7, 8} if vector_widths == (64, 64) else {0, 6, 7, 8}
+        if count not in supported:
+            return None
+    hidden_result = fn.return_type != "int"
+    mixed_counts = {13, 14}
+    if hidden_result:
+        # The first GPR is the result pointer. Four explicit INTEGER
+        # arguments leave one slot for the mixed record; five exhaust it.
+        mixed_counts = {12, 13} if vector_bytes == 64 else {13}
+        if (
+            vector_count != 1
+            or count not in mixed_counts
+            or _cpp_argument_integer_slots(snapshot, fn) != 5
+        ):
+            return None
+    integers, doubles = 0, count
+    if count in mixed_counts:
+        # The integer scalars are followed by seven doubles and a mixed record.
+        if vector_count != 1 or _cpp_prefix_register_use(
+            snapshot, prefix[-1]
+        ) != _RegisterUse(integer=1, sse=1):
+            return None
+        integers, doubles = count - 8, 7
+        prefix = prefix[:-1]
+    elif count not in (range(9) if vector_bytes == 64 else (0, 6, 7, 8)):
+        return None
+    scalars = [("unsigned long", _RegisterUse(integer=1))] * integers + [
+        ("double", _RegisterUse(sse=1))
+    ] * doubles
+    if any(
+        param.type != spelling or _cpp_prefix_register_use(snapshot, param) != use
+        for param, (spelling, use) in zip(prefix, scalars, strict=True)
+    ):
+        return None
+    placed = _cpp_wide_float_argument(
+        snapshot,
+        fn,
+        profile.arguments,
+        vector_widths=vector_widths,
+    )
+    if placed is None:
+        return None
+    used_sse = sum(
+        use.sse for use, in_registers in placed[:-vector_count] if in_registers
+    )
+    # A direct IR vector can occupy multiple machine registers.
+    # A byval argument never consumes a machine vector register.
+    transports = []
+    for vector_bytes, (_, direct) in zip(
+        vector_widths, placed[-vector_count:], strict=True
+    ):
+        if not direct:
+            transports.append("stack")
+        elif used_sse == 8:
+            transports.append("stack in split vector slots")
+        elif vector_bytes == 64:
+            pieces = 64 // profile.result
+            registers = min(pieces, 8 - used_sse)
+            if registers == pieces:
+                transport = {
+                    16: "four 128-bit vector registers",
+                    32: "pair of 256-bit vector registers",
+                    64: "512-bit vector register",
+                }[profile.result]
+            elif profile.result == 32:
+                transport = "256-bit vector register and stack"
+            else:
+                transport = {
+                    1: "128-bit vector register and stack",
+                    2: "two 128-bit vector registers and stack",
+                    3: "three 128-bit vector registers and stack",
+                }[registers]
+            transports.append(transport)
+            used_sse += registers
+        elif profile.result >= 32:
+            transports.append("256-bit vector register")
+            used_sse += 1
+        elif used_sse == 7:
+            transports.append("128-bit vector register and stack")
+            used_sse += 1
+        else:
+            transports.append("pair of 128-bit vector registers")
+            used_sse += 2
+    return tuple(transports)
+
+
 def vector_calling_convention_change(
     symbol: str, before: Function, after: Function, old: AbiSnapshot, new: AbiSnapshot
 ) -> Change | None:
-    old_profile = _register_profile(old, before)
-    new_profile = _register_profile(new, after)
-    if old_profile is None or new_profile is None:
+    profiles = _comparable_register_profiles(old, before, new, after)
+    if profiles is None:
         return None
+    old_profile, new_profile = profiles
     old_abi, new_abi = old_profile.convention, new_profile.convention
     old_width, new_width = old_profile.arguments, new_profile.arguments
     old_result, new_result = old_profile.result, new_profile.result
     old_compiler, new_compiler = old_profile.compiler, new_profile.compiler
     if old_abi != new_abi:
+        return None
+    if "cpp" in (old.language_profile, new.language_profile):
+        if (
+            old.language_profile != "cpp"
+            or new.language_profile != "cpp"
+            or old.ast_producer != "clang"
+            or new.ast_producer != "clang"
+            or before.is_variadic
+            or after.is_variadic
+            or old_abi != "sysv_abi"
+            or old_compiler != "clang"
+            or new_compiler != "clang"
+            or old_result is None
+            or new_result is None
+        ):
+            return None
+        local_target = old_profile.local_target or new_profile.local_target
+        wide_tu_transition = (
+            old_width != new_width
+            and any(
+                _cpp_wide_float_record(_record(old, p.type), 64)
+                for p in before.params[-2:]
+            )
+            and any(
+                _cpp_wide_float_record(_record(new, p.type), 64)
+                for p in after.params[-2:]
+            )
+        )
+        if (local_target or wide_tu_transition) and len(before.params) == len(
+            after.params
+        ):
+            old_local_args = _cpp_local_vector_arguments(old, before, old_profile)
+            new_local_args = _cpp_local_vector_arguments(new, after, new_profile)
+            if (
+                old_local_args is not None
+                and new_local_args is not None
+                and len(old_local_args) == len(new_local_args)
+            ):
+                for index, (a, b) in enumerate(
+                    zip(old_local_args, new_local_args, strict=True),
+                    len(before.params) - len(old_local_args) + 1,
+                ):
+                    if a != b:
+                        return _wide_argument_transport_change(
+                            symbol, before.name, index, a, b
+                        )
+        old_arguments = (
+            None
+            if old_profile.local_target
+            else _cpp_wide_float_argument(old, before, old_width)
+        )
+        new_arguments = (
+            None
+            if new_profile.local_target
+            else _cpp_wide_float_argument(new, after, new_width)
+        )
+        if (
+            old_arguments is not None
+            and new_arguments is not None
+            and len(old_arguments) == len(new_arguments)
+        ):
+            left_register = old_arguments[-1][1]
+            right_register = new_arguments[-1][1]
+            if left_register != right_register:
+                return _wide_argument_change(
+                    symbol,
+                    before.name,
+                    len(old_arguments),
+                    32,
+                    left_register,
+                    right_register,
+                )
+            return _cpp_prefix_change(
+                symbol, before, after, old_arguments, new_arguments
+            )
+        result_width = _cpp_wide_float_result_width(old, before)
+        if result_width is not None and result_width == _cpp_wide_float_result_width(
+            new, after
+        ):
+            left = _aggregate_return_transport(result_width, old_profile)
+            right = _aggregate_return_transport(result_width, new_profile)
+            if left is not None and right is not None and left != right:
+                return make_change(
+                    ChangeKind.CALLING_CONVENTION_CHANGED,
+                    symbol=symbol,
+                    name=before.name,
+                    old=left,
+                    new=right,
+                    description=f"Wide vector aggregate return changed from {left} to {right}",
+                )
         return None
     if old_profile == new_profile and (
         old_abi != "sysv_abi"
@@ -410,15 +785,12 @@ def vector_calling_convention_change(
             continue
         if not old_use.wide_bytes or old_in_register == new_in_register:
             continue
-        register = f"{old_use.wide_bytes * 8}-bit vector register"
-        old_arg = register if old_in_register else "stack"
-        new_arg = register if new_in_register else "stack"
-        return make_change(
-            ChangeKind.CALLING_CONVENTION_CHANGED,
-            symbol=symbol,
-            name=before.name,
-            old=old_arg,
-            new=new_arg,
-            description=f"Wide vector parameter {index} changed from {old_arg} to {new_arg}",
+        return _wide_argument_change(
+            symbol,
+            before.name,
+            index,
+            old_use.wide_bytes,
+            old_in_register,
+            new_in_register,
         )
     return None

@@ -557,6 +557,9 @@ class DetectorRegistry:
                     changes_count=len(detected),
                     enabled=True,
                     declined=tuple((d.entity, d.reason) for d in declined),
+                    declined_categories=frozenset(
+                        d.category for d in declined if d.category is not None
+                    ),
                 )
             )
 

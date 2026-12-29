@@ -194,6 +194,8 @@ def merged_results(
                 base,
                 changes_count=result.changes_count + len(further_changes(known, own)),
                 declined=tuple(dict.fromkeys(result.declined + answer.declined)),
+                declined_categories=result.declined_categories
+                | answer.declined_categories,
             )
         )
     return out

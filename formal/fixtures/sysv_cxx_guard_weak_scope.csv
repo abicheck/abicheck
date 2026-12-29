@@ -1,0 +1,16 @@
+unique-local-load-left-left-first,false,false,0,0,1,17,17,17,1,0,0,0
+unique-local-load-left-right-first,false,false,0,0,1,29,29,29,1,0,0,0
+unique-local-load-right-left-first,false,false,0,1,1,17,17,17,1,0,1,1
+unique-local-load-right-right-first,false,false,0,1,1,29,29,29,1,0,1,1
+unique-global-load-left-left-first,false,false,1,0,1,17,17,17,1,0,0,0
+unique-global-load-left-right-first,false,false,1,0,1,29,29,29,1,0,0,0
+unique-global-load-right-left-first,false,false,1,1,1,17,17,17,1,0,1,1
+unique-global-load-right-right-first,false,false,1,1,1,29,29,29,1,0,1,1
+weak-local-load-left-left-first,true,true,0,0,0,17,17,29,1,1,0,1
+weak-local-load-left-right-first,true,true,0,0,0,29,29,17,1,1,1,0
+weak-local-load-right-left-first,true,true,0,1,0,17,17,29,1,1,0,1
+weak-local-load-right-right-first,true,true,0,1,0,29,29,17,1,1,1,0
+weak-global-load-left-left-first,true,false,1,0,1,17,17,17,1,0,0,0
+weak-global-load-left-right-first,true,false,1,0,1,29,29,29,1,0,0,0
+weak-global-load-right-left-first,true,false,1,1,1,17,17,17,1,0,1,1
+weak-global-load-right-right-first,true,false,1,1,1,29,29,29,1,0,1,1

@@ -1,0 +1,12 @@
+dual-default-1-to-dual-default-1,dual-default-1-to-dual-default-1,22,value,22,value,34,value,22
+dual-default-1-to-dual-default-2,dual-default-1-to-dual-default-2,22,value,22,value,34,value,34
+dual-default-1-to-only-1-retained-node,dual-default-1-to-only-1-retained-node,22,value,22,missing-binding,127,value,22
+dual-default-1-to-only-1-removed-node,dual-default-1-to-only-1-removed-node,22,value,22,missing-node,1,value,22
+dual-default-1-to-only-2-retained-node,dual-default-1-to-only-2-retained-node,22,missing-binding,127,value,34,value,34
+dual-default-1-to-only-2-removed-node,dual-default-1-to-only-2-removed-node,22,missing-node,1,value,34,value,34
+dual-default-2-to-dual-default-1,dual-default-2-to-dual-default-1,34,value,22,value,34,value,22
+dual-default-2-to-dual-default-2,dual-default-1-to-dual-default-1,34,value,22,value,34,value,34
+dual-default-2-to-only-1-retained-node,dual-default-1-to-only-1-retained-node,34,value,22,missing-binding,127,value,22
+dual-default-2-to-only-1-removed-node,dual-default-1-to-only-1-removed-node,34,value,22,missing-node,1,value,22
+dual-default-2-to-only-2-retained-node,dual-default-1-to-only-2-retained-node,34,missing-binding,127,value,34,value,34
+dual-default-2-to-only-2-removed-node,dual-default-1-to-only-2-removed-node,34,missing-node,1,value,34,value,34

@@ -1,0 +1,7 @@
+mixed-units,3,1,i,1,0:7+7:10
+cross-eightbytes,9,1,ii,2,0:61+61:6
+aligned-integer-sse,16,1,is,2,0:64+64:64
+sse-integer,9,1,si,2,0:64+64:5
+barrier-tail,8,1,s,1,0:32+64:0
+barrier-middle,12,1,ss,2,0:32+64:0+64:32
+unaligned-float,5,1,memory,1,0:5+8:32

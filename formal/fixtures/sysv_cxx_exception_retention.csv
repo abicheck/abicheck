@@ -1,0 +1,16 @@
+retain-00:retain-00,true,0,0,0,0
+retain-00:retain-01,false,0,0,0,1
+retain-00:retain-10,false,0,1,0,0
+retain-00:retain-11,false,0,1,0,1
+retain-01:retain-00,false,0,0,1,0
+retain-01:retain-01,true,0,0,1,1
+retain-01:retain-10,false,0,1,1,0
+retain-01:retain-11,false,0,1,1,1
+retain-10:retain-00,false,1,0,0,0
+retain-10:retain-01,false,1,0,0,1
+retain-10:retain-10,true,1,1,0,0
+retain-10:retain-11,false,1,1,0,1
+retain-11:retain-00,false,1,0,1,0
+retain-11:retain-01,false,1,0,1,1
+retain-11:retain-10,false,1,1,1,0
+retain-11:retain-11,true,1,1,1,1

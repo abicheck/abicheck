@@ -80,6 +80,7 @@ __all__ = [
 #: The one ABI this module models (ELF64 x86-64, not x32).
 SYSV_AMD64 = "sysv_amd64"
 CLANG_VECTOR_RETURN_WIDTH_PREFIX = "clang_sysv_vector_return_register_bytes:"
+CLANG_VECTOR_TARGET_FLAGS = "clang_vector_target_flags"
 CLANG_DELETED_ARGUMENT_PREFIX = "clang_sysv_deleted_argument:"
 CLANG_RECORD_CALL_PREFIX = "clang_record_call:"
 CLANG_I386_CALL_PREFIX = "clang_i386_call:"

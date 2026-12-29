@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (506 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (511 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -44,7 +44,7 @@ The `_Atomic` qualifier was added to or removed from a public field/param/return
 
 ### base_class_offset_changed
 
-A base-class subobject moved to a different offset within the derived object (e.g. an empty-base optimization was lost, or a member/base was inserted ahead of it) without the base list reordering. The `this` pointer adjustment for that base and every field after it shifts; old binaries read the wrong addresses.
+A base-class subobject moved to a different offset within the derived object. Already-built consumers can use the released `this`-pointer adjustment and reach the wrong address for that base.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1181,7 +1181,7 @@ The class's emitted vtable changed size: virtual functions were added or removed
 
 ### vtable_thunk_offset_changed
 
-A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the vtables of every already-compiled consumer. A changed offset means a base subobject moved, so old binaries adjust `this` by the wrong amount and corrupt memory on virtual dispatch — with no symbol error. Recovered from the thunk symbol name alone (no DWARF), so it is caught even on stripped binaries where the primary-vtable _ZTV size is unchanged.
+A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the ABI visible to already-compiled consumers. A fixed offset can change when a base subobject moves. A virtual adjustment also encodes the displacement of a vtable lookup, which may change when entries are reordered. Thunk names record the encoded adjustment. A verified receiver or result thunk and its vtable can also show an incorrect receiver or returned subobject while the symbol name and vtable size stay the same.
 
 - **Maintainer:** Do not add, remove or reorder virtual functions in a released class; add a new interface class, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
@@ -1190,9 +1190,9 @@ A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_
 
 ### vtable_thunk_set_changed
 
-A method that persists across versions gained or lost a virtual-override thunk. A thunk appears when a class overrides a virtual inherited through a *secondary* (multiple-inheritance) base; its appearance/disappearance means the override was added or removed in a secondary vtable. Because the inherited slot itself persists, the primary-vtable _ZTV size can be unchanged, so this is invisible to the slot-count diff. Old binaries dispatch to the wrong target through the secondary vtable.
+A method that persists across versions gained or lost an exported adjustment thunk. The change can come from a secondary-base override or from symbol visibility alone. Losing an exported thunk can prevent clients that link to it from loading. Check virtual dispatch separately for clients that use the vtable slot.
 
-- **Maintainer:** Do not add, remove or reorder virtual functions in a released class; add a new interface class, or bump the SONAME.
+- **Maintainer:** Keep released adjustment thunk names exported for clients that link to them. Replay virtual calls through the affected secondary base to check dispatch.
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
@@ -2931,6 +2931,14 @@ The sanitizer set changed between builds (-fsanitize=). Sanitizers instrument co
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L3, + build context (compile DB / flags)
 
+### secondary_destructor_entry_effect_changed
+
+A retained secondary C++ destructor route gained or lost an entry update to state read by a retained exported function. Callers observing that state may see a different value after destruction.
+
+- **Maintainer:** Verify whether the caller depends on state reported after destruction through this secondary base.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
 ### soname_changed
 
 SONAME changed. Already-compiled consumers record the old SONAME in DT_NEEDED and can fail to load unless the old SONAME remains available. The exported ABI surface may still be compatible, but deployment action is required.
@@ -2964,6 +2972,30 @@ The L4 source-fact evidence for this comparison is incomplete or produced by inc
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
 
+### source_member_pointer_target_changed
+
+A retained C++ function returns a pointer to a different data member or member function. Existing callers may rely on the previous target.
+
+- **Maintainer:** Check whether callers rely on the previously selected member.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
+### source_parameter_effect_changed
+
+A retained C or C++ function changed a proven parameter effect. Ownership, write length, callback traces, or exception cleanup may differ for existing callers.
+
+- **Maintainer:** Check callers that rely on parameter ownership, write lengths or callback counts.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
+### source_scalar_history_return_changed
+
+A retained C or C++ function returns a different scalar value after a bounded sequence from its initial state or on the first call in a thread. A caller may rely on the earlier result.
+
+- **Maintainer:** Verify that callers can still use the function after the reported call sequence.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
 ### source_surface_dso_mismatch
 
 The linked L4 source surface carries reachable declarations but its decl->export linking matched none of the analyzed binary's exported symbols. The surface almost certainly describes a different or shared DSO (e.g. one surface folded from every target's sources and reused across libraries), so any L4/L5 finding attributed to this binary may be mis-scoped (AC-009). A source-tooling risk, never an artifact-proven ABI break: relink/rebuild the source surface per-DSO against this binary's own exports.
@@ -2979,6 +3011,14 @@ A declaration present in both versions now maps to a different exported binary s
 - **Maintainer:** Check that the declaration still binds to the intended symbol, for example its asm label, namespace or linkage.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L5, + source graph (decl-dependency / call edges)
+
+### source_variadic_read_type_changed
+
+An exported C function reads its unnamed argument with a different type under the same prototype. Existing callers may pass a different representation than the new implementation reads.
+
+- **Maintainer:** Replay callers compiled against the old variadic argument contract.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
 
 ### stack_canary_removed
 
@@ -3121,7 +3161,7 @@ The new image declares this import as a SPIR-V BuiltIn in Input storage, but the
 
 ### symbol_binding_became_unique
 
-An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enforced as process-wide unique by the dynamic loader, and a library that defines one becomes non-unloadable — dlclose() is inhibited for it. Changes loader semantics for consumers that rely on unloading.
+An exported symbol's binding became STB_GNU_UNIQUE. The glibc loader coalesces GNU-unique definitions within a link namespace. Resolving such a definition can keep its library loaded after dlclose().
 
 - **Maintainer:** Confirm that hosts do not need to unload the library, or build with -fno-gnu-unique.
 - **Consumer:** Consumers should check their target systems.
@@ -3129,7 +3169,7 @@ An exported symbol's binding became STB_GNU_UNIQUE. GNU-unique symbols are enfor
 
 ### symbol_binding_lost_unique
 
-An exported symbol's binding was STB_GNU_UNIQUE and is no longer. The process-wide ODR-uniqueness guarantee that consumers may have relied on (a single shared instance of an inline/template static across all DSOs) is gone; duplicate per-DSO instances may reappear.
+An exported symbol changed from STB_GNU_UNIQUE. Consumers that shared one inline or template static within a glibc link namespace can now see separate per-library instances.
 
 - **Maintainer:** Confirm that no consumer relies on one process-wide instance of this object.
 - **Consumer:** Consumers should check how they use it.

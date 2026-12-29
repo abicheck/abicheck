@@ -54,6 +54,73 @@ on:
       - 'tests/test_formal_struct_ret_fragment.py'
       - 'tests/test_formal_member_fragment.py'
       - 'tests/test_formal_record_edit_fragment.py'
+      - 'tests/test_vtt_entry_targets_elf.py'
+      - 'tests/test_sysv_cxx_secondary_destructors.py'
+      - 'tests/test_sysv_cxx_exceptions.py'
+      - 'tests/test_sysv_cxx_bounded_source_effects.py'
+      - 'tests/test_sysv_cxx_casts.py'
+      - 'tests/test_sysv_cxx_covariant_vbase.py'
+      - 'tests/test_sysv_cxx_secondary_method_vcall.py'
+      - 'tests/test_sysv_cxx_vector*.py'
+      - 'tests/test_sysv_cxx_wide_vector.py'
+      - 'tests/test_sysv_cxx_destructors.py'
+      - 'tests/test_sysv_cxx_guard_*.py'
+      - 'tests/test_sysv_contextual_*.py'
+      - 'tests/test_sysv_cxx_unique_*.py'
+      - 'tests/test_abiforge_c_contract_evidence.py'
+      - 'tests/test_abiforge_sysv_call_allocation.py'
+      - 'tests/test_abiforge_sysv_aggregate_classification.py'
+      - 'tests/test_abiforge_sysv_x87_transport.py'
+      - 'tests/test_abiforge_sysv_variadic_cursor.py'
+      - 'tests/test_abiforge_sysv_vector_stack.py'
+      - 'tests/test_sysv_cxx_invisible_call.py'
+      - 'tests/test_abiforge_sysv_union_transport.py'
+      - 'tests/test_abiforge_sysv_bit_field_transport.py'
+      - 'tests/test_abiforge_sysv_flexible_rows.py'
+      - 'tests/test_sysv_cxx_elf_versions.py'
+      - 'tests/test_sysv_elf_storage.py'
+      - 'tests/test_sysv_cxx_tls_lifecycle.py'
+      - 'tests/test_sysv_cxx_tls_hook*.py'
+      - 'tests/test_sysv_cxx_tls_weak_need.py'
+      - 'tests/test_sysv_elf_tls_interposition.py'
+      - 'tests/test_sysv_elf_tls_dlopen.py'
+      - 'tests/test_sysv_elf_tls_namespaces.py'
+      - 'tests/test_sysv_cxx_tls_dlclose.py'
+      - 'tests/test_sysv_cxx_tls_namespace_close.py'
+      - 'tests/test_sysv_cxx_tls_two_workers.py'
+      - 'tests/test_sysv_cxx_tls_teardown_order.py'
+      - 'tests/test_sysv_cxx_tls_reentrant.py'
+      - 'tests/test_sysv_cxx_permutations.py'
+      - 'tests/test_sysv_cxx_virtual_diamond.py'
+      - 'tests/test_sysv_cxx_tail_padding.py'
+      - 'tests/test_sysv_cxx_empty_members.py'
+      - 'tests/test_sysv_cxx_mixed_bases.py'
+      - 'tests/test_sysv_cxx_nested_padding.py'
+      - 'tests/test_sysv_cxx_virtual_membership.py'
+      - 'tests/test_sysv_cxx_indirect_membership.py'
+      - 'tests/test_sysv_cxx_member_pointers.py'
+      - 'tests/test_sysv_cxx_member_transport.py'
+      - 'tests/test_sysv_cxx_nested_calls.py'
+      - 'tests/test_sysv_cxx_special_calls.py'
+      - 'tests/test_sysv_cxx_deleted_moves.py'
+      - 'tests/test_sysv_cxx_covariant_returns.py'
+      - 'tests/data/secondary_destructor_thunks/**'
+      - 'tests/data/vtt_entry_target/**'
+      - 'tests/data/vtt_lifetime_targets/**'
+      - 'tests/data/vtt_nested_routes/**'
+      - 'abicheck/compare/vtt_entries.py'
+      - 'abicheck/extract/elf_vtt_entries.py'
+      - 'abicheck/extract/elf_secondary_destructors.py'
+      - 'abicheck/compare/secondary_destructor_slots.py'
+      - 'abicheck/compare/vector_calling_convention.py'
+      - 'abicheck/compare/vector_registers.py'
+      - 'abicheck/compare/covariant_vbase.py'
+      - 'abicheck/compare/secondary_method_vcalls.py'
+      - 'abicheck/extract/elf_rtti_access.py'
+      - 'abicheck/buildsource/source_extractors/clang_variadic*.py'
+      - '.github/coverage-subprocess.ini'
+      - 'abicheck/extract/debug_link.py'
+      - 'abicheck/policy/analysis_assurance/_compute.py'
       - '.github/workflows/formal-lean.yml'
   schedule:
     # Weekly, Saturday 02:41 UTC: every job, over the full bounded matrices.
@@ -182,6 +249,90 @@ jobs:
           diff -u ../fixtures/nested_upgrades.csv "$RUNNER_TEMP/nested_upgrades.csv"
           lake env lean --run MixedTransportExport.lean > "$RUNNER_TEMP/mixed_transport.csv"
           diff -u ../fixtures/mixed_transport.csv "$RUNNER_TEMP/mixed_transport.csv"
+          lake env lean --run SysvCallAllocationExport.lean > "$RUNNER_TEMP/sysv_call_allocation.csv"
+          diff -u ../fixtures/sysv_call_allocation.csv "$RUNNER_TEMP/sysv_call_allocation.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean > "$RUNNER_TEMP/sysv_aggregate_classification.csv"
+          diff -u ../fixtures/sysv_aggregate_classification.csv "$RUNNER_TEMP/sysv_aggregate_classification.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean basis > "$RUNNER_TEMP/sysv_aggregate_classification_basis.csv"
+          diff -u ../fixtures/sysv_aggregate_classification_basis.csv "$RUNNER_TEMP/sysv_aggregate_classification_basis.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean packed > "$RUNNER_TEMP/sysv_packed_aggregate_classification.csv"
+          diff -u ../fixtures/sysv_packed_aggregate_classification.csv "$RUNNER_TEMP/sysv_packed_aggregate_classification.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean packed-basis > "$RUNNER_TEMP/sysv_packed_aggregate_classification_basis.csv"
+          diff -u ../fixtures/sysv_packed_aggregate_classification_basis.csv "$RUNNER_TEMP/sysv_packed_aggregate_classification_basis.csv"
+          lake env lean --run SysvBitFieldTransportExport.lean > "$RUNNER_TEMP/sysv_bit_field_transport.csv"
+          diff -u ../fixtures/sysv_bit_field_transport.csv "$RUNNER_TEMP/sysv_bit_field_transport.csv"
+          lake env lean --run SysvBitFieldTransportExport.lean basis > "$RUNNER_TEMP/sysv_bit_field_transport_basis.csv"
+          diff -u ../fixtures/sysv_bit_field_transport_basis.csv "$RUNNER_TEMP/sysv_bit_field_transport_basis.csv"
+          lake env lean --run SysvBitFieldTransportExport.lean result-basis > "$RUNNER_TEMP/sysv_bit_field_transport_result_basis.csv"
+          diff -u ../fixtures/sysv_bit_field_transport_result_basis.csv "$RUNNER_TEMP/sysv_bit_field_transport_result_basis.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean > "$RUNNER_TEMP/sysv_nested_bit_fields.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields.csv "$RUNNER_TEMP/sysv_nested_bit_fields.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_nested_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields_basis.csv "$RUNNER_TEMP/sysv_nested_bit_fields_basis.csv"
+          lake env lean --run SysvNestedBitFieldsExport.lean result-basis > "$RUNNER_TEMP/sysv_nested_bit_fields_result_basis.csv"
+          diff -u ../fixtures/sysv_nested_bit_fields_result_basis.csv "$RUNNER_TEMP/sysv_nested_bit_fields_result_basis.csv"
+          lake env lean --run SysvPackedBitFieldsExport.lean > "$RUNNER_TEMP/sysv_packed_bit_fields.csv"
+          diff -u ../fixtures/sysv_packed_bit_fields.csv "$RUNNER_TEMP/sysv_packed_bit_fields.csv"
+          lake env lean --run SysvPackedBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_packed_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_packed_bit_fields_basis.csv "$RUNNER_TEMP/sysv_packed_bit_fields_basis.csv"
+          lake env lean --run SysvPackedBitFieldsExport.lean result-basis > "$RUNNER_TEMP/sysv_packed_bit_fields_result_basis.csv"
+          diff -u ../fixtures/sysv_packed_bit_fields_result_basis.csv "$RUNNER_TEMP/sysv_packed_bit_fields_result_basis.csv"
+          lake env lean --run SysvUnnamedBitFieldsExport.lean > "$RUNNER_TEMP/sysv_unnamed_bit_fields.csv"
+          diff -u ../fixtures/sysv_unnamed_bit_fields.csv "$RUNNER_TEMP/sysv_unnamed_bit_fields.csv"
+          lake env lean --run SysvUnnamedBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_unnamed_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_unnamed_bit_fields_basis.csv "$RUNNER_TEMP/sysv_unnamed_bit_fields_basis.csv"
+          lake env lean --run SysvSignedBitFieldsExport.lean > "$RUNNER_TEMP/sysv_signed_bit_fields.csv"
+          diff -u ../fixtures/sysv_signed_bit_fields.csv "$RUNNER_TEMP/sysv_signed_bit_fields.csv"
+          lake env lean --run SysvSignedBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_signed_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_signed_bit_fields_basis.csv "$RUNNER_TEMP/sysv_signed_bit_fields_basis.csv"
+          lake env lean --run SysvUnionBitFieldsExport.lean > "$RUNNER_TEMP/sysv_union_bit_fields.csv"
+          diff -u ../fixtures/sysv_union_bit_fields.csv "$RUNNER_TEMP/sysv_union_bit_fields.csv"
+          lake env lean --run SysvUnionBitFieldsExport.lean basis > "$RUNNER_TEMP/sysv_union_bit_fields_basis.csv"
+          diff -u ../fixtures/sysv_union_bit_fields_basis.csv "$RUNNER_TEMP/sysv_union_bit_fields_basis.csv"
+          lake env lean --run SysvOveralignedRecordsExport.lean > "$RUNNER_TEMP/sysv_overaligned_records.csv"
+          diff -u ../fixtures/sysv_overaligned_records.csv "$RUNNER_TEMP/sysv_overaligned_records.csv"
+          lake env lean --run SysvOveralignedRecordsExport.lean basis > "$RUNNER_TEMP/sysv_overaligned_records_basis.csv"
+          diff -u ../fixtures/sysv_overaligned_records_basis.csv "$RUNNER_TEMP/sysv_overaligned_records_basis.csv"
+          lake env lean --run SysvAlignedResultsExport.lean > "$RUNNER_TEMP/sysv_aligned_results.csv"
+          diff -u ../fixtures/sysv_aligned_results.csv "$RUNNER_TEMP/sysv_aligned_results.csv"
+          lake env lean --run SysvAlignedResultsExport.lean basis > "$RUNNER_TEMP/sysv_aligned_results_basis.csv"
+          diff -u ../fixtures/sysv_aligned_results_basis.csv "$RUNNER_TEMP/sysv_aligned_results_basis.csv"
+          lake env lean --run SysvFlexibleRowsExport.lean > "$RUNNER_TEMP/sysv_flexible_rows.csv"
+          diff -u ../fixtures/sysv_flexible_rows.csv "$RUNNER_TEMP/sysv_flexible_rows.csv"
+          lake env lean --run SysvFlexibleRowsExport.lean basis > "$RUNNER_TEMP/sysv_flexible_rows_basis.csv"
+          diff -u ../fixtures/sysv_flexible_rows_basis.csv "$RUNNER_TEMP/sysv_flexible_rows_basis.csv"
+          lake env lean --run SysvFlexibleCallbacksExport.lean > "$RUNNER_TEMP/sysv_flexible_callbacks.csv"
+          diff -u ../fixtures/sysv_flexible_callbacks.csv "$RUNNER_TEMP/sysv_flexible_callbacks.csv"
+          lake env lean --run SysvFlexibleCallbacksExport.lean basis > "$RUNNER_TEMP/sysv_flexible_callbacks_basis.csv"
+          diff -u ../fixtures/sysv_flexible_callbacks_basis.csv "$RUNNER_TEMP/sysv_flexible_callbacks_basis.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean union > "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
+          diff -u ../fixtures/sysv_union_aggregate_classification.csv "$RUNNER_TEMP/sysv_union_aggregate_classification.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean union-basis > "$RUNNER_TEMP/sysv_union_aggregate_classification_basis.csv"
+          diff -u ../fixtures/sysv_union_aggregate_classification_basis.csv "$RUNNER_TEMP/sysv_union_aggregate_classification_basis.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean union-return > "$RUNNER_TEMP/sysv_union_aggregate_return.csv"
+          diff -u ../fixtures/sysv_union_aggregate_return.csv "$RUNNER_TEMP/sysv_union_aggregate_return.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean union-return-basis > "$RUNNER_TEMP/sysv_union_aggregate_return_basis.csv"
+          diff -u ../fixtures/sysv_union_aggregate_return_basis.csv "$RUNNER_TEMP/sysv_union_aggregate_return_basis.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean return > "$RUNNER_TEMP/sysv_aggregate_return.csv"
+          diff -u ../fixtures/sysv_aggregate_return.csv "$RUNNER_TEMP/sysv_aggregate_return.csv"
+          lake env lean --run SysvAggregateClassificationExport.lean return-basis > "$RUNNER_TEMP/sysv_aggregate_return_basis.csv"
+          diff -u ../fixtures/sysv_aggregate_return_basis.csv "$RUNNER_TEMP/sysv_aggregate_return_basis.csv"
+          lake env lean --run SysvX87TransportExport.lean > "$RUNNER_TEMP/sysv_x87_transport.csv"
+          diff -u ../fixtures/sysv_x87_transport.csv "$RUNNER_TEMP/sysv_x87_transport.csv"
+          lake env lean --run SysvX87TransportExport.lean basis > "$RUNNER_TEMP/sysv_x87_transport_basis.csv"
+          diff -u ../fixtures/sysv_x87_transport_basis.csv "$RUNNER_TEMP/sysv_x87_transport_basis.csv"
+          lake env lean --run SysvVariadicCursorExport.lean > "$RUNNER_TEMP/sysv_variadic_cursor.csv"
+          diff -u ../fixtures/sysv_variadic_cursor.csv "$RUNNER_TEMP/sysv_variadic_cursor.csv"
+          lake env lean --run SysvVariadicCursorExport.lean basis > "$RUNNER_TEMP/sysv_variadic_cursor_basis.csv"
+          diff -u ../fixtures/sysv_variadic_cursor_basis.csv "$RUNNER_TEMP/sysv_variadic_cursor_basis.csv"
+          lake env lean --run SysvVectorStackExport.lean > "$RUNNER_TEMP/sysv_vector_stack.csv"
+          diff -u ../fixtures/sysv_vector_stack.csv "$RUNNER_TEMP/sysv_vector_stack.csv"
+          lake env lean --run SysvVectorStackExport.lean basis > "$RUNNER_TEMP/sysv_vector_stack_basis.csv"
+          diff -u ../fixtures/sysv_vector_stack_basis.csv "$RUNNER_TEMP/sysv_vector_stack_basis.csv"
+          lake env lean --run SysvCxxInvisibleCallExport.lean > "$RUNNER_TEMP/sysv_cxx_invisible_call.csv"
+          diff -u ../fixtures/sysv_cxx_invisible_call.csv "$RUNNER_TEMP/sysv_cxx_invisible_call.csv"
+          lake env lean --run SysvCxxInvisibleCallExport.lean basis > "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
+          diff -u ../fixtures/sysv_cxx_invisible_call_basis.csv "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
@@ -208,6 +359,240 @@ jobs:
           diff -u ../fixtures/clang_routes.csv "$RUNNER_TEMP/clang_routes.csv"
           lake env lean --run ClangI386Export.lean > "$RUNNER_TEMP/clang_i386.csv"
           diff -u ../fixtures/clang_i386.csv "$RUNNER_TEMP/clang_i386.csv"
+          lake env lean --run ClangJointABIExport.lean > "$RUNNER_TEMP/clang_joint_abi.csv"
+          diff -u ../fixtures/clang_joint_abi.csv "$RUNNER_TEMP/clang_joint_abi.csv"
+          lake env lean --run CAbiEvidenceFloorExport.lean > "$RUNNER_TEMP/c_abi_evidence_floor.csv"
+          diff -u ../fixtures/c_abi_evidence_floor.csv "$RUNNER_TEMP/c_abi_evidence_floor.csv"
+          lake env lean --run SysvCxxPermutationsExport.lean > "$RUNNER_TEMP/sysv_cxx_permutations.csv"
+          diff -u ../fixtures/sysv_cxx_permutations.csv "$RUNNER_TEMP/sysv_cxx_permutations.csv"
+          lake env lean --run SysvCxxEmptyBaseAddressesExport.lean > "$RUNNER_TEMP/sysv_cxx_empty_base_addresses.csv"
+          diff -u ../fixtures/sysv_cxx_empty_base_addresses.csv "$RUNNER_TEMP/sysv_cxx_empty_base_addresses.csv"
+          lake env lean --run SysvCxxTailPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_tail_padding.csv"
+          diff -u ../fixtures/sysv_cxx_tail_padding.csv "$RUNNER_TEMP/sysv_cxx_tail_padding.csv"
+          lake env lean --run SysvCxxEmptyMembersExport.lean > "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
+          diff -u ../fixtures/sysv_cxx_empty_members.csv "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
+          lake env lean --run SysvCxxMixedBasesExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          diff -u ../fixtures/sysv_cxx_mixed_bases.csv "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          lake env lean --run SysvCxxNestedPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
+          diff -u ../fixtures/sysv_cxx_nested_padding.csv "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
+          lake env lean --run SysvCxxUniqueStaticExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
+          diff -u ../fixtures/sysv_cxx_unique_static.csv "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
+          lake env lean --run SysvCxxGuardRetryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
+          diff -u ../fixtures/sysv_cxx_guard_retry.csv "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
+          lake env lean --run SysvCxxGuardContentionExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_contention.csv"
+          diff -u ../fixtures/sysv_cxx_guard_contention.csv "$RUNNER_TEMP/sysv_cxx_guard_contention.csv"
+          lake env lean --run SysvCxxGuardAbortWaiterExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_abort_waiter.csv"
+          diff -u ../fixtures/sysv_cxx_guard_abort_waiter.csv "$RUNNER_TEMP/sysv_cxx_guard_abort_waiter.csv"
+          lake env lean --run SysvCxxGuardMultipleWaitersExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_multiple_waiters.csv"
+          diff -u ../fixtures/sysv_cxx_guard_multiple_waiters.csv "$RUNNER_TEMP/sysv_cxx_guard_multiple_waiters.csv"
+          lake env lean --run SysvCxxGuardReentryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_reentry.csv"
+          diff -u ../fixtures/sysv_cxx_guard_reentry.csv "$RUNNER_TEMP/sysv_cxx_guard_reentry.csv"
+          lake env lean --run SysvCxxGuardSharingExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_sharing.csv"
+          diff -u ../fixtures/sysv_cxx_guard_sharing.csv "$RUNNER_TEMP/sysv_cxx_guard_sharing.csv"
+          lake env lean --run SysvCxxGuardWeakScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_weak_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_weak_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_weak_scope.csv"
+          lake env lean --run SysvCxxGuardMixedScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_mixed_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_mixed_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_mixed_scope.csv"
+          lake env lean --run SysvCxxGuardThirdScopeExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_third_scope.csv"
+          diff -u ../fixtures/sysv_cxx_guard_third_scope.csv "$RUNNER_TEMP/sysv_cxx_guard_third_scope.csv"
+          lake env lean --run SysvCxxGuardLoadTimingExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_load_timing.csv"
+          diff -u ../fixtures/sysv_cxx_guard_load_timing.csv "$RUNNER_TEMP/sysv_cxx_guard_load_timing.csv"
+          lake env lean --run SysvCxxGuardLazyPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_lazy_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_lazy_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_lazy_plt.csv"
+          lake env lean --run SysvCxxGuardVersionedPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_versioned_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_versioned_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_versioned_plt.csv"
+          lake env lean --run SysvCxxGuardConcurrentPltExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_concurrent_plt.csv"
+          diff -u ../fixtures/sysv_cxx_guard_concurrent_plt.csv "$RUNNER_TEMP/sysv_cxx_guard_concurrent_plt.csv"
+          lake env lean --run SysvCxxGuardNeededVersionExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_needed_version.csv"
+          diff -u ../fixtures/sysv_cxx_guard_needed_version.csv "$RUNNER_TEMP/sysv_cxx_guard_needed_version.csv"
+          lake env lean --run SysvCxxGuardUnversionedNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_unversioned_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_unversioned_need.csv "$RUNNER_TEMP/sysv_cxx_guard_unversioned_need.csv"
+          lake env lean --run SysvCxxGuardTransitiveNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_transitive_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_transitive_need.csv "$RUNNER_TEMP/sysv_cxx_guard_transitive_need.csv"
+          lake env lean --run SysvCxxGuardWeakNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_weak_need.csv"
+          diff -u ../fixtures/sysv_cxx_guard_weak_need.csv "$RUNNER_TEMP/sysv_cxx_guard_weak_need.csv"
+          lake env lean --run SysvCxxUniqueRetentionExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_retention.csv"
+          diff -u ../fixtures/sysv_cxx_unique_retention.csv "$RUNNER_TEMP/sysv_cxx_unique_retention.csv"
+          lake env lean --run SysvCxxVirtualMembershipExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_membership.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_membership.csv "$RUNNER_TEMP/sysv_cxx_virtual_membership.csv"
+          lake env lean --run SysvCxxIndirectMembershipExport.lean > "$RUNNER_TEMP/sysv_cxx_indirect_membership.csv"
+          diff -u ../fixtures/sysv_cxx_indirect_membership.csv "$RUNNER_TEMP/sysv_cxx_indirect_membership.csv"
+          lake env lean --run SysvCxxCastsExport.lean > "$RUNNER_TEMP/sysv_cxx_casts.csv"
+          diff -u ../fixtures/sysv_cxx_casts.csv "$RUNNER_TEMP/sysv_cxx_casts.csv"
+          lake env lean --run SysvCxxExceptionsExport.lean > "$RUNNER_TEMP/sysv_cxx_exceptions.csv"
+          diff -u ../fixtures/sysv_cxx_exceptions.csv "$RUNNER_TEMP/sysv_cxx_exceptions.csv"
+          lake env lean --run SysvCxxBaseCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_base_catches.csv"
+          diff -u ../fixtures/sysv_cxx_base_catches.csv "$RUNNER_TEMP/sysv_cxx_base_catches.csv"
+          lake env lean --run SysvCxxRethrowsExport.lean > "$RUNNER_TEMP/sysv_cxx_rethrows.csv"
+          diff -u ../fixtures/sysv_cxx_rethrows.csv "$RUNNER_TEMP/sysv_cxx_rethrows.csv"
+          lake env lean --run SysvCxxExceptionRetentionExport.lean > "$RUNNER_TEMP/sysv_cxx_exception_retention.csv"
+          diff -u ../fixtures/sysv_cxx_exception_retention.csv "$RUNNER_TEMP/sysv_cxx_exception_retention.csv"
+          lake env lean --run SysvCxxExceptionDestructionThreadExport.lean > "$RUNNER_TEMP/sysv_cxx_exception_destruction_thread.csv"
+          diff -u ../fixtures/sysv_cxx_exception_destruction_thread.csv "$RUNNER_TEMP/sysv_cxx_exception_destruction_thread.csv"
+          lake env lean --run SysvCxxExceptionProviderUnloadExport.lean > "$RUNNER_TEMP/sysv_cxx_exception_provider_unload.csv"
+          diff -u ../fixtures/sysv_cxx_exception_provider_unload.csv "$RUNNER_TEMP/sysv_cxx_exception_provider_unload.csv"
+          lake env lean --run SysvCxxDiamondCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_catches.csv"
+          lake env lean --run SysvCxxDiamondAccessCatchesExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_access_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_access_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_access_catches.csv"
+          lake env lean --run SysvCxxDiamondJointExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_joint_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches.csv"
+          lake env lean --run SysvCxxDiamondJointExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_joint_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches_basis.csv"
+          lake env lean --run SysvCxxDiamondJointExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches_diagnostics.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_joint_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_joint_catches_diagnostics.csv"
+          lake env lean --run SysvCxxDiamondRankedAccessExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_access_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches.csv"
+          lake env lean --run SysvCxxDiamondRankedAccessExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_access_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_basis.csv"
+          lake env lean --run SysvCxxDiamondRankedAccessExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_access_catches_diagnostics.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_basis.csv"
+          lake env lean --run SysvCxxDiamondRankedJointExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_ranked_joint_catches_diagnostics.csv"
+          lake env lean --run SysvCxxDiamondOuterAccessExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_outer_access_catches.csv "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches.csv"
+          lake env lean --run SysvCxxDiamondOuterAccessExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_outer_access_catches_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches_basis.csv"
+          lake env lean --run SysvCxxDiamondOuterAccessExport.lean diagnostics > "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches_diagnostics.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_outer_access_catches_diagnostics.csv "$RUNNER_TEMP/sysv_cxx_diamond_outer_access_catches_diagnostics.csv"
+          lake env lean --run SysvCxxDiamondFullRuntimeExport.lean > "$RUNNER_TEMP/sysv_cxx_diamond_full_runtime_profiles.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_full_runtime_profiles.csv "$RUNNER_TEMP/sysv_cxx_diamond_full_runtime_profiles.csv"
+          lake env lean --run SysvCxxDiamondFullRuntimeExport.lean basis > "$RUNNER_TEMP/sysv_cxx_diamond_full_runtime_basis.csv"
+          diff -u ../fixtures/sysv_cxx_diamond_full_runtime_basis.csv "$RUNNER_TEMP/sysv_cxx_diamond_full_runtime_basis.csv"
+          lake env lean --run SysvCxxMemberPointersExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
+          diff -u ../fixtures/sysv_cxx_member_pointers.csv "$RUNNER_TEMP/sysv_cxx_member_pointers.csv"
+          lake env lean --run SysvCxxMemberPointerLayoutsExport.lean > "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
+          diff -u ../fixtures/sysv_cxx_member_pointer_layouts.csv "$RUNNER_TEMP/sysv_cxx_member_pointer_layouts.csv"
+          lake env lean --run SysvCxxMemberTransportExport.lean > "$RUNNER_TEMP/sysv_cxx_member_transport.csv"
+          diff -u ../fixtures/sysv_cxx_member_transport.csv "$RUNNER_TEMP/sysv_cxx_member_transport.csv"
+          lake env lean --run SysvCxxNestedCallsExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_calls.csv"
+          diff -u ../fixtures/sysv_cxx_nested_calls.csv "$RUNNER_TEMP/sysv_cxx_nested_calls.csv"
+          lake env lean --run SysvCxxWideVectorExport.lean > "$RUNNER_TEMP/sysv_cxx_wide_vector.csv"
+          diff -u ../fixtures/sysv_cxx_wide_vector.csv "$RUNNER_TEMP/sysv_cxx_wide_vector.csv"
+          lake env lean --run SysvCxxVectorPrefixExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_prefix.csv"
+          diff -u ../fixtures/sysv_cxx_vector_prefix.csv "$RUNNER_TEMP/sysv_cxx_vector_prefix.csv"
+          lake env lean --run SysvCxxVectorDestructorExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_destructor.csv"
+          diff -u ../fixtures/sysv_cxx_vector_destructor.csv "$RUNNER_TEMP/sysv_cxx_vector_destructor.csv"
+          lake env lean --run SysvCxxVectorSretExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_sret.csv"
+          diff -u ../fixtures/sysv_cxx_vector_sret.csv "$RUNNER_TEMP/sysv_cxx_vector_sret.csv"
+          lake env lean --run SysvCxxVectorTargetReturnExport.lean > "$RUNNER_TEMP/sysv_cxx_vector_target_return.csv"
+          diff -u ../fixtures/sysv_cxx_vector_target_return.csv "$RUNNER_TEMP/sysv_cxx_vector_target_return.csv"
+          lake env lean --run SysvCxxVector512Export.lean > "$RUNNER_TEMP/sysv_cxx_vector512.csv"
+          diff -u ../fixtures/sysv_cxx_vector512.csv "$RUNNER_TEMP/sysv_cxx_vector512.csv"
+          lake env lean --run SysvCxxSpecialCallsExport.lean > "$RUNNER_TEMP/sysv_cxx_special_calls.csv"
+          diff -u ../fixtures/sysv_cxx_special_calls.csv "$RUNNER_TEMP/sysv_cxx_special_calls.csv"
+          lake env lean --run SysvCxxDeletedMovesExport.lean > "$RUNNER_TEMP/sysv_cxx_deleted_moves.csv"
+          diff -u ../fixtures/sysv_cxx_deleted_moves.csv "$RUNNER_TEMP/sysv_cxx_deleted_moves.csv"
+          lake env lean --run SysvCxxDestructorsExport.lean > "$RUNNER_TEMP/sysv_cxx_destructors.csv"
+          diff -u ../fixtures/sysv_cxx_destructors.csv "$RUNNER_TEMP/sysv_cxx_destructors.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean > "$RUNNER_TEMP/sysv_cxx_secondary_destructors.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --virtual > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_virtual.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --virtual --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_virtual_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_virtual_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --vcall > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_vcall.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --vcall --compact > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_vcall_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_vcall_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --method-vcall > "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_method_vcall.csv "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --method-vcall --compact > "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall_basis.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_method_vcall_basis.csv "$RUNNER_TEMP/sysv_cxx_secondary_method_vcall_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-result > "$RUNNER_TEMP/sysv_cxx_covariant_vbase.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_vbase.csv "$RUNNER_TEMP/sysv_cxx_covariant_vbase.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-result --compact > "$RUNNER_TEMP/sysv_cxx_covariant_vbase_basis.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_vbase_basis.csv "$RUNNER_TEMP/sysv_cxx_covariant_vbase_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-adjustments > "$RUNNER_TEMP/sysv_cxx_covariant_adjustments.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_adjustments.csv "$RUNNER_TEMP/sysv_cxx_covariant_adjustments.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --covariant-adjustments --compact > "$RUNNER_TEMP/sysv_cxx_covariant_adjustments_basis.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_adjustments_basis.csv "$RUNNER_TEMP/sysv_cxx_covariant_adjustments_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-receiver > "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_receiver.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-receiver --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_receiver_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_receiver_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result > "$RUNNER_TEMP/sysv_cxx_local_covariant_result.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-result-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_result_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_result_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-base-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_base_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-base-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_base_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_base_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-leaf-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_leaf_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_leaf_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_leaf_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-leaf-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_leaf_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_leaf_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_leaf_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-nonleaf-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_nonleaf_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_nonleaf_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_nonleaf_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-nonleaf-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-table-rtti > "$RUNNER_TEMP/sysv_cxx_local_covariant_table_rtti.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_table_rtti.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_table_rtti.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --local-covariant-table-rtti --compact > "$RUNNER_TEMP/sysv_cxx_local_covariant_table_rtti_basis.csv"
+          diff -u ../fixtures/sysv_cxx_local_covariant_table_rtti_basis.csv "$RUNNER_TEMP/sysv_cxx_local_covariant_table_rtti_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --unanchored-covariant-result > "$RUNNER_TEMP/sysv_cxx_unanchored_covariant_result.csv"
+          diff -u ../fixtures/sysv_cxx_unanchored_covariant_result.csv "$RUNNER_TEMP/sysv_cxx_unanchored_covariant_result.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --unanchored-covariant-result --compact > "$RUNNER_TEMP/sysv_cxx_unanchored_covariant_result_basis.csv"
+          diff -u ../fixtures/sysv_cxx_unanchored_covariant_result_basis.csv "$RUNNER_TEMP/sysv_cxx_unanchored_covariant_result_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --unnamed-covariant-thunk > "$RUNNER_TEMP/sysv_cxx_unnamed_covariant_thunk.csv"
+          diff -u ../fixtures/sysv_cxx_unnamed_covariant_thunk.csv "$RUNNER_TEMP/sysv_cxx_unnamed_covariant_thunk.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --unnamed-covariant-thunk --compact > "$RUNNER_TEMP/sysv_cxx_unnamed_covariant_thunk_basis.csv"
+          diff -u ../fixtures/sysv_cxx_unnamed_covariant_thunk_basis.csv "$RUNNER_TEMP/sysv_cxx_unnamed_covariant_thunk_basis.csv"
+          lake env lean --run SysvCxxSecondaryDestructorsExport.lean -- --symbols > "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
+          diff -u ../fixtures/sysv_cxx_secondary_destructors_symbols.csv "$RUNNER_TEMP/sysv_cxx_secondary_destructors_symbols.csv"
+          lake env lean --run SysvCxxCovariantReturnsExport.lean > "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
+          diff -u ../fixtures/sysv_cxx_covariant_returns.csv "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
+          lake env lean --run SysvCxxVirtualDiamondExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_diamond.csv "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
+          lake env lean --run SysvCxxVttDispatchExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_dispatch.csv "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
+          lake env lean --run SysvCxxVttLifetimeExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_lifetime.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_lifetime.csv "$RUNNER_TEMP/sysv_cxx_vtt_lifetime.csv"
+          lake env lean --run SysvCxxVttLifetimeExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_vtt_lifetime_basis.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_lifetime_basis.csv "$RUNNER_TEMP/sysv_cxx_vtt_lifetime_basis.csv"
+          lake env lean --run SysvCxxVttNestedExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_nested.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_nested.csv "$RUNNER_TEMP/sysv_cxx_vtt_nested.csv"
+          lake env lean --run SysvCxxVttNestedExport.lean -- --compact > "$RUNNER_TEMP/sysv_cxx_vtt_nested_basis.csv"
+          diff -u ../fixtures/sysv_cxx_vtt_nested_basis.csv "$RUNNER_TEMP/sysv_cxx_vtt_nested_basis.csv"
+          lake env lean --run SysvCxxElfVersionsExport.lean > "$RUNNER_TEMP/sysv_cxx_elf_versions.csv"
+          diff -u ../fixtures/sysv_cxx_elf_versions.csv "$RUNNER_TEMP/sysv_cxx_elf_versions.csv"
+          lake env lean --run SysvElfStorageExport.lean > "$RUNNER_TEMP/sysv_elf_storage.csv"
+          diff -u ../fixtures/sysv_elf_storage.csv "$RUNNER_TEMP/sysv_elf_storage.csv"
+          lake env lean --run SysvCxxTlsLifecycleExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_lifecycle.csv"
+          diff -u ../fixtures/sysv_cxx_tls_lifecycle.csv "$RUNNER_TEMP/sysv_cxx_tls_lifecycle.csv"
+          lake env lean --run SysvCxxTlsHookExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_hook.csv"
+          diff -u ../fixtures/sysv_cxx_tls_hook.csv "$RUNNER_TEMP/sysv_cxx_tls_hook.csv"
+          lake env lean --run SysvCxxTlsHookVersionsExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_hook_versions.csv"
+          diff -u ../fixtures/sysv_cxx_tls_hook_versions.csv "$RUNNER_TEMP/sysv_cxx_tls_hook_versions.csv"
+          lake env lean --run SysvCxxTlsWeakNeedExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_weak_need.csv"
+          diff -u ../fixtures/sysv_cxx_tls_weak_need.csv "$RUNNER_TEMP/sysv_cxx_tls_weak_need.csv"
+          lake env lean --run SysvElfTlsInterpositionExport.lean > "$RUNNER_TEMP/sysv_elf_tls_interposition.csv"
+          diff -u ../fixtures/sysv_elf_tls_interposition.csv "$RUNNER_TEMP/sysv_elf_tls_interposition.csv"
+          lake env lean --run SysvElfTlsNamespacesExport.lean > "$RUNNER_TEMP/sysv_elf_tls_namespaces.csv"
+          diff -u ../fixtures/sysv_elf_tls_namespaces.csv "$RUNNER_TEMP/sysv_elf_tls_namespaces.csv"
+          lake env lean --run SysvElfTlsDlopenExport.lean > "$RUNNER_TEMP/sysv_elf_tls_dlopen.csv"
+          diff -u ../fixtures/sysv_elf_tls_dlopen.csv "$RUNNER_TEMP/sysv_elf_tls_dlopen.csv"
+          lake env lean --run SysvCxxTlsDlcloseExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_dlclose.csv"
+          diff -u ../fixtures/sysv_cxx_tls_dlclose.csv "$RUNNER_TEMP/sysv_cxx_tls_dlclose.csv"
+          lake env lean --run SysvCxxTlsNamespaceCloseExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_namespace_close.csv"
+          diff -u ../fixtures/sysv_cxx_tls_namespace_close.csv "$RUNNER_TEMP/sysv_cxx_tls_namespace_close.csv"
+          lake env lean --run SysvCxxTlsTwoWorkersExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_two_workers.csv"
+          diff -u ../fixtures/sysv_cxx_tls_two_workers.csv "$RUNNER_TEMP/sysv_cxx_tls_two_workers.csv"
+          lake env lean --run SysvCxxTlsTeardownOrderExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_teardown_order.csv"
+          diff -u ../fixtures/sysv_cxx_tls_teardown_order.csv "$RUNNER_TEMP/sysv_cxx_tls_teardown_order.csv"
+          lake env lean --run SysvCxxTlsReentrantExport.lean > "$RUNNER_TEMP/sysv_cxx_tls_reentrant.csv"
+          diff -u ../fixtures/sysv_cxx_tls_reentrant.csv "$RUNNER_TEMP/sysv_cxx_tls_reentrant.csv"
           lake env lean --run ClangCallsExport.lean > "$RUNNER_TEMP/clang_calls.csv"
           diff -u ../fixtures/clang_calls.csv "$RUNNER_TEMP/clang_calls.csv"
           lake env lean --run SyclHostSlotsExport.lean > "$RUNNER_TEMP/sycl_host_slots.csv"
@@ -1168,6 +1553,12 @@ jobs:
         run: |
           python -m abiforge.run.c_protocol_contracts "$RUNNER_TEMP/protocols" --backend "$BACKEND"
           python -I -S research/standard-space/protocol-classes/verify.py "$RUNNER_TEMP/protocols/summary.json" --backend "$BACKEND"
+      - name: Check the CastXML evidence boundary for variadic protocols
+        if: matrix.backend == 'castxml'
+        run: |
+          python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend castxml
+          python -m abiforge.run.c_contract_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/c-contract-evidence/summary.json" "$RUNNER_TEMP/evidence-floors.json" --backend castxml
       - name: Release diagnostics, hidden contracts, layout switches and upgrades
         env:
           BACKEND: ${{ matrix.backend }}
@@ -1194,6 +1585,8 @@ jobs:
             ${{ runner.temp }}/checklist.json
             ${{ runner.temp }}/mechanisms.json
             ${{ runner.temp }}/hidden-contracts/summary.json
+            ${{ runner.temp }}/c-contract-evidence/summary.json
+            ${{ runner.temp }}/evidence-floors.json
             ${{ runner.temp }}/protocols/summary.json
             ${{ runner.temp }}/inventory.json
             ${{ runner.temp }}/flags.json
@@ -1202,6 +1595,64 @@ jobs:
             ${{ runner.temp }}/packages.json
             ${{ runner.temp }}/upgrade-summary.json
           if-no-files-found: error
+
+  linux-native-witness-coverage:
+    needs: plan
+    if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-native-witness-coverage'))) }}
+    name: Linux native ABI witness coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-system-deps
+        with:
+          packages: gcc g++ clang-19 binutils
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.14"
+      - name: Install coverage and test tools
+        run: python -m pip install -e . pytest pytest-timeout pytest-xdist pytest-cov
+      - name: Trace ABI comparisons in the native tests and their CLI children
+        # Fresh CLI interpreters write native coverage through the subprocess hook.
+        env:
+          COVERAGE_CORE: sysmon
+          ABICHECK_MIN_EXECUTED: "61"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
+            --cov=abicheck --cov-config=.github/coverage-subprocess.ini \
+            --cov-report=xml:coverage-native-abi.xml \
+            tests/test_abiforge_c_contract_evidence.py tests/test_c_client_contracts.py::test_frozen_c_clients_distinguish_hidden_contracts \
+            tests/test_c_source_observation_bounds.py tests/test_sysv_cxx_bounded_source_effects.py \
+            tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py \
+            tests/test_abiforge_sysv_vector_stack.py::test_sysv_overaligned_record_stack_replay \
+            tests/test_abiforge_sysv_vector_stack.py::test_sysv_aligned_hidden_result_replay \
+            tests/test_abiforge_sysv_flexible_rows.py \
+            tests/test_sysv_cxx_casts.py tests/test_sysv_cxx_exceptions.py::test_frozen_cxx_exception_matrix \
+            tests/test_sysv_cxx_covariant_vbase.py \
+            tests/test_sysv_cxx_member_pointers.py \
+            tests/test_sysv_cxx_tls_lifecycle.py tests/test_sysv_cxx_tls_reentrant.py \
+            tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_verified_debuglink \
+            tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_resolved_build_id \
+            tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \
+            'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]' \
+            tests/test_sysv_cxx_vector_destructor.py \
+            tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
+            tests/test_sysv_cxx_vector_target_return.py tests/test_sysv_cxx_wide_vector.py
+      - name: Upload native witness coverage to Codecov
+        if: ${{ always() && hashFiles('coverage-native-abi.xml') != '' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
+        with:
+          use_oidc: true
+          files: coverage-native-abi.xml
+          disable_search: true
+          flags: integration
+          fail_ci_if_error: false
 
   linux-coverage-map:
     needs: plan
@@ -1220,11 +1671,236 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ g++-14 clang clang-19 binutils
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Verify C variadic and behavior contracts with released clients
+        if: matrix.backend == 'clang'
+        run: |
+          python -m abiforge.run.c_contract_evidence "$RUNNER_TEMP/c-contract-evidence" --backend clang
+          python -m abiforge.run.c_client_contracts "$RUNNER_TEMP/c-client-contracts"
+          python -m abiforge.run.c_contract_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/c-contract-evidence/summary.json" "$RUNNER_TEMP/evidence-floors.json" \
+            --backend clang --clients "$RUNNER_TEMP/c-client-contracts/summary.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-c-contract-evidence
+          path: |
+            ${{ runner.temp }}/c-contract-evidence/summary.json
+            ${{ runner.temp }}/c-client-contracts/summary.json
+            ${{ runner.temp }}/evidence-floors.json
+          if-no-files-found: error
+      - name: Audit ELF binding and TLS evidence floors
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "42"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          python -m pip install pytest pytest-timeout pytest-xdist
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/elf-evidence" \
+            tests/test_sysv_cxx_elf_versions.py tests/test_sysv_elf_storage.py \
+            tests/test_sysv_cxx_tls_lifecycle.py tests/test_sysv_cxx_tls_hook.py \
+            tests/test_sysv_cxx_tls_hook_versions.py tests/test_sysv_cxx_tls_weak_need.py \
+            tests/test_sysv_elf_tls_interposition.py tests/test_sysv_elf_tls_dlopen.py \
+            tests/test_sysv_elf_tls_namespaces.py tests/test_sysv_cxx_tls_dlclose.py \
+            tests/test_sysv_cxx_tls_namespace_close.py tests/test_sysv_cxx_tls_two_workers.py \
+            tests/test_sysv_cxx_tls_teardown_order.py tests/test_sysv_cxx_tls_reentrant.py
+          python -m abiforge.run.sysv_elf_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/elf-evidence" "$RUNNER_TEMP/sysv-elf-evidence-floors.json"
+      - name: Verify contextual findings from provider artifacts
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "31"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-elf-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-elf-evidence-floors.json
+            ${{ runner.temp }}/elf-evidence/**/elf-*.json
+          if-no-files-found: error
+      - name: Audit C++ layout and virtual membership evidence floors
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "33"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-layout-evidence" \
+            tests/test_sysv_cxx_permutations.py tests/test_sysv_cxx_virtual_diamond.py \
+            tests/test_sysv_cxx_tail_padding.py tests/test_sysv_cxx_empty_members.py \
+            tests/test_sysv_cxx_mixed_bases.py tests/test_sysv_cxx_nested_padding.py \
+            tests/test_sysv_cxx_virtual_membership.py tests/test_sysv_cxx_indirect_membership.py
+          python -m abiforge.run.sysv_cxx_layout_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-layout-evidence" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-layout-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-layout-evidence-floors.json
+            ${{ runner.temp }}/cxx-layout-evidence/**/layout-*.json
+          if-no-files-found: error
+      - name: Audit C++ member pointers and call transport
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "18"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-call-evidence" \
+            tests/test_sysv_cxx_member_pointers.py tests/test_sysv_cxx_member_transport.py \
+            tests/test_sysv_cxx_nested_calls.py tests/test_sysv_cxx_special_calls.py \
+            tests/test_sysv_cxx_deleted_moves.py tests/test_sysv_cxx_covariant_returns.py
+          python -m abiforge.run.sysv_cxx_call_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-call-evidence" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-call-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-call-evidence-floors.json
+            ${{ runner.temp }}/cxx-call-evidence/**/*-summary.json
+          if-no-files-found: error
+      - name: Replay lifetime dispatch and exception contracts against the Lean matrices
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "89"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_sysv_cxx_casts.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py tests/test_abiforge_sysv_flexible_rows.py 'tests/test_sysv_cxx_destructors.py::test_cxx_frozen_destructor_variants_and_ownership[full]' \
+            --basetemp "$RUNNER_TEMP/vtt-dispatch" \
+            -k 'test_cxx_frozen_destructor_variants_and_ownership or test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_frozen_cxx_exception_and_cleanup_replay or test_frozen_cxx_base_catch_replay or test_l2_and_frozen_client_on_cross_casts or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay or test_sysv_flexible_rows_replay or test_sysv_flexible_callbacks_replay' -q
+      - name: Audit C++ vector calling conventions
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "11"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-vector-evidence" \
+            tests/test_sysv_cxx_wide_vector.py tests/test_sysv_cxx_vector_destructor.py \
+            tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
+            tests/test_sysv_cxx_vector_target_return.py \
+            'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]'
+          python -m abiforge.run.sysv_cxx_vector_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-vector-evidence" "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json"
+          python -m abiforge.run.sysv_cxx_vector_input_profiles formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-vector-evidence" "$RUNNER_TEMP/cxx-vector-inputs" --suite prefix
+          jq -e '.suites["avx-padded-to-mixed"].classes["cxx-wide-vector-prefix-reclassification"] |
+            .valid_pairs == 64 and .exact_matches == 4 and .minimal_exact_profiles ==
+            [["new.build_info", "new.headers", "old.build_info", "old.headers"]]' \
+            "$RUNNER_TEMP/cxx-vector-inputs/vector-input-matrix.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-vector-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-vector-evidence-floors.json
+            ${{ runner.temp }}/cxx-vector-evidence/**/*-summary.json
+            ${{ runner.temp }}/cxx-vector-inputs/vector-input-matrix.json
+          if-no-files-found: error
+      - name: Audit C++ local-static guards and loader contracts
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "57"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 4 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-guard-evidence" \
+            tests/test_sysv_cxx_guard_*.py tests/test_sysv_cxx_unique_{static,retention}.py
+          python -m abiforge.run.sysv_cxx_guard_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-guard-evidence" "$RUNNER_TEMP/sysv-cxx-guard-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-guard-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-guard-evidence-floors.json
+            ${{ runner.temp }}/cxx-guard-evidence/**/*-summary.json
+          if-no-files-found: error
+      - name: Audit SysV transport, dispatch and RTTI evidence floors
+        if: matrix.backend == 'clang'
+        run: |
+          python -m abiforge.run.sysv_transport_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-transport-evidence-floors.json"
+          python -m abiforge.run.sysv_cxx_dispatch_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json"
+          python -m abiforge.run.sysv_cxx_rtti_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json"
+          python -m abiforge.run.sysv_evidence_progress --require-accounted formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/sysv-evidence-progress.json" "$RUNNER_TEMP/evidence-floors.json" \
+            "$RUNNER_TEMP/sysv-transport-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json" \
+            "$RUNNER_TEMP/sysv-elf-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json" \
+            "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json" \
+            "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-guard-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-vtt-dispatch
+          path: |
+            ${{ runner.temp }}/sysv-transport-evidence-floors.json
+            ${{ runner.temp }}/sysv-cxx-dispatch-evidence-floors.json
+            ${{ runner.temp }}/sysv-cxx-rtti-evidence-floors.json
+            ${{ runner.temp }}/sysv-evidence-progress.json
+            ${{ runner.temp }}/vtt-dispatch/**/cast-*-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/*-base-catch-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-cleanup-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/construction-dispatch-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/lifetime-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/primary-destructor-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/nested-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/nested-rethrow-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-retention-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-destruction-thread-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-unload-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-access-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-joint-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-ranked-access-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-ranked-joint-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-outer-access-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/exception-diamond-full-runtime-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-call-allocation-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-aggregate-classification-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-packed-aggregate-classification-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-aggregate-return-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-x87-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-variadic-cursor-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-vector-stack-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-overaligned-records-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-aligned-result-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-flexible-rows-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-flexible-callbacks-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-cxx-invisible-call-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-union-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-bit-field-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-unnamed-bit-field-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-signed-bit-field-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/sysv-union-bit-field-transport-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/companion-*.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/virtual-secondary-destructor-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-destructor-vcall-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/secondary-method-vcall-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/covariant-vbase-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-receiver-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-result-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-base-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-both-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-leaf-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-local-leaf-name-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-si-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-vmi-rtti-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/local-covariant-table-rtti-summary.json
+          if-no-files-found: error
       - name: Compare reduced and full schedules of real C protocols
         # Clang here. The checklist job runs CastXML.
         if: matrix.backend == 'clang'

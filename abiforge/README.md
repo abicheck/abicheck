@@ -1874,6 +1874,247 @@ python -m abiforge.run.compiler_tls /tmp/tls-full.json
 python -m abiforge.run.compiler_tls /tmp/tls-compact.json --compact
 ```
 
+### C++ vector arguments, results and AVX target options
+
+The Clang SysV fixture uses two public 32-byte-aligned wrappers around the
+same eight-lane float vector. AVX changes the trivial wrapper's argument
+from stack memory to YMM transport and its result from a hidden result
+pointer to a vector register. A user-defined destructor on the second
+wrapper keeps its argument and result indirect. A reference result still
+returns an address. The headers and exported names stay the same across
+the old library and its replacements.
+
+L2 with the default parse context reports no change. With the target options
+attached to each operand, L2 reports the direction of both changes for the
+trivial wrapper. Transitions between AVX and AVX2 have no transport changes.
+An independent LLVM IR check verifies the parameter and result signatures.
+On an AVX2 host, the frozen client exercises the indirect paths with every
+replacement. It uses the trivial wrapper only when the two lowerings agree.
+
+[Lean](../formal/lean/AbiLean/SysvCxxWideVector.lean) enumerates nine
+transitions and proves a minimum of four for the joint endpoint transport
+classes, diagnostics and replay observations. The measured functions have
+C linkage and an ELF export. The argument witness has an `int` result and
+a final fixed argument, optionally preceded by scalar `double` arguments.
+Seven doubles leave YMM7 available with AVX. Eight use every SSE argument
+slot, so the vector stays on the stack under all three configurations.
+Compiler IR and assembler independently witness the boundary. Both the
+indirect call and the exhausted-bank call run with every replacement.
+The mixed-bank fixture adds five or six `unsigned long` arguments, seven
+`double` arguments and a trivial 16-byte aggregate with one field of each
+type. With five integers the aggregate consumes the last GPR and the last
+SSE slot, so the following vector stays on the stack. With six integers
+the aggregate goes wholly to the stack and leaves YMM7 available with AVX.
+L2 reports the register/stack change for the trailing vector only in the
+second case. The safe native control always calls the first case and calls
+the second case only when the endpoint transports match.
+
+The return witness has no arguments. Both use a fully aligned wrapper
+with one vector field and known trivial-for-calls semantics.
+The local AVX fixture below covers a single argument without register pressure.
+
+```sh
+python -m abiforge.run.sysv_cxx_wide_vector /tmp/cxx-wide-vector /tmp/cxx-wide-vector.json --compact
+```
+
+### C++ vector arguments after same-size prefix changes
+
+The same-target matrix builds each pair with identical flags. Both prefix
+records have 16-byte size and alignment. One contains a `double` and
+tail padding. The other adds an `unsigned long` in that padding. Six
+integer arguments and seven doubles precede the prefix. The padded prefix
+takes XMM7, so the following vector goes to the stack. The mixed prefix
+goes to the stack because the integer bank is full, leaving YMM7 available
+for the vector with AVX enabled.
+
+Option-aware L2 reports the trailing vector transition on AVX and AVX2.
+With AVX disabled, the trailing vector stays on the stack and L2 reports
+the prefix transition instead. The fixture checks the compiler's IR and
+machine code for both parameters. The frozen executable checks a stable
+entry point on every pair and calls the changed signature only when the
+prefixes agree.
+
+[Lean](../formal/lean/AbiLean/SysvCxxVectorPrefix.lean) enumerates twelve
+same-target transitions and proves that seven preserve the observed
+placements, L2 diagnostic selection and compatible execution results.
+
+```sh
+python -m abiforge.run.sysv_cxx_vector_prefix /tmp/cxx-vector-prefix /tmp/cxx-vector-prefix.json --compact
+```
+
+### C++ vector arguments after a destructor changes call triviality
+
+A second same-target matrix retains the prefix's size, alignment and
+data-member offset. Adding a user-provided destructor changes how the prefix
+is passed. The trivial form arrives in XMM7. The non-trivial form arrives
+through an invisible pointer on the stack because six integer argument
+registers are already in use. This leaves YMM7 for the following vector
+with AVX enabled. Without AVX, the vector remains on the stack in both forms.
+
+L2 reports the call-triviality change for the prefix in either regime and
+adds a separate trailing transport finding under AVX. LLVM IR and machine
+code witness the two placements. The unchanged-client control executes the
+declared call when the two prefix forms match. On changes it executes the
+stable control entry point and inspects the incompatible call separately
+through compiler output.
+
+The [Lean matrix](../formal/lean/AbiLean/SysvCxxVectorPrefix.lean) retains
+seven of twelve same-target transitions for this variant.
+
+```sh
+python -m abiforge.run.sysv_cxx_vector_prefix /tmp/cxx-vector-destructor /tmp/cxx-vector-destructor.json --compact --destructor
+```
+
+### C++ vector arguments after a hidden result pointer consumes a register
+
+The fixture returns an eight-byte C++ wrapper with the same field, size and
+alignment under both headers. With a trivial result, the value returns in
+RAX. Five explicit integer arguments leave one integer slot available and
+seven doubles leave one SSE slot available. The mixed INTEGER/SSE argument
+takes both slots, so the trailing vector is passed on the stack.
+
+A user-provided destructor makes the result indirect. The hidden result
+pointer uses RDI. After the explicit integer arguments, the mixed aggregate
+has no integer slot and goes wholly to the stack. This leaves YMM7 for the
+last vector with AVX. Without AVX the vector remains on the stack. L2
+reports the result change and the change to the mixed argument or the
+trailing vector, according to the selected target. The compiler IR and
+assembler check the actual transports independently. Frozen clients execute
+the matching call and use the stable control export on incompatible pairs.
+
+[Lean](../formal/lean/AbiLean/SysvCxxVectorSret.lean) enumerates twelve
+same-target transitions and proves a minimum of seven for the joint result,
+argument, diagnostic and replay observations.
+
+```sh
+python -m abiforge.run.sysv_cxx_vector_sret /tmp/cxx-sret-rollback /tmp/cxx-sret-rollback.json --compact
+```
+
+### C++ vector arguments and returns with local AVX settings
+
+This matrix covers directly exported Clang C++ functions with file-scope
+`extern "C"` linkage. The return function takes no arguments. The argument
+functions take zero, six, seven or eight fixed scalar `double` arguments,
+followed by a trivial 32-byte aligned wrapper around eight floats, and
+return `int`.
+
+With AVX disabled for the translation unit, Clang uses a hidden return
+pointer and an aligned stack argument under both local target settings.
+With AVX enabled for the translation unit, the local target controls the
+machine placement of a direct vector. With no scalar prefix or with six
+doubles, local `no-avx` takes two XMM registers and local `avx` takes one
+YMM register. With seven doubles, local `no-avx` puts the low half in XMM7
+and the high half on the stack, while local `avx` uses YMM7. With eight
+doubles, both targets use aligned byval memory.
+
+The mixed-prefix cases add five or six `unsigned long` arguments before
+seven doubles, then place a trivial `{ unsigned long, double }` record
+before the vector. With five integers, the record occupies the last GPR
+and XMM slot, so both targets pass the vector in aligned byval memory.
+With six integers, the entire record rolls back to memory. The vector
+uses YMM7 with local AVX. With local AVX disabled, the low half uses XMM7
+and the high half follows the mixed record on the stack.
+
+One variant keeps the five-integer signature and returns a non-trivial
+eight-byte wrapper. The hidden result pointer occupies RDI, so the mixed
+record rolls back to memory and frees XMM7. The vector then changes from
+XMM7 plus the stack to YMM7 as local AVX is enabled. The witness checks
+the hidden pointer in IR and assembly. The frozen C++ client reads the
+returned value on compatible pairs.
+
+The two-vector variants use zero, six, seven or eight doubles. With
+six doubles and local `no-avx`, the first vector occupies XMM6 and XMM7.
+The second is direct in LLVM IR but both halves go to the stack. With
+local AVX the vectors occupy YMM6 and YMM7. With seven doubles, the second
+vector has an aligned stack slot under both target settings. Its slot
+moves by 32 bytes when local AVX is disabled and the first vector uses
+XMM7 plus the stack. L2 identifies the first changed explicit parameter
+in each function. With eight doubles, both vectors remain in their
+aligned stack slots and the frozen client executes the call in every pair.
+
+The compiler IR and assembly confirm these placements. L2 reports exact
+directional diagnostics. The frozen client always checks a stable scalar
+export, the eight-double call and the five-integer mixed-prefix call.
+It runs the other calls when their carriers match. [Lean](../formal/lean/AbiLean/SysvCxxVectorTargetReturn.lean)
+proves that five of the twelve transitions suffice for these joint observations.
+
+```sh
+python -m abiforge.run.sysv_cxx_vector_target_return /tmp/cxx-local-avx /tmp/cxx-local-avx.json --compact
+```
+
+### Clang C++ 512-bit wrapper arguments and returns
+
+A trivial 64-byte aligned wrapper contains one sixteen-lane float vector.
+The argument witnesses take zero through eight scalar `double` arguments
+followed by the wrapper, and return `int`. The return witness takes no
+arguments and returns the wrapper by value.
+
+With a base or AVX-only translation unit, Clang lowers the argument to
+aligned stack memory and the return to a hidden pointer. With AVX-512F
+enabled in the translation unit, the return and any argument with a free
+vector slot are direct vectors in LLVM IR.
+The local target selects four XMM registers, two YMM registers or one ZMM
+register in machine code. The L2 check uses the translation-unit and local
+target settings. On AVX-512F hosts the frozen client exercises matching
+placements and calls a stable scalar export for every incompatible pair.
+
+[Lean](../formal/lean/AbiLean/SysvCxxVector512.lean) proves that thirty-six
+of eighty-one directed transitions preserve the placements, diagnostics
+and replay outcomes. The old and new builds can independently use base,
+AVX-only or AVX-512F translation-unit options and any of the three local
+targets. The integration test checks all eighty-one with Clang. The matrix
+also includes an argument and return without a local target attribute,
+so translation-unit flag changes are checked without relying on local
+target metadata. Five, six or seven scalar doubles leave room for three, two
+or one XMM pieces respectively, with the rest on the stack. With seven
+doubles and local AVX, the first half occupies YMM7 and the second goes
+to the stack. With local AVX-512F, the vector fits in ZMM7. After eight
+doubles all three local settings pass the wrapper in aligned stack
+memory. The frozen client executes this control in every pair.
+
+The mixed-prefix witnesses put five or six `unsigned long` arguments
+before seven doubles and a trivial `{ unsigned long, double }` record.
+With five integers, the record takes the last GPR and XMM slot. The
+wrapper stays in aligned byval memory under every local target. With six
+integers the record goes wholly to memory, leaving the last vector slot
+free. The wrapper then uses XMM7 plus 48 bytes on the stack, YMM7 plus
+32 bytes on the stack, or ZMM7 alone. The compiler witness checks both
+the mixed record's lowering and the vector pieces' machine placements.
+The frozen client calls the five-integer control in every pair.
+
+Two more witnesses return a non-trivial eight-byte C++ wrapper. Its hidden
+result pointer takes RDI. With four explicit integers, the mixed record
+still takes the final GPR and SSE slot and the vector remains on the
+stack. With five explicit integers, the record rolls back to memory.
+The vector then uses XMM7 with three spilled pieces, YMM7 with one
+spilled half, or ZMM7 alone. The witness checks the hidden pointer in LLVM
+IR and the machine store through RDI. The frozen client reads the
+returned value when the endpoint placements match, and also runs the
+four-integer control on every pair.
+
+The two-vector witnesses take zero, four, six, seven or eight doubles
+before the wrappers. After four doubles, disabling AVX locally sends
+the second direct vector entirely to the stack. With local AVX, both
+vectors fit in YMM4–YMM7. With six doubles only local AVX-512F fits both
+vectors in registers. With seven doubles the second vector already has
+an aligned byval slot in IR. The slot moves by 64 bytes when a narrower
+local target spills part of the first vector before it. L2 reports the
+first changed explicit parameter. After eight doubles the frozen
+client calls the stable two-vector stack signature in every pair.
+
+The mixed-width cases place 256- and 512-bit wrappers in both orders,
+after zero, six, seven or eight doubles. The translation unit can make
+one wrapper direct in IR and pass the other through aligned memory.
+After six doubles, a 256-bit wrapper can keep its XMM registers while the
+following 512-bit wrapper moves from an aligned byval slot to split
+stack slots. The checker distinguishes these forms and reports the
+second parameter in that case. Both eight-double mixed-width calls
+remain compatible and are exercised by the frozen client in every pair.
+
+```sh
+python -m abiforge.run.sysv_cxx_vector512 /tmp/cxx-vector512 /tmp/cxx-vector512.json --compact
+```
+
 ### External C++ TLS initialization
 
 The reference crosses a constant-initialized and a dynamically initialized
@@ -2765,8 +3006,2229 @@ from the main L2 denominator because they deliberately vary the inputs.
 | Change | Independent observation | Expected comparison |
 | --- | --- | --- |
 | Pointer to a record with packing 1, 2 or 4 | Measure layout and read byte 4 from an old client | Packing 1 and 2 give a risk without flags and a field-offset break with flags. Packing 4 stays clean. |
-| Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | L2 and L2 plus DWARF see the same prototype and explain the unverified variadic protocol. Count the missed client break separately. |
+| Unnamed argument changes from double to int | A frozen SysV caller puts 17 in XMM0 and 29 in RSI. The callee returns 29. A body-only edit still returns 17. | With `--depth source` and Clang, L4 reports `source_variadic_read_type_changed` as `COMPATIBLE_WITH_RISK` for the changed type. CastXML replay and the lower evidence profiles keep the scope note. The control reports `NO_CHANGE`. |
+| Existing or new integer format | The old machine caller uses selector 1. A second client uses selector 2, rejected by the old library and accepted by the replacement. The probe includes `if`, `switch`, and a local `va_list` reader. | Clang source replay compares retained selectors. Changing the read for selector 1 reports a risk. Inserting selector 2 before selector 1 keeps the old client result and adds no variadic finding. |
 | A public macro needs another argument | The old executable returns 17 but its source stops compiling. A private macro edit keeps both clients working. | L2 and L4 replay both identify the public edit and leave the control clean. |
+
+ABI compatibility concerns how a frozen executable binds to a library and
+exchanges arguments, results, and data. A variadic convention can be part of
+that exchange even when the prototype says only `...`. Behavioral compatibility
+asks whether supported calls continue to satisfy promises such as result values,
+error handling, ownership, and callback order. These promises can change while
+the machine interface stays identical. Recompilation is a separate source API
+test, as the macro fixture demonstrates.
+
+L4 compares source facts such as public header bodies and macro definitions.
+L5 tracks graph relationships and helps attribute a finding to the affected
+public surface. A fingerprint or graph edge is evidence about that source fact.
+To establish a behavioral difference, supply a contract and an independent
+observation for it. Here the old caller's register setup and result supply that
+observation for the variadic protocol. The L4 check covers a single direct
+`va_arg` read between `va_start` and `va_end` on the same local list, including
+integer equality guards and non-fallthrough `switch` cases on one fixed
+parameter. A wrapper can pass its list once to a static reader defined in the
+same translation unit or a hidden reader defined in another unit of the same
+linked target. The replay also handles one balanced `va_copy`, a local const
+function pointer initialized directly with a known reader, and two bounded
+format shapes. These are equality guards using `__builtin_strcmp` with an
+explicit single-conversion format, and `__builtin_vsnprintf` with a literal
+`%d`, `%i`, `%u`, `%c`, `%f`, or `%g`. The comparison requires the same public
+prototype and export on both sides. It compares the explicit selectors present
+in both versions. Runtime formats, multiple conversions, arbitrary pointer
+targets and interposable readers remain outside these checks.
+
+Stock CastXML 0.8.0 exposes the ellipsis and the `va_list` parameter in the
+declarations. Those facts establish the declared call surface. The optional
+CastXML source-contract graph also represents direct call targets and type
+uses. These edges carry no selector condition or type associated with a
+particular `va_arg` read. Use Clang source replay for the read comparison.
+The Linux CI runs both frontend campaigns and records the old-client and
+checker observations for each compatible and changed variant.
+
+### Evidence floors for C and C++ witnesses
+
+Run the dedicated native campaign on glibc Linux x86-64. It runs the same old
+client against both sides. C and C++ field-order changes keep their ELF export
+and receive an unconfirmed binary-only result. L2 reports the changed offsets.
+Ownership, capacity, callback count and lifecycle each have a compatible
+rewrite and a failing replacement. Clang L4 flags changes to direct calls
+on parameters for the first three cases and accepts their controls. In the
+lifecycle case, L4 finds a changed return after two opens and a use. The
+test also runs the longer sequence with a close between the opens. L2
+leaves all four unchanged.
+The Linux ABI map job runs this campaign and uploads its summary.
+
+```sh
+python -m abiforge.run.c_client_contracts /tmp/c-client-contracts
+```
+
+The [Lean evidence-floor model](../formal/lean/AbiLean/CAbiEvidenceFloor.lean)
+proves sufficiency and a lower bound within its finite observation model.
+The native variadic and client campaigns check the projection premises. The
+[exported inventory](../formal/fixtures/c_abi_evidence_floor.csv) is scoped to
+these witnesses. A complete C/C++ ABI inventory is a separate goal.
+
+### C++ virtual slots and base offsets on SysV AMD64
+
+The generator permutes three equally shaped virtual slots and, separately,
+three bases with equally sized data. The base layouts cover non-virtual bases,
+direct virtual bases, and virtual bases shared by two branches of a diamond.
+The diamond varies the virtual base order of `Left` and keeps the order on
+`Right` fixed. Each matrix includes the
+unchanged order with a revised non-virtual implementation as its compatible
+control. The compiler links an old C++ client once per schedule. Its virtual
+calls and base conversions expose which replacement target each old position
+selects. Three queries give the reference. The first two queries reconstruct
+the third because the replacement targets form a permutation.
+
+```sh
+python -m abiforge.run.sysv_cxx_permutations /tmp/sysv-cxx-reference
+python -m abiforge.run.sysv_cxx_permutations --compact /tmp/sysv-cxx-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxPermutations.lean) proves that the generator
+enumerates all six orders. It also proves that two queries recover the order
+and detect every non-baseline order, with a lower bound of two for either task.
+This reduces queries per provider. Both schedules still build every provider.
+The full diamond replay also queries `Right` and checks that it returns the
+baseline values for all six candidates. Lean proves that such a fixed branch
+leaves the two-query lower bound unchanged for reconstructing the order.
+The stripped ELF reports leave all candidates unconfirmed. Clang header
+evidence at L2 identifies `type_vtable_changed`, `base_class_offset_changed`,
+or `virtual_base_offset_changed` for the five reordered candidates in each
+family, and clears the controls. For a diamond the finding names `Left`.
+The [C++ obligation inventory](model/cxx_abi_scope.py) records these witnesses
+and the gaps, including deeper virtual-base hierarchies, member-pointer
+conversions, RTTI, non-trivial object passing, exceptions, and template emission.
+
+### Reordering empty bases with a repeated tag
+
+Three empty direct bases each inherit the same empty `Tag` type. The
+compiler gives the three `Tag` subobjects distinct addresses. The generator
+compares all six base orders to one release. GCC and Clang preserve the
+four-byte size, four-byte alignment and zero payload offset in every build.
+The three base addresses occupy offsets 0, 1 and 2 bytes.
+
+The frozen client applies the released base conversion and passes the
+resulting address to the replacement library. The library identifies
+which of its current base paths owns that address. The fixture compares
+addresses without reading through the old pointer. Each reordered profile
+has at least one stale conversion even though its object geometry is
+unchanged. The compatible control changes an implementation body without
+changing the layout.
+
+L0 gives no finding. L2 reports the changed base order and exact offsets
+of the moved bases. The base-offset diagnostic refers to the old pointer
+adjustment. Field offsets are checked independently.
+
+```sh
+python -m abiforge.run.sysv_cxx_permutations /tmp/empty-base-gcc --family empty-base-addresses
+python -m abiforge.run.sysv_cxx_permutations /tmp/empty-base-clang --family empty-base-addresses --compiler clang++ --compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxEmptyBaseAddresses.lean) proves that two
+address probes reconstruct the three paths and that fewer cannot do so,
+even with the fixed geometry available. Compact mode reduces the number
+of old-client address queries. The six L2 comparisons remain necessary
+to preserve all six diagnostic classes. The replay holds the repeated tag
+and the nonvirtual hierarchy fixed.
+
+### Tail padding reuse at fixed size and alignment
+
+The fixture uses two C++20 records, each with size and alignment of 16
+bytes. A user-provided constructor makes the base eligible for tail
+padding reuse in `ViaBase`. The replacement omits that constructor
+declaration. In `ViaMember`, the reusable prefix is a
+`[[no_unique_address]]` member with a user-provided constructor. The
+replacement removes the attribute while keeping the prefix type.
+The two changes are independent.
+
+The frozen executable computes `payload` offsets with the released header
+and compares them with the provider's own measurements on actual objects.
+It uses addresses without dereferencing the stale location. Both released
+offsets are 1 byte. Removing either kind of reuse moves the corresponding
+field to 8 bytes and leaves `sizeof` and `alignof` unchanged. The compatible
+control changes the body of an exported function and preserves both layouts.
+
+L0 records no findings. The Clang and CastXML header comparisons at L2
+identify the moved payload exactly. Clang additionally reports the data
+size of each affected record changing from 2 to 9 bytes in
+`tail_padding_reuse_changed`. The audit keeps each frontend's actual
+diagnostic text.
+
+```sh
+python -m abiforge.run.sysv_cxx_tail_padding /tmp/tail-padding-clang /tmp/tail-padding-clang.json --compiler clang++
+python -m abiforge.run.sysv_cxx_tail_padding /tmp/tail-padding-castxml /tmp/tail-padding-castxml.json --frontend castxml
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxTailPadding.lean) enumerates the four
+profiles and proves that two offset queries are necessary and sufficient
+for the bounded compatibility decision. Independent field-offset findings
+give four L2 diagnostic classes, so all four comparisons are needed to
+retain that projection. The claims cover one nonvirtual base and one
+potentially overlapping member in separate fixed records.
+
+### Reordering potentially overlapping empty members
+
+The fixture swaps two `[[no_unique_address]]` members while keeping the
+size and alignment at 4 bytes and the integer payload at offset 0.
+With the same empty type, the two member addresses must remain distinct.
+They swap offsets 0 and 1 when the declarations exchange places. With
+different empty types, both members remain at offset 0 in either order.
+Each family has an implementation-only control.
+
+The frozen client asks the provider for the actual member offsets and
+compares them with the offsets computed using the released header. A
+second check compiles a released C++20 designated initializer with
+`.left` followed by `.right`. Both swaps reject that source under strict
+C++20. Only the repeated-type swap changes binary addresses. L0 is
+unconfirmed throughout. At L2 the repeated-type swap reports both
+`type_field_offset_changed` findings, and the distinct-type swap reports
+`aggregate_designator_order_changed` as an `API_BREAK`. Clang and CastXML
+both produce these classifications.
+
+```sh
+python -m abiforge.run.sysv_cxx_empty_members /tmp/empty-members-clang /tmp/empty-members-clang.json --compiler clang++
+python -m abiforge.run.sysv_cxx_empty_members /tmp/empty-members-castxml /tmp/empty-members-castxml.json --frontend castxml --compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxEmptyMembers.lean) proves one
+left-member address comparison sufficient and minimal for detecting the
+bounded binary break. Compact mode omits the second address comparison
+while retaining all four build comparisons and the source witness.
+The audit preserves the compiler's source diagnostic and the complete
+analyzer diagnostics. The claims cover one fixed adjacent
+swap, two empty members, and one C++20 initializer in the released order.
+
+### Swapping an empty base with a data-bearing base
+
+The fixture swaps the direct bases of a nonaggregate `Layout`. When
+`Carrier` and `Empty` share an empty ancestor, their ancestor subobjects
+need distinct addresses. Placing `Empty` first moves `Carrier` from
+offset 0 to 4 and moves the derived `tail` field from 4 to 8. With
+distinct ancestor types, both base offsets and the field offset remain
+the same in both orders. The size and alignment stay at 16 bytes.
+
+The frozen client compares offsets from the released header with offsets
+measured by the provider. L0 is unconfirmed in all four profiles. L2
+reports the moved bases and field in the shared-ancestor swap. The
+distinct-ancestor swap retains an order finding graded `COMPATIBLE`.
+
+```sh
+python -m abiforge.run.sysv_cxx_mixed_bases /tmp/mixed-base-audit /tmp/mixed-base-audit.json
+python -m abiforge.run.sysv_cxx_mixed_bases /tmp/mixed-base-castxml /tmp/mixed-base-castxml.json --frontend castxml
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxMixedBases.lean) proves one
+`Carrier` offset probe sufficient for this binary decision. Four
+comparisons are necessary to retain every pair of native traces and L2
+diagnostic classes. The audit checks providers built by GCC and Clang
+and checked by the Clang and CastXML header frontends.
+
+### Tail padding through nested base and member layouts
+
+A 16-byte `Middle` inherits an aligned prefix. Two 32-byte records use
+`Middle` as a base and as a member. The generator crosses two edits.
+Omitting the prefix's user-provided constructor stops reuse of its
+padding. Removing `[[no_unique_address]]` from the outer member stops
+reuse at that boundary. The objects use constant initialization to
+keep dynamic initialization imports out of the comparison.
+
+The old executable computes addresses with the released header and
+checks the provider's measurements. With both kinds of reuse, the
+three field offsets are 1, 2 and 2 bytes. When prefix reuse stops, the
+first two offsets move to 8 and 9. The overlapping outer member then
+places its tail at 9. The ordinary outer member places it at 16
+regardless of the prefix. All three records retain their sizes and
+alignments.
+
+L0 supplies no layout finding in this matrix. L2 reports field offset
+moves. The two profiles that stop prefix reuse report the same fields,
+but their outer-member diagnostics carry different offset operands.
+The audit retains the complete findings from Clang and CastXML.
+
+```sh
+python -m abiforge.run.sysv_cxx_nested_padding /tmp/nested-padding /tmp/nested-padding.json --compiler clang++
+python -m abiforge.run.sysv_cxx_nested_padding /tmp/nested-padding-castxml /tmp/nested-padding-castxml.json --frontend castxml
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxNestedPadding.lean) proves that the
+outer member's tail offset detects every incompatible profile in the
+fixture. Two probes recover the full layout profile. All four comparisons
+are necessary to preserve the field-offset diagnostics with their operands.
+
+### Inserting and removing a virtual base
+
+This matrix inserts one int-sized virtual base in each of the three positions
+among two retained virtual bases, and compares each pair in both directions.
+The retained object layout grows from 16 to 24 bytes on insertion and shrinks
+in the reverse direction. The four compatible controls keep their layouts and
+change the implementation. The fixture keeps RTTI and vtables local in both
+libraries so ELF export additions and removals cannot supply the answer.
+
+```sh
+python -m abiforge.run.sysv_cxx_virtual_membership /tmp/vbase-reference
+python -m abiforge.run.sysv_cxx_virtual_membership --compact /tmp/vbase-compact
+```
+
+The compiler bakes the old type's size into each frozen client. The replacement
+exports its own compiler's `sizeof(Channel)` result. The full replay also
+reads the first retained virtual base using the old conversion. Its value
+stays unchanged when the extra base is appended or removed from the end.
+[Lean](../formal/lean/AbiLean/SysvCxxVirtualMembership.lean) proves that one
+width query is minimal and that a schedule limited to retained-base reads
+misses an appended base in this model. L2 reports `type_size_changed` and
+`type_base_changed` on `Channel` in both directions. The L0 reports leave the
+comparison unconfirmed.
+
+### Changing the paths to an indirect virtual base
+
+`Channel` inherits `Left` and `Right`. Each branch retains its own virtual
+base. A third virtual base can be absent, reached through one branch, or
+shared by both. The matrix includes all 16 ordered pairs of these four
+layouts. It covers five additions of paths, five removals, two moves between
+branches and four compatible implementation changes.
+
+```sh
+python -m abiforge.run.sysv_cxx_indirect_membership /tmp/vbase-paths-reference
+python -m abiforge.run.sysv_cxx_indirect_membership --compact /tmp/vbase-paths-compact
+```
+
+Every complete `Channel` occupies 40 bytes in this fixture. Each branch's
+standalone layout occupies 16 or 24 bytes and is part of the public header
+contract. Frozen clients print their compiled sizes and the loaded
+provider's results. The compact replay uses two branch queries. The full
+replay additionally checks the complete-object size with the same frozen
+executable. [Lean](../formal/lean/AbiLean/SysvCxxIndirectMembership.lean)
+proves enumeration and the two-query lower bound for these three candidate
+observations. L2 reports the base and size changes on the affected branches.
+With RTTI and vtables hidden, L0 leaves each case unconfirmed.
+
+### RTTI cross-casts across a shared-library replacement
+
+The frozen caller holds a `Root*` and cross-casts to either `Left*` or
+`Right*`. It calls the target's virtual method after each successful cast.
+The bounded compatibility promise preserves previously successful casts.
+It allows a previously unavailable target to become available. All 16
+ordered pairs of the four access masks run in three modes. Each matrix includes
+seven losses, five gain-only updates, and four implementation-only controls.
+
+```sh
+python -m abiforge.run.sysv_cxx_casts /tmp/cxx-casts
+python -m abiforge.run.sysv_cxx_casts --compact /tmp/cxx-casts-compact
+```
+
+When the concrete class exports its RTTI descriptor, L0 reports
+`rtti_inheritance_changed` for each lost target and issues a binary-breaking
+verdict. This relies on the emitted direct-base access bits, even though
+the export names and descriptor sizes stay stable.
+When its RTTI is local and the hierarchy is declared in the public header, L2 reports
+`base_class_access_narrowed` for each lost target. The current gate reports
+`API_BREAK`, while the frozen client verifies the runtime loss.
+When the public factory hides the concrete hierarchy, all L2 reports are
+clean. L4/L5 reports the new private dependency as a contextual risk for
+both compatible gains and incompatible losses. The transitions from
+neither target to left only, and from both targets to left only, produce
+the same source diagnostic. The frozen client sees the loss only in the
+second transition.
+
+[Lean](../formal/lean/AbiLean/SysvCxxCasts.lean) proves complete enumeration,
+the source-diagnostic collision, and the minimum of two cross-cast queries.
+The full replay also checks a cast to the complete object, which succeeds
+throughout this fixture. The scope covers two direct, nonvirtual target
+branches. Ambiguous bases, virtual bases and RTTI identity across
+independently defined types remain separate obligations.
+
+### Returned C++ member pointers on SysV AMD64
+
+The declared fixture exchanges the order of two polymorphic direct bases of
+`Owner`. A frozen client reads the representation of the returned pointer
+to a field in the right base and the pointer to its virtual member.
+The field offset changes between 24 and 8 bytes, and the non-null function
+pointer's `this` adjustment changes between 16 and 0 bytes. The client
+inspects the encodings without applying them to an object with a mismatched
+layout. L2 reports the base-position and base-offset changes in both
+directions. Both layout-preserving implementation controls are clean.
+
+The hidden fixture keeps the layout and public header fixed. It combines
+three data-member values (null, a left field or a right field) with three
+function-member values (null, a direct function or a virtual function).
+A frozen client applies each non-null result to its own correctly laid out
+object. The full replay checks the Itanium encoding, including the data
+null offset `-1` and the zero first word of a null function pointer.
+It compares no address of a direct function and makes no assumption about
+the adjustment word of a null function pointer. L2 and the collected L4/L5
+reports have no findings against the released provider for the nine
+candidates. Reusing each provider's observed results gives all 81 ordered
+native pairs for the unchanged caller.
+
+```sh
+python -m abiforge.run.sysv_cxx_member_pointers /tmp/cxx-member-pointers
+python -m abiforge.run.sysv_cxx_member_pointers --compact /tmp/cxx-member-pointers-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxMemberPointers.lean) proves the finite
+enumerations. One data offset distinguishes the declared layout changes.
+The hidden selector needs two observations, even if the schedule can
+substitute an encoding check for a value check. The fixture covers returns
+and conversion from direct nonvirtual bases. Inverse conversions and
+additional inheritance levels remain open.
+
+### Member-pointer parameters and by-value records on SysV AMD64
+
+The transport matrix crosses two parameter forms, a one-word data-member
+pointer and a two-word member-function pointer, with both orders of those
+fields in a 32-byte `Packet`. Four released callers and four implementation
+controls cover all 16 ordered layout pairs through the loader. The public
+entry symbols stay fixed. The receiver reads a scalar marker after the
+pointer argument and copies the stored field's bytes. It does not invoke
+the incoming member-function pointer or apply the incoming data-member
+pointer to an object.
+
+The full replay also checks a call after five integer argument registers
+are occupied. The one-word pointer fits the remaining register. The
+two-word pointer goes entirely on the stack and leaves the register
+available to the following scalar. For the packet, the full replay reads
+the first word of the member-function field as well. The data and method
+fields move, while the record's size, alignment and marker offset stay
+the same. L2 reports both affected function signatures and both field
+offsets when the corresponding axis changes.
+
+```sh
+python -m abiforge.run.sysv_cxx_member_transport /tmp/cxx-member-transport
+python -m abiforge.run.sysv_cxx_member_transport --compact /tmp/cxx-member-transport-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxMemberTransport.lean) proves enumeration
+and the minimum of two native observations, one for parameters and one for
+storage, even when the two full-replay observations are available.
+The compact mode also compares one case per Clang diagnostic class. A key
+records the direction of change on each axis, treating both unchanged forms
+as equivalent. The full replay verifies that the nine keys preserve and
+distinguish the verdicts, finding kinds, symbols, old and new values, and
+diagnostic text of all 16 pairs. The compact mode runs all 16 frozen client
+pairs and records the comparison that supplies each case's diagnostics.
+The fixture covers only these Itanium representations on SysV AMD64, the
+chosen argument pressure and this flat record.
+
+### Nested aggregates in integer and SSE registers on SysV AMD64
+
+Three layouts of the same 16-byte wrapper supply INTEGER/SSE, SSE/INTEGER
+and INTEGER/INTEGER eightbytes. The full matrix compares all nine ordered
+pairs, including three implementation-only controls. The frozen client
+calls an ordinary by-value entry, a second entry after six integer argument
+registers are occupied, and a by-value return. The return fixture seeds the
+unused result register with a distinctive value so that callers compiled
+for a different register class get reproducible observations.
+
+Switching the order of one integer and one SSE eightbyte keeps their values
+in the same physical registers on the ordinary entry and on return. It
+exchanges the two words when the argument goes on the stack. Replacing the
+SSE payload with an integer word in the same position changes register
+passing and return, while the stack entry still sees the same bytes in that
+pair. L2 reports the changed field offsets or type and the aggregate class
+vectors. The vector reported at the pressured argument describes the
+type's classes. The frozen caller and compiler output verify its actual
+stack placement.
+
+```sh
+python -m abiforge.run.sysv_cxx_nested_calls /tmp/cxx-nested-calls
+python -m abiforge.run.sysv_cxx_nested_calls --compact /tmp/cxx-nested-calls-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxNestedCalls.lean) proves that one
+register probe and one stack probe are minimal for these layouts, even
+with the return probe available. The compact mode performs seven
+comparisons and replays all nine native pairs. The full mode verifies that
+the three controls share one diagnostic class and the six directed
+changes have distinct diagnostics.
+
+### Special members and invisible references on SysV AMD64
+
+The input and result records each contain one eight-byte word. A
+user-provided copy constructor on the input switches its by-value
+parameter from an integer register to an invisible reference. A
+user-provided destructor on the result switches its return from an
+integer register to a hidden result pointer. The defaults remain
+trivial, and neither edit moves fields or changes size or alignment.
+The exported names use C linkage, and the callers are C++.
+
+The frozen input caller places the address of a live guard in the word so
+the upgraded indirect callee can safely read the guard during the ABI
+experiment. The result caller uses initialized storage and a separate
+guarded object. It checks the result bytes and, in the full audit, observes
+the separate object being written when the replacement takes the first
+explicit argument to be the hidden destination.
+
+All 16 ordered pairs run through the loader. L2 attributes the parameter
+transition to `accept_value` and the return transition to `Output`. The full
+replay independently checks Clang LLVM IR for the invisible reference and
+the position of `sret`. The compact replay uses nine comparisons and keeps
+all 16 frozen-client pairs. Its comparison representatives preserve the
+verdict, finding kind and symbol, old and new values, and diagnostic text.
+
+```sh
+python -m abiforge.run.sysv_cxx_special_calls /tmp/cxx-special-calls
+python -m abiforge.run.sysv_cxx_special_calls --compact /tmp/cxx-special-calls-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxSpecialCalls.lean) proves enumeration
+and the minimum of two native observations and nine comparisons under
+the checked diagnostic projection. This matrix covers the copy-parameter
+and destructor-return edits. Move-only types, deleted members, inherited
+effects, and object ownership have separate obligations.
+
+#### Composing invisible references with register pressure
+
+The [joint model](../formal/lean/AbiLean/SysvCxxInvisibleCall.lean) uses
+mixed INTEGER/SSE records. A user copy on a contained input member makes
+the wrapper pass by address. A user destructor on a contained result
+member selects a hidden result buffer. For a non-static member call that
+takes a hidden result buffer, the result address comes before `this`.
+Lean connects these decisions to the named allocator for any finite
+continuation. A spilled invisible pointer takes one stack word.
+
+The 504 cases combine both call forms, both contained-member decisions,
+and every GP/SSE pressure in the declared prefix. Fifty-two representatives
+are minimal for the hidden decisions and placement relative to that
+prefix. The full C++17 matrix checks absolute registers and stack slots,
+that the indirect lvalue argument is copied once, and that the caller
+destroys the indirect result. Both GCC and Clang run the matrix. L2 sees
+the change to the exposed parameter's call trait after the contained
+copy is made nontrivial. A frozen client loaded with the replacement
+observes the changed convention and accepts the implementation-only
+control.
+
+```sh
+python -m abiforge.run.sysv_cxx_invisible_call /tmp/cxx-invisible-reduced --compiler clang++ --compact
+```
+
+### Move-only and immovable calls across GCC and Clang
+
+The base and derived records stay eight bytes wide. They share four
+constructor modes: defaulted copy and move, trivial move only, nontrivial
+move only, and both copy and move deleted. The C++17 frozen clients use
+prvalues so that even the immovable result and parameter can be constructed
+directly. The full replay observes base and derived arguments and returns,
+checks Clang LLVM IR, and repeats the calls with Clang providers.
+
+Both compilers pass the trivial move-only case in registers. A nontrivial
+move changes the parameter and result to indirect conventions. For the
+immovable derived argument GCC 14 instead uses the stack, while Clang
+continues to pass an invisible reference. The GCC caller distinguishes
+these cases using a live guard and explicit spill arguments. This avoids
+using an arbitrary register word as an address in a mismatched call.
+
+Eight ordered pairs cross the Clang register/indirect boundary. Two more
+break the GCC inherited parameter when moving between nontrivial move-only
+and immovable. Clang L2 and L4/L5 report a constructor deletion or
+copyability change for those two GCC transitions without reporting their
+changed parameter transport.
+
+```sh
+python -m abiforge.run.sysv_cxx_deleted_moves /tmp/cxx-deleted-moves
+python -m abiforge.run.sysv_cxx_deleted_moves --compact /tmp/cxx-deleted-moves-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxDeletedMoves.lean) proves that one
+inherited-argument probe is minimal for detecting the ten GCC transport
+changes in this matrix. The full replay checks the directional diagnostic
+classes. Compact mode compares eleven representative pairs while still
+replaying all 16 GCC pairs. The mixed-compiler comparison and the return
+and base-argument audits run in full mode.
+
+### Dispatch through a shared virtual root
+
+Both branches of a C++ diamond virtually inherit `Root`. The matrix
+checks three root slot transpositions in both directions and a
+body-only compatible control for each choice of primary branch.
+The old clients reach the same virtual root through `Left*` and
+`Right*`. They check which override ran and whether its receiver
+was the complete object. Clang's layout dump independently checks
+the shared root offset, its installed slots and the virtual-call
+lookup displacements.
+
+The stripped provider hides the adjusting thunks and preserves its
+exported names and vtable extents. L0 leaves the edits unconfirmed.
+L2 reports the reordered root and derived slots. The compact client
+checks `alpha` through the left branch and `beta` through the right
+branch. A single method probe can miss the transposition of the other
+two slots. [Lean](../formal/lean/AbiLean/SysvCxxVirtualDiamond.lean)
+proves that two fixed probes suffice for this matrix. The full audit
+verifies that seven diagnostic representatives cover the fourteen rows.
+
+```sh
+python -m abiforge.run.sysv_cxx_virtual_diamond /tmp/cxx-virtual-diamond
+python -m abiforge.run.sysv_cxx_virtual_diamond /tmp/cxx-virtual-diamond-compact --compact
+```
+
+### Virtual dispatch during construction
+
+The VTT witness uses the native fixture in
+`tests/data/vtt_entry_target`. The provider's `D` has a shared virtual
+base `V`. An assembly edit retargets VTT entry 2 from the construction
+table for `L` to the address point of `V` itself. The old client
+observes 20 or 10, respectively, in a callback during construction.
+The complete object returns 30 in both cases.
+
+The twelve pairs include both directions of the edit, identical-target
+controls, ordinary relinking, symbolic binding and packed relative
+relocations. With the construction table name retained, L0 identifies
+the exact entry and its old and new logical address points. When
+stripping removes that name, the identical headers leave the changed
+entry unresolved even at L2. Without binary identity, the unresolved
+targets make analysis assurance partial, which fails
+the check when the project sets `assurance.require_complete: true`.
+The frozen client's construction probe still distinguishes the two variants.
+
+[Lean](../formal/lean/AbiLean/SysvCxxVttDispatch.lean) proves that three
+comparisons cover the named diagnostic classes and that a
+construction observation is needed for the bounded native cases.
+The integration test replays the frozen client against all variants
+and checks the named L0 and stripped L2 evidence separately.
+
+### Independent construction and destruction dispatch
+
+A second fixture varies two entries of the same exported VTT independently.
+Entry 2 feeds a callback in `L::L` and entry 4 feeds a callback in `R::~R`.
+The frozen client builds one object, calls it through the virtual base, then
+destroys it through the provider. Construction observes 20 or 10, destruction
+observes 40 or 10, and dispatch on the complete object always returns 30.
+
+The four variants give sixteen ordered comparisons. Named ELF targets at L0
+identify each changed slot and its direction. After stripping, the Clang L2
+header witness leaves the local construction targets unresolved. The strict
+analysis setting reports partial assurance for the witnessed changed pairs.
+Four `-Bsymbolic` relinks independently exercise unchanged targets and traces.
+
+[Lean](../formal/lean/AbiLean/SysvCxxVttLifetime.lean) proves that nine
+comparisons are necessary and sufficient to preserve the joint diagnostics.
+The [compact schedule](../formal/fixtures/sysv_cxx_vtt_lifetime_basis.csv)
+is preselected from the model before building any provider.
+Both lifetime observations are needed to decide compatibility from the modeled
+native probes. This scope is a two-base diamond with one edited slot per phase.
+
+### Standalone and nested sub-VTT routes
+
+`D` derives from `M` and `Q`, while `M` derives from `L` and `R`.
+The classes share virtual base `V`. The same `L` constructor runs when a
+client exercises a standalone `M` or a complete `D`. It reads entry 2 of
+`_ZTT1M` on the first route and entry 3 of `_ZTT1D` on the second.
+Retargeting either entry changes only its route's callback from 20 to 10.
+The other callbacks and complete-object dispatch are unchanged.
+
+The same released client runs against GCC and Clang providers with each
+VTT either exported or made local by the linker. Exported VTTs have
+entry-target diagnostics at L0. When a primary vtable is exported and the
+matching local VTT is retained in the ELF symbol table, AbiCheck records
+the changed slot or the missing target evidence. Strict analysis reports
+partial assurance for such a comparison. The impact on released clients
+depends on which routes they use. In this fixture the client that constructs
+only standalone `M` observes the same trace after a nested-only edit. The
+same frozen executable observes the changed phase when it constructs `D`.
+Matching local targets requires retained symbols on both sides. When a
+table is available on just one side, the report records that evidence gap.
+A matching `.gnu_debuglink` companion can supply the symbols for a stripped
+ELF. The checker reads the VTT slots and relocations in the deployed image.
+With an unlinked stripped image, a detached debug file selected by AbiCheck
+can supply those symbols when both ELF build IDs are present and equal.
+Lean proves that the recovered target comparison preserves the retarget
+classes in this matrix. Client-specific compatibility still uses route
+replay.
+
+The [full schedule](../formal/fixtures/sysv_cxx_vtt_nested.csv) enumerates
+16 ordered comparisons. The [nine-pair schedule](../formal/fixtures/sysv_cxx_vtt_nested_basis.csv)
+preserves the joint direction diagnostics. [Lean](../formal/lean/AbiLean/SysvCxxVttNested.lean)
+proves that both client routes are required for the bounded family and that
+a static local-target edit alone cannot determine client-specific compatibility.
+
+### Covariant returns through nonvirtual and virtual bases
+
+The matrix varies the position of the receiver base, the position of the
+returned base subobject, and the return spelling of one override. Each
+comparison keeps both hierarchies fixed and changes the override between
+`Token*` and `Payload*`, or uses an implementation-only control. The
+receiver and result layouts independently use a primary, secondary or
+virtual base. The observed offsets are 0 bytes for the primary base and
+16 bytes for the secondary and virtual bases.
+
+The frozen qualified caller links the same override symbol on both sides.
+It compares the returned address with the address expected from its old
+declaration. When the returned base is secondary or virtual, changing the spelling
+in either direction gives this caller the wrong address. The old virtual
+caller uses the stable `View*` interface and gets the correct `Token*` in
+every fixture. Its audit checks the receiver address, both offsets and the
+preservation of a null return. Clang object files independently expose the
+receiver or covariant thunk. The virtual receiver and virtual result
+case uses dynamic adjustments in both places, as encoded in the two
+`v0_n24_` operands of the Itanium thunk symbol.
+
+With a zero result offset, the qualified caller sees the same address
+in both directions in this fixture. L2 grades narrowing to the derived
+pointer `COMPATIBLE_WITH_RISK`. The reverse change still reports
+`BREAKING`; the fixture returns the same concrete object on both sides,
+while a general widening does not guarantee that property.
+
+```sh
+python -m abiforge.run.sysv_cxx_covariant_returns /tmp/cxx-covariant-returns
+python -m abiforge.run.sysv_cxx_covariant_returns --compact /tmp/cxx-covariant-returns-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxCovariantReturns.lean) covers all 36
+ordered comparisons and proves that one qualified-address observation
+is minimal for the fixture's binary breaks. The full audit verifies
+that five diagnostic classes cover the matrix. Compact mode compares one
+representative per class while preserving all 36 qualified calls. It
+uses the same diagnostics for fixed secondary and virtual result
+adjustments. The matrix keeps the hierarchy and returned concrete object
+fixed within each old/new pair.
+
+### GNU version bindings of a C++ member function
+
+Two GCC-linked callers freeze `Reader::read() const` at `READER_1` and
+`READER_2`. A third caller resolves the unqualified mangled name with
+`dlsym`. The two versions return distinguishable values. Replacement
+libraries switch the default, remove one binding while retaining its
+version definition, or remove both the binding and its version definition.
+Changing only the default leaves both linked callers working and changes
+the result of `dlsym`. Retiring the nondefault binding can break a client
+even while the default lookup keeps working.
+
+The loader reports a missing symbol when the required version definition
+is present without the binding. It reports a missing version when the
+definition is absent. L0 reports the binding loss in both cases and
+reports a node removal only in the second. The full audit verifies the same
+diagnostics and loader behavior after removing the ELF section table
+without changing any loadable bytes.
+
+```sh
+python -m abiforge.run.sysv_cxx_elf_versions /tmp/cxx-elf-versions
+python -m abiforge.run.sysv_cxx_elf_versions --compact /tmp/cxx-elf-versions-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxElfVersions.lean) enumerates the
+12 comparisons and proves that both linked observations and the default
+lookup are necessary to detect changes across all three promises. Seven
+L0 comparisons cover the measured diagnostic classes. Compact mode
+keeps all loader observations and omits the additional sectionless audit.
+
+### Exported thread-local object contracts
+
+A frozen client uses the same exported C-linkage name before and after
+replacement. The matrix varies TLS versus process-wide storage, a 64 versus
+32 byte extent, and a 64 versus 16 byte alignment. GCC and Clang build the
+providers. GNU readelf checks each dynamic symbol and verifies that a
+separate TLS object keeps every `PT_TLS` segment aligned to 64 bytes.
+A frozen glibc client measures address separation and value isolation
+across two threads. A second frozen executable uses an audited
+`R_X86_64_TPOFF64` relocation and checks direct linking on the TLS profiles.
+
+L0 confirms storage kind and size changes. Its address-derived alignment
+finding has the same text and disposition for a move within a stable
+16-byte guarantee and for a drop in the declared guarantee from 64 to
+16 bytes. L2 with Clang headers accepts the placement-only control and
+confirms the declaration break with `var_alignment_changed`. The JSON
+report retains the full findings from both layers. The integration tests
+cross-check both compilers against the [Lean export](../formal/fixtures/sysv_elf_storage.csv).
+
+```sh
+python -m abiforge.run.sysv_elf_storage /tmp/elf-storage-gcc --compiler g++ --report /tmp/elf-storage-gcc.json
+python -m abiforge.run.sysv_elf_storage /tmp/elf-storage-clang --compiler clang++ --report /tmp/elf-storage-clang.json
+```
+
+[Lean](../formal/lean/AbiLean/SysvElfStorage.lean) enumerates all eight
+profiles relative to one released baseline. It proves that three
+observations are necessary in the allowed single-axis probe set, even
+when that set includes segment alignment. All eight profiles emit
+distinct L2 finding sets, so retaining all these diagnostic classes
+requires eight comparisons. The replay covers initialized byte arrays
+and one retained symbol name. Private C++ TLS initialization and
+thread-exit notification have a separate replay below.
+
+### Private C++ TLS initialization and thread-exit notification
+
+One frozen C++ client links to a public C interface and starts two workers.
+Each worker reads and advances its own private dynamically initialized
+TLS state. The client also records whether its callback runs before
+thread exit, how often it runs, and which thread calls it. After both
+joins the public cleanup counter always reports two completed destructors.
+The replacement can change the initial value or omit delivery independently
+while retaining the destructor registration, the dynamic imports and both
+exported declarations.
+
+For these four profiles L0 is unconfirmed. Both L2 and the Clang
+source replay with L4 and L5 return `NO_CHANGE`. Three profiles change
+what the frozen client observes. The compatible control changes code
+while retaining both promises. [Lean](../formal/lean/AbiLean/SysvCxxTlsLifecycle.lean)
+proves that two probes are minimal in this matrix, even with the
+cleanup count available. GCC and Clang providers are checked separately.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_lifecycle /tmp/tls-lifecycle /tmp/tls-lifecycle.json
+```
+
+This fixture covers one private TLS object per thread and callback
+delivery on normal thread exit. Destructor ordering across objects or DSOs remains separate. The
+early-close fixture below covers one live worker and one DSO.
+
+### Binding an exported C++ TLS initializer
+
+The released library exports the Itanium initialization hook
+`_ZTH7cpp_tls` for a dynamically initialized `thread_local int`. The
+replay generates four replacements by crossing dynamic and constant
+initialization with presence and absence of the hook export. The
+constant provider can retain a no-op entry point for existing
+references. GNU nm and the ELF symbol table verify the frozen binding
+and the replacement export. For dynamic providers, a linker version
+script can hide the hook from external clients while leaving local
+initialization working.
+
+An explicitly bound client has a strong reference and is rejected
+by glibc if the hook is absent. The GCC-generated wrapper in the other
+frozen client tests a weak reference before its first read. That read
+returns 0 when dynamic initialization is hidden and 83 when the new
+TLS slot is initialized from `.tdata`. The provider's own access returns
+83 in both cases. L0 reports the same removal for both cases, down to
+the finding text, and suffices for the mandatory binding. L2 and the
+Clang source replay with L4 and L5 also do not distinguish the two
+first-access outcomes. The weak read is verified with the frozen
+client.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_hook /tmp/tls-hook-audit /tmp/tls-hook-audit.json
+python -m abiforge.run.sysv_cxx_tls_hook --compact /tmp/tls-hook-compact /tmp/tls-hook-compact.json
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsHook.lean) enumerates the four
+profiles and proves that three representatives are necessary for the
+combined client observations. The native audit verifies that merging
+the two retained-hook profiles preserves both client outcomes and the
+full static diagnostics. Compact mode runs those three providers
+against the same release. The fixture covers one unversioned name
+with one provider per process. The next fixture covers versioned
+initializer bindings. The two-provider interposition fixture follows it.
+
+### GNU versions of a C++ TLS initializer
+
+The released DSO exports `_ZTH7cpp_tls@@TLS_INIT_1` and a second binding
+at `TLS_INIT_2`. The two fixture hooks initialize the same exported TLS
+slot with distinct values. Both frozen importers bind to version 1. One
+calls the hook explicitly with a strong reference and the other uses GCC's
+weak TLS initialization wrapper. GNU readelf checks that both importers carry
+a required `TLS_INIT_1` version record (`Flags: none`), including the
+executable whose symbol binding is weak.
+
+| Replacement | Frozen strong import | Frozen weak import | Default lookup |
+| --- | --- | --- | --- |
+| Both bindings, original default | Reads 83 | Reads 83 | Reads 83 |
+| Both bindings, new default | Reads 83 | Reads 83 | Reads 97 |
+| Remove binding 1, retain its version node | Undefined symbol, exit 127 | Starts and reads 0 | Reads 97 |
+| Remove binding 1 and its version node | Missing version, exit 1 | Missing version, exit 1 | Reads 97 |
+
+L0 distinguishes all four diagnostic classes. The default change reports
+`symbol_version_alias_changed`. Retiring the binding reports
+`symbol_moved_version_node` and retiring the version definition additionally
+reports `symbol_version_node_removed`. The audit uses GCC and Clang providers
+and reruns each frozen executable with the section table removed from the
+replacement DSO. It also repeats the L0 comparison between sectionless images
+and checks the finding text, old and new values, and compatibility decisions.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_hook_versions /tmp/tls-hook-versions /tmp/tls-hook-versions.json
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsHookVersions.lean) proves that two
+loader probes are sufficient and necessary to distinguish the four
+profiles. It also proves that retaining all four L0 diagnostic classes
+requires all four comparisons within this matrix. The fixture covers two
+GNU bindings and a required version reference on glibc. It leaves true
+weak version requirements and multi-DSO interposition to separate fixtures.
+
+### Weak version requirements and worker TLS teardown
+
+Each frozen client links the released DSO and reads TLS twice on one worker.
+The strong client calls the hook explicitly. The weak client uses GCC's
+external TLS wrapper. The generator copies each executable and sets only
+`VER_FLG_WEAK` on its `TLS_INIT_1` requirement. It verifies both symbol
+bindings and the independent version flag. GCC and Clang build the providers.
+
+A hard version requirement and a missing node stop the executable before it
+starts. With a weak version requirement, the same missing node emits a
+startup warning. The mandatory hook still fails with exit 127. The weak
+hook permits both reads to return zero, and the worker has registered no
+destructor. Retaining the old binding produces two reads of 83 and one
+destructor call after the worker exits.
+
+A fifth provider keeps both old aliases and the old initialization value.
+Its legacy hook omits destructor registration while version 2 still uses it.
+The matched control has the same L0 and L2 diagnostics. Both old-client
+reads still return 83, but joining the worker shows zero destructor calls
+where the control shows one. The audit preserves the complete startup
+diagnostics and repeats replay with sectionless provider images.
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsWeakNeed.lean) checks all twenty client
+profiles and proves that two probes distinguish the five providers. One
+probe replays the hard version requirement with the weak TLS wrapper,
+including teardown. The second resolves the current default hook. The
+native audit runs all twenty profiles so it can check warning and error text.
+Pass `--compact` to run only the two proved probes per provider. Both modes
+keep the four original client controls. This matrix fixes one worker and one provider in the glibc base namespace.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_weak_need /tmp/tls-weak-need /tmp/tls-weak-need.json --compiler clang++
+```
+
+### Interposition of one TLS object across two DSOs
+
+Both shared libraries export the same four-byte `STT_TLS` symbol and an
+accessor. Two frozen clients link the same libraries in opposite
+`DT_NEEDED` orders. Each checks whether the two accessors return the same
+address, the initial values, and what remains visible after writing through
+both pointers. The generator crosses the default GNU BFD mode,
+`-Bsymbolic-functions`, and `-Bsymbolic` for each library.
+
+With default binding or `-Bsymbolic-functions`, the trailing library
+resolves its TLS references to the leading definition and the old clients
+observe shared mutations. A trailing library linked with `-Bsymbolic`
+instead accesses its own object. Changing only the leading library to
+symbolic binding preserves sharing for that dependency order. Both the
+`R_X86_64_DTPMOD64` and `R_X86_64_DTPOFF64` relocations keep naming the
+same export in every provider. The symbolic dynamic flag changes the
+loader lookup.
+
+L0 emits `symbolic_binding_mode_changed` for each library that switches
+to symbolic binding. The flags, interpreted together with the frozen
+dependency order, predict the native results in this matrix. Standalone
+reports remain `UNCONFIRMED`. The frozen clients demonstrate the change
+to the shared-storage contract.
+
+```sh
+python -m abiforge.run.sysv_elf_tls_interposition /tmp/tls-interpose-audit /tmp/tls-interpose-audit.json
+python -m abiforge.run.sysv_elf_tls_interposition --compact /tmp/tls-interpose-compact /tmp/tls-interpose-compact.json
+```
+
+[Lean](../formal/lean/AbiLean/SysvElfTlsInterposition.lean) enumerates the
+nine profiles and proves that detecting all changes requires both link
+orders. Four representatives are minimal for retaining the combined
+observations. The full GCC and Clang audit checks that each representative
+preserves the complete L0 diagnostic records and each old-client trace.
+Compact mode compares four individual replacement libraries and replays
+the four representative compositions. The fixture holds the glibc
+namespace, the pair of startup dependencies and the exported symbol
+constant. The next fixture covers one dynamic loading scope sequence.
+Interposition of versioned TLS definitions remains a separate obligation.
+
+### TLS interposition across glibc namespaces
+
+One frozen launcher invokes both TLS accessors in the base namespace, in one
+shared new namespace, or in two isolated new namespaces. The shared cases
+reuse a frozen bridge with explicit dependency order. In the isolated case
+the launcher loads the same providers separately. It measures actual link-map
+identities, TLS address equality within each thread, initial values and
+write visibility after a worker exits.
+
+With ordinary binding, the first dependency supplies the shared TLS cell
+in either shared namespace. With the same providers in separate namespaces,
+their cells have initial values 17 and 29 and independent writes. Applying
+`-Bsymbolic` to the trailing provider separates the cells in a shared
+namespace. Applying it in separate namespaces preserves the old observations.
+L0 still reports the same `DT_SYMBOLIC` change for that provider at either
+placement. The frozen client distinguishes the context-dependent result.
+
+[Lean](../formal/lean/AbiLean/SysvElfTlsNamespaces.lean) enumerates both
+dependency orders, all three placements and all nine linker-mode pairs.
+Twenty-four of the fifty-four profiles are necessary and sufficient for the
+joint observations. In this matrix `-Bsymbolic-functions` has the same
+TLS observations and L0 diagnostic text as ordinary binding. Both modes of
+the generator run six controls against the released providers.
+
+```sh
+python -m abiforge.run.sysv_elf_tls_namespaces /tmp/tls-namespaces /tmp/tls-namespaces.json --compiler clang++ --compact
+```
+
+### Closing and reopening a DSO with pending TLS cleanup
+
+The frozen launcher creates one worker in the base C++ runtime and opens the
+provider in either the base namespace or an anchored new glibc namespace.
+The anchor has no dynamic dependencies and keeps the namespace live across
+provider unload and reopen. The launcher records whether the provider sees the
+same address for `__cxa_thread_atexit_impl` as the base process. It also
+records residency, TLS and DSO finalizer callbacks, and a DSO state marker
+after reopen.
+
+With the original registration, an ordinary base-namespace open keeps the
+DSO mapped until after the worker exits. The post-join probe and close
+unmap it after the TLS and DSO callbacks. Reopen reads a fresh state marker.
+In the new namespace on glibc 2.41, the registration lookup resolves to a
+different libc instance. The base worker's exit leaves the
+callback pending. During the sampled closes and reopen the DSO stays
+resident and the state marker stays armed. Skipping registration on an
+ordinary open allows immediate finalization and a fresh reopen.
+
+The generator independently varies the linked `DF_1_NODELETE` flag and
+the `RTLD_NODELETE` argument. The linked flag is visible to L0. With a
+base-namespace worker and a linked NODELETE provider, the same native trace
+can be a regression under ordinary open and compatible under runtime
+NODELETE. The released control uses the same runtime flags as the
+replacement. For the hidden registration change, matched L0, L2 and
+L4+L5 diagnostics leave the distinction to frozen-client replay.
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsNamespaceClose.lean) proves that ten
+of the sixteen replacement profiles preserve the joint observations and
+release-relative labels. Both modes run four released controls. The scope is
+one provider and one base-runtime worker, with one new namespace at most.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_namespace_close /tmp/tls-namespace-close /tmp/tls-namespace-close.json --compiler clang++ --compact
+```
+
+### TLS interposition when promoting a dlopen scope
+
+A frozen executable has no startup dependency on either provider. It opens
+the leading provider and then opens the trailing one with
+`RTLD_NOW | RTLD_LOCAL`. The leading provider either stays local, opens
+globally, or starts local and is promoted using `RTLD_NOLOAD | RTLD_GLOBAL`
+before or after opening the trailing provider. The client checks
+`RTLD_DEFAULT` visibility before and after that sequence. It then compares
+TLS addresses and writes through both provider accessors.
+
+The baseline shares storage only when the leading provider is visible
+globally at the second load. Late promotion exposes the first provider
+to subsequent default lookups and leaves already-resolved TLS relocations
+in the trailing provider intact. Replacing the trailing provider with a
+`-Bsymbolic` build removes sharing in the early-global cases and preserves
+the observed separation in the local and late-promotion cases.
+
+The same L0 finding appears for every scope with the symbolic trailing
+provider. The finding only predicts compatibility for this fixture when
+combined with the leading provider's visibility at the second load.
+[Lean](../formal/lean/AbiLean/SysvElfTlsDlopen.lean) proves that neither
+input alone decides compatibility. Three native probes preserve the full
+observation of initial visibility, final visibility, and TLS sharing.
+Six representatives are minimal for preserving that trace and the L0
+diagnostics across the eight profiles. The full native audit verifies
+each transfer on GCC and Clang builds.
+
+```sh
+python -m abiforge.run.sysv_elf_tls_dlopen /tmp/tls-dlopen-audit /tmp/tls-dlopen-audit.json
+python -m abiforge.run.sysv_elf_tls_dlopen --compact /tmp/tls-dlopen-compact /tmp/tls-dlopen-compact.json
+```
+
+This fixture covers one glibc namespace, two opens in a fixed order, and
+no unloading before reading both TLS addresses. Separate dynamic loader
+namespaces remain a separate obligation. The next fixture covers early
+`dlclose` with a live TLS object.
+
+### Closing a DSO while a thread owns a C++ TLS object
+
+The frozen client opens the provider, lets one worker register its C++
+TLS destructor, and parks the worker while the main thread closes the
+handle. The provider records thread cleanup and DSO finalization through
+a callback implemented in the executable. After the close, the worker
+only waits and exits. The executable never calls a saved provider
+function after closing its handle. It probes residency through
+`RTLD_NOLOAD` and closes each probe handle.
+
+| TLS registration | ELF flags | During the wait after close | At worker exit and probe close |
+| --- | --- | --- | --- |
+| Registered | Ordinary | DSO remains loaded | TLS destructor runs. Closing the probe handle then runs the DSO finalizer. |
+| Registered | `DF_1_NODELETE` | DSO remains loaded | TLS destructor runs and the DSO remains loaded. |
+| Skipped | Ordinary | DSO finalizer runs and the DSO unloads | No TLS cleanup runs. |
+| Skipped | `DF_1_NODELETE` | DSO remains loaded | No TLS cleanup runs and the DSO remains loaded. |
+
+The provider compiles the same TLS registration path in every build.
+Changing a private condition determines whether that path runs. The
+frozen client detects changes to this decision while the L0, L2, and
+source-assisted L4/L5 comparisons report identical diagnostics for
+providers with the same ELF flags. L0 reports
+`dynamic_loading_flags_changed` for `DF_1_NODELETE`. The source-assisted
+report also records the linker option as build metadata.
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsDlclose.lean) enumerates all four
+profiles and proves that observing thread cleanup and final residency
+is sufficient and minimal under the fixture's single-probe choices.
+Those two observations determine the full modeled event order. The
+native audit checks that order on GCC and Clang builds. The scope
+covers one worker, one initial handle, a close with the worker parked,
+and the explicit post-join probe close. It leaves teardown across
+multiple DSOs and concurrent closes to separate fixtures.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_dlclose /tmp/tls-dlclose-audit /tmp/tls-dlclose-audit.json
+```
+
+### Closing a DSO while two workers own C++ TLS objects
+
+The frozen client starts two workers and waits for both `arm_tls` calls
+to return. The generator varies which calls register TLS destructors and
+whether the provider carries `DF_1_NODELETE`. The client closes its original
+handle, then joins the workers in either order. A NOLOAD probe and close
+after each join measures when the DSO finalizer can run. The client also
+checks the state marker after reopening the DSO.
+
+With both destructors registered, the first join runs its callback and
+leaves the provider resident. The second join runs the remaining callback,
+after which the probe's close can finalize and unmap the DSO. If only the
+first worker registers, the same initial hold ends at the first join. The
+provider can then finalize while the second worker is alive. The second
+worker has already returned from the provider before the initial close.
+With linked NODELETE, the provider remains resident and reopens with its
+old marker. In the unloadable case reopen sees a fresh marker.
+
+For a fixed NODELETE flag, the observed L0, L2 and L4+L5 diagnostics are
+identical for all four registration masks. [Lean](../formal/lean/AbiLean/SysvCxxTlsTwoWorkers.lean)
+shows that the linker flag and initial residency do not determine compatibility.
+It proves that fourteen of the sixteen replacement profiles are required for
+the joint diagnostic classes, traces and compatibility labels. Both modes run
+two controls against the released provider. The scope is one DSO in the base
+namespace with serialized joins and probe closes.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_two_workers /tmp/tls-two-workers /tmp/tls-two-workers.json --compiler clang++ --compact
+```
+
+### Order of C++ TLS destructors across two DSOs
+
+The frozen client loads two DSOs locally and leaves both mapped until
+its workers have joined. Each worker passes a callback and the second
+provider's accessor to the first provider. The first provider can
+initialize its TLS object before the call, after the call, or skip its
+registration. Each worker invokes the entry point twice. The client
+checks that cleanup runs only once per initialized TLS object, occurs on
+its owning thread, and has not begun before that thread exits.
+
+The two retained registrations run in reverse initialization order
+on the tested glibc scope. Reversing initialization changes the event
+sequence from `2, 1` to `1, 2`. Suppressing the first provider's
+registration leaves only event `2`, independently of the setting that
+would have chosen its position. The second provider stays unchanged.
+Both providers retain a TLS segment and a
+`__cxa_thread_atexit` import. L0 gives no findings and the L2 and
+source-assisted L4/L5 comparisons return `NO_CHANGE` across all four
+profiles.
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsTeardownOrder.lean) proves that
+counting callbacks and observing the first one is a minimal schedule
+within the fixture's probe choices. It also proves that three
+representatives are necessary and sufficient for the four registration
+profiles. The full GCC and Clang audit checks exact callback traces and
+static diagnostic equality for the merged profiles.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_teardown_order /tmp/tls-order-audit /tmp/tls-order-audit.json
+python -m abiforge.run.sysv_cxx_tls_teardown_order --compact /tmp/tls-order-compact /tmp/tls-order-compact.json
+```
+
+This fixture covers one TLS object per provider, ordinary worker exit,
+and a non-reentrant host callback. The next fixture covers first access
+to a TLS object from a destructor in the same DSO. Inter-DSO registration
+during teardown and unloading an active provider remain separate.
+
+### First TLS access from inside another destructor
+
+A frozen client prepares two workers. Each initializes a base TLS object
+and then a parent TLS object in the same DSO. Separate block-scope
+`thread_local` objects let the parent first access a child while the
+worker is already exiting. A private switch can suppress that access.
+Another switch can initialize the child before the other two objects.
+Each worker calls the public entry twice, so the trace also checks that
+the child is constructed and destroyed only once in the exercised path.
+
+| Profile | Observed sequence |
+| --- | --- |
+| Child first initialized during the parent destructor | Parent entry, child construction, parent exit, child destruction, base destruction |
+| Child never accessed | Parent entry, parent exit, base destruction |
+| Child initialized before the base and parent | Child construction, parent entry, parent exit, base destruction, child destruction |
+
+The already initialized child keeps its earlier position in the cleanup
+stack when the parent's destructor accesses it again. The native audit
+checks constructor and destructor order independently on each of the
+two workers. L0 reports no findings, and both L2 and the Clang source
+comparison with L4 and L5 return `NO_CHANGE` for all four profiles.
+
+[Lean](../formal/lean/AbiLean/SysvCxxTlsReentrant.lean) models the new
+registration joining the pending cleanup stack. Observing whether the
+child destructor ran and whether the child was initialized before thread
+exit is sufficient and minimal for the stated probes. Three of the four
+profiles retain every distinct native trace, and the full GCC and Clang
+audit checks that this also preserves the static reports.
+
+```sh
+python -m abiforge.run.sysv_cxx_tls_reentrant /tmp/tls-reentrant-audit /tmp/tls-reentrant-audit.json
+python -m abiforge.run.sysv_cxx_tls_reentrant --compact /tmp/tls-reentrant-compact /tmp/tls-reentrant-compact.json
+```
+
+This fixture covers one level of new registration at ordinary thread exit.
+It leaves longer chains, registration across DSOs, and cancellation paths
+to separate fixtures.
+
+### GNU unique template statics in glibc namespaces
+
+Two GCC-built providers define the same C++17 inline template static.
+The generator crosses `STB_GNU_UNIQUE` and ordinary weak binding on each
+side. It checks the dynamic symbol table before running the clients.
+The released pair uses GNU unique binding and each unchanged-binding
+control revises an accessor's implementation.
+
+The frozen executable opens both providers with `RTLD_LOCAL`. The
+second open uses either `dlopen` in the base namespace or `dlmopen` in a
+new namespace. `dlinfo` checks the actual namespace IDs. The client
+compares addresses and writes through both accessors. Two GNU unique
+definitions share state in the base namespace. Weakening either binding
+splits the state in that scope. Separate namespaces give separate
+instances even when both definitions retain GNU unique binding.
+
+L0 reports `symbol_binding_lost_unique` for each changed provider. Its
+full findings are identical for the two loader scopes. Within this
+fixture, the scope and the binding evidence together determine whether
+the old shared-state contract changes.
+
+[Lean](../formal/lean/AbiLean/SysvCxxUniqueStatic.lean) enumerates all eight
+profiles and proves that all eight are needed to keep the per-provider
+findings and namespace-sensitive traces together. The generator compares
+each of the four replacement providers once and reuses the reports
+across the eight native scenarios. The audit uses GCC for the providers
+and GCC and Clang for separate frozen clients.
+
+```sh
+python -m abiforge.run.sysv_cxx_unique_static /tmp/unique-static /tmp/unique-static.json --client-compiler clang++
+```
+
+The fixture covers coalescing and state sharing across two independent
+opens. Destructor scheduling and unloading require separate evidence.
+
+### GNU unique template retention after symbol lookup
+
+An explicitly instantiated inline static is exported by a GCC-built
+provider. The generator verifies its GNU unique or weak binding, the
+absence of a relocation referencing it, and the absence of an explicit
+`NODELETE` flag. The frozen executable opens the DSO with
+`RTLD_NOW | RTLD_LOCAL` in the base namespace.
+
+The load-only path closes the library immediately. The lookup path
+first uses `dlsym` on its handle, reads 17 and writes 43. Both paths
+then test residency with `RTLD_NOLOAD` and read the value after
+reopening. A GNU unique definition resolved by the lookup path stays
+resident and retains 43. The load-only path and the weak replacements
+unload and reopen with 17.
+
+The two weak scenarios share the exact `symbol_binding_lost_unique`
+diagnostic at L0. Only the lookup scenario changes behavior relative
+to its release. [Lean](../formal/lean/AbiLean/SysvCxxUniqueRetention.lean)
+proves that the binding finding and the lookup path suffice together,
+and that four scenarios are necessary to preserve the full native
+trace and L0 evidence. The replay reuses two binary comparisons.
+
+```sh
+python -m abiforge.run.sysv_cxx_unique_retention /tmp/unique-retention /tmp/unique-retention.json --client-compiler clang++
+```
+
+This witness covers a handle-specific lookup, one direct open, and an
+explicit close in the base glibc namespace. Other roots retaining the
+DSO and simultaneous closes are outside this matrix.
+
+### Local static initialization after an exception
+
+The provider initializes a function-local static by calling a callback in a
+frozen C++ client. The client either throws on its first invocation or returns
+73 immediately. The release lets a thrown exception abort initialization before
+translating it to a return value of −1. The altered provider catches the
+exception inside the initializer and commits −1 as the value of the static.
+The compatible rebuild changes the function body and preserves the release
+policy.
+
+Each profile runs in a fresh process. The throwing client observes
+`(-1, 73, 73, 2)` against the release and `(-1, -1, -1, 1)` against the
+altered provider. The tuple records three call results and the number of
+initializer attempts. Both candidates return `(73, 73, 73, 1)` for the
+client that succeeds on its first attempt.
+
+The public declaration, exported symbol and versioned dynamic imports are
+stable. Both candidates import guard acquisition, abort and release. L0
+reports `UNCONFIRMED`, and L2 reports `NO_CHANGE`. L4+L5 reports the same
+result and diagnostic text for both comparisons. The receipt retains the
+source findings. Under these measured projections, the evidence floor is a
+frozen client.
+
+[Lean](../formal/lean/AbiLean/SysvCxxGuardRetry.lean) proves enumeration of
+the four profiles and that three representative profiles are necessary and
+sufficient to preserve their full traces. After the client triggers the
+initialization failure, reading the second call result suffices to classify
+the change. The first result is identical for both policies. The compact run
+still compares both binaries and executes the frozen release controls.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_retry /tmp/guard-retry /tmp/guard-retry.json --compiler clang++ --compact
+```
+
+This matrix covers the Itanium C++ ABI one-time construction API (§3.3.2)
+with a single thread and a static local to one shared library.
+
+### Concurrent access during local static initialization
+
+A frozen C++ client runs two callers against a provider with a function-local
+static. In the overlap profile, the first initializer blocks on a condition
+variable. The executable forwards `__cxa_guard_acquire` to the actual runtime
+after recording entry to the same guard by the second caller. The client
+releases the first initializer after either that guard entry or the second
+call's early completion. The serial profile joins the first caller before
+starting the second. Each profile uses a fresh process.
+
+The release and compatible rebuild return 73 to both callers. In the overlap
+profile the second acquisition returns zero, so it reads the published value
+and skips initialization. The incompatible build returns −1 while the first
+initializer is blocked. Both providers still initialize exactly once, and all
+later calls return 73. The source varies only the private bypass flag between
+the two candidate policies, retaining the same guard imports and public header.
+
+L0 produces `UNCONFIRMED`. L2 and L4+L5 produce `NO_CHANGE`. Each level emits
+the same diagnostics for both candidates, preserved in the receipt.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardContention.lean) proves that the
+second result alone suffices to classify these profiles. The compact replay
+keeps three of four candidate runs to preserve all distinct traces and
+retains both binary comparisons. The measured evidence floor is a frozen
+client that exercises overlap.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_contention /tmp/guard-contention /tmp/guard-contention.json --compiler clang++ --compact
+```
+
+This matrix covers successful initialization with one waiting caller.
+
+### Retry after an exception with a pending guard request
+
+The contention driver also runs an exception case. The frozen client holds the
+first initializer until the second caller enters the observer for the same
+guard. The observer forwards to the actual runtime. The first caller then
+either returns 73 or throws, according to the client profile. The harness
+orders entry to the guard observer before the first initializer continues.
+Whether the second thread sleeps in a kernel wait is outside the observed
+contract.
+
+When the initializer throws, the release calls `__cxa_guard_abort` once
+and returns −1 to the first caller. The second acquire returns one, granting a
+retry. It invokes the initializer again, publishes 73 and returns 73. The
+incompatible build catches the exception inside the initializer and commits
+−1. The second acquire returns zero and both callers return −1 after one
+initializer attempt. With a successful first initialization, both builds
+return 73 to both callers after one initializer attempt.
+
+Both candidates keep the same public header and guard imports. L0 reports
+`UNCONFIRMED`, and L2 and L4+L5 report `NO_CHANGE` with identical findings per
+depth. The receipt preserves the findings alongside the actual acquisition
+result, counted aborts and return values. [Lean](../formal/lean/AbiLean/SysvCxxGuardAbortWaiter.lean)
+proves that three profiles preserve all four generated traces. The second
+return value alone distinguishes the failure. The first return value and
+second acquisition result also suffice together.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_contention /tmp/guard-abort-waiter /tmp/guard-abort-waiter.json --scenario abort-with-waiter --compiler clang++ --compact
+```
+
+The matrix covers one initial failure, one pending guard request and one
+successful retry.
+
+### Repeated guard aborts with two pending requests
+
+The frozen client can also schedule two readers while the owner is inside
+the first initializer. Both readers reach the observer for the same guard
+before the owner can continue. The client configures zero, one or two initial
+throws and records the actual guard acquisition result of each reader. It
+sorts each reader's return value and acquisition result as a pair, so either
+reader can win the next acquisition without changing the normalized trace.
+
+With two throws, the release aborts twice. Both readers acquire the right
+to initialize. One returns −1 after the second throw and the other
+publishes and returns 73. A later call returns 73. In the altered build,
+the owner commits −1 after the first throw. Both acquisitions return zero,
+no reader repeats initialization and the later call returns −1.
+
+The retained header and guard imports are identical across the providers.
+The receipt preserves the same diagnostics for both replacements at each
+depth. L0 gives `UNCONFIRMED`, and L2 and L4+L5 give `NO_CHANGE`.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardMultipleWaiters.lean) proves that
+four representatives preserve all six generated profiles. The later call
+alone distinguishes both policies across the matrix. The lower reader
+result is insufficient because a compatible retry can also return −1.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_contention /tmp/guard-multiple-waiters /tmp/guard-multiple-waiters.json --scenario multiple-waiters --compiler clang++ --compact
+```
+
+The model bounds the number of pending guard requests and initial failures
+to two each. It records requests at the guard observer. Kernel wait
+scheduling and recursive entry are outside this matrix.
+
+### Defined reentry through an independent guard
+
+Two slots use separate C++ local statics behind a shared C entry point. The
+frozen client's initializer calls that entry point again for its own slot or
+the peer slot. The release uses a per-slot barrier to reject an active slot.
+The compatible rebuild retains this policy. The altered build uses one
+barrier for both slots, so it also rejects a peer that has yet to initialize.
+At either starting slot the owner finishes and both slots return their cached
+values on later calls.
+
+A same-slot request returns −1 before the guard is reached. A successful
+peer request acquires a different guard, runs the peer initializer once and
+returns 70 or 71. The observer forwards to the actual guard runtime and
+fails the fixture if a nested call requests the already active guard. The
+fixture tests the API's explicit rejection policy. Direct recursive
+initialization of a local static has undefined behavior under
+[C++ `[stmt.dcl]`](https://eel.is/c++draft/stmt.dcl).
+
+Both candidates retain the public declaration and guard imports. L0 gives
+`UNCONFIRMED`, and L2 and L4+L5 give `NO_CHANGE`. The receipt preserves the
+identical diagnostics at each depth and the different client results.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardReentry.lean) proves that six
+representatives preserve the eight generated profiles. Comparing the nested
+result with the release result suffices. Without that reference, the
+requested route and whether the nested initializer ran together suffice.
+A bare −1 is also the expected result for the same-slot control.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_reentry /tmp/guard-reentry /tmp/guard-reentry.json --compiler clang++ --compact
+```
+
+The matrix covers one callback and two slots in a single thread. Deeper
+callback chains and mixtures with exceptions are outside this matrix.
+
+### Guard sharing across shared libraries
+
+Two GCC-built DSOs expose C entry points for the same dynamically initialized
+C++ inline local static. The release exports both the guard and storage as
+`STB_GNU_UNIQUE`. The incompatible rebuild in the common namespace localizes
+only the right guard through a linker script. The compatible rebuild keeps both
+exports. The ELF oracle checks the guard and storage bindings and dynamic
+relocations independently of the checker.
+
+The frozen client loads the left DSO in the base glibc namespace, then loads
+the right DSO either there or in a new namespace. It runs both access orders.
+In the common namespace, both entry points still return the same address.
+With two guards, the second call invokes its initializer and overwrites the
+value visible through the first pointer. For left-first access the first
+pointer changes from 17 to 29. With separate namespaces the entry points
+return different addresses, both initializers already run in the release,
+and localizing the right guard preserves the observed results.
+
+L0 suffices to establish removal of the guard export. Both L0 and L2 emit
+`var_removed_elf_only` and report `BREAKING` for the localized build, including
+the case where the client works in separate namespaces. Their full diagnostic
+text is preserved in the receipt. The client uses only the declared entry
+points. [Lean](../formal/lean/AbiLean/SysvCxxGuardSharing.lean) proves that the
+export finding and observed namespace membership together determine whether
+initialization changes. The second initializer's callback count also suffices
+when compared with the release. All eight scenarios are necessary to retain
+the combined findings and traces, and they reuse two comparisons at each depth.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_sharing /tmp/guard-sharing /tmp/guard-sharing.json --client-compiler clang++
+```
+
+The matrix fixes left-first load order with `RTLD_NOW | RTLD_LOCAL` and varies
+access order separately. Preemption by a third DSO and concurrent initialization
+are outside this matrix.
+
+### Weak guard binding and first-load visibility
+
+The weak-scope generator replaces both GCC-built providers with
+`-fno-gnu-unique` builds. The old stripped libraries use `STB_GNU_UNIQUE`
+for the guard and storage. The replacements use `STB_WEAK`. ELF inspection
+checks that all four variants retain dynamic data relocations to both symbols.
+The compatible rebuild retains `STB_GNU_UNIQUE`. The client varies which DSO
+is loaded first, whether that load is global and which entry point runs first.
+The second load is always local and both loads are eager in the base namespace.
+The executable checks visibility with `dlsym(RTLD_DEFAULT, ...)` and resolves
+the actual storage owner with `dladdr`.
+
+The unique providers share the first-loaded storage and initialize once.
+The weak builds preserve that behavior when the first load is global. When
+both loads are local, the weak providers have different addresses and both
+initializers run. With left-first access the second result changes from 17
+to 29. Reversing access order changes which initializer wins while the two
+unique providers still use the first-loaded storage.
+
+L0 reports `symbol_binding_lost_unique` for both symbols in each weakened
+DSO. The L2 header-scoped verdict is `NO_CHANGE`. The main L2 diagnostics
+show the undeclared exports, while the two binding changes are retained under
+`surface_scope.out_of_surface_changes`. The receipt retains the exact text
+at both levels. Under this loader model,
+[Lean](../formal/lean/AbiLean/SysvCxxGuardWeakScope.lean) proves that the
+binding finding and verified first-load visibility together classify
+compatibility. The frozen client's storage address comparison also suffices
+in this matrix. All sixteen profiles are needed to preserve joint loader
+traces and checker findings. The profiles reuse four comparisons per level.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_sharing /tmp/guard-weak-scope /tmp/guard-weak-scope.json --scenario weak-scope --client-compiler clang++
+```
+
+This matrix changes the binding of both DSOs together.
+
+### Mixed weak and unique guard bindings
+
+This extension varies each of the two providers independently and retains
+both load orders, both call orders and both choices of first-load visibility.
+In addition to the storage addresses returned by the API, the frozen client
+reads the relocated guard pointer from each provider's `R_X86_64_GLOB_DAT`
+slot after eager loading. It uses `dladdr` on the resolved address to identify
+which provider owns the guard. The client still checks the initializer counts
+and return values.
+
+Under either mixed pairing, the local-only loads give the two DSOs different
+guard and storage addresses and each initializer runs once. If the first load
+is global, the second DSO uses the first-loaded guard and storage and only
+the first caller initializes. The result holds when the first-loaded provider
+is weak and the second provider is unique. The unique/unique control
+coalesces under both visibility choices.
+
+L0 retains both loss-of-unique findings for the modified side. L2 reports
+`NO_CHANGE` and retains their text in the filtered diagnostic section.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardMixedScope.lean) proves that the
+per-side findings together with observed loader scope determine compatibility.
+Either side's finding alone, even with scope, is insufficient. Comparing the
+relocated guard addresses suffices within these profiles. Thirty-two
+profiles are necessary to retain the full joint diagnostic and runtime
+traces, using the same four comparisons per level as the uniform generator.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_sharing /tmp/guard-mixed-scope /tmp/guard-mixed-scope.json --scenario mixed-scope --client-compiler clang++
+```
+
+This matrix changes the guard and storage binding together within each DSO.
+Independent guard and storage binding changes, different loader namespaces
+and a third preempting DSO are outside this matrix.
+
+### Independent guard and storage preemption by a third provider
+
+The frozen client loads a third provider first, either locally or globally.
+It then eagerly loads two unchanged local DSOs with weak guard and storage
+definitions. The third provider always has the same declared marker function.
+Generated replacements expose the guard, storage, both, or neither. ELF
+inspection checks the third provider's exported objects and the weak DSOs'
+data relocations. The client records actual guard and storage targets,
+initializer counts and the values read through both requested pointers.
+
+With a globally visible third provider, a guard export alone makes the
+second call skip initialization of its separate zero-initialized storage.
+A storage export alone makes both initializers run against the same storage,
+so the second overwrites the value read through the first pointer. With
+both exports, the second call returns the first initialized value.
+A locally loaded third provider preserves the baseline in every profile.
+Both call orders are generated.
+
+L0 records the added object symbols and L2 reports
+`COMPATIBLE_WITH_RISK` when new ELF-only exports appear. The receipt
+preserves their diagnostic text. In this matrix the same static findings
+apply whether the third provider is loaded locally or globally.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardThirdScope.lean) proves that the
+added exports and verified scope suffice together. With a frozen client,
+reading the second result and rereading the first pointer after the second
+call suffices. Either observation on its own misses one partial
+preemption case. All sixteen profiles are necessary to retain joint
+diagnostic and runtime observations, reusing four comparisons per depth.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_third_scope /tmp/guard-third-scope /tmp/guard-third-scope.json --client-compiler clang++
+```
+
+The scope is Linux x86-64 glibc, an eagerly loaded third provider in
+the base namespace and two subsequent weak DSOs.
+
+### Timing of a third provider after eager relocation
+
+A second third-provider matrix fixes both weak consumers to eager local loads
+in the base glibc namespace. The third DSO contains a preinitialized guard
+and storage holding 41. The release and compatible rebuild keep both
+symbols hidden. The altered rebuild exports both. The frozen client varies
+third-provider visibility, its position before, between or after the two
+consumer loads, and consumer call order. All calls take place after the
+loads have finished.
+
+Immediately before and after loading the third DSO, the client compares the
+actual guard and storage relocation targets of each consumer already loaded.
+It checks no prior relocations for the early load, two for the intervening
+load and four for the final load. The globally exposed provider supplies
+both consumers when loaded first. When loaded in between, the left DSO
+retains its existing targets and returns 17. The right DSO resolves to the
+third provider and returns 41. A final load preserves all four targets,
+so the two consumers still return 17 and 29. A local third load preserves the
+baseline at every position.
+
+L0 reports the two added objects and L2 reports `COMPATIBLE_WITH_RISK` for
+the same exposed binary at every load position. The receipt carries the full
+diagnostics and measured traces. [Lean](../formal/lean/AbiLean/SysvCxxGuardLoadTiming.lean)
+proves that the added export finding and observed visibility need the load
+position to classify compatibility. For an old client, the right consumer's
+result alone suffices in this matrix. Twenty-three of the twenty-four candidate profiles preserve all joint
+findings and candidate traces, reusing two static comparisons per depth.
+The early global replacement produces identical traces in both call
+orders. The compact report retains both distinct release control traces.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_third_scope /tmp/guard-load-timing /tmp/guard-load-timing.json --scenario load-timing --client-compiler clang++ --compact
+```
+
+The matrix fixes left-before-right eager loading. Lazy function binding,
+changes in the consumers themselves and competing third providers are
+outside its scope.
+
+### A late function provider and a local static initializer
+
+The consumer calls an unversioned initializer function through a SysV x86-64
+`R_X86_64_JUMP_SLOT`. Its `DT_NEEDED` fallback returns 17. The consumer and
+its fallback enter the base glibc namespace with local scope. A late DSO
+keeps the same public marker declaration and either hides or exports an
+initializer returning 41. The client varies late visibility and chooses
+eager binding, an untouched lazy PLT slot, or a lazy slot invoked once
+before the late load. The harness clears `LD_BIND_NOW` for replay so the
+requested load mode controls eager binding.
+
+The client reads actual relocation targets and identifies their owners with
+`dladdr`. The PLT slot keeps its pre-load target across the late load itself.
+On the first invocation of an untouched slot, a globally visible new export
+takes priority over the local fallback and the static stores 41. The other
+profiles store 17. In every profile the guard and storage retain their
+eagerly installed address throughout loading and initialization.
+
+The late export produces an L0 function addition and an L2
+`COMPATIBLE_WITH_RISK` verdict. Reports preserve the exact diagnostic text.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardLazyPlt.lean) proves that the export
+finding, global visibility and the unresolved slot together determine
+compatibility. The lazy load flag cannot distinguish an untouched slot
+from one that has already resolved. A single cached value suffices for an
+old client in this matrix. All twelve profiles are necessary to preserve
+joint static and native traces, reusing two comparisons per depth.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_lazy_plt /tmp/guard-lazy-plt /tmp/guard-lazy-plt.json --client-compiler clang++
+```
+
+This matrix covers one unversioned PLT function and one late provider.
+
+### Versioned late PLT initializer
+
+A second matrix links the retained consumer against `guard_seed@@SEED_1` in
+its local fallback DSO. The ELF oracle verifies the consumer's
+`R_X86_64_JUMP_SLOT` requirement for `guard_seed@SEED_1` and the version
+need on the fallback DSO. The late provider retains both version nodes and
+varies the exported function: absent, `guard_seed@@SEED_2` only,
+`guard_seed@@SEED_1` only, or `guard_seed@SEED_1` together with
+`guard_seed@@SEED_2`. The runner checks the actual versioned dynamic
+symbols, including their default markers.
+
+Only an unresolved call in the presence of a globally visible late
+`SEED_1` definition chooses the late initializer and stores 41. The wrong
+version leaves the consumer on its local fallback at 17. For the dual
+provider, `dlsym` on its own handle returns the default `SEED_2`
+implementation, which returns 73. The retained consumer still chooses the
+non-default `SEED_1` and stores 41. The fixture records explicit
+`dlvsym` observations separately from the consumer compatibility decision.
+
+L0 records a function addition and L2 reports `COMPATIBLE_WITH_RISK` for all
+three nonempty exports, with identical diagnostic text. The receipt keeps
+that text and separate version-definition evidence.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardVersionedPlt.lean) proves that the
+requested version, visibility and an unresolved slot together determine
+compatibility. Name-only and default-version observations are both
+insufficient even with visibility and slot state. A single cached value
+suffices in this matrix. All twenty-four profiles are necessary for the
+joint static and native traces and reuse four comparisons per depth.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_lazy_plt /tmp/guard-versioned-plt /tmp/guard-versioned-plt.json --scenario versioned --client-compiler clang++
+```
+
+The matrix covers two fixed GNU version nodes and one late DSO in the base
+glibc namespace.
+
+### Versioned PLT binding across a concurrent guard retry
+
+This extension retains the `guard_seed@SEED_1` consumer and the same four late
+provider variants. It varies local or global scope, `RTLD_NOW` or a cold
+`RTLD_LAZY` slot, and whether the first initializer succeeds or throws.
+The frozen executable pauses the first initializer inside the selected seed
+function until a second thread reaches the observer for the same guard.
+Both wrappers forward to the native runtime. The fixture observes a pending
+guard request and bounds the model at that point, independently of kernel
+sleep scheduling.
+
+On success the first thread publishes the seed value and the second guard
+acquisition returns zero. On failure `__cxa_guard_abort` lets the second
+acquisition return one. That thread retries through the PLT slot already
+resolved by the failed initialization. The global matching late export
+produces 41 in both attempts when the slot started cold. The controls use
+the fallback value 17. The receipt retains the PLT owner inside both seed
+attempts, guard aborts, acquisition results, data relocations and the
+separate default and explicit-version lookups. The trace excludes the
+latter lookups when comparing the retained consumer behavior.
+
+The late export produces the same L2 `COMPATIBLE_WITH_RISK` finding
+regardless of which thread eventually publishes the value.
+[Lean](../formal/lean/AbiLean/SysvCxxGuardConcurrentPlt.lean) proves that a
+guard abort preserves the selected PLT target in this matrix. The waiting
+caller's result alone suffices to classify the change. The first caller
+returns −1 for both builds after an exception. All thirty-two profiles
+preserve the joint report and runtime observations and reuse four binary
+comparisons per depth.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_concurrent_plt /tmp/guard-concurrent-plt /tmp/guard-concurrent-plt.json --client-compiler clang++
+```
+
+The matrix has one guard, one PLT slot, one pending caller and at most one
+failed initializer. Concurrent resolution of different PLT slots and
+multiple competing global providers are outside its scope.
+
+### Named version needs before PLT resolution
+
+A frozen consumer retains its hard `DT_VERNEED` requirement for
+`SEED_1` from `libfallback.so` and the `guard_seed@SEED_1` lazy
+relocation. The candidate needed provider either retains the original export,
+keeps an empty `SEED_1` node and moves the function to `SEED_2`, or
+removes the `SEED_1` node and moves the function. The SONAME and header
+remain stable. A separate unmodified DSO can supply `guard_seed@SEED_1`
+globally before consumer loading or after loading but before its first call.
+
+Removing the node makes `dlopen` reject the named dependency under both
+`RTLD_NOW` and `RTLD_LAZY`, even with the alternate definition visible.
+Keeping the node while moving the symbol permits a lazy load. The first call
+fails when there is no matching definition and succeeds when the alternate
+provider appears in time. An eager load requires the alternate definition
+to be visible already. The frozen client records successful load and call
+markers separately, keeps the glibc error text and checks the resolved PLT
+owner after a successful call.
+
+L0 and L2 identify the symbol version move for both changed providers.
+They report removal of the version node only when the node itself is gone.
+The two changed providers yield `BREAKING`. Runtime rescue is conditional
+on the deployment scope and binding phase. [Lean](../formal/lean/AbiLean/SysvCxxGuardNeededVersion.lean)
+proves that the named-node finding classifies this load gate and that a
+successful load alone is insufficient for the symbol contract. The combined
+findings, binding mode and rescue timing determine compatibility.
+The compact run uses nine candidate representatives for eighteen profiles,
+with six independent release controls and three comparisons per depth.
+Both reports preserve the exact diagnostic text.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_needed_version /tmp/guard-needed-version /tmp/guard-needed-version.json --client-compiler clang++ --compact
+```
+
+The matrix uses strong version needs, a retained SONAME, one named
+dependency and one optional global rescue in the base glibc namespace.
+Weak version needs and alternate SONAME resolution are outside this matrix.
+
+### Unversioned fallback for a named version need
+
+A frozen consumer still needs `guard_seed@SEED_1` from `libfallback.so`.
+The generator replaces the named provider with the retained versioned export,
+an unversioned export with no `DT_VERDEF` table, no export and no table,
+or an unversioned export with an empty `SEED_1` or `SEED_2` node.
+Two frozen executables test the same unchanged consumer. One uses
+`dlopen` with eager or lazy binding and optional global rescue. The
+other brings in the consumer through its own `DT_NEEDED` at startup.
+
+The unversioned export without a table returns 17 along both paths. Startup
+prints `no version information available` while `dlopen` is silent.
+The empty `SEED_1` node with an unversioned export returns 17 without the
+startup warning. The empty `SEED_2` node causes a hard version-need failure
+even when a matching global rescue is already loaded. With no table and no
+export, the lazy startup client enters main and fails on the first call.
+A matching global provider can still rescue the dlopen path before its PLT
+call. The report retains warnings and fatal loader diagnostics separately
+from the frozen client's call result.
+
+L0 and L2 report the removal of the `SEED_1` node for the plain provider
+even though glibc accepts its unversioned function. The receipt preserves
+the exact wording. In this matrix,
+[Lean](../formal/lean/AbiLean/SysvCxxGuardUnversionedNeed.lean) proves that
+the presence of version definitions and the requested node together classify
+the hard version gate. Seventeen dlopen representatives preserve thirty
+candidate profiles while keeping all six frozen release controls. The
+startup client runs all five shapes separately.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_unversioned_need /tmp/guard-unversioned-need /tmp/guard-unversioned-need.json --client-compiler clang++ --compact
+```
+
+The fixture covers one strong version need, one retained SONAME and one
+optional rescue in the base glibc namespace. Its unversioned selection and
+warning behavior are scoped to that loader.
+
+### A provider with its own transitive version need
+
+The frozen consumer requires `guard_seed@SEED_1` from `libfallback.so`.
+Every fallback variant in this matrix calls `aux_seed@AUX_1` from
+`libaux.so` through a PLT slot. ELF inspection checks both named needs,
+both symbol relocations and each library's version definitions. In the
+needs-only variant, `libfallback.so` exports an unversioned `guard_seed`
+and contains `DT_VERNEED` and `DT_VERSYM`. It lacks `DT_VERDEF`.
+
+With the original auxiliary library, the needs-only fallback returns 17
+through both the `dlopen` and startup paths. Startup prints a warning for
+`libfallback.so`. If both providers supply unversioned definitions,
+startup warns about both while the old call still returns 17. The
+`dlopen` runs stay silent in these successful profiles.
+
+The fallback retains its own strong `AUX_1` need throughout. An auxiliary
+library defining only `AUX_2` causes an immediate named-node rejection.
+Keeping `AUX_1` and moving `aux_seed` to `AUX_2` fails during the eager
+load or at the first lazy call. The receipt keeps native phases and error
+text, separately from the L0 and L2 comparisons of each provider.
+L2 reports a removed `SEED_1` node for the needs-only replacement even
+when the old call succeeds.
+
+[Lean](../formal/lean/AbiLean/SysvCxxGuardTransitiveNeed.lean) proves the
+insufficiency of `DT_VERNEED` and `DT_VERSYM` for predicting the named
+version gate. The paired version-definition and export facts suffice in
+the measured chain. The compact replay uses eighteen of twenty-four
+`dlopen` profiles, reusing seven provider comparisons at each depth.
+All twelve startup pairs are observed separately.
+
+```sh
+python -m abiforge.run.sysv_cxx_guard_transitive_need /tmp/guard-transitive-need /tmp/guard-transitive-need.json --client-compiler clang++ --compact
+```
+
+This matrix covers two strong version needs along a fixed dependency
+chain in the base glibc namespace. Weak version needs, extra providers
+and changes in the dependency traversal order are outside its scope.
+
+### Weak version requirements and weak imports
+
+The native generator compiles both strong and weak `guard_seed@SEED_1`
+references and freezes the consumer DSOs and launcher against the released
+provider. For each reference binding, it also makes a fixture copy with
+`VER_FLG_WEAK` set on the named requirement. The audit verifies the single
+byte change, the exact versioned import, and the `R_X86_64_GLOB_DAT` relocation.
+
+When the named provider drops `SEED_1`, a hard requirement rejects the load
+even if a global DSO can supply the symbol. A weak requirement allows lookup
+to proceed. Without a supplier, a strong import still rejects the load and a
+weak import yields a null slot. The client then returns its fallback value
+91 instead of the released value 17. A matching DSO loaded globally before
+the consumer supplies the reference and preserves the old result for the same
+load order. L0 facts from the named provider and consumer suffice for the
+version gate in this matrix. Frozen-client replay checks the value, actual
+relocation owner and loader diagnostic.
+
+[Lean](../formal/lean/AbiLean/SysvCxxGuardWeakNeed.lean) enumerates the 24 profiles
+and proves that 22 preserve the modeled joint ELF and runtime evidence.
+Native audit mode compares the full diagnostic text across equivalent profiles.
+Both modes replay eight release controls. The matrix fixes glibc's base
+namespace and one eager GOT relocation, with a versioned provider and at
+most one preloaded global supplier.
+
+```bash
+python -m abiforge.run.sysv_cxx_guard_weak_need /tmp/guard-weak-need /tmp/guard-weak-need.json --client-compiler clang++ --compact
+```
+
+### Virtual destructor variants and deallocation
+
+The fixture has a virtual base, a polymorphic base, `Derived` and a further
+`Leaf` that exercises the base variant of `Derived` during destruction.
+The initial library exports the deleting, complete-object and base variants
+`D0`, `D1` and `D2`. The visibility matrix retains every subset of the
+three names. Each frozen linked witness takes the address of one variant
+with an eager ELF relocation. The loader rejects a missing name. The frozen
+virtual calls still succeed after changing a variant's visibility because
+the provider retains the vtable entries and the local implementations.
+
+The full ownership replay distinguishes a virtual destructor call on a
+placement object from `delete` through the base pointer. It checks the order
+of cleanup, one destruction of the virtual base, and the size delivered to
+the class-specific deallocator. In the hidden-policy matrix, an implementation
+can skip the placement cleanup notification or defer the storage release
+to the provider's drain call. The declarations and exports stay identical.
+L2 and collected L4/L5 reports have no findings against the released
+provider. The old client measures both promises and the full replay
+also checks a leaf's destruction trace. Deferred allocations are drained
+after each observation.
+
+```sh
+python -m abiforge.run.sysv_cxx_destructors /tmp/cxx-destructors
+python -m abiforge.run.sysv_cxx_destructors --compact /tmp/cxx-destructors-compact
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxDestructors.lean) proves the
+enumerations, the minimum of three symbol lookups for arbitrary visibility
+subsets, and two old-client observations for the hidden policy changes. The
+same four measured policy states give all 16 ordered behavioral pairs
+through the unchanged frozen client. Symbol removals are checked at L0.
+Replacing an allocator, aligned deletion and array ownership remain separate
+obligations.
+
+### Secondary-base destructor thunks
+
+`D` has primary base `P` and secondary base `R` at byte offset 8. GCC and
+Clang emit separate complete and deleting destructor thunks for `R`. A
+linker visibility matrix hides each subset of the two thunk names. Frozen
+executables that reference the names receive an eager loader error for a
+hidden name. The old client's virtual calls through `R` still exercise the
+same slots and lifetime trace. L0 reports the exported thunk set change.
+
+A second matrix retains the declarations and exports and changes only the
+secondary destructor slots. The frozen client distinguishes explicit
+virtual destruction on a placement object from deletion of an owned object
+through `R*`. Deletion checks the complete-object address and size received
+by the deallocator. Deletion through `P*` is the independent control. A
+provider that retargets the secondary slots to equivalent routines preserves
+the client trace. All variants share the same C++ source input. The secondary
+slot targets change in the generated assembly.
+
+For Linux x86-64 ELF, AbiCheck can locate the two slots when both images
+export the same thunk pair and at least one secondary address point names
+that pair in its first two slots. The comparison matches the same RTTI,
+offset-to-top and address point in exported vtables of equal size. For
+fixed thunks, the encoded adjustment must agree with the offset-to-top.
+A verified debug companion can restore a local target's name after
+stripping. Changed or unresolved targets make strict analysis partial.
+The frozen client establishes the behavior of each route.
+
+In the virtual-base variant, GCC and Clang emit
+\`_ZTv0_n24_N1DD1Ev\` and \`_ZTv0_n24_N1DD0Ev\`. The encoded −24 displacement
+selects a vcall word. The secondary address point has offset-to-top −8,
+and the destructor slots are at bytes 64 and 72. The detector identifies
+these slots by the exact exported thunk pair. The fixture holds vcall
+words constant and varies the two slot targets independently. Its four
+providers yield
+[16 ordered comparisons](../formal/fixtures/sysv_cxx_secondary_destructors_virtual.csv)
+and [nine directional classes](../formal/fixtures/sysv_cxx_secondary_destructors_virtual_basis.csv).
+
+A separate matrix preserves the thunk targets, declarations and exports while
+editing the signed vcall word at byte 40 from −8 to +8. The same old client
+observes which of two live complete objects receives each destructor. The
+provider checks the deletion address and size before releasing the shared
+backing allocation. The unchanged word also passes after relinking. Strict
+L2 identifies the changed word and reports partial assurance. A stored
+snapshot missing the optional word also reports partial assurance for distinct
+images when the secondary pair is anchored. The behavior floor for this class is frozen-client
+replay. [Four ordered edits](../formal/fixtures/sysv_cxx_secondary_destructors_vcall.csv)
+reduce to [three directional classes](../formal/fixtures/sysv_cxx_secondary_destructors_vcall_basis.csv).
+Both routes are tested on GCC and Clang. Either route alone distinguishes the
+two receiver settings in this shared-word matrix. The reader requires the
+destructor pair immediately after the secondary address point.
+
+[Lean](../formal/lean/AbiLean/SysvCxxSecondaryDestructors.lean) proves that
+both thunk lookups and both secondary client routes are necessary in their
+respective matrices. The [16 ordered comparisons](../formal/fixtures/sysv_cxx_secondary_destructors.csv)
+reduce to [nine directional classes](../formal/fixtures/sysv_cxx_secondary_destructors_basis.csv).
+
+### Vcall words used by ordinary virtual methods
+
+A separate GCC and Clang fixture puts a virtual method before the destructor
+pair. The named method thunk remains in slot 80 and uses the vcall word at
+byte 56. Editing that word from −16 to +8 changes the old client's return
+from 101 to 202 by selecting a different live object. An unchanged word
+passes after relinking. Strict L2 reports partial assurance if the word
+changes or its anchor is unavailable. The frozen client establishes the
+behavior. Lean proves one call per comparison and
+[three directional comparisons](../formal/fixtures/sysv_cxx_secondary_method_vcall_basis.csv)
+suffice for the [four ordered edits](../formal/fixtures/sysv_cxx_secondary_method_vcall.csv).
+The reader follows consecutive relocated slots from a secondary RTTI
+header and requires an exported ordinary non-covariant thunk whose target
+is also exported. Hidden thunks, slots beyond an unrelocated word,
+construction vtables and result adjustments need separate witnesses.
+
+### Receiver and result adjustments of a covariant thunk
+
+GCC and Clang retain the same exported thunk and declarations in four
+providers. The thunk reads the receiver word at displacement −32 from the
+secondary address point and the result word at displacement −24 from the
+result's primary address point. The two edits independently replace −24
+with +8 at byte 40 of the factory vtable and +16 with +48 at byte 0 of the
+result vtable. A frozen old client receives four distinct live `Token`
+subobjects, observing 101, 202, 301 and 402. It also checks that a separate
+virtual call preserves `nullptr` in all four providers. An independently
+linked provider with both original words preserves the trace.
+
+AbiCheck anchors the receiver word through the secondary RTTI header and
+the actual relocated slot naming the exported covariant thunk. The
+result word is anchored through the declared return-type identity, the
+direct virtual-base RTTI descriptor and the result's primary address
+point. For distinct ELF images, a changed or unavailable anchored word
+leaves strict L2 assurance partial, with separate diagnostics for each
+side of the thunk. An exported covariant thunk or a local thunk matched
+in the same secondary slot on both sides can supply the result path.
+Other dynamic result types and construction vtables still need separate
+evidence.
+
+The [joint matrix](../formal/fixtures/sysv_cxx_covariant_adjustments.csv)
+has sixteen ordered edits. Its [nine directional comparisons](../formal/fixtures/sysv_cxx_covariant_adjustments_basis.csv)
+are minimal. One non-null call identifies both adjustment choices in
+this model. The native replay builds all four providers, checks all
+sixteen trace pairs, and compares the nine selected pairs in AbiCheck.
+The [result-only submatrix](../formal/fixtures/sysv_cxx_covariant_vbase.csv)
+still reduces to [three directional comparisons](../formal/fixtures/sysv_cxx_covariant_vbase_basis.csv).
+
+### Local covariant receiver thunks
+
+The receiver comparison also accepts a local covariant thunk when its
+exported method is retained and a unique symbol name matches the live
+secondary slot's relocation to executable bytes. A verified debug file
+can supply that name. The receiver word and relocations come from the
+shared library. The replay localizes the thunk while retaining the wrapped
+method and checks the original, relinked, and adjusted providers on GCC
+and Clang.
+
+The fixture replaces a valid companion at the same path to verify that
+cached ELF metadata does not retain the old name. It also links a foreign
+companion with its correct CRC and verifies that the live build ID rejects
+it. When one side supplies a valid anchor and the other side cannot match
+it, strict L2 reports partial assurance. Without names on either side,
+this detector has no receiver anchor. The frozen client distinguishes the
+two settings in either case.
+[Four ordered edits](../formal/fixtures/sysv_cxx_local_covariant_receiver.csv)
+reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_receiver_basis.csv).
+
+### Local covariant result thunks
+
+The result replay changes only the direct virtual-base word in the result's
+primary vtable while all covariant thunks remain local. The wrapped method
+remains exported and the local thunk must be named at the same backed
+secondary slot and address point in both images. AbiCheck then uses the
+declared result type and its exported RTTI layout evidence as for the
+exported thunk. When a companion is rejected, the unmatched receiver slot still
+leaves strict L2 partial, but the checker cannot attribute that result
+word to a retained local thunk.
+[Four ordered edits](../formal/fixtures/sysv_cxx_local_covariant_result.csv)
+reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_result_basis.csv).
+The frozen client checks both the adjusted non-null return and preservation
+of `nullptr`.
+
+The local result RTTI replay keeps the thunk and the result's primary vtable
+exported and makes the result's RTTI descriptor local. The live symbol table
+or a verified debug companion supplies the descriptor's name and section
+range. AbiCheck reads the descriptor, relocations and adjustment word from the
+live ELF. The local descriptor contributes only virtual-base word evidence. A companion with a
+bad CRC or a different build ID leaves the result adjustment unresolved.
+[Four ordered edits](../formal/fixtures/sysv_cxx_local_covariant_result_rtti.csv)
+reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_result_rtti_basis.csv).
+
+A direct virtual base can also have local RTTI. The result descriptor's live
+relocation must point to the exact address of a uniquely named local RTTI
+object. With an exported base vtable, the evidence covers both an exported
+and a local result descriptor. AbiCheck records the virtual-base
+word without adding public RTTI access or nonvirtual offsets from that
+descriptor. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_base_rtti.csv)
+reduce to [three comparisons per result visibility](../formal/fixtures/sysv_cxx_local_covariant_base_rtti_basis.csv).
+
+A local base vtable can be absent from the dynamic symbol table when the
+base has leaf RTTI. AbiCheck verifies the live `__class_type_info` header
+and follows the relocated name pointer. The live NUL-terminated encoding
+must agree with the verified local RTTI symbol. The native case uses
+both an exported type-name symbol and a local type name, with a corrupted
+name control that keeps the verified companion. The
+[four edits](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti.csv)
+reduce to [three comparisons per name visibility](../formal/fixtures/sysv_cxx_local_covariant_leaf_rtti_basis.csv).
+
+The local base can also have SI or VMI RTTI. AbiCheck checks the live runtime
+descriptor kind, descriptor size, and relocated type name. Direct base
+entries must be consistent with the descriptor shape and resolve to named
+RTTI. The VMI control changes only the live count and invalidates this
+anchor. These checks identify the direct virtual base of the covariant
+result. They do not use that base's ancestors as layout evidence. The
+[four edits](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti.csv)
+reduce to [three comparisons per descriptor kind](../formal/fixtures/sysv_cxx_local_covariant_nonleaf_rtti_basis.csv).
+
+The result's primary vtable can also be local. AbiCheck takes its
+name and span from the verified symbol table, then follows the relocated
+RTTI pointer in the live primary vtable. Strict L2 uses the verified
+size and adjustment word from each release. A missing span or a size
+change leaves the comparison incomplete. Snapshots preserve the local
+sizes in an optional binary extension. The [four edits](../formal/fixtures/sysv_cxx_local_covariant_table_rtti.csv)
+reduce to [three directional comparisons](../formal/fixtures/sysv_cxx_local_covariant_table_rtti_basis.csv).
+
+A retained covariant thunk can establish that the call needs a virtual
+result adjustment even when neither image has a matching result RTTI
+anchor. Under the same verified public declaration, strict L2 marks the
+comparison incomplete and asks for released-client replay. The native
+case removes just the result RTTI symbol from each verified companion.
+Both a compatible relink and an incompatible adjustment receive the same
+incomplete diagnosis. The [four possible edits](../formal/fixtures/sysv_cxx_unanchored_covariant_result.csv)
+reduce to [two witnesses for change versus compatibility](../formal/fixtures/sysv_cxx_unanchored_covariant_result_basis.csv).
+
+If the thunk name is missing from both libraries, L2 can still identify a
+bounded obligation. Both public declarations must establish the same
+override of a direct public virtual base. The unchanged receiver vtable
+must be exported, and the returned pointer must convert to a distinct
+direct public virtual base of a non-final result. L2 then requests replay
+of the released client. The declaration identifies the conversion. It
+does not establish which adjustment word the hidden thunk uses. The
+[four edits](../formal/fixtures/sysv_cxx_unnamed_covariant_thunk.csv)
+reduce to [two client witnesses](../formal/fixtures/sysv_cxx_unnamed_covariant_thunk_basis.csv).
+The frozen client sees both the adjusted non-null result and preserved
+`nullptr`.
+
+### Exceptions and cleanup across a shared-library replacement
+
+The frozen caller executes a public entry point with a typed handler and a
+fallback handler. A cleanup callback records whether it runs before the
+throw, during unwinding, or never. The callback checks the active exception
+count and the provider's token. The hidden matrix crosses both handler
+outcomes with all three cleanup timings. Against the released provider
+there are five changed observations and one compatible implementation
+rewrite. The unchanged header lets the same executable observe the six
+candidates and reuse those observations for all 36 ordered pairs. L0 leaves
+the comparisons unconfirmed. L2 and the collected L4/L5 reports have no
+findings against the released provider.
+
+For a declared hierarchy, the thrown type has one direct exception base
+that can be public, protected or private. All nine access transitions run
+with exported RTTI and again with local RTTI. An existing typed handler
+stops matching on the two transitions out of public access. The exported
+descriptor exposes both losses at L0 and yields `BREAKING`. With local
+RTTI, L2 reports the access narrowing with `API_BREAK`. A protected-to-private
+transition also has that L2 verdict while the old handler continues to
+use its fallback. The report's access operands distinguish these cases.
+
+The nested rethrow fixture varies two choices independently. The provider
+can rethrow the original exception or throw a new object of the same type
+with a different payload. The inner destructor can run before propagation
+or during unwinding. The frozen executable verifies that the outer
+destructor runs second and during unwinding, then records the payload and
+inner phase. GCC and Clang replay four providers, including a compatible
+rewrite of the release. L0 leaves the replacements unconfirmed. L2 and the
+collected L4/L5 reports give `NO_CHANGE` for all four replacements.
+
+The exception ownership fixture runs a frozen client that keeps two
+`std::exception_ptr` copies after catching the provider's exception. The
+released contract destroys the object when the last client copy is dropped.
+The generator independently retains a provider copy for selector 0 or 1.
+The client checks that no destructor runs while its copies are live and
+that exactly one destructor has run after the explicit `drain`. It records
+whether the provider delayed destruction for each selector. The four
+stripped providers include a compatible rewrite with identical headers.
+The GCC and Clang replays use glibc and libstdc++ on x86-64. L0 is
+unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
+The destruction-thread fixture moves the last client `std::exception_ptr`
+to a worker, which rethrows and catches it before dropping ownership. The
+released provider destroys the object on that drop. A replacement that
+keeps a reference until the worker calls `drain` still satisfies the
+thread-affinity promise. Keeping the reference until the main thread calls
+`drain` after `join` changes the observed destructor thread. The client
+records the thread and phase and requires exactly one destruction. Only the
+thread affects compatibility in this contract. GCC and Clang use the same
+public header in all three profiles. A linker export map limits the
+provider to its declared API and the exception's ABI symbols. L0 is
+unconfirmed, and L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
+The exception-unload fixture loads a provider with `dlopen` and captures
+its exception in a frozen executable with no startup dependency on that
+provider. After the original `dlclose`, `RTLD_NOLOAD` and the loaded program
+headers independently check that the original mapping remains present. A provider
+that keeps an extra handle and one that promotes itself to `RTLD_NODELETE`
+both let the client safely destroy the exception. When the provider unloads,
+the isolated client records the loss and exits with the exception still held.
+The contract covers one load and close on Linux x86-64 glibc with libstdc++.
+All builds use the same public header and export map. L0 is unconfirmed, and
+L2 and the collected L4/L5 reports give `NO_CHANGE`.
+
+The declared diamond fixture keeps `Raised : Left, Right`, with both
+branches publicly inheriting `Failure`. The generator varies the two edge
+virtuality bits independently. The old `catch (const Failure&)` matches
+only when both paths share one virtual subobject. The replacement also
+compares the base pointers reached through its own two branches, so the
+old client does not use the replacement's object layout directly. L2
+snapshots supply the two declared edges, and the live checker reports
+which edges changed. The global ABI gate can report `BREAKING` even when
+the handler's outcome is preserved. The L0 control and the released
+handler-loss comparison both leave the result unconfirmed. CastXML supplies
+both base edges even when unrelated function facts, such as `constexpr`,
+leave the overall L2 assurance partial.
+
+The access matrix keeps both paths virtual and varies whether each branch
+inherits `Failure` publicly or with protected access. The provider-side
+pointer comparison confirms one shared base in all four layouts. The old
+typed handler matches as long as either path remains public. L2 reports
+the precise narrowed edge, including when swapping the public path preserves
+the handler. The ELF-only control and the handler-loss comparison both
+remain unconfirmed.
+
+The joint diamond matrix independently varies both access bits and both
+virtuality bits. GCC and Clang build all 16 layouts, and the frozen client
+and the two L2 frontends account for all 256 ordered transitions. The
+handler matches when the virtual edges share a subobject and at least one
+path is public. The nine selected live L2 comparisons cover every ordered
+pair of the three runtime traces. They include a simultaneous access and
+virtuality edit that changes the ABI report while preserving the handler's
+fallback outcome.
+
+```sh
+python -m abiforge.run.sysv_cxx_exceptions /tmp/cxx-exceptions
+python -m abiforge.run.sysv_cxx_exceptions --compact /tmp/cxx-exceptions-compact
+python -m abiforge.run.sysv_cxx_exception_unload /tmp/cxx-exception-unload
+python -m abiforge.run.sysv_cxx_exception_diamond /tmp/cxx-exception-diamond
+python -m abiforge.run.sysv_cxx_exception_diamond --axis access /tmp/cxx-exception-diamond-access
+python -m abiforge.run.sysv_cxx_exception_diamond --axis joint /tmp/cxx-exception-diamond-joint
+python -m abiforge.run.sysv_cxx_exception_diamond --axis ranked-access /tmp/cxx-exception-diamond-private
+python -m abiforge.run.sysv_cxx_exception_diamond --axis ranked-joint /tmp/cxx-exception-diamond-ranked-joint
+python -m abiforge.run.sysv_cxx_exception_diamond --axis outer-access /tmp/cxx-exception-diamond-outer-access
+python -m abiforge.run.sysv_cxx_exception_diamond --axis full-runtime /tmp/cxx-exception-diamond-full
+```
+
+[Lean](../formal/lean/AbiLean/SysvCxxExceptions.lean) proves the individual
+enumerations. The first hidden matrix needs two observations even if the
+schedule can also count handled exceptions. The declared base matrix needs one
+typed-handler observation. For the 16 nested rethrow pairs, both recorded
+values are needed to distinguish every change in the modeled contract. The
+16 ownership pairs need one observation for each selector. For the nine
+destruction-thread pairs, one observation of the destructor thread suffices.
+The nine exception-unload pairs need one residency observation to classify
+loss of the promise. The compatible fixture records a successful destructor
+call separately. The 16 declared diamond pairs need both branch virtuality
+facts to predict the three losses of the typed handler. The 16 virtual
+diamond access pairs likewise need both access facts. For the
+[joint matrix](../formal/lean/AbiLean/SysvCxxDiamondJoint.lean), Lean proves
+that all four observations are necessary and that nine comparisons are the
+minimum for the ordered runtime traces. The 72-comparison diagnostic schedule
+also preserves the complete set of report kinds, symbols, old and new values,
+and exact descriptions for this matrix. Lean proves minimality for this joint
+observation. Each representative runs through the CLI with the stored L2
+snapshots, and the nine live comparisons also extract L2 directly from the
+providers. The receipt maps all 256 pairs to diagnostic representatives.
+
+The [ranked-access matrix](../formal/lean/AbiLean/SysvCxxDiamondRankedAccess.lean)
+keeps both edges virtual and independently uses `public`, `protected` or
+`private` on each path. Both intermediate classes grant `Raised` friendship
+for construction and destruction with private virtual bases. The typed handler
+can match the shared base whenever one path stays public. The frozen client records 20 losses among the
+81 ordered transitions. A `protected`-to-`private` edit reports an API break and
+can preserve the handler trace. Lean proves that the two publicness bits suffice
+to detect handler loss. Exact diagnostics also need the access ranks. The minimum
+is four live comparisons for the directional traces and 26 stored comparisons
+for the traces and diagnostics together.
+
+The [ranked joint matrix](../formal/lean/AbiLean/SysvCxxDiamondRankedJoint.lean)
+varies virtuality and all three access ranks independently on both lower edges.
+It covers 36 layouts and 1296 ordered transitions, including 155 losses of the
+old typed handler. Two virtuality bits and two publicness bits decide that loss
+at L2. Nine live comparisons preserve the ordered runtime traces. The minimum
+is 264 stored comparisons when retaining the trace, verdict and exact
+diagnostics. Its outer edges remain public and non-virtual.
+
+The [outer-access matrix](../formal/lean/AbiLean/SysvCxxDiamondOuterAccess.lean)
+keeps the lower edges virtual, varies `public` and `protected` there, and varies
+all three access specifiers independently on the non-virtual outer edges. A
+typed catch needs an entirely public path to the shared base. Both frontends
+check 36 profiles and 1296 directed edits, with 275 handler losses. Four live
+comparisons preserve the directional traces. Lean proves the minimum of 117
+stored comparisons for the traces and exact diagnostics, distinguishing
+simultaneous narrowings on `Raised` by their base names.
+
+The [full runtime matrix](../formal/lean/AbiLean/SysvCxxDiamondFullRuntime.lean)
+varies all four access ranks and both lower virtualities independently while
+keeping the outer edges non-virtual. Each compiler builds all 324 stripped
+providers once and replays the same frozen client against each. This covers
+104976 ordered trace pairs and 5219 handler losses through the product of the
+observed provider classes. Lean proves that the six L2 edge bits suffice for
+handler loss and that nine comparisons are minimal for the ordered runtime
+traces. Both frontends compare the nine representative pairs with L2. An
+additional comparison keeps the native trace while narrowing access and
+reporting an API break with exact access diagnostics. Preserving every exact
+diagnostic across the full matrix remains a separate obligation. Deeper
+diamonds, virtual outer edges, chained rethrows, and concurrent unloading
+remain open.
 
 ### Hidden C contracts with a frozen caller
 
@@ -2997,7 +5459,27 @@ targets, ILP32, big-endian variants, musl and additional compiler-specific
 ABI modes require their own profiles. The [C ABI inventory](model/c_abi_l2_inventory.py)
 maps generator families to C, SysV AMD64 and ELF obligations and lists the
 subcases still open. The integration test checks the mapping and requires every
-selected family to run in CI, including the Go provider. The `typeof` witnesses
+selected family to run in CI, including the Go provider.
+
+Completeness has two separate obligations. Generation is complete when every
+case of a stated domain has a representative and the generator emits only
+cases in that domain. Verification is complete when the chosen evidence
+distinguishes every supported incompatible pair from compatible pairs.
+[Function parameter edits](../formal/FUNC_FRAGMENT.md) and
+[return edits](../formal/RET_FRAGMENT.md) have Lean enumeration proofs and
+independent SysV call witnesses for finite domains. The family inventory
+records executable evidence for broader mechanisms.
+
+[Lean's hidden-contract model](../formal/lean/AbiLean/HiddenContracts.lean)
+shows why a public prototype and export can be insufficient. The variadic
+fixture above keeps `int entry(unsigned key, ...)` and changes the unnamed
+argument from `double` to `int`. The L2 comparison yields the same verdict
+and scope note as the compatible control. Clang source replay detects the
+direct type change, and the frozen SysV caller distinguishes the outcomes.
+A complete claim for a fragment must state its input domain,
+compatibility predicate and available evidence together.
+
+The `typeof` witnesses
 cover scalar type operands and expressions in direct returns, parameters,
 fields and exported objects. The matrix also checks typedef chains and
 nested pointer declarators in returns, parameters and exported objects.
@@ -3056,6 +5538,318 @@ The inventory's `target_profile_complete` flag describes the listed
 obligations after a complete receipt check. It gives no percentage for
 all C programs or other platforms. The [C coverage plan](../docs/contribute/plans/abiforge-c-language-basis.md)
 separates compiler, loader, evidence and source-client coverage.
+
+#### Compositional SysV named-argument placement
+
+The [allocator model](../formal/lean/AbiLean/SysvCallAllocation.lean) takes
+already-classified INTEGER and SSE scalars, every two-eightbyte INTEGER/SSE
+combination, and a three-eightbyte MEMORY argument. Stack arguments occupy
+eight-byte slots. Lean proves atomic rollback, composition over arbitrary
+finite argument lists, and translation by a symbolic stack cursor. All 63
+register-bank states are reachable and necessary to preserve exact locations
+at a fixed cursor. The [441 zero-cursor transitions](../formal/fixtures/sysv_call_allocation.csv)
+and six longer or edited sequences are checked with GCC and Clang callers in
+C17 and C++17. An assembly entry captures the incoming registers and stack.
+
+After six integer arguments the mixed aggregate spills and the following
+double uses XMM0. Retyping the aggregate to two SSE eightbytes uses XMM0 and
+XMM1, moving that same double to XMM2. L2 reports the changed argument classes,
+and the implementation-only relink compares cleanly. ELF-only evidence gives
+the same result for both replacements.
+
+The [recursive classifier](../formal/lean/AbiLean/SysvAggregateClassification.lean)
+connects natural C/C++ arrays and nonempty records of ordinary integer,
+`float`, and `double` leaves to the allocator. It uses the recursively padded
+size and the positions of scalar leaves. INTEGER dominates SSE within an
+eightbyte. Larger objects use MEMORY and advance the symbolic stack cursor
+by their actual rounded size. Array parameters must already have undergone
+the language's parameter adjustment. The transport proof uses ordinary
+alignment of at most eight bytes. Over-aligned objects, bit-fields,
+inheritance, nontrivial C++ members, SSEUP, x87, and variadic metadata require
+additional rules.
+
+Natural unions in this fragment overlay their alternatives at zero, take
+the maximum alignment, and round the maximum alternative size to that
+alignment. Lean proves that lane classification folds over every declared
+alternative and is invariant under swapping adjacent first alternatives.
+Eight argument transport representatives are necessary and sufficient for
+the 12 [union fixtures](../formal/fixtures/sysv_union_aggregate_classification.csv).
+Seven return representatives realize all routes of the recursive model.
+MEMORY argument size remains symbolic because different sizes move the
+next stack position by different amounts. GCC and Clang observe all 27
+active-member choices per language, with 135 argument captures at five
+pressure settings and 27 return captures in both C17 and C++17. Retyping
+one inactive alternative from `double` to `unsigned long` keeps the union
+size and alignment and moves the parameter from SSE to INTEGER. Clang and
+CastXML report the field and parameter changes at L2. The frozen client
+observes 11 on the released provider, 23 on the replacement and 11 on
+the compatible relink. Packed unions and alternatives with vector, x87,
+bit-field or nontrivial C++ semantics are outside this certificate.
+
+The [default bit-field model](../formal/lean/AbiLean/SysvBitFieldTransport.lean)
+covers flat natural records with ordinary scalars, named unsigned bit-fields
+and unnamed zero-width separators. Lean proves that field placement depends
+on the bit position modulo 64 and a whole-eightbyte translation, and that
+each nonempty field stays within an eightbyte. A zero-width declaration
+aligns the next position without contributing a register class. The 11
+[layouts](../formal/fixtures/sysv_bit_field_transport.csv) have a minimum
+of eight representatives for argument transport and seven for result routes.
+GCC and Clang independently
+check the emitted bit masks, 55 argument placements and 11 result placements
+in each of C17 and C++17. L2 reports a width increase from 7 to 8 bits and
+the one-bit shift it causes in the next field, with the same size, alignment
+and argument carrier. The released C caller returns 22, 11 and 22 against
+the old, changed and compatible providers.
+
+The [nested model](../formal/lean/AbiLean/SysvNestedBitFields.lean) composes
+bit positions through natural structs and arrays of those structs. Child
+layout uses its padded extent for both array stride and the next sibling.
+Lean proves that offsets add across nesting levels and that equal child
+size, alignment and register class in isolation can lead to different
+registers in a parent. Placing a child containing a `float` and an unsigned
+bit-field after a four-byte prefix yields INTEGER/INTEGER or INTEGER/SSE,
+depending on the child's field order. Both L2 frontends report the two
+field offsets and the parent parameter's change. The old executable returns
+13, 23 and 13 across the old, changed and compatible providers. Recompiling
+it against the changed provider returns 13.
+
+The 11 nested layouts have eight minimum argument representatives and
+seven minimum result representatives. The compact replay runs 40 argument
+captures and seven results instead of 55 and 11. The full replay still
+checks the layout and bit masks of all 11 fixtures.
+
+The [GNU full-record packed model](../formal/lean/AbiLean/SysvPackedBitFields.lean)
+covers flat records of named unsigned bit-fields, ordinary scalars and
+zero-width separators. Lean proves that a named field spanning two
+eightbytes contributes INTEGER to both, that a zero-width field retains
+its base alignment as a separator, and that a misaligned ordinary scalar
+forces a stack argument. The 13
+[layouts](../formal/fixtures/sysv_packed_bit_fields.csv) have ten minimum
+argument representatives and seven minimum result representatives. GCC
+and Clang check the bytes, 65 argument placements and 13 result
+placements per language. The compact replay checks 50 argument placements
+and seven results.
+
+Changing a packed field from 33 to 31 bits moves the following float from
+bit 40 to bit 32 while keeping size 16 and alignment one. Both L2
+frontends report the width, float offset, and parameter transition from
+MEMORY to INTEGER/INTEGER. The released client returns 13, 23 and 13
+against the old, changed and compatible providers. The recompiled client
+returns 13 against the changed provider.
+
+The [unnamed bit-field matrix](../formal/lean/AbiLean/SysvUnnamedBitFields.lean)
+fixes a float at offset zero and varies the width of a trailing unnamed
+`unsigned long` field through 0, 8 and 32 bits. Size eight and alignment four
+agree on both compilers. GCC 14.2 and Clang 19.1.7 use the same SSE argument
+and return routes at width zero. At widths 8 and 32, GCC uses INTEGER and
+Clang uses SSE. Lean proves that widths 0 and 8 are necessary and
+sufficient to represent the observed compiler pairs in this domain.
+Assembly probes independently verify both directions of transport in C17
+and C++17. A frozen client returns 13 on the released library and its
+same-compiler relink. After changing compiler it returns 23 at width 8
+and 13 at width zero, with the same header. Both L2 frontends give
+`NO_CHANGE` in those comparisons. The measured transport is
+compiler-version evidence for these declarations.
+
+The [named signed bit-field model](../formal/lean/AbiLean/SysvSignedBitFields.lean)
+covers a single `int` bit-field at offset zero with widths 1, 5, 16 and
+32. Signed and unsigned declarations have identical size, alignment and
+INTEGER transport. Lean proves that the top bit alone determines whether
+the decoded values differ, and that two probes suffice to distinguish
+those value outcomes. Native tests use separate translation units and
+assembly register probes for 11 bit patterns, in C17 and C++17.
+GCC/CastXML and Clang both report the declared field type change at L2.
+The frozen five-bit client always decodes its low payload as 3 and
+receives results 31, 63 and 31 on the original, unsigned and compatible
+providers for its all-ones payload. The results encode the decoded
+payload plus 32. Other signed bit-field base types and packed nesting
+remain separate obligations.
+
+The [union bit-field model](../formal/lean/AbiLean/SysvUnionBitFields.lean)
+holds a `double` at offset zero and varies an `unsigned long` alternative.
+Size and alignment stay at eight. An added named bit-field contributes
+INTEGER even when the caller uses only the `double` member. Both L2
+frontends report the new member and the change from SSE to INTEGER. With
+an unnamed zero-width alternative GCC 14.2 uses INTEGER and Clang
+19.1.7 uses SSE. The header is identical and both L2 frontends report
+`NO_CHANGE`. Frozen clients observe the cross-compiler break in both
+directions and accept the same-compiler relink. Lean proves three
+minimum representatives for these compiler pairs. Native C17 and C++17
+probes check arguments and results with no bit-field and with widths 0,
+1, 5, 32 and 64. Other union member combinations and packed unions
+require separate evidence.
+
+Two eight-byte children whose float and integer are in opposite orders both
+pass as INTEGER by themselves. Placing either child after a four-byte integer
+in a parent can give INTEGER/INTEGER or INTEGER/SSE. The classifier therefore
+carries positioned leaves across that boundary. Lean certifies eight transport
+representatives for the 13 fixture layouts. Native checks exercise every
+layout at five pressure settings in GCC and Clang for C17 and C++17. A nested
+leaf edit also has a separate L2 comparison and frozen-client control.
+
+For GNU full-record `packed`, the model places each member at effective
+alignment one and checks the natural alignment of scalar leaves at their
+absolute offsets. Two nine-byte records with declared alignment one can
+therefore differ in transport. Lean proves a minimum of five transport
+representatives for the eight admitted layouts. GCC and Clang check all
+eight at five pressure settings in C17 and C++17. L2 finds the field-offset
+change on the by-value exported function when packing its declaration. A
+frozen client accepts the implementation-only relink and detects the
+incompatible replacement. L0 sees the same symbol ABI for both replacements.
+
+A separate probe records the compiler version and argument route for an array
+of two packed records with a five-byte element stride. When the first
+`float` sits at byte 4 and the second at byte 9, GCC 14.2 passes the
+aggregate in two GP registers while Clang 19.1.7 passes it in memory.
+Both agree on the layout. This case requires compiler-specific transport
+evidence and is outside the common transport certificate. Other packing
+directives and explicit alignment attributes also require separate rules.
+
+The [explicit record alignment model](../formal/lean/AbiLean/SysvOveralignedRecords.lean)
+fixes two scalar records at 64 bytes each and varies their alignment
+independently across 16, 32 and 64 bytes. Lean proves minimum coverage of
+the relative stack trace for the two declared alignments with 54
+representatives out of 72 phase fixtures. The phase proof applies to any
+count of earlier spilled integers. GCC and Clang check the stack base,
+all record words, and the trailing integer and floating arguments for
+ordinary returns and hidden result pointers in C17 and C++17. The
+compact replay runs the 54 cases in each call form. Changing the
+alignment from 32 to 64 bytes keeps the record size but shifts the
+argument location. Both L2 frontends report the alignment change, and
+the frozen client returns 17, 29 and 17 against the old, changed and
+compatible providers in each return mode.
+
+The [aligned result model](../formal/lean/AbiLean/SysvAlignedResults.lean)
+keeps a 64-byte return value in caller-provided storage and varies its
+alignment across 16, 32 and 64. Lean proves that a replacement accepts
+all originally valid buffers if and only if its required alignment
+does not increase. The 21 alignment-pair and address cases reduce to
+12 representatives. Native C17 and C++17 callers and providers test the
+hidden pointer in RDI, the returned address in RAX, and the placement of
+a following integer and floating argument. L2 reports the change from
+16 to 64 bytes at fixed size. The frozen client supplies a 16-byte
+aligned address with remainder 16 modulo 64. The original and
+compatible providers accept it, and the replacement reports the
+alignment mismatch. A caller rebuilt against the replacement supplies
+64-byte aligned storage.
+
+The [flexible row model](../formal/lean/AbiLean/SysvFlexibleRows.lean)
+keeps an eight-byte header and an inline flexible array of rows of
+four-byte elements. Lean proves that a width change preserves row zero
+and moves every later row at a column common to both versions. The full
+matrix covers widths 2, 3, 4 and 8, three row indices and two common
+columns. Its 28 minimum representatives preserve the ordered width pair
+and the address-equality decision across the 96 cases. GCC and Clang
+independently read the bytes and measure the offsets in C17 and GNU
+C++17. Both L2 frontends report the change from `[][2]` to `[][4]`
+despite the same header size and tail start. The frozen C caller observes
+17, 29 and 17 at its later-row access across the original, incompatible
+and compatible providers. The first row and the rebuilt caller preserve
+their result.
+
+The [flexible callback model](../formal/lean/AbiLean/SysvFlexibleCallbacks.lean)
+keeps the same eight-byte record prefix and pointer slots. It varies
+the first callback argument and the result between `unsigned long` and
+`double`. Lean proves the argument and result changes are independent,
+and four representatives cover the change decisions for all 16
+ordered signature pairs. GCC and Clang exercise the four typed calls
+in C17 and GNU C++17. An assembly callback captures the integer and
+SSE arguments and returns distinct values in RAX and XMM0. Frozen
+callers distinguish changes to the argument, result or both and
+accept an implementation-only relink. Both L2 frontends identify
+the declared callback type change at the unchanged array slot.
+
+The ordinary return model has seven transport routes. Six use the separate
+INTEGER (`RAX`, `RDX`) and SSE (`XMM0`, `XMM1`) result banks. A MEMORY
+result takes a caller-owned destination in `RDI` and returns that address in
+`RAX`. Lean proves the hidden input composes with any finite sequence of
+named arguments just like a leading INTEGER argument. It also proves that
+the seven return routes require seven representatives. This minimum is for
+transport and the associated argument shift. Payload layout and diagnostics
+are checked separately.
+
+An assembly caller checks all 22 layouts with GCC and Clang in C17 and
+C++17. It observes the result registers or buffer and checks the visible
+sixth integer argument and the first SSE argument under both conventions.
+Changing a packed result to its natural layout keeps ELF symbol resolution
+intact. The replacement stops filling the frozen caller's result buffer.
+L2 reports the field offset on the exposed return type. The
+implementation-only relink preserves the frozen call and compares cleanly.
+
+### Default x87 operands and results
+
+The [x87 transport model](../formal/lean/AbiLean/SysvX87Transport.lean) covers
+default LP64 `long double`, a singleton record wrapping it, GNU complex
+`long double`, and a naturally aligned tagged record. Named arguments use
+memory aligned to 16 bytes. The tests exercise an even stack cursor and
+an odd cursor after a spill. Lean proves translation by any even number
+of eightbytes over arbitrary finite lists of ordinary and x87 arguments.
+Six representatives are necessary and sufficient for the observed input
+coordinates and return routes of the eight generated cases.
+
+The scalar and singleton return in ST0. The complex value returns its
+real and imaginary parts in ST0 and ST1 respectively. The tagged record
+uses a caller-provided result buffer. GCC and Clang test all routes in
+C17 and C++17. For a default `long double` result changed to equal-sized
+binary128, L2 identifies the exposed typedef change and the frozen caller
+detects the lost ST0 result. The relink control preserves the result.
+Alternate compiler formats and packed x87 fields require separate rules.
+
+### SysV variadic cursor composition
+
+The [variadic cursor model](../formal/lean/AbiLean/SysvVariadicCursor.lean)
+connects the caller's allocation to `va_arg` for `unsigned long`, `double`,
+a naturally aligned INTEGER/SSE record, and default `long double`. It
+proves cursor agreement over any finite list of those types. A mixed value goes to the
+stack if either required bank lacks a slot, leaving both register cursors
+untouched. The x87 payload aligns the
+overflow cursor to 16 bytes. The required SSE count includes named as well
+as unnamed arguments. The ABI permits `%al` to report any upper bound up
+to eight.
+
+The 308 generated cases cover all GP/SSE counts for a nonempty named
+scalar prefix with zero or one spilled stack word, and all four payloads.
+A minimal 26-case schedule preserves payload identity, the relative cursor updates,
+and the increase in the required SSE count. Absolute offsets are checked
+in the full matrix. GCC and Clang run the matrix in C17 and C++17. An
+assembly trampoline observes `%al`, and a separately compiled consumer
+reads and compares the original and copied lists.
+
+Moving a `double` from the ellipsis to the named prefix changes the first
+unnamed argument seen by a frozen caller, even though the symbol still
+resolves. L2 reports the changed public parameter list. A compatible
+implementation-only relink preserves the result. Hidden differences in
+which types the provider consumes, or how it interprets a format string,
+require the focused L4 and frozen-client checks.
+
+### Full-width named vectors on the SysV stack
+
+The [vector stack model](../formal/lean/AbiLean/SysvVectorStack.lean) covers
+named 128-, 256-, and 512-bit vectors under translation-unit settings that
+enable their full width. A register vector spends one SSE index. A spill
+takes an aligned slot for the whole vector and can raise the required
+argument-area alignment. Lean proves translation in multiples of 64 bytes
+for finite sequences of these vectors and ordinary arguments.
+
+The 216 cases combine all ordered width pairs, six to eight occupied SSE
+registers, and every eightbyte stack phase modulo 64. A minimal 105-case
+schedule preserves both widths, relative locations, and the required frame
+alignment. With six occupied registers both vectors fit, so one phase per
+width pair gives nine cases. With seven occupied registers the second width
+sets the phase period, giving 42 cases. With eight occupied registers the
+larger width sets the period for the two spills, giving 54 cases. The full
+matrix checks absolute locations. Assembly probes read
+every vector lane, trailing scalars, and the actual stack base with GCC
+and Clang in C17 and C++17. For a width the runner cannot execute, CI checks
+the emitted stack realignment and records that it did not replay those
+calls.
+
+A 256-bit vector replaced by a stack-only record of the same size and
+alignment still changes the calling convention. Both L2 frontends report
+the exposed typedef change. A released caller on an AVX host distinguishes
+the register argument from the replacement's read of the stack sentinel. A
+control relink with the other compiler preserves the result. Per-function target
+overrides and variadic vectors are handled by their separate matrices.
 
 ### oneDAL-relevant L2 representatives on Linux x86-64
 

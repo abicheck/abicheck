@@ -57,6 +57,53 @@ def _declined(result) -> list:
     return list(det.declined)
 
 
+def _local_snapshot(entries, *, export_owner=True) -> AbiSnapshot:
+    owner = ElfSymbol(
+        name="_ZTV1D", binding=SymbolBinding.WEAK, sym_type=SymbolType.OBJECT, size=72
+    )
+    return AbiSnapshot(
+        library="libp.so",
+        version="1",
+        elf=ElfMetadata(
+            symbols=[owner] if export_owner else [],
+            machine="EM_X86_64",
+            vtt_entries={"_ZTT1D": tuple(entries)} if entries is not None else {},
+        ),
+        elf_only_mode=True,
+    )
+
+
+def test_local_vtt_changes_survive_snapshot_round_trip(tmp_path):
+    retargeted = (*_OLD[:2], T("_ZTV1V", 16), _OLD[3])
+    path = tmp_path / "new.abi"
+    save_snapshot(_local_snapshot(retargeted), path)
+    new = load_snapshot(path)
+    assert new.elf.vtt_entries["_ZTT1D"] == retargeted
+    result = compare(_local_snapshot(_OLD), new)
+    assert _vtt_findings(result) == []
+    ((entity, reason),) = _declined(result)
+    assert entity == "_ZTT1D"
+    assert "Local VTT entry 2" in reason and "_ZTV1V" in reason
+
+
+def test_equal_local_vtt_keeps_comparison_complete():
+    assert _declined(compare(_local_snapshot(_OLD), _local_snapshot(_OLD))) == []
+
+
+def test_local_vtt_missing_on_one_side_is_a_coverage_gap():
+    result = compare(_local_snapshot(None), _local_snapshot(_OLD))
+    ((entity, reason),) = _declined(result)
+    assert entity == "_ZTT1D" and "not read on the old side" in reason
+
+
+def test_local_vtt_without_exported_owner_is_outside_the_guard():
+    retargeted = (*_OLD[:2], T("_ZTV1V", 16), _OLD[3])
+    old = _local_snapshot(_OLD, export_owner=False)
+    new = _local_snapshot(retargeted, export_owner=False)
+    result = compare(old, new)
+    assert _vtt_findings(result) == [] and _declined(result) == []
+
+
 # ── comparison ──────────────────────────────────────────────────────────────
 
 
@@ -370,6 +417,6 @@ def test_duplicate_vtt_names_never_size_the_read(second_size, expected_rows):
                 "sh_offset": 0x1000,
             }
 
-    got = _read(_Elf(), {"_ZTT1D": second_size})
+    got = _read(_Elf(), {"_ZTT1D"}, set())
     rows = got.get("_ZTT1D") if got is not None else None
     assert (None if rows is None else len(rows)) == expected_rows

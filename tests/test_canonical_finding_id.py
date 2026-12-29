@@ -728,6 +728,27 @@ class TestCanonicalFindingIdScopedCanonicalization:
             not in resolve_change_identity(clang, canonicalize_values=True).primary_id
         )
 
+    def test_variadic_finding_identity_keeps_the_selector(self):
+        def finding(old_type: str, selector: str) -> Change:
+            return Change(
+                kind=ChangeKind.SOURCE_VARIADIC_READ_TYPE_CHANGED,
+                symbol="entry",
+                field_name=selector,
+                old_value=old_type,
+                new_value="int",
+                description=f"'entry' reads 'int' instead of {old_type!r} for {selector}",
+            )
+
+        first = report_canonical_finding_id(finding("char const*", "parameter[0] == 1"))
+        alternate_spelling = report_canonical_finding_id(
+            finding("char const *", "parameter[0] == 1")
+        )
+        other_selector = report_canonical_finding_id(
+            finding("char const *", "parameter[0] == 2")
+        )
+        assert first == alternate_spelling
+        assert first != other_selector
+
     def test_equivalent_category_kinds_still_distinguish_old_new(self):
         # Regression (Codex review, PR #753, fourth round): a bare
         # "category:type_size_change" discriminator (used to collapse

@@ -75,8 +75,11 @@ def build_id(elf: Any) -> bytes:
     order = "little" if elf.little_endian else "big"
     name_size = int.from_bytes(data[0:4], order)  # type: ignore[arg-type]
     desc_size = int.from_bytes(data[4:8], order)  # type: ignore[arg-type]
-    start = 12 + (name_size + 3) // 4 * 4
-    return data[start : start + desc_size]
+    kind = int.from_bytes(data[8:12], order)  # type: ignore[arg-type]
+    end = 16 + desc_size
+    if name_size != 4 or kind != 3 or data[12:16] != b"GNU\0" or end > len(data):
+        return b""
+    return data[16:end]
 
 
 def parse_debug_sup(data: bytes, order: str) -> tuple[str, bytes]:

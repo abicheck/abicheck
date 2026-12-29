@@ -30,6 +30,13 @@ from abicheck.model import (
 # corresponding scenario) must be updated – the meta-test below will fail
 # until that happens.
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
+    # tests/test_abiforge_c_contract_evidence.py
+    ChangeKind.SOURCE_VARIADIC_READ_TYPE_CHANGED,
+    # tests/test_c_client_contracts.py
+    ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
+    ChangeKind.SOURCE_SCALAR_HISTORY_RETURN_CHANGED,
+    # tests/test_sysv_cxx_member_pointers.py
+    ChangeKind.SOURCE_MEMBER_POINTER_TARGET_CHANGED,
     # tests/test_module_cxx_exports.py
     ChangeKind.MODULE_EXPORT_REMOVED,
     # tests/test_source_names_integration.py
@@ -425,6 +432,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.SYMBOL_BINDING_BECAME_UNIQUE,
     ChangeKind.SYMBOL_BINDING_LOST_UNIQUE,
     # G23 Phase B1 — Itanium thunk/VTT machinery (tests/test_g23_vtable_b1.py)
+    ChangeKind.SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED,
     ChangeKind.VTABLE_THUNK_OFFSET_CHANGED,
     ChangeKind.VTABLE_THUNK_SET_CHANGED,
     ChangeKind.VTT_SLOT_COUNT_CHANGED,

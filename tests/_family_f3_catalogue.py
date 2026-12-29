@@ -379,6 +379,7 @@ ENVIRONMENT_CELLS: tuple[str, ...] = (
     "abicheck.compare.template_surface:alias_identity",
     "abicheck.compare.template_surface:cpo_identity",
     "abicheck.extract.ownership_stamp:recorded_rules",
+    "abicheck.buildsource.source_diff_declarations:by_identity",
 )
 
 

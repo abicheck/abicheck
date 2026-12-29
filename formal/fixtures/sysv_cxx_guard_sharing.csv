@@ -1,0 +1,8 @@
+unique-same-left-first,false,false,0,1,17,17,17,1,0
+unique-same-right-first,false,false,0,1,29,29,29,1,0
+unique-separate-left-first,false,false,1,0,17,17,29,1,1
+unique-separate-right-first,false,false,1,0,29,29,17,1,1
+local-same-left-first,true,true,0,1,17,29,29,1,1
+local-same-right-first,true,true,0,1,29,17,17,1,1
+local-separate-left-first,true,false,1,0,17,17,29,1,1
+local-separate-right-first,true,false,1,0,29,29,17,1,1

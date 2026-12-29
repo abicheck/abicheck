@@ -36,6 +36,13 @@ from typing import Any
 
 from ..model.graph_identity import closure_location_free_identity
 from .model import LayerConfidence
+from .source_abi_payload import (
+    _as_bool,
+    _confidence,
+    _edge_list,
+    _string_dict,
+    _string_maps,
+)
 
 #: Source-ABI schema version, independent of the pack/build/snapshot versions
 #: (ADR-030 D8 cache key; ADR-028 D8 versioning). Bumped on any breaking change
@@ -47,6 +54,7 @@ CONSTEXPR_STRING_BYTES = "constexpr_string_bytes"
 CONSTEXPR_INTEGER_VALUE = "constexpr_integer_value"
 SYCL_STATIC_CONST = "sycl_static_const"
 RECORD_ALIAS_TARGET = "record_alias_target"
+VARIADIC_HELPER_PREFIX = "@"  # Deferred hidden ELF reader in per-TU facts.
 
 #: Evidence-boundary labels stamped on every source-only finding (ADR-030 D10).
 #: They keep a source/API compatibility risk distinct from an artifact-proven
@@ -158,49 +166,6 @@ def default_fact_set(
         "compiler_family": compiler_family,
         "compiler_version": compiler_version,
     }
-
-
-def _confidence(raw: Any) -> LayerConfidence:
-    try:
-        return LayerConfidence(raw if raw is not None else "unknown")
-    except ValueError:
-        return LayerConfidence.UNKNOWN
-
-
-def _as_bool(raw: Any, default: bool) -> bool:
-    """Forward-compat boolean parse: a hand-edited pack may carry the string
-    ``"false"``, which ``bool(...)`` would misread as True (evidence/CLAUDE.md
-    "never abort/misload a hand-edited pack")."""
-    if raw is None:
-        return default
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, (int, float)):
-        return bool(raw)
-    if isinstance(raw, str):
-        token = raw.strip().lower()
-        if token in ("true", "1", "yes", "on"):
-            return True
-        if token in ("false", "0", "no", "off", ""):
-            return False
-    return default
-
-
-def _string_dict(raw: Any) -> dict[str, str]:
-    if not isinstance(raw, dict):
-        return {}
-    return {str(k): str(v) for k, v in raw.items()}
-
-
-def _edge_list(raw: Any) -> list[dict[str, Any]]:
-    """Defensive parse for a ``source_edges`` field (CodeRabbit review):
-    ``list(None)`` raises and ``list("...")`` yields character entries, so a
-    malformed/forward-versioned persisted value must not abort loading or
-    poison the graph with junk entries -- only well-formed dict rows survive.
-    """
-    if not isinstance(raw, list):
-        return []
-    return [dict(edge) for edge in raw if isinstance(edge, dict)]
 
 
 @dataclass
@@ -418,6 +383,17 @@ class SourceAbiTu:
     inline_bodies: list[SourceEntity] = field(default_factory=list)
     constexpr_values: list[SourceEntity] = field(default_factory=list)
     source_edges: list[dict[str, Any]] = field(default_factory=list)
+    #: External C definitions, keyed by linker name. An empty value records a
+    #: definition whose unnamed-argument protocol is outside the modeled shape.
+    variadic_reads: dict[str, str] = field(default_factory=dict)
+    #: Read types keyed by external symbol and fixed parameter index/value.
+    variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Direct call summaries by linker name and selector. An empty function
+    #: map records an unsupported definition and must not imply no effects.
+    parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Returned values indexed by bounded selector histories from initial state.
+    scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
+    member_pointer_targets: dict[str, dict[str, str]] = field(default_factory=dict)
     diagnostics: list[str] = field(default_factory=list)
     #: Linker names of private/protected members declared in public headers.
     non_public_members: list[str] = field(default_factory=list)
@@ -470,7 +446,32 @@ class SourceAbiTu:
             "inline_bodies": [e.to_dict() for e in self.inline_bodies],
             "constexpr_values": [e.to_dict() for e in self.constexpr_values],
             "source_edges": list(self.source_edges),
+            **(
+                {"variadic_reads": dict(self.variadic_reads)}
+                if self.variadic_reads
+                else {}
+            ),
             "diagnostics": list(self.diagnostics),
+            **(
+                {"parameter_effects": self.parameter_effects}
+                if self.parameter_effects
+                else {}
+            ),
+            **(
+                {"member_pointer_targets": self.member_pointer_targets}
+                if self.member_pointer_targets
+                else {}
+            ),
+            **(
+                {"scalar_histories": self.scalar_histories}
+                if self.scalar_histories
+                else {}
+            ),
+            **(
+                {"variadic_cases": _string_maps(self.variadic_cases)}
+                if self.variadic_cases
+                else {}
+            ),
             "read_files": list(self.read_files),
             "fact_set": dict(self.fact_set),
             "coverage": dict(self.coverage),
@@ -509,6 +510,11 @@ class SourceAbiTu:
             inline_bodies=_ents("inline_bodies"),
             constexpr_values=_ents("constexpr_values"),
             source_edges=_edge_list(d.get("source_edges")),
+            variadic_reads=_string_dict(d.get("variadic_reads")),
+            variadic_cases=_string_maps(d.get("variadic_cases")),
+            parameter_effects=_string_maps(d.get("parameter_effects")),
+            scalar_histories=_string_maps(d.get("scalar_histories")),
+            member_pointer_targets=_string_maps(d.get("member_pointer_targets")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -539,47 +545,6 @@ _SURFACE_UNMATCHED_KEYS: tuple[str, ...] = (
     "symbols_without_decl",
     "decls_without_symbol",
 )
-
-
-# Replay timing and cache counters describe the collection run.
-_VOLATILE_COVERAGE_KEYS = frozenset(
-    {
-        "cache_lookup_s",
-        "extract_s",
-        "link_s",
-        "elapsed_s",
-        "extractor_jobs",
-        "cache_misses",
-        "cache_hits",
-    }
-)
-
-
-def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Ignore run-specific counters in each projection for content hashing."""
-    normalized = _normalize_projection_coverage(payload)
-    device = normalized.get("sycl_spir64")
-    if isinstance(device, dict):
-        normalized["sycl_spir64"] = _normalize_projection_coverage(device)
-    devices = normalized.get("sycl_device_targets")
-    if isinstance(devices, dict):
-        normalized["sycl_device_targets"] = {
-            name: _normalize_projection_coverage(surface)
-            if isinstance(surface, dict)
-            else surface
-            for name, surface in devices.items()
-        }
-    return normalized
-
-
-def _normalize_projection_coverage(payload: dict[str, Any]) -> dict[str, Any]:
-    normalized = dict(payload)
-    coverage = payload.get("coverage")
-    if isinstance(coverage, dict):
-        normalized["coverage"] = {
-            k: v for k, v in coverage.items() if k not in _VOLATILE_COVERAGE_KEYS
-        }
-    return normalized
 
 
 @dataclass
@@ -618,6 +583,11 @@ class SourceAbiSurface:
     #: folds these into the L5 graph so a plugin/replay producer's edges are
     #: no longer serialized-but-unused dead data.
     source_edges: list[dict[str, Any]] = field(default_factory=list)
+    variadic_reads: dict[str, str] = field(default_factory=dict)
+    variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
+    parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
+    scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
+    member_pointer_targets: dict[str, dict[str, str]] = field(default_factory=dict)
     #: decl_to_binary_symbol maps qualified_name -> exported symbol ("" when the
     #: declaration has no exported symbol, i.e. a public decl that is not shipped)
     mappings: dict[str, Any] = field(
@@ -695,11 +665,36 @@ class SourceAbiSurface:
                 for name, bucket in self.reachable_buckets().items()
             },
             "source_edges": list(self.source_edges),
+            **(
+                {"variadic_reads": dict(self.variadic_reads)}
+                if self.variadic_reads
+                else {}
+            ),
             "mappings": {
                 k: dict(self.mappings[k])
                 for k in _SURFACE_MAPPING_KEYS
                 if k in self.mappings
             },
+            **(
+                {"parameter_effects": self.parameter_effects}
+                if self.parameter_effects
+                else {}
+            ),
+            **(
+                {"member_pointer_targets": self.member_pointer_targets}
+                if self.member_pointer_targets
+                else {}
+            ),
+            **(
+                {"scalar_histories": self.scalar_histories}
+                if self.scalar_histories
+                else {}
+            ),
+            **(
+                {"variadic_cases": _string_maps(self.variadic_cases)}
+                if self.variadic_cases
+                else {}
+            ),
             "odr_conflicts": list(self.odr_conflicts),
             "identity_collisions": list(self.identity_collisions),
             "unmatched": {k: list(v) for k, v in self.unmatched.items()},
@@ -790,6 +785,11 @@ class SourceAbiSurface:
             reachable_templates=_ents("templates"),
             reachable_inline_bodies=_ents("inline_bodies"),
             source_edges=_edge_list(d.get("source_edges")),
+            variadic_reads=_string_dict(d.get("variadic_reads")),
+            variadic_cases=_string_maps(d.get("variadic_cases")),
+            parameter_effects=_string_maps(d.get("parameter_effects")),
+            scalar_histories=_string_maps(d.get("scalar_histories")),
+            member_pointer_targets=_string_maps(d.get("member_pointer_targets")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),

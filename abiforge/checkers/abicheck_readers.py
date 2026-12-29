@@ -89,6 +89,24 @@ def elf_export_names(path: Path) -> tuple[str, set[str]]:
     return metadata.soname, names
 
 
+def elf_version_need(path: Path, library: str, version: str) -> tuple[bool, bool]:
+    """Return whether the reader records the version requirement and its strength."""
+    from abicheck.elf_metadata import parse_elf_metadata
+
+    metadata = parse_elf_metadata(path)
+    return (
+        version in metadata.versions_required.get(library, ()),
+        (library, version) in metadata.strong_version_needs,
+    )
+
+
+def vector_return_width_stamp(toolchain: Mapping[str, str], symbol: str) -> str | None:
+    """Read the checker-specific Clang return-width stamp for an exported symbol."""
+    from abicheck.model.call_interface import CLANG_VECTOR_RETURN_WIDTH_PREFIX
+
+    return toolchain.get(CLANG_VECTOR_RETURN_WIDTH_PREFIX + symbol)
+
+
 def pe_export_names(path: Path) -> list[tuple[str, int]]:
     """Return name and ordinal together, retaining aliases and nameless exports."""
     from abicheck.pe_metadata import parse_pe_metadata
@@ -131,6 +149,25 @@ def snapshot_function_symbols(path: Path) -> set[str]:
     from abicheck.serialization import load_snapshot
 
     return {function.mangled for function in load_snapshot(path).declarations.functions}
+
+
+def snapshot_direct_bases(
+    path: Path, names: Iterable[str]
+) -> dict[str, tuple[tuple[str, bool, str], ...]]:
+    """Read only confirmed direct-base declarations from a stored snapshot."""
+    from abicheck.serialization import load_snapshot
+
+    snapshot = load_snapshot(path)
+    result = {}
+    for name in names:
+        record = snapshot.type_by_name(name)
+        if record is None or not record.cxx_direct_bases_fact.is_present:
+            raise ValueError(f"{path}: missing direct-base declarations for {name}")
+        result[name] = tuple(
+            (base.identity, base.virtual, base.access)
+            for base in record.cxx_direct_bases_fact.value or ()
+        )
+    return result
 
 
 def write_legacy_dwarf_snapshot(

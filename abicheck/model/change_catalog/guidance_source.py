@@ -72,6 +72,26 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Replay callers compiled against the old variadic argument contract.",
+        ("source_variadic_read_type_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Check callers that rely on parameter ownership, write lengths or callback counts.",
+        ("source_parameter_effect_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Check whether callers rely on the previously selected member.",
+        ("source_member_pointer_target_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Verify that callers can still use the function after the reported call sequence.",
+        ("source_scalar_history_return_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Test calls through this virtual function with the new set of overriders.",
         ("public_virtual_dispatch_set_changed",),
     ),

@@ -116,6 +116,77 @@ def cli(
     )
 
 
+@pytest.mark.native_gcc
+def test_inherited_immovable_argument_transport(
+    tmp_path: Path, native_plugins: tuple[str, Path]
+) -> None:
+    from abiforge.run.linux_calibration import _build
+    from abiforge.run.sysv_cxx_deleted_moves import _provider
+
+    compiler, plugins = native_plugins
+    version = subprocess.check_output([compiler, "-dumpversion"], text=True).strip()
+    target = subprocess.check_output([compiler, "-dumpmachine"], text=True).strip()
+    if version.split(".")[0] != "14" or not target.startswith("x86_64-linux"):
+        pytest.skip(
+            "the inherited argument witness is calibrated with GCC 14 on Linux AMD64"
+        )
+
+    old = tmp_path / "old"
+    compatible = tmp_path / "compatible"
+    replacement = tmp_path / "replacement"
+    for directory, mode, control in (
+        (old, "nontrivial-move-only", False),
+        (compatible, "nontrivial-move-only", True),
+        (replacement, "immovable", False),
+    ):
+        _build(directory, _provider(mode, control=control), compiler=compiler)
+        (directory / "pilot.cpp").unlink()
+    assert (old / "libpilot.so").read_bytes() != (
+        compatible / "libpilot.so"
+    ).read_bytes()
+
+    (tmp_path / ".abicheck.yml").write_text(
+        "compile:\n  frontend: gcc\n  lang: c++\n  std: c++17\n"
+        f"  compiler: {json.dumps(compiler)}\n",
+        encoding="utf-8",
+    )
+    for candidate, expected in ((compatible, 0), (replacement, 4)):
+        report = tmp_path / f"{candidate.name}.json"
+        result = cli(
+            tmp_path,
+            [
+                "compare",
+                str(old / "libpilot.so"),
+                str(candidate / "libpilot.so"),
+                "--depth",
+                "headers",
+                "--header",
+                f"old={old / 'api.h'}",
+                "--header",
+                f"new={candidate / 'api.h'}",
+                "-o",
+                f"json={report}",
+            ],
+            plugins,
+        )
+        assert result.returncode == expected, result.stderr
+        changed = json.loads(report.read_text(encoding="utf-8"))
+        assert changed["verdict"] == ("BREAKING" if expected else "NO_CHANGE")
+        findings = [
+            row
+            for row in changed["changes"]
+            if row["kind"] == "value_abi_trait_changed"
+        ]
+        assert [row["description"] for row in findings] == (
+            [
+                "C++ by-value parameter passing changed for take_derived: p0:nontrivial → p0:trivial"
+            ]
+            if expected
+            else []
+        )
+    assert not (tmp_path / "non-native-frontend-called").exists()
+
+
 @pytest.mark.parametrize("context", ["device", "both"])
 def test_native_gcc_never_becomes_clang_for_device(context: str) -> None:
     with pytest.raises(AstContextMissingError, match="Native GCC"):

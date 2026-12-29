@@ -54,13 +54,12 @@ Verdict: BREAKING (exit 4)
 - base_class_offset_changed: Base class 'Serializer' moved within
   'ReorderDemo' (128 -> 0 bits)
   > A base-class subobject moved to a different offset within the derived
-    object. The this-pointer adjustment for that base and every field
-    after it shifts; old binaries read the wrong addresses.
+    object. Existing binaries can use the old this-pointer adjustment
+    and address the wrong base subobject.
 - base_class_offset_changed: Base class 'Logger' moved within 'ReorderDemo'
   (0 -> 128 bits)
-- base_class_position_changed: Base class order reordered: ReorderDemo —
-  this-pointer adjustments changed (['Logger', 'Serializer'] ->
-  ['Serializer', 'Logger'])
+- base_class_position_changed: Base class order changed: ReorderDemo.
+  Old order: ['Logger', 'Serializer']. New order: ['Serializer', 'Logger'].
 - base_class_virtual_changed: Base class virtual inheritance changed:
   VirtualDemo — became virtual: ['Logger'] ([] -> ['Logger'])
 ```

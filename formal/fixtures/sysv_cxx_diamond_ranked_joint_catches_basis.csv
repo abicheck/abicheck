@@ -1,0 +1,9 @@
+ranked-joint-0022:ranked-joint-0022,true,0,0,2,2,0,0,2,2,0,0,0,0
+ranked-joint-0022:ranked-joint-1122,true,0,0,2,2,1,1,2,2,0,0,0,1
+ranked-joint-0022:ranked-joint-1102,true,0,0,2,2,1,1,0,2,0,0,17,1
+ranked-joint-1122:ranked-joint-0022,true,1,1,2,2,0,0,2,2,0,1,0,0
+ranked-joint-1122:ranked-joint-1122,true,1,1,2,2,1,1,2,2,0,1,0,1
+ranked-joint-1122:ranked-joint-1102,true,1,1,2,2,1,1,0,2,0,1,17,1
+ranked-joint-1102:ranked-joint-0022,false,1,1,0,2,0,0,2,2,17,1,0,0
+ranked-joint-1102:ranked-joint-1122,false,1,1,0,2,1,1,2,2,17,1,0,1
+ranked-joint-1102:ranked-joint-1102,true,1,1,0,2,1,1,0,2,17,1,17,1

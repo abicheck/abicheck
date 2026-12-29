@@ -104,6 +104,20 @@ class TestVersionNodeRemoved:
         changes = detect_version_node_changes(old, new)
         assert changes == []
 
+    def test_last_binding_removed_from_retained_version_node(self):
+        old = ElfMetadata(
+            versions_defined=["LIBFOO_1.0", "LIBFOO_2.0"],
+            symbols=[_sym("foo", "LIBFOO_1.0"), _sym("foo", "LIBFOO_2.0")],
+        )
+        new = ElfMetadata(
+            versions_defined=["LIBFOO_1.0", "LIBFOO_2.0"],
+            symbols=[_sym("foo", "LIBFOO_2.0")],
+        )
+        changes = detect_version_node_changes(old, new)
+        assert [(c.kind, c.symbol, c.old_value, c.new_value) for c in changes] == [
+            (ChangeKind.SYMBOL_MOVED_VERSION_NODE, "foo", "LIBFOO_1.0", "LIBFOO_2.0")
+        ]
+
     def test_empty_versions(self):
         """Both sides have no version definitions -> no changes."""
         old = ElfMetadata(symbols=[_sym("foo")])

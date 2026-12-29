@@ -83,8 +83,8 @@ from ...compiler_driver import (
 from ...extraction_limitations import add_snapshot_limitation
 from ..ast_config import _build_clang_header_command
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
+from ..toolchain import resolve_clang_langmode
 from .abi_target import binary_abi_target_token
-from .backend import resolve_clang_langmode
 from .error_header_retry import retry_excluding_error_headers
 from .layout_probe import run_builtin_layout_dump
 from .lazy_members import LazyMembers

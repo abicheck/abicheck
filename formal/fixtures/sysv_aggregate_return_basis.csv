@@ -1,0 +1,7 @@
+integer-dominates-float,rax,g0+g1+g2+g3+g4+g5+x0
+integer-double,rax+xmm0,g0+g1+g2+g3+g4+g5+x0
+double-integer,xmm0+rax,g0+g1+g2+g3+g4+g5+x0
+float-array,xmm0+xmm1,g0+g1+g2+g3+g4+g5+x0
+integer-array,rax+rdx,g0+g1+g2+g3+g4+g5+x0
+three-eightbytes,rdi->rax,g1+g2+g3+g4+g5+m0+x0
+single-float,xmm0,g0+g1+g2+g3+g4+g5+x0

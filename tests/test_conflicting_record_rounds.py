@@ -20,6 +20,7 @@ from abicheck.extract.semantic_normalizer import normalize_header_ast
 from abicheck.model import AbiSnapshot, RecordType, TypeField
 from abicheck.model.change import Change
 from abicheck.model.change_catalog.kinds import ChangeKind
+from abicheck.model.decline_category import DeclineCategory
 from abicheck.model.dwarf_facts import DwarfMetadata, FieldInfo, StructLayout
 from abicheck.model.fact import Fact
 from abicheck.model.identity import entity_id_for_type
@@ -125,12 +126,22 @@ def _change(symbol: str) -> Change:
 
 def test_a_detector_counts_its_new_findings_of_every_round():
     results = [
-        DetectorResult("a", 1, declined=(("S", "unknown"),)),
+        DetectorResult(
+            "a",
+            1,
+            declined=(("S", "unknown"),),
+            declined_categories=frozenset({DeclineCategory.COVARIANT_RECEIVER}),
+        ),
         DetectorResult("b", 0, enabled=False, coverage_gap="no input"),
         DetectorResult("c", 0),
     ]
     answers = [
-        DetectorResult("a", 2, declined=(("S", "unknown"), ("T", "unknown"))),
+        DetectorResult(
+            "a",
+            2,
+            declined=(("S", "unknown"), ("T", "unknown")),
+            declined_categories=frozenset({DeclineCategory.COVARIANT_RESULT}),
+        ),
         DetectorResult("b", 1),
         DetectorResult("c", 0),
     ]
@@ -140,6 +151,10 @@ def test_a_detector_counts_its_new_findings_of_every_round():
         ("a", 2, True), ("b", 1, True), ("c", 0, True),
     ]  # fmt: skip
     assert merged[0].declined == (("S", "unknown"), ("T", "unknown"))
+    assert merged[0].declined_categories == {
+        DeclineCategory.COVARIANT_RECEIVER,
+        DeclineCategory.COVARIANT_RESULT,
+    }
     assert merged[1].coverage_gap is None
 
 

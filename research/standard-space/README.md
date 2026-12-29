@@ -79,3 +79,64 @@ generated_clients.csv records four old-client checks against abiforge provider r
 | [oneDAL 2025.10.0](followup/onedal/README.md) | Sample polymorphic interfaces and by-value returns, and improve binding for templates and special members before using signature counts to rank the whole product. The 369 exact linker-name joins cover 11.2% of the defined function exports in this DSO. |
 
 The VTT and method-attribution cases are separate checker regressions to guard: one affects the verdict, the other the specificity of a correct verdict. CI selection should track which known faults survive a reduction alongside ABI-obligation coverage.
+
+## Two-build evidence for the declared ABI classes
+
+The [evidence inventory](two-build-evidence.json) records the Linux x86-64
+SysV LP64 results against the [186-class fixture registry](../../formal/fixtures/c_abi_evidence_floor.csv).
+Every comparison starts with the release ELF and replacement ELF. Generated
+native callers are independent controls. The inventory records their fixture
+floor separately from the checker result.
+
+- **ELF sufficient** records an ELF comparison with a native control.
+- **Artifact matrix measured** records each measured minimal profile. A
+  side-specific profile lists the additional inputs for that side. A
+  symmetric profile lists the inputs supplied on both sides and applies to
+  the measured symmetric profiles. A verified debug companion can supply
+  the original symbol table independently of any DWARF.
+- **External context demonstrated** identifies one fact outside the pair of
+  builds. The included traces show different compatibility outcomes for
+  the same provider fingerprints under different contexts.
+
+All 186 declared classes have a disposition. ELF alone is sufficient for
+35 classes. For 113 classes, the inventory gives the minimal additional
+artifact profiles and the diagnostic they preserve. The remaining 38
+classes depend on a demonstrated external fact. Across the two static
+groups, 110 classes can be distinguished using ELF, public headers, and
+debug information, including verified companions.
+
+The minima apply to the named fixtures, toolchains, and measured axes.
+They preserve the designated diagnostic against a compatible control.
+The receipt identifiers and SHA-256 values identify the experimental
+inputs and reports. The checkout contains the contextual traces. Full
+comparison matrices are larger experimental outputs. Re-run the tracked
+[profile reducer](../../abiforge/run/two_build_profiles.py),
+[vector sweep](../../abiforge/run/sysv_cxx_vector_input_profiles.py), and
+[layout sweep](../../abiforge/run/sysv_cxx_layout_input_profiles.py) with the
+corresponding controls to regenerate those profiles.
+
+### Contextual findings from two provider builds
+
+Run the AbiForge checker in this checkout with matching component roles.
+For a single provider with sources and build information, use:
+
+```sh
+python -m abiforge.run.sysv_contextual_checks \
+  --component library released/libexample.so replacement/libexample.so \
+  --compile-db library released/compile_commands.json replacement/compile_commands.json
+```
+
+Repeat `--component` for additional providers from the two builds. Supply
+`--compile-db` only where both builds have source and compile information for
+the named component. ELF checks run on every component. L4 replays Clang with
+the recorded compile context. The cross-DSO TLS schedule also verifies its
+private registrar edge with the L5 call graph. The checker parses these
+artifacts without executing either provider.
+
+A JSON finding gives the class, matched component, subject, evidence level,
+old and new observations, `break_condition`, and `required_fact`. An empty
+report means the evaluated checks found no matching change. A contextual
+finding leaves the compatibility verdict open until the condition can be
+evaluated for the deployment. The checks cover the bounded routes exercised
+in the 38 external-context rows above. The corresponding native controls use
+generated callers to verify outcomes independently.

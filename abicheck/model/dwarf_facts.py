@@ -260,6 +260,8 @@ class AdvancedDwarfMetadata:
     # Apart from the traits, which a reader without this fact compares whole;
     # stored as the debug section's ``abicheck.dwarf_vector_places`` extension.
     vector_places: dict[str, str] = field(default_factory=dict, kw_only=True)
+    # C export → proven register of its first small by-value aggregate at entry.
+    sysv_entry_carriers: dict[str, str] = field(default_factory=dict, kw_only=True)
     # linkage_name (mangled) → byte size of a by-value aggregate *return* type.
     # Used only to label a return triviality flip: a SysV AMD64 aggregate is
     # returned in registers only when it is trivial AND <= 16 bytes; a larger

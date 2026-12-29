@@ -61,7 +61,8 @@ from ..storage.tu_parse_store import digest_file as _file_sha256
 from .build_evidence import BuildEvidence
 from .model import BuildSourceManifest, BuildSourceRef
 from .pack import BuildSourcePack
-from .source_abi import SourceAbiSurface, normalize_source_abi_payload
+from .source_abi import SourceAbiSurface
+from .source_abi_payload import normalize_source_abi_payload
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary

@@ -1,0 +1,4 @@
+dynamic-hook,dynamic-hook,0,83
+dynamic-no-hook,dynamic-no-hook,127,0
+constant-hook,dynamic-hook,0,83
+constant-no-hook,constant-no-hook,127,83

@@ -43,6 +43,12 @@ SURFACE = {
     ),
 }
 
+BINARY_TRIALS = {
+    "SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED": Target(
+        "binary", "secondary-destructor-entry-effect", "_ZTV1D"
+    ),
+}
+
 # A target is a setup and subject, never the first observed finding for a kind.
 # Registry obligations additionally require the operator itself to demand the kind.
 REGISTRY = {
@@ -451,6 +457,7 @@ def inventory(c: Config, cxx: Config) -> dict[str, Target | None]:
         targets(),
         REGISTRY,
         SURFACE,
+        BINARY_TRIALS,
         {k: Target("header", k, trial.symbol) for k, trial in TRIALS.items()},
         dict.fromkeys(LIMITS),
     ):

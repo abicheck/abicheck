@@ -1,0 +1,9 @@
+unload:unload,true,0,0,0,0
+unload:keep-handle,true,0,1,0,1
+unload:nodelete,true,0,1,0,1
+keep-handle:unload,false,1,0,1,0
+keep-handle:keep-handle,true,1,1,1,1
+keep-handle:nodelete,true,1,1,1,1
+nodelete:unload,false,1,0,1,0
+nodelete:keep-handle,true,1,1,1,1
+nodelete:nodelete,true,1,1,1,1

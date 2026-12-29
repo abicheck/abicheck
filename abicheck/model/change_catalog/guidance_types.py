@@ -80,10 +80,20 @@ ROWS: tuple[GuidanceRow, ...] = (
             "type_vtable_changed",
             "vtable_slot_count_changed",
             "vtable_thunk_offset_changed",
-            "vtable_thunk_set_changed",
             "secondary_vtable_group_changed",
             "vptr_introduced",
         ),
+    ),
+    (
+        Do.CHECK_USAGE,
+        "Verify whether the caller depends on state reported after destruction through this secondary base.",
+        ("secondary_destructor_entry_effect_changed",),
+    ),
+    (
+        Do.REBUILD,
+        "Keep released adjustment thunk names exported for clients that link to them. "
+        "Replay virtual calls through the affected secondary base to check dispatch.",
+        ("vtable_thunk_set_changed",),
     ),
     (
         Do.REBUILD,

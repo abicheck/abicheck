@@ -16,14 +16,19 @@ import pytest
 
 from abicheck.checker import ChangeKind, compare
 from abicheck.checker_policy import BREAKING_KINDS
+from abicheck.compare.vector_calling_convention import vector_calling_convention_change
 from abicheck.dwarf_advanced import (
     AdvancedDwarfMetadata,
     ToolchainInfo,
     _parse_producer,
 )
 from abicheck.model import AbiSnapshot, Function, Visibility
+from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
+from abicheck.model.call_interface import CLANG_VECTOR_TARGET_FLAGS
 from abicheck.model.change_catalog.assembled import REGISTRY
 from abicheck.model.change_catalog.registry import Verdict
+from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
+from abicheck.model.fact import Fact
 
 
 def _snap(vector_abi_flags: set[str]) -> AbiSnapshot:
@@ -49,6 +54,64 @@ def _snap(vector_abi_flags: set[str]) -> AbiSnapshot:
         ],
         dwarf_advanced=meta,
     )
+
+
+@pytest.mark.parametrize(
+    ("old_context", "new_context", "explicit", "breaking"),
+    (
+        (True, True, False, True),
+        (False, False, False, True),
+        (True, False, False, False),
+        (False, True, False, False),
+        (True, False, True, True),
+        (False, True, True, True),
+    ),
+)
+def test_wide_return_requires_comparable_target_context(
+    old_context: bool, new_context: bool, explicit: bool, breaking: bool
+) -> None:
+    function = Function(
+        name="give",
+        mangled="give",
+        return_type="Wide",
+        return_type_abi_fact=Fact.present(
+            AbiFundamental(FundamentalEncoding.FLOAT, size=32, align=32, lanes=8)
+        ),
+        is_extern_c=True,
+    )
+
+    def snapshot(width: str, with_context: bool) -> AbiSnapshot:
+        target = {
+            "target_triple_effective": "x86_64-linux-gnu",
+            "clang_sysv_vector_register_bytes": width,
+        }
+        if explicit:
+            target[CLANG_VECTOR_TARGET_FLAGS] = "explicit"
+        return AbiSnapshot(
+            library="lib.so",
+            version=width,
+            elf=ElfMetadata(
+                elf_class=64, machine="EM_X86_64", symbols=[ElfSymbol(name="give")]
+            ),
+            language_profile="c",
+            ast_toolchain=target,
+            ast_producer="clang",
+            parsed_with_build_context=with_context,
+        )
+
+    change = vector_calling_convention_change(
+        "give",
+        function,
+        function,
+        snapshot("16", old_context),
+        snapshot("32", new_context),
+    )
+    if breaking:
+        assert change is not None
+        assert change.kind is ChangeKind.CALLING_CONVENTION_CHANGED
+        assert change.new_value == "256-bit vector registers"
+    else:
+        assert change is None
 
 
 class TestParseProducerVectorAbi:

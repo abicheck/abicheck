@@ -106,7 +106,8 @@ _LIFECYCLE_CLIENT = """\
 #include "api.h"
 int main(int argc, char **argv) {
     entry(1, 0);
-    if (argc > 1) { entry(2, 0); entry(1, 0); }
+    if (argc == 2) entry(2, 0);
+    if (argc > 1) entry(1, 0);
     return entry(0, 17);
 }
 """
@@ -247,7 +248,7 @@ def _observe(client: Path, folder: Path, selector: int) -> dict[str, Any]:
     # Link against ./libpilot.so and change cwd for each replacement. A slash
     # in DT_NEEDED directs the loader to this specific relative pathname.
     proc = subprocess.run(
-        [client, *(["one"] if selector else [])],
+        [client, *(["one"] * selector)],
         cwd=folder,
         env={**os.environ, "LC_ALL": "C", "LD_BIND_NOW": "1"},
         text=True,

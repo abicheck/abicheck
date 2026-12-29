@@ -634,6 +634,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.workflows.aggregate.reconcile:resolve_cross_abi_identity": "cell: Itanium / Mach-O / MSVC spelling",
     "abicheck.compare.template_surface:alias_identity": "cell: signature / ABI tag",
     "abicheck.compare.template_surface:cpo_identity": "cell: function vs variable",
+    "abicheck.buildsource.source_diff_declarations:by_identity": "cell: declaration order, checkout relocation and distinct overloads",
 }
 
 

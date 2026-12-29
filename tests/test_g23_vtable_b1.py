@@ -105,6 +105,23 @@ class TestThunkOffsetChanged:
         r = compare(old, new)
         assert ChangeKind.VTABLE_THUNK_OFFSET_CHANGED in _kinds(r)
 
+    @pytest.mark.parametrize(
+        ("before", "after"),
+        [
+            ("_ZTv0_n24_N1D1fEv", "_ZTv0_n32_N1D1fEv"),
+            ("_ZTch0_v0_n24_N1D5cloneEv", "_ZTch0_v0_n32_N1D5cloneEv"),
+        ],
+    )
+    def test_virtual_lookup_does_not_claim_subobject_movement(self, before, after):
+        result = compare(_snap(_sym(before)), _snap(_sym(after)))
+        change = next(
+            c
+            for c in result.changes
+            if c.kind is ChangeKind.VTABLE_THUNK_OFFSET_CHANGED
+        )
+        assert "vtable lookup displacement" in change.description
+        assert "subobject moved" not in change.description
+
     def test_thunk_does_not_double_count_as_func_rename(self):
         # The thunk-offset change must be the *only* finding — the underlying
         # thunk symbols must not also surface as func_added/removed/renamed.

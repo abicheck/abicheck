@@ -1,0 +1,9 @@
+public-to-public,false,false,17,17
+public-to-protected,true,true,17,0
+public-to-private,true,true,17,0
+protected-to-public,false,false,0,17
+protected-to-protected,false,false,0,0
+protected-to-private,false,true,0,0
+private-to-public,false,false,0,17
+private-to-protected,false,false,0,0
+private-to-private,false,false,0,0

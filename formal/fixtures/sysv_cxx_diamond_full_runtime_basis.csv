@@ -1,0 +1,9 @@
+full-runtime-012001:full-runtime-012001,0,0,0,0
+full-runtime-012001:full-runtime-110120,0,0,0,1
+full-runtime-012001:full-runtime-110000,0,0,17,1
+full-runtime-110120:full-runtime-012001,0,1,0,0
+full-runtime-110120:full-runtime-110120,0,1,0,1
+full-runtime-110120:full-runtime-110000,0,1,17,1
+full-runtime-110000:full-runtime-012001,17,1,0,0
+full-runtime-110000:full-runtime-110120,17,1,0,1
+full-runtime-110000:full-runtime-110000,17,1,17,1

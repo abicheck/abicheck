@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (511 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -338,6 +338,7 @@ One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`check
 | `runtime_weak_resolution_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `runtime_weak_resolution_changed` | — |
 | `sanitizer_mode_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L3 | `sanitizer_mode_changed` | — |
 | `sanitizer_runtime_required` | breaking | `BREAKING` | `error` | L0 | `sanitizer_runtime_required` | — |
+| `secondary_destructor_entry_effect_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `secondary_destructor_entry_effect_changed` | — |
 | `secondary_vtable_group_changed` | breaking | `BREAKING` | `error` | L1 | `secondary_vtable_group_changed` | [case174](examples/case174_secondary_vtable_group_changed.md) |
 | `serialization_tag_changed` | breaking | `BREAKING` | `error` | L2 | `serialization_tag_changed` | [case81](examples/case81_serialization_tag_reassigned.md) |
 | `soname_bump_recommended` | quality | `COMPATIBLE` | `warning` | L0 | `soname_bump_recommended` | — |
@@ -348,8 +349,12 @@ One row per `ChangeKind` (506 total). Columns fuse the verdict partition (`check
 | `source_decl_binary_symbol_mismatch` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `source_decl_binary_symbol_mismatch` | — |
 | `source_fact_coverage_incomplete` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_fact_coverage_incomplete` | — |
 | `source_level_kind_changed` | quality | `COMPATIBLE` | `warning` | L2 | `source_level_kind_changed` | — |
+| `source_member_pointer_target_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_member_pointer_target_changed` | — |
+| `source_parameter_effect_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_parameter_effect_changed` | — |
+| `source_scalar_history_return_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_scalar_history_return_changed` | — |
 | `source_surface_dso_mismatch` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_surface_dso_mismatch` | — |
 | `source_to_binary_mapping_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `source_to_binary_mapping_changed` | — |
+| `source_variadic_read_type_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_variadic_read_type_changed` | — |
 | `stack_canary_removed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `stack_canary_removed` | [case135](examples/case135_stack_canary_removed.md) |
 | `standard_layout_lost` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L1 | `standard_layout_lost` | — |
 | `static_assert_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `static_assert_changed` | — |

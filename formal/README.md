@@ -27,6 +27,83 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | `lean/AbiLean/LanguageScenarios.lean`, `lean/LanguageScenarioExport.lean` | 87 witnesses cover the keys of all 694 bounded C and C++ scenarios. The reduced native replay reads the Lean export directly. |
 | `lean/AbiLean/ClangDriverInventory.lean`, `lean/ClangDriverInventoryExport.lean` | Fixed Linux Clang L2 inventory with 91 distinct spellings, including 85 linked observations, five driver limitations and one link limitation |
 | `lean/AbiLean/ClangLayoutOptions.lean`, `lean/ClangLayoutOptionsExport.lean`, `lean/ClangLayoutDiagnosticsExport.lean` | 71 artifact keys and 130 diagnostic-preserving representatives for the Linux Clang L2 packing and width matrix, with transfer and lower-bound premises checked against the native reference |
+| `lean/AbiLean/ClangJointABI.lean`, `lean/ClangJointABIExport.lean` | 24 representatives for 192 ordered packing, enum-width and wchar-width profiles across x86-64, AArch64 and i386 |
+| `lean/AbiLean/CAbiEvidenceFloor.lean`, `lean/CAbiEvidenceFloorExport.lean` | Minimum evidence for the bounded C/C++ witness inventory under the checked projection premises, exported to `fixtures/c_abi_evidence_floor.csv` |
+| `lean/AbiLean/SysvCxxPermutations.lean`, `lean/SysvCxxPermutationsExport.lean` | Two old-client queries recover any of the six three-position orders and detect every change from the baseline. Both tasks have a lower bound of two. A fixed branch leaves the reconstruction bound unchanged. Verified on virtual slots, non-virtual bases, virtual bases, and one reordered branch of a virtual diamond. |
+| `lean/AbiLean/SysvCxxEmptyBaseAddresses.lean`, `lean/SysvCxxEmptyBaseAddressesExport.lean` | Six orders of three empty base paths to the same type with fixed object size, alignment and payload offset. Two old-client address probes are minimal. All six comparisons are needed to retain the distinct L2 diagnostic classes. |
+| `lean/AbiLean/SysvCxxTailPadding.lean`, `lean/SysvCxxTailPaddingExport.lean` | Four combinations of tail padding reuse by inheritance and by a potentially overlapping member. Two offset probes detect every break at fixed object size and alignment. The four L2 field-offset diagnostic classes require four comparisons. |
+| `lean/AbiLean/SysvCxxEmptyMembers.lean`, `lean/SysvCxxEmptyMembersExport.lean` | Four adjacent-swap profiles for repeated and distinct potentially overlapping empty types. One address probe decides the binary contract. L2 separates an address move from a source-only designated-initializer break. |
+| `lean/AbiLean/SysvCxxMixedBases.lean`, `lean/SysvCxxMixedBasesExport.lean` | Four layouts crossing a shared empty ancestor with one adjacent mixed-base swap. The data-bearing base offset is a minimal binary probe. The full L2 and native audit needs four profiles. |
+| `lean/AbiLean/SysvCxxNestedPadding.lean`, `lean/SysvCxxNestedPaddingExport.lean` | Four profiles for padding reuse through a base and an overlapping member. One offset detects every break and two recover the whole profile. All four L2 field-offset diagnostic classes are needed once the offset operands are preserved. |
+| `lean/AbiLean/SysvCxxUniqueStatic.lean`, `lean/SysvCxxUniqueStaticExport.lean` | Eight GNU binding and glibc namespace profiles for one template static. L0 decides the binding change. The sharing contract also needs the loading scope. Eight profiles are minimal for preserving the paired reports and loader observations. |
+| `lean/AbiLean/SysvCxxGuardAbortWaiter.lean`, `lean/SysvCxxGuardAbortWaiterExport.lean` | Four profiles for a pending guard request when the owner throws or succeeds. Three representatives preserve the full traces. The second call result suffices to classify the sealed failure. |
+| `lean/AbiLean/SysvCxxGuardContention.lean`, `lean/SysvCxxGuardContentionExport.lean` | Four local static contention profiles. Three representatives preserve the full frozen-client traces. The second call result classifies each profile. |
+| `lean/AbiLean/SysvCxxGuardMultipleWaiters.lean`, `lean/SysvCxxGuardMultipleWaitersExport.lean` | Six profiles with two pending guard requests and up to two initial failures. Swapping the reader assignments preserves the normalized trace. Four representatives are necessary to preserve the traces. A later call decides compatibility in this matrix. |
+| `lean/AbiLean/SysvCxxGuardReentry.lean`, `lean/SysvCxxGuardReentryExport.lean` | Eight defined reentry profiles. Six representatives preserve the full traces. The requested route and whether nested initialization starts suffice to classify each case. |
+| `lean/AbiLean/SysvCxxGuardRetry.lean`, `lean/SysvCxxGuardRetryExport.lean` | Four local static initialization profiles. Three representatives preserve the full frozen-client traces. After the first call, one observation detects the change. |
+| `lean/AbiLean/SysvCxxGuardSharing.lean`, `lean/SysvCxxGuardSharingExport.lean` | Eight profiles cover a localized guard, two glibc namespace arrangements and both call orders. Guard export evidence and namespace membership together determine replay compatibility. Eight profiles are necessary to retain all joint findings and traces. |
+| `lean/AbiLean/SysvCxxGuardLazyPlt.lean`, `lean/SysvCxxGuardLazyPltExport.lean` | Twelve profiles vary a late export, visibility, and eager, cold-lazy or warm-lazy binding. The unresolved slot and late visibility refine the export finding. One cached result suffices. All twelve preserve the joint static and native traces. |
+| `lean/AbiLean/SysvCxxGuardLoadTiming.lean`, `lean/SysvCxxGuardLoadTimingExport.lean` | Twenty-four profiles vary the visibility, appearance and timing of a seeded third provider, and consumer call order. The right consumer result is a minimum compatibility observation. Twenty-three representatives preserve all joint findings and candidate traces. Release controls preserve both call orders. |
+| `lean/AbiLean/SysvCxxGuardMixedScope.lean`, `lean/SysvCxxGuardMixedScopeExport.lean` | Thirty-two profiles independently vary each DSO binding. Both per-side findings and first-load visibility suffice together. All profiles retain the joint finding provenance, relocated guard owners and native traces. |
+| `lean/AbiLean/SysvCxxGuardThirdScope.lean`, `lean/SysvCxxGuardThirdScopeExport.lean` | Sixteen profiles vary independent third-provider guard and storage exports, visibility, and call order. Two client observations suffice and are minimal within the stated probe set. All sixteen retain the full joint export and runtime traces. |
+| `lean/AbiLean/SysvCxxGuardConcurrentPlt.lean`, `lean/SysvCxxGuardConcurrentPltExport.lean` | Thirty-two profiles combine versioned PLT lookup with a waiting guard caller. The resolved target persists across guard abort and retry. The waiting caller result suffices for this contract, and all profiles preserve the joint findings and traces. |
+| `lean/AbiLean/SysvCxxGuardTransitiveNeed.lean`, `lean/SysvCxxGuardTransitiveNeedExport.lean` | Twenty-four dependency-chain dlopen profiles and twelve startup pairs check a provider with version needs but no version definitions. Eighteen dlopen candidates preserve all joint findings and outcomes. |
+| `lean/AbiLean/SysvCxxGuardWeakNeed.lean`, `lean/SysvCxxGuardWeakNeedExport.lean` | Independent GNU version-need and dynamic-symbol binding flags. Twenty-two of twenty-four profiles preserve joint ELF facts and frozen-client outcomes. |
+| `lean/AbiLean/SysvCxxGuardUnversionedNeed.lean`, `lean/SysvCxxGuardUnversionedNeedExport.lean` | Thirty dlopen profiles and five startup shapes distinguish absent version definitions, empty nodes, unversioned symbol availability and the startup warning. Seventeen dlopen candidates preserve the joint reports. |
+| `lean/AbiLean/SysvCxxGuardNeededVersion.lean`, `lean/SysvCxxGuardNeededVersionExport.lean` | Eighteen named version-need profiles distinguish version-node rejection at load time, missing symbol failure and a globally available rescue. Nine replacements retain the full normalized traces and diagnostic classes. |
+| `lean/AbiLean/SysvCxxGuardVersionedPlt.lean`, `lean/SysvCxxGuardVersionedPltExport.lean` | Twenty-four late versioned PLT profiles. The requested version, visibility and unresolved slot predict the consumer change. Default lookup and name-only findings leave matching and mismatching versions indistinguishable. All twenty-four preserve the joint findings and traces. |
+| `lean/AbiLean/SysvCxxGuardWeakScope.lean`, `lean/SysvCxxGuardWeakScopeExport.lean` | Sixteen profiles vary GNU unique versus weak guard and storage, first-load visibility, load order and call order. The binding finding and loader scope suffice together. All sixteen retain the joint findings and native traces. |
+| `lean/AbiLean/SysvCxxUniqueRetention.lean`, `lean/SysvCxxUniqueRetentionExport.lean` | Four GNU unique binding and handle-lookup profiles. L0 and the lookup path together predict a retention change. Four cases retain the joint analyzer and loader observations. |
+| `lean/AbiLean/SysvCxxVirtualMembership.lean`, `lean/SysvCxxVirtualMembershipExport.lean` | Enumeration of six directional insertion/removal edits and four controls. One width query detects all six incompatibilities. Querying only the retained virtual base misses an appended base. |
+| `lean/AbiLean/SysvCxxIndirectMembership.lean`, `lean/SysvCxxIndirectMembershipExport.lean` | All 16 ordered pairs of indirect virtual-base path layouts. Two branch-size queries detect the 12 incompatible edits and are minimal even if the schedule also permits querying complete-object size. |
+| `lean/AbiLean/SysvCxxCasts.lean`, `lean/SysvCxxCastsExport.lean` | All 16 pairs of RTTI access masks, with seven losses of existing cross-casts. Two native probes are minimal. L2 access diagnostics identify losses for declared bases. The L5 dependency diagnostic for the hidden factory can coincide for a gain and a loss. |
+| `lean/AbiLean/SysvCxxExceptions.lean`, `lean/SysvCxxExceptionsExport.lean`, `lean/SysvCxxBaseCatchesExport.lean`, `lean/SysvCxxRethrowsExport.lean`, `lean/SysvCxxExceptionRetentionExport.lean`, `lean/SysvCxxExceptionDestructionThreadExport.lean` | All 36 hidden handler and cleanup pairs, nine direct-base access pairs, 16 nested rethrow pairs, 16 exception-ownership pairs and nine destruction-thread pairs. The declared catch model proves which L2 access operands and L0 RTTI bits identify lost handlers. The nested and ownership models each need two native observations. The destruction-thread contract needs one, and allows the phase to vary on the same thread. |
+| `lean/AbiLean/SysvCxxExceptions.lean`, `lean/SysvCxxExceptionProviderUnloadExport.lean` | Nine transitions between immediate unload, an extra loader handle, and runtime `RTLD_NODELETE` promotion. One residency observation detects loss of the promise. The guarded reset is audited only when the original provider remains loaded. |
+| `lean/AbiLean/SysvCxxExceptions.lean`, `lean/SysvCxxDiamondCatchesExport.lean` | All 16 ordered transitions in a public two-branch diamond. The two L2 edge observations are necessary and sufficient in this matrix to predict loss of the typed handler. |
+| `lean/AbiLean/SysvCxxExceptions.lean`, `lean/SysvCxxDiamondAccessCatchesExport.lean` | All 16 ordered public/protected transitions in a shared virtual diamond. The handler stays matched while either of the two L2 access observations shows a public path. Both observations are necessary. |
+| `lean/AbiLean/SysvCxxDiamondJoint.lean`, `lean/SysvCxxDiamondJointExport.lean` | All 256 ordered edits combining access and virtuality. Four edge observations are necessary and sufficient to decide loss of the handler. Nine live comparisons cover the ordered native traces. Seventy-two stored comparisons preserve those traces together with the complete set of diagnostic kinds, symbols, old and new values, and descriptions for the fixture. Both schedules have matching lower bounds. |
+| `lean/AbiLean/SysvCxxDiamondRankedAccess.lean`, `lean/SysvCxxDiamondRankedAccessExport.lean` | All 81 ordered edits of the public, protected, and private access ranks on both virtual paths. Both path observations are necessary to detect loss of a typed catch. Four live comparisons preserve the directional traces. Twenty-six stored comparisons preserve the traces and exact narrowing diagnostics. |
+| `lean/AbiLean/SysvCxxDiamondRankedJoint.lean`, `lean/SysvCxxDiamondRankedJointExport.lean` | All 1296 ordered edits combine both virtuality bits and both full access ranks. Four binary edge observations are necessary and sufficient to detect the 155 lost typed catches. Nine live comparisons preserve the directional traces. The 264 stored representatives are minimal for the traces and exact diagnostics together. |
+| `lean/AbiLean/SysvCxxDiamondOuterAccess.lean`, `lean/SysvCxxDiamondOuterAccessExport.lean` | All 1296 ordered edits of the outer access ranks and lower publicness on fixed virtual paths. Four binary edge observations are necessary and sufficient to detect the 275 lost typed catches. Four live comparisons preserve the directional traces. The 117 stored representatives are minimal for the traces and exact diagnostics together. |
+| `lean/AbiLean/SysvCxxDiamondFullRuntime.lean`, `lean/SysvCxxDiamondFullRuntimeExport.lean` | Enumerates 324 full access and lower-virtuality layouts and proves coverage of 104976 ordered pairs. The 5219 handler losses form a product of catching and non-catching layouts. Six edge bits are necessary and sufficient for loss. Nine ordered pairs are minimal for the runtime traces. A separate witness shows that runtime equivalence can leave different access diagnostics. |
+| `lean/AbiLean/SysvCxxMemberPointers.lean`, `lean/SysvCxxMemberPointersExport.lean`, `lean/SysvCxxMemberPointerLayoutsExport.lean` | Nine hidden data and function member-pointer selections give 81 ordered pairs and need two observations, even allowing representation probes. The four declared layout pairs need one data-offset observation. |
+| `lean/AbiLean/SysvCxxMemberTransport.lean`, `lean/SysvCxxMemberTransportExport.lean` | All 16 ordered pairs of parameter widths and packet field orders, with 12 incompatible transitions and four controls. Two native probes are minimal. Nine comparisons are minimal for preserving the diagnostics when equality agrees with the checked directional keys. The export maps every ordered pair to its representative. |
+| `lean/AbiLean/SysvCxxNestedCalls.lean`, `lean/SysvCxxNestedCallsExport.lean` | All nine ordered pairs of three nested two-eightbyte layouts. Two native probes distinguish register and stack failures. Seven comparisons are minimal under the checked diagnostic projection, which merges the three identical-layout controls. |
+| `lean/AbiLean/SysvCallAllocation.lean`, `lean/SysvCallAllocationExport.lean` | Composes already-classified named arguments over arbitrary finite lists. The 63 reachable register states are minimal for exact register and stack locations at a fixed stack cursor. The 441 transition rows cover seven argument shapes, with a proof that stack translation preserves decisions. GCC and Clang check each row and longer continuations. |
+| `lean/AbiLean/SysvAggregateClassification.lean`, `lean/SysvAggregateClassificationExport.lean` | Recursive natural records and arrays feed the named-argument allocator. Positioned scalar pieces compose across fields and eightbytes. A shifted child disproves reuse of its isolated register class in an enclosing record. Eight shapes are minimal for the transport keys of 13 natural fixtures. Five shapes are minimal for the transport keys of eight GNU packed fixtures shared by GCC and Clang. A separate packed-array probe records where their lowering can diverge. For ordinary results Lean enumerates the seven transport routes and finds a minimal seven-layout basis. The hidden MEMORY result input composes with arbitrary finite named-argument lists. Both compilers check return placement and the argument shift for all 22 layouts. |
+| `lean/AbiLean/SysvX87Transport.lean`, `lean/SysvX87TransportExport.lean` | Named x87 operands align to even eightbytes without spending either register bank. A two-eightbyte shift composes over arbitrary finite ordinary and x87 inputs. For the four result shapes and two input parities, six representatives are necessary and sufficient. Both compilers check stack placement and the ST0, ST0/ST1 and indirect return routes. |
+| `lean/AbiLean/SysvVariadicCursor.lean`, `lean/SysvVariadicCursorExport.lean` | The caller's allocation and the callee's `va_list` cursors agree for any finite sequence of the four admitted promoted payload types. All 308 fixture cells are independently replayed. Twenty-six representatives are necessary and sufficient for their relative cursor updates and change in the required SSE count, preserving payload identity. |
+| `lean/AbiLean/SysvVectorStack.lean`, `lean/SysvVectorStackExport.lean` | Full-width named vectors occupy one SSE index or spill with their 16-, 32-, or 64-byte alignment. Translation by 64 bytes composes across finite lists. All 216 cells retain their absolute locations. The minimum for the relative placements and required frame alignment is 105 representatives. |
+| `lean/AbiLean/SysvCxxInvisibleCall.lean`, `lean/SysvCxxInvisibleCallExport.lean` | Composes the Itanium traits of mixed records with the SysV allocator. The hidden result pointer precedes the receiver and changes arbitrary named continuations as one leading INTEGER. Fifty-two cases are minimal for relative placement and the hidden decisions among 504 fixtures. Native calls also check parameter copies and destruction of the result. |
+| `lean/AbiLean/SysvCxxWideVector.lean`, `lean/SysvCxxWideVectorExport.lean` | Nine Clang C++ vector argument and result transitions, including the last SSE slot, exhausted bank and INTEGER/SSE rollback. Four preserve placement, directional L2 findings and compatible frozen-client observations. |
+| `lean/AbiLean/SysvCxxVectorPrefix.lean`, `lean/SysvCxxVectorPrefixExport.lean` | Twelve same-target prefix transitions from padded SSE to INTEGER/SSE and back. Seven preserve both placements, L2 diagnostic selection and frozen-client observations. |
+| `lean/AbiLean/SysvCxxVectorPrefix.lean`, `lean/SysvCxxVectorDestructorExport.lean` | Twelve same-target transitions with a trivial or non-trivial prefix. Seven preserve the invisible reference and vector placements, trait and transport diagnostics, and compatible replay observations. |
+| `lean/AbiLean/SysvCxxVectorSret.lean`, `lean/SysvCxxVectorSretExport.lean` | Twelve same-target transitions with direct and hidden-pointer C++ results. Seven preserve result placement, mixed-bank rollback, vector diagnostics and frozen-client observations. |
+| `lean/AbiLean/SysvCxxVector512.lean`, `lean/SysvCxxVector512Export.lean` | Eighty-one transitions across Clang translation-unit and local target settings for a 512-bit C++ wrapper. Thirty-six preserve L2 placements and frozen-client outcomes, including mixed-width vector pairs, memory/register transitions, partial spills and mixed INTEGER/SSE rollback. |
+| `lean/AbiLean/SysvCxxVectorTargetReturn.lean`, `lean/SysvCxxVectorTargetReturnExport.lean` | Twelve same-target transitions for local AVX-enabled and AVX-disabled functions. Five preserve the aligned stack, split-XMM, partial stack and YMM argument classes, the hidden-pointer, split-XMM and YMM return classes, and their L2 and frozen-client results, including mixed INTEGER/SSE rollback with a hidden result pointer and the placement of two vector arguments. |
+| `lean/AbiLean/SysvCxxSpecialCalls.lean`, `lean/SysvCxxSpecialCallsExport.lean` | All 16 pairs of copy-parameter and destructor-return traits. Two native probes detect the 12 binary breaks. Nine comparisons are minimal under the verified directional diagnostic projection. |
+| `lean/AbiLean/SysvCxxDeletedMoves.lean`, `lean/SysvCxxDeletedMovesExport.lean` | All 16 pairs of move and deletion states. One inherited-argument observation detects all ten GCC transport changes, including two indistinguishable from unchanged transport in the Clang projection. Eleven comparisons are minimal under the measured diagnostic projection. |
+| `lean/AbiLean/SysvCxxDestructors.lean`, `lean/SysvCxxDestructorsExport.lean` | All eight subsets of the three Itanium destructor exports and all 16 ordered hidden cleanup and deallocation pairs. Three symbol lookups and two lifecycle probes are minimal in their respective models. |
+| `lean/AbiLean/SysvCxxSecondaryDestructors.lean`, `lean/SysvCxxSecondaryDestructorsExport.lean` | Four exported-thunk subsets and sixteen ordered edits of two secondary destructor slots, with separate fixed-adjustment and virtual-base traces. Both loader probes and both client routes are minimal in their respective matrices. Nine comparisons preserve the directional trace classes. The virtual anchor requires the exact thunk pair. The separate vcall-word matrix enumerates four edits, proves a minimum of three directional pairs and shows either destructor route is sufficient when both share the word. The ordinary method matrix proves a minimum of three directional comparisons and one receiver observation. The covariant result matrix proves three comparisons. The joint receiver/result matrix proves nine directional comparisons and one non-null call that decodes both adjustment choices. The local receiver and result matrices prove three directional comparisons each. A local result word requires verified matching thunk names in both images. The local result RTTI matrix proves three directional comparisons and requires verified matching RTTI anchors in both images. The local direct-base RTTI matrix requires both the result and virtual-base anchors in each image and proves three comparisons per result visibility. The local leaf matrix replaces the base vtable export with a verified class descriptor and matching live type name. Its minimum is three comparisons per name visibility. The local non-leaf matrix checks both SI and VMI shapes, with the same three-comparison minimum for each kind. The local result-table matrix requires two verified primary vtables with equal spans and proves the same directional minimum. The unanchored-result model proves that missing anchors cannot distinguish compatibility, and that two frozen-client comparisons suffice and are necessary for the two outcomes. The unnamed-thunk model also requires two client witnesses even when the result words are retained. |
+| `lean/AbiLean/SysvCxxVirtualDiamond.lean`, `lean/SysvCxxVirtualDiamondExport.lean` | Fourteen transitions of a shared-root virtual diamond. Two fixed method probes are necessary and sufficient for observing the bounded reorders. Seven comparisons retain the measured diagnostic projection. |
+| `lean/AbiLean/SysvCxxVttDispatch.lean`, `lean/SysvCxxVttDispatchExport.lean` | Twelve pairs for a retargeted Itanium VTT entry and relink controls. Three comparisons preserve the named target diagnostic classes. One kind of native probe, observing construction on both sides, suffices for the bounded stripped cases. |
+| `lean/AbiLean/SysvCxxVttLifetime.lean`, `lean/SysvCxxVttLifetimeExport.lean` | Sixteen pairs cross two independent Itanium VTT edits read during construction and destruction. Nine comparisons preserve the joint bidirectional diagnostics. Both lifetime probes are necessary for the stripped target comparison. |
+| `lean/AbiLean/SysvCxxVttNested.lean`, `lean/SysvCxxVttNestedExport.lean` | Sixteen pairs for the same base constructor reached through a standalone VTT or a sub-VTT in a derived class. Nine comparisons preserve directional diagnostics. Both released-client routes are required when the VTTs are local to the provider. |
+| `lean/AbiLean/SysvCxxCovariantReturns.lean`, `lean/SysvCxxCovariantReturnsExport.lean` | All 36 pairs of covariant spellings across nine fixed receiver/result layouts, including virtual bases. The qualified call is a minimal native probe. Five comparisons are minimal under the measured diagnostic projection. |
+| `lean/AbiLean/SysvCxxElfVersions.lean`, `lean/SysvCxxElfVersionsExport.lean` | All 12 ordered release/replacement combinations for a versioned C++ member symbol. Three loader observations detect changes to both released bindings and the default. Seven L0 comparisons are minimal under the checked diagnostic projection. |
+| `lean/AbiLean/SysvElfStorage.lean`, `lean/SysvElfStorageExport.lean` | All eight Linux AMD64 exported storage profiles. Observing storage kind, size and object alignment is minimal in the fixture. The same L0 placement warning can occur for both a declared ABI break and a compatible move. |
+| `lean/AbiLean/SysvCxxTlsLifecycle.lean`, `lean/SysvCxxTlsLifecycleExport.lean` | Four combinations of private TLS initialization and thread-exit notification. Two old-client observations are minimal, even when the schedule can count completed destructors. |
+| `lean/AbiLean/SysvCxxTlsHook.lean`, `lean/SysvCxxTlsHookExport.lean` | Four providers for one Itanium TLS initializer. The export bit decides mandatory binding. The first weak TLS read can differ when the export is absent. Three providers are minimal for the two frozen-client outcomes. |
+| `lean/AbiLean/SysvCxxTlsHookVersions.lean`, `lean/SysvCxxTlsHookVersionsExport.lean` | Four GNU version topologies for one TLS hook. Two loader probes distinguish them, and all four distinct L0 diagnostic classes are necessary. The native audit checks the ordinary and sectionless images. |
+| `lean/AbiLean/SysvCxxTlsWeakNeed.lean`, `lean/SysvCxxTlsWeakNeedExport.lean` | Twenty startup profiles distinguish version warnings, TLS hook binding and worker teardown. Two probes are necessary and sufficient to distinguish the five providers. |
+| `lean/AbiLean/SysvElfTlsInterposition.lean`, `lean/SysvElfTlsInterpositionExport.lean` | Nine linker mode pairs for two ELF TLS definitions. Two frozen dependency orders detect every loss of sharing, and four representatives are minimal for the combined observations. The two symbolic-binding flag bits determine the bounded replay. |
+| `lean/AbiLean/SysvElfTlsNamespaces.lean`, `lean/SysvElfTlsNamespacesExport.lean` | Fifty-four TLS profiles across base, shared new and isolated new glibc namespaces. Twenty-four runs preserve the joint namespace, ELF and frozen-client observations. |
+| `lean/AbiLean/SysvElfTlsDlopen.lean`, `lean/SysvElfTlsDlopenExport.lean` | Eight glibc scope and linkage profiles. Provider flags alone cannot decide the compatibility outcome. Visibility before the second open and the L0 flag together suffice in this matrix. Three probes preserve the full native trace, and six representatives are minimal for the joint L0 and native observations. |
+| `lean/AbiLean/SysvCxxTlsDlclose.lean`, `lean/SysvCxxTlsDlcloseExport.lean` | Four early-close profiles crossing TLS destructor registration and `DF_1_NODELETE`. Two probes suffice to classify the changes and reconstruct the modeled teardown order. The ELF flag determines final retention within the fixture, while the TLS registration still needs a runtime witness. |
+| `lean/AbiLean/SysvCxxTlsNamespaceClose.lean`, `lean/SysvCxxTlsNamespaceCloseExport.lean` | Sixteen namespace, registration and NODELETE profiles with close and reopen observations. Ten preserve the joint ELF findings, runtime traces and released-client compatibility classes. |
+| `lean/AbiLean/SysvCxxTlsTwoWorkers.lean`, `lean/SysvCxxTlsTwoWorkersExport.lean` | Sixteen TLS registration, join order and NODELETE profiles for two workers. Fourteen preserve the static diagnostic classes, native traces and compatibility labels. |
+| `lean/AbiLean/SysvCxxTlsTeardownOrder.lean`, `lean/SysvCxxTlsTeardownOrderExport.lean` | Four cross-DSO registration profiles and three distinct teardown sequences. The number of callbacks and first destructor are a minimal native schedule. |
+| `lean/AbiLean/SysvCxxTlsReentrant.lean`, `lean/SysvCxxTlsReentrantExport.lean` | Four profiles for TLS initialization from inside a destructor. A child registered during teardown runs after its parent and before the previously pending destructor. Two probes and three representatives are minimal for the bounded native observations. |
 | `lean/AbiLean/ConfigurationBasis.lean`, `lean/ConfigurationBasisExport.lean` | [Six-factor schedules and lower bounds](../docs/contribute/plans/abiforge-compatibility-basis.md), exported to `fixtures/configuration_basis.csv` |
 | `lean/AbiLean/CompatibilityBasis.lean`, `lean/CompatibilityBasisExport.lean` | [Fault transfer and the array address pilot](../docs/contribute/plans/abiforge-compatibility-basis.md), with two model witnesses in `fixtures/array_address_basis.csv` |
 | `lean/AbiLean/BuildOptions.lean`, `lean/BuildOptionsExport.lean` | Five families of compiler and linker options: 12 of 9720 builds show every option value and every record layout, and no fewer do. Twelve is a lower bound with no premise. That the twelve find every fault needs the families to act independently. Exported to `fixtures/build_options.csv` and `fixtures/build_option_layouts.csv` |
@@ -68,6 +145,40 @@ Recorded run (2026-11-11): Lean `4.15.0` (commit `11651562caae`), no
 dependencies (`lake-manifest.json` has `packages: []`); `lake build` →
 `Build completed successfully`; gcc 13.3.0 (clang 18.1.3 also present);
 castxml 0.7.0. `grep -rn 'sorry\|admit\|^axiom\|native_decide\|implemented_by\|extern' formal/lean/AbiLean` is empty.
+
+The Linux x86-64 vector input audit measures which artifacts from each
+build preserve the tested diagnostic, including its symbol, operands and
+message. It checks all 64 independent availability profiles for headers,
+DWARF and compile information, with ELF from both builds in every profile.
+A minimum requires a matching breaking result, a compatible control and
+observations for all proper subsets. The runner keeps implementation sources
+out of the comparison and checks that adding DWARF preserves the allocated
+ELF sections, apart from the build ID.
+
+```bash
+python -m abiforge.run.sysv_cxx_vector_input_profiles \
+  formal/fixtures/c_abi_evidence_floor.csv /path/to/cxx-vector-evidence \
+  /path/to/vector-input-results --suite prefix
+```
+
+Use the fixture directory produced by the vector witness tests in
+`formal-lean.yml`. Omit `--suite prefix` to measure all 24 declared vector
+classes. The result JSON includes the profile outcomes and the report paths.
+
+The inherited immovable-argument witness also has a static route. For
+artifacts produced by GCC 14, the matching native GCC frontend preserves
+the argument transport diagnostic with ELF and headers on each side.
+The native GCC workflow compares a compatible rebuild and an immovable
+replacement after removing their implementation sources. The Clang
+comparison in the call-transport inventory records the API deletion
+separately.
+
+The stripped construction and lifetime VTT witnesses recover the
+binary-level target diagnostic when the release build supplies a verified
+debug companion with the local construction-vtable symbols. The
+replacement needs only its ELF image because the replacement targets are
+exported. The dispatch tests also compare compatible relinks against the
+same release image.
 
 ## Why this rule
 
@@ -294,6 +405,214 @@ unaffected — correct, because the verdict is existential over consumers.
 | ELF/DWARF/castxml extraction correct (`EvSound`) | **assumed**; one defect found and fixed; tested on fixtures only |
 | Compiler/ABI premises (C layout, SysV x86-64, loads at fixed offsets) | **assumed**; observed with gcc 13.3 on one fixture |
 | Not modelled | widths/partial overlap/bitfields, writes by the consumer, consumer-side allocation, inline functions in headers, C++ bases/vptr, alignment |
+
+### SysV AMD64 call-boundary scope
+
+The call proofs use LP64 and the standard SysV register banks. The table
+records the composition boundary for each part of the calling convention.
+The [C ABI inventory](../abiforge/model/c_abi_l2_inventory.py) also records
+individual witnesses outside these compositional models.
+
+| ABI obligation | Compositional coverage | Separate evidence or remaining composition |
+| --- | --- | --- |
+| Object classification and direct calls | [Recursive integer and SSE aggregate classification](lean/AbiLean/SysvAggregateClassification.lean) feeds [named allocation](lean/AbiLean/SysvCallAllocation.lean). Natural unions combine all declared alternatives at their common origin. [Default bit-field transport](lean/AbiLean/SysvBitFieldTransport.lean) models unsigned fields and zero-width separators. [Nested records and arrays](lean/AbiLean/SysvNestedBitFields.lean) compose their positions and strides. [Flat packed bit-fields](lean/AbiLean/SysvPackedBitFields.lean) add split eightbytes and scalar misalignment. | [Trailing unnamed bit-fields](lean/AbiLean/SysvUnnamedBitFields.lean) and odd-stride packed arrays have compiler-specific lowering. Packed nesting and unions, other bit-field union shapes, and union alternatives using vectors or x87 need further classification rules. |
+| Returns and hidden parameters | [Ordinary aggregate results](lean/AbiLean/SysvAggregateClassification.lean) and [default x87 results](lean/AbiLean/SysvX87Transport.lean) cover the admitted register and result-buffer routes. | [Contained C++ special members](lean/AbiLean/SysvCxxInvisibleCall.lean) compose with the allocator for the mixed input and result records, including a receiver. Other source class forms have [separate special-member witnesses](../abiforge/README.md#special-members-and-invisible-references-on-sysv-amd64). |
+| Wide stack arguments | [Full-width named vector placement](lean/AbiLean/SysvVectorStack.lean) handles register allocation, whole-vector spills, frame alignment and relative positions for arbitrary prior spill counts. | [Local target overrides](lean/AbiLean/SysvCxxVector512.lean) may use split carriers and have their own matrix. A unified classifier for vector fields inside arbitrary aggregates remains open. |
+| Variadic argument consumption | [Variadic cursor composition](lean/AbiLean/SysvVariadicCursor.lean) relates `%al`, register-save offsets and overflow offsets for the four admitted promoted payloads. | [Variadic vector and over-aligned witnesses](../abiforge/model/c_abi_l2_inventory.py) exercise additional operand classes. Hidden format and value-consumption protocols need focused L4 or frozen-client evidence. |
+
+A reduced schedule preserves only the observation used in its proof.
+The union witnesses realize all seven modeled result routes. A MEMORY
+argument still has its rounded size as a parameter. Collapsing MEMORY
+arguments of different sizes would lose exact stack positions.
+Relative stack offsets can share a representative across translated calls.
+Exact diagnostic text requires a key that also preserves the report
+operands and descriptions.
+
+For a completeness claim, define the ABI observations a released client is
+allowed to make, then associate each operation in that model with an inventory
+entry. A class is closed when its summary preserves the observation under
+composition, its generator reaches every required representative, and native
+compatible and incompatible witnesses validate its evidence floor. Sizes,
+offsets, symbol names and similar operands can remain parameters of a finite
+set of rules. The inventory is complete for a profile when every admitted
+operation has that proof and replay. Hidden protocols and behavioral promises
+have their own declared observation and evidence boundary.
+
+The [minimum-evidence inventory](fixtures/c_abi_evidence_floor.csv) records
+the first checked evidence profile that distinguishes each bounded change
+from its compatible control. L0 uses ELF metadata such as exported names,
+versions and loader dependencies. L2 adds headers for declared layouts and
+calling conventions. L4 adds focused source observations of protocols such
+as variadic consumption and forwarding. Frozen clients observe the deployed
+binary contract for a particular input or sequence. Native register probes
+can identify the cause of a failure before a client runs. The unnamed
+bit-field receipt records the verified argument and result registers, the
+L2 verdict and the frozen-client verdict for the same upgrade.
+
+For a comparison of two builds, the inputs are their binaries and available
+debug information, public headers, compilation records, or source trees.
+The generator's clients validate the expected outcomes in the test campaign.
+For each diagnostic, an input profile is sufficient when it reproduces the
+full-profile diagnostic for the incompatible pair and accepts the compatible
+control. A minimal profile has no sufficient proper subset among the tested
+profiles. A runtime-only witness does not establish a diagnostic from the
+two builds.
+
+The [layout input campaign](../abiforge/run/sysv_cxx_layout_input_profiles.py)
+checks all 16 assignments of headers and DWARF to the two ELF operands
+for each C++ layout class. It can also consume the generated C and C++
+declaration controls. The campaign accepts a debug-bearing rebuild only
+after its allocated sections match the released fixture.
+An artifact profile counts as minimal only after all its proper subsets
+have been compared on both the compatible and incompatible pairs.
+
+```sh
+python -m abiforge.run.sysv_cxx_layout_input_profiles /tmp/cxx-layout-evidence /tmp/layout-inputs \
+  --c-contracts /tmp/c-client-contracts
+```
+
+The Linux campaign verifies 11 inventory entries against native receipts
+in `evidence-floors.json`. The Clang artifact links two declared C/C++
+layout changes to L2, and five variadic protocols, three direct parameter
+effects and one bounded lifecycle case to L4. The parameter effect profiles
+cover conditional calls to `free`, a changed length passed to `memset`,
+and callback invocation counts. The lifecycle check compares the return
+after up to four calls with selectors 0, 1, and 2 from initial local counter
+state. A native fixture checks the shortest reported history and the
+explicit open, close, reopen sequence. The variadic comparison
+attributes the finding to L4. The Clang campaign verifies the diagnostic
+with both unstripped and stripped libraries, using public headers,
+compilation commands and sources for both builds. Each row includes the
+compatible control and the incompatible result. The
+CastXML artifact checks the same five variadic protocols and records the observed
+frozen-client boundary for that backend. The inventory count in these
+artifacts describes the full Lean table. The `classes` object contains
+the entries verified by this audit.
+
+The same campaign checks 20 additional transport entries in
+`sysv-transport-evidence-floors.json`. It uses the receipts already produced
+by the GCC/CastXML and Clang replays. Both routes verify compatible controls
+and L2 diagnostics for 18 classes. The two compiler-dependent bit-field
+classes leave L2 unchanged and require a frozen client. The audit fails
+when a backend receipt or a required boundary case is missing. Wide-vector
+replay retains the compiler evidence when the host cannot execute AVX.
+The named and nested rollback clients pass two trailing doubles so the
+replacement reads a known value after the aggregate moves from the stack
+into SSE registers. Both clients return 41 on the old and compatible
+libraries and 29 on the incompatible library.
+
+`sysv-elf-evidence-floors.json` checks 25 ELF binding and TLS inventory
+entries. Eleven are observable through ELF at L0. Declared TLS alignment
+requires L2, with a placement-only control that keeps the same L0
+observation. Thirteen TLS behavior cases use an old client. The audit
+checks unchanged static evidence at the compared levels for each of
+those client observations. For `dlopen` promotion and `dlmopen` namespace
+isolation, this comparison covers the ELF evidence. The close and reload
+matrices also compare L2 and L4/L5. A `NODELETE` change is visible at L0.
+The symbol-version replay uses GCC. The storage, initialization and
+interposition replays use both GCC and Clang.
+Changing the default ELF version changes unqualified lookup. The already
+versioned clients in that case still resolve the same bindings.
+
+`sysv-cxx-layout-evidence-floors.json` checks 18 L2 entries against the
+native C++ layout and virtual-membership matrices. Seventeen entries
+cover binary changes, including virtual slots, empty-base addresses,
+padding reuse and direct or indirect virtual bases. The designated
+initializer entry preserves the old-client trace and rejects source
+recompilation. The padding and empty-subobject matrices record and check
+the actual Clang and CastXML header frontends.
+
+`sysv-cxx-dispatch-evidence-floors.json` links 32 construction and
+destruction dispatch entries to the native campaign. Ten are visible at
+L0 through named VTT targets, exported destructors or exported thunks.
+Twenty-two require an old client for stripped or local VTTs, hidden
+destruction policies or virtual-call and covariant adjustments. The
+stripped construction control includes a compatible relink with the same
+partial assurance as a real changed target. The export-removal controls
+preserve virtual destructor behavior while the directly linked loader
+probe loses the removed thunk.
+
+`sysv-cxx-rtti-evidence-floors.json` checks 18 cast and exception
+entries. Exported RTTI signals two classes at L0. Nine declared
+inheritance contracts have L2 findings, including access narrowing that
+can remove an old typed handler. Seven hidden classes require the frozen
+client. The hidden cast control has the same source finding as the
+incompatible pair but keeps every previously available target. Throw,
+cleanup, destruction-thread and unload replays supply the other
+client-observable distinctions.
+
+`sysv-cxx-call-evidence-floors.json` checks 14 member-pointer, call
+transport and covariant-return entries. Eleven have L2 findings. The
+offset-zero covariant case has a compatible finding and preserves the
+released caller's result. Two hidden member-pointer values and the GCC
+inherited immovable argument require frozen-client observations. The
+immovable replay records the GCC and Clang provider traces for the same
+released caller, alongside the separate source-level API diagnostic.
+
+`sysv-cxx-vector-evidence-floors.json` checks 24 L2 vector entries against
+Clang's observed carrier placement and preserves the emitted diagnostic
+text. The same frozen executable exercises the compatible provider and
+the safe entry points in the incompatible provider. Compiler placement
+establishes the incompatible call. The audit records partial evidence in
+`compiler_only` when the host cannot execute the selected ISA, and those
+entries remain pending in the native rollup.
+
+`sysv-cxx-guard-evidence-floors.json` checks 24 local-static entries with
+GCC and Clang. Five have L0 ELF evidence. Nineteen record what the
+released clients see across initialization policies, load scopes,
+preemption, version requirements and post-close lookup.
+
+`sysv-evidence-progress.json` lists the Lean entries audited by the
+workflow, their source reports and the remaining entries by floor. The
+workflow rejects duplicate classes, inventory drift and floor mismatches.
+Every inventory entry must have a receipt. Entries with only compiler
+observations appear under `compiler_only_reports` and remain pending
+until a capable runner replays their clients. The verified count
+measures native audit coverage of the declared inventory.
+
+The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
+certifies a separate L2 obligation. Signedness changes the interpretation
+of a high-bit payload while its register class, size, alignment and
+offset remain identical.
+
+The [union bit-field matrix](lean/AbiLean/SysvUnionBitFields.lean) records
+two evidence floors. A declared named bit-field changes the carrier and
+is visible at L2. A zero-width alternative can change the carrier when
+the provider compiler changes. Native register probes and frozen clients
+verify that compiler-specific contract.
+
+The [over-aligned record model](lean/AbiLean/SysvOveralignedRecords.lean)
+composes two stack-passed 64-byte scalar records with declared alignments
+of 16, 32 or 64 bytes. It proves that 54 representatives preserve the
+record alignments and the relative placement of both records and the
+trailing parameters for any prior count of spilled integers. The same
+state applies to a register return with six preceding integer parameters
+and to a hidden-result return with five. Native replay observes both call
+forms. Other record shapes and alignment ranges have separate coverage.
+
+The [aligned result model](lean/AbiLean/SysvAlignedResults.lean) covers
+caller-provided storage for a 64-byte MEMORY result at alignments 16, 32
+and 64. A replacement accepts every original result buffer exactly when
+the new alignment is at most the old alignment. Lean proves that 12 of
+21 address cases suffice to retain the alignment pair and its outcome
+for every old-valid pointer. The native receipt keeps this result
+precondition separate from the placement of explicit stack arguments.
+
+The [flexible row model](lean/AbiLean/SysvFlexibleRows.lean) fixes an
+eight-byte record prefix and four-byte unsigned elements. A changed row
+width preserves the address of a common column in row zero. In any later
+row the address stays equal exactly when the widths agree. The 28 minimum
+representatives retain the ordered width pair and the same-address or
+moved outcome across 96 sampled cases. These claims concern reads within
+allocated tail storage. The exact byte offsets remain parameters of the
+indexed-address rule.
+
+The [flexible callback model](lean/AbiLean/SysvFlexibleCallbacks.lean)
+keeps every pointer slot at the same offset and compares the SysV
+argument and result carriers of the stored callback. It proves four
+minimal representatives for the two independent change decisions in
+the 16 ordered scalar signature pairs. Native replay observes both
+register banks, and L2 tracks the declared callback signature.
 
 ## TLA+ models: TLC and the Python checkers
 

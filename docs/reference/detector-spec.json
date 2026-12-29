@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 506,
+  "count": 511,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -2991,6 +2991,15 @@
       "examples": ""
     },
     {
+      "kind": "secondary_destructor_entry_effect_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L0",
+      "doc_slug": "secondary_destructor_entry_effect_changed",
+      "examples": ""
+    },
+    {
       "kind": "secondary_vtable_group_changed",
       "category": "breaking",
       "default_verdict": "BREAKING",
@@ -3081,6 +3090,33 @@
       "examples": ""
     },
     {
+      "kind": "source_member_pointer_target_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L4",
+      "doc_slug": "source_member_pointer_target_changed",
+      "examples": ""
+    },
+    {
+      "kind": "source_parameter_effect_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L4",
+      "doc_slug": "source_parameter_effect_changed",
+      "examples": ""
+    },
+    {
+      "kind": "source_scalar_history_return_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L4",
+      "doc_slug": "source_scalar_history_return_changed",
+      "examples": ""
+    },
+    {
       "kind": "source_surface_dso_mismatch",
       "category": "risk",
       "default_verdict": "COMPATIBLE_WITH_RISK",
@@ -3096,6 +3132,15 @@
       "severity": "warning",
       "min_evidence": "L5",
       "doc_slug": "source_to_binary_mapping_changed",
+      "examples": ""
+    },
+    {
+      "kind": "source_variadic_read_type_changed",
+      "category": "risk",
+      "default_verdict": "COMPATIBLE_WITH_RISK",
+      "severity": "warning",
+      "min_evidence": "L4",
+      "doc_slug": "source_variadic_read_type_changed",
       "examples": ""
     },
     {

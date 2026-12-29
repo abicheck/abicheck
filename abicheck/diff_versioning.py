@@ -651,7 +651,7 @@ def detect_version_node_changes(
     """Compare ELF symbol version definition graphs.
 
     Detects, from each side's defined versions:
-      - Removed version nodes (all symbols in that node gone)
+      - Removed version definitions that previously had exported symbols
       - A surviving symbol no longer defined at a version the old library
         defined it at, default or not (old consumers cannot bind it; a
         migration that keeps every old version is the alias detector's
@@ -660,12 +660,12 @@ def detect_version_node_changes(
         already covered by SYMBOL_VERSION_DEFINED_ADDED)
     """
     old_node_syms = _build_version_node_map(old_elf)
-    new_node_syms = _build_version_node_map(new_elf)
+    new_definitions = set(new_elf.versions_defined)
 
     changes: list[Change] = []
-
-    # Detect removed version nodes (node existed in old, gone in new)
-    for node in sorted(set(old_node_syms) - set(new_node_syms)):
+    # An empty definition still passes the loader's version dependency check.
+    # Loss of any binding in that node is diagnosed separately below.
+    for node in sorted(set(old_node_syms) - new_definitions):
         sym_names = sorted(old_node_syms[node])
         sample = ", ".join(sym_names[:5])
         suffix = f" (+{len(sym_names) - 5} more)" if len(sym_names) > 5 else ""
