@@ -118,3 +118,101 @@ def test_a_macro_constant_is_kept_except_in_reference_mode(
     table = macro_definitions.MacroTable({"A": "42"})
     assert len({table.constant("A", cxx=False) for _ in range(3)}) == 1
     assert len(calls) == evaluations
+
+
+def test_virtual_owners_and_pimpl_holders_are_read_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """However many records ask, one pass over the functions or the records."""
+    from abicheck import diff_cpp_patterns
+    from abicheck.compare.vtable_evidence import _owned_virtual_signatures
+    from abicheck.model import Function, RecordType, TypeField
+    from abicheck.model.comparison_memo import comparison_memo_scope
+
+    names = [f"n::C{i}" for i in range(20)]
+    functions = {
+        f"_Z{n}": Function(name=f"{n}::f", mangled=f"_Z{n}", return_type="void")
+        for n in names
+    }
+    for f in functions.values():
+        f.is_virtual = True
+    asked: list[str] = []
+
+    def owner(fn: Function) -> str:
+        asked.append(fn.name)
+        return fn.name.rsplit("::", 1)[0]
+
+    with comparison_memo_scope():
+        for n in names:
+            assert _owned_virtual_signatures(
+                n,
+                functions,
+                owner_class_of=owner,
+                namespace_suffix_spellings=lambda s: {s.rsplit("::", 1)[-1]},
+            ) == {f"_Z{n}"}
+    assert len(asked) == len(names)
+
+    records = {
+        f"H{i}": RecordType(
+            name=f"H{i}",
+            kind="class",
+            fields=[TypeField(name="p", type=f"detail::I{i}*")],
+        )
+        for i in range(20)
+    }
+    accessors = [
+        Function(name=f"H{i}::get", mangled=f"g{i}", return_type="int", is_inline=True)
+        for i in range(20)
+    ]
+    calls: list[object] = []
+    real = diff_cpp_patterns.public_pimpl_holders
+    monkeypatch.setattr(
+        diff_cpp_patterns,
+        "public_pimpl_holders",
+        lambda *a: calls.append(a) or real(*a),
+    )
+    found = diff_cpp_patterns._emit_inline_body_findings(
+        [(f"detail::I{i}", "a", "b") for i in range(20)],
+        records,
+        records,
+        accessors,
+        ("detail",),
+    )
+    assert [c.symbol for c in found] == [f"H{i}" for i in range(20)]
+    assert len(calls) == 1
+
+
+class _CountedName(str):
+    """A name that counts how often it is taken apart."""
+
+    split = 0
+
+    def rsplit(self, *args: Any, **kwargs: Any) -> list[str]:  # type: ignore[override]
+        type(self).split += 1
+        return super().rsplit(*args, **kwargs)
+
+
+@pytest.mark.parametrize("aliases", [1, 40])
+def test_handle_aliases_share_one_reading_of_the_records(aliases: int) -> None:
+    from abicheck.idioms import _recognise_handle
+    from abicheck.model import RecordType
+    from abicheck.surface_graph import SurfaceGraph
+
+    names = [_CountedName(f"n{i % 3}::R{i}") for i in range(30)]
+    snap = AbiSnapshot(
+        library="l",
+        version="1",
+        functions=[],
+        types=[
+            RecordType(name=n, kind="struct", is_opaque=i % 2 == 0)
+            for i, n in enumerate(names)
+        ],
+        typedefs={f"H{i}": f"R{i} *" for i in range(aliases)},
+    )
+    graph = SurfaceGraph(snap, {}, {}, {}, {})
+    _CountedName.split = 0
+    with comparison_memo_scope():
+        tagged = _recognise_handle(graph)
+    # An opaque record or an unknown name is a token; a complete record is not.
+    assert set(tagged) == {f"H{i}" for i in range(aliases) if i % 2 == 0 or i >= 30}
+    assert _CountedName.split <= 2 * len(names)

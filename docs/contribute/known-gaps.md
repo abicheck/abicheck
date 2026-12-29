@@ -976,6 +976,12 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 `perf` — The clang JSON tree is walked at least eight times in Python, snapshots are pickled across the side boundary, and populating the snapshot cache costs ~30 % wall on a 28-member release. [Full write-up](known-gaps/python-level-ast-walks-side-boundary-and-cache-costs.md)
 <!-- no-canary: performance residual measured on oneDAL; no assertable unit -->
 
+#### The largest C++ header sets still take minutes and most of 16 GB (2026-12-29)
+
+**Status (2026-12-29): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1352 s and 10.2 GB, gRPC 593 s and 10.5 GB, google-cloud 549 s and 11.1 GB, Arrow 468 s and 9.4 GB. From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
+`perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and storing the parses (about 12% of the side). The memory gate runs protobuf's two sides one after the other.
+<!-- no-canary: performance residual; needs the released packages, which are not in the repository -->
+
 ### Hygiene
 
 #### The failed-fact x format matrix covers the pair report only (2026-11-13)

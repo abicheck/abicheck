@@ -26,7 +26,10 @@ from pathlib import Path
 import pytest
 from hypothesis import given, strategies as st
 
-from abicheck.compare.record_qualified_name import qualify_record_name
+from abicheck.compare.record_qualified_name import (
+    qualify_record_name,
+    record_name_qualifier,
+)
 from tests._abicheck_subprocess import abicheck_command
 
 
@@ -68,6 +71,7 @@ def _oracle(name: str, records: list[_Rec]) -> str:
 @given(name=_LEAVES, records=_RECORDS)
 def test_matches_the_enumerating_oracle(name: str, records: list[_Rec]) -> None:
     assert qualify_record_name(name, records) == _oracle(name, records)
+    assert record_name_qualifier(records)(name) == _oracle(name, records)
 
 
 @given(name=_LEAVES, records=_RECORDS, data=st.data())

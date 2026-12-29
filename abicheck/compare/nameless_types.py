@@ -64,6 +64,7 @@ class AliasOwnedTags:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._old, self._new = old, new
         self._tables: tuple[dict[str, object], dict[str, object]] | None = None
+        self._aliases: list[dict[str, set[str]]] | None = None
 
     def same_declaration(self, alias: str, was: str | None, now: str | None) -> bool:
         """Whether *alias*'s two targets differ only in how the tag is written."""
@@ -124,11 +125,12 @@ class AliasOwnedTags:
     def renamed_under_alias(self, gone: RecordType | EnumType) -> bool:
         """Whether *gone*, named only by its typedef, now has a tag of its own."""
         alias = gone.name.rsplit("::", 1)[-1]
-        targets = [
-            _alias_target(side.declarations.typedefs, alias)
-            for side in (self._old, self._new)
-        ]
-        was, now = targets
+        if self._aliases is None:
+            self._aliases = [
+                _targets_by_leaf(side.declarations.typedefs)
+                for side in (self._old, self._new)
+            ]
+        was, now = (_only(table.get(alias)) for table in self._aliases)
         if was is None or not (is_nameless(was) or tag_of(was) == alias):
             return False
         return now is not None and self.same_declaration(alias, "", now)
@@ -175,9 +177,15 @@ def _leaves(names: Iterable[str]) -> set[str]:
     return {last_name(name) for name in names}
 
 
-def _alias_target(typedefs: Mapping[str, str], alias: str) -> str | None:
-    found = {v for k, v in typedefs.items() if k.rsplit("::", 1)[-1] == alias}
-    return found.pop() if len(found) == 1 else None
+def _targets_by_leaf(typedefs: Mapping[str, str]) -> dict[str, set[str]]:
+    table: dict[str, set[str]] = {}
+    for name, target in typedefs.items():
+        table.setdefault(name.rsplit("::", 1)[-1], set()).add(target)
+    return table
+
+
+def _only(found: set[str] | None) -> str | None:
+    return next(iter(found)) if found and len(found) == 1 else None
 
 
 def last_name(qualified: str) -> str:

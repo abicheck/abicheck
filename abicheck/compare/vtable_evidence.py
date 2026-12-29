@@ -251,19 +251,21 @@ def _owned_virtual_signatures(
     # template argument's own `::` isn't mistaken for a namespace boundary).
     # Deliberately *eager*: a spurious match makes the two sides' sets
     # differ, which keeps the finding -- the only safe direction here.
-    wanted = {name, *namespace_suffix_spellings(name)}
+    def by_spelling() -> dict[str, set[str]]:
+        index: dict[str, set[str]] = {}
+        for mangled, fn in funcs.items():
+            owner = owner_class_of(fn) if getattr(fn, "is_virtual", False) else None
+            if owner:
+                for spelling in {owner, *namespace_suffix_spellings(owner)}:
+                    index.setdefault(spelling, set()).add(mangled)
+        return index
 
-    def _owns(fn: Function) -> bool:
-        owner = owner_class_of(fn)
-        if not owner:
-            return False
-        return bool(wanted & {owner, *namespace_suffix_spellings(owner)})
-
-    return {
-        mangled
-        for mangled, fn in funcs.items()
-        if getattr(fn, "is_virtual", False) and _owns(fn)
-    }
+    # Asked once per compared record: one pass over the functions, not one each.
+    index = comparison_memoized("virtuals_by_owner_spelling", funcs, by_spelling)
+    owned: set[str] = set()
+    for spelling in {name, *namespace_suffix_spellings(name)}:
+        owned |= index.get(spelling, set())
+    return owned
 
 
 def castxml_operator_polymorphic_types(snapshot: AbiSnapshot) -> frozenset[str]:
