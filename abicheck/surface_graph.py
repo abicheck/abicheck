@@ -45,6 +45,7 @@ from .model import (
     resolved_fact_value,
 )
 from .model.aggregate_spelling import member_type_spellings
+from .model.comparison_memo import comparison_memoized
 from .model.debug_evidence import debug_info_evidence
 from .model.evidence_status import EvidenceTier
 from .model.execution_cache import request_key
@@ -54,6 +55,18 @@ from .model.type_identifiers import type_identifiers as _type_identifiers
 
 if TYPE_CHECKING:
     from .model.identity import EntityId
+
+
+def records_by_leaf(snapshot: AbiSnapshot) -> Mapping[str, list[RecordType]]:
+    """Every record under the last component of its name, once per comparison."""
+
+    def build() -> dict[str, list[RecordType]]:
+        index: dict[str, list[RecordType]] = {}
+        for rec in snapshot.declarations.types:
+            index.setdefault(rec.name.rsplit("::", 1)[-1], []).append(rec)
+        return index
+
+    return comparison_memoized("records_by_leaf", snapshot, build)
 
 
 @dataclass(frozen=True)

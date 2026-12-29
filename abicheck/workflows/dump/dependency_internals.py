@@ -90,6 +90,7 @@ from ...compare.template_surface import qualified_name_lookup
 from ...diff_templates import function_overload_stem
 from ...extract.flat_map_dependency_scope import kept_reference_text
 from ...model import AbiSnapshot, EnumType, Function, RecordType, ScopeOrigin, Variable
+from ...model.comparison_memo import comparison_memoized
 from ...model.declaration_headers import declaring_header_set
 from ...model.elf_facts import SymbolBinding
 from ...model.export_index import build_raw_export_index, linked_export_names
@@ -103,7 +104,10 @@ from .dependency_retention import (
     directly_referenced_dependency_names,
     kept_signature_haystack,
 )
-from .dwarf_dependency_types import unreachable_dependency_type_reading
+from .dwarf_dependency_types import (
+    UnreachableDependencyTypes,
+    unreachable_dependency_type_reading,
+)
 
 __all__ = [
     "dependency_internals",
@@ -133,6 +137,15 @@ def _exports_cxx_names(snap: AbiSnapshot) -> bool:
     return False
 
 
+def _debug_reading(snap: AbiSnapshot) -> UnreachableDependencyTypes:
+    """The policy and the report both ask; the answer is worked out once."""
+    return comparison_memoized(
+        "unreachable_dependency_types",
+        snap,
+        lambda: unreachable_dependency_type_reading(snap),
+    )
+
+
 def dependency_types_report(
     old: AbiSnapshot | None, new: AbiSnapshot
 ) -> tuple[dict[str, bool] | None, tuple[str, ...]]:
@@ -150,7 +163,7 @@ def dependency_types_report(
     for side, snap in (("old", old), ("new", new)):
         if snap is None or snap.from_headers:
             continue
-        read = unreachable_dependency_type_reading(snap).read
+        read = _debug_reading(snap).read
         state[side] = read
         if not read and _exports_cxx_names(snap):
             notes.append(
@@ -171,7 +184,7 @@ def dependency_internals(snap: AbiSnapshot) -> DependencyInternals:
     presence evidence for a finding raised on a record, internal or not.
     """
     if not snap.from_headers:
-        reading = unreachable_dependency_type_reading(snap)
+        reading = _debug_reading(snap)
         internals = DependencyInternals(types=reading.names, types_read=reading.read)
     else:
         internals = _header_dependency_internals(snap)

@@ -254,6 +254,7 @@ from .diff_helpers import make_change
 from .model import Function, RecordType, resolved_fact_value
 from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
+from .model.comparison_memo import comparison_memoized
 from .model.execution_cache import MemoryCache
 from .model.namespace_spelling import namespace_suffix_spellings
 
@@ -467,13 +468,11 @@ def _owned_virtual_signatures_for_record(
     (neither spelling shares a namespace-suffix with the other), so this is
     not a new gap.
     """
-    from .diff_cxx_rules import owner_class_of
-
-    return {
-        mangled
-        for mangled, fn in funcs.items()
-        if getattr(fn, "is_virtual", False) and owner_class_of(fn) == qualified
-    }
+    return comparison_memoized(
+        "virtual_signatures_by_owner",
+        funcs,
+        lambda: _virtual_signatures_by_owner(funcs),
+    ).get(qualified, set())
 
 
 def _virtual_signatures_by_owner(

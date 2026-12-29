@@ -3,6 +3,9 @@
 - Comparing two releases whose versioned inline namespace renames every declaration
   finishes: rename reconciliation compared every unmatched graph node with every
   other. On ICU a comparison with headers went from no answer to about 4 minutes.
+- Large C++ comparisons no longer read every type or function again for each entry
+  point, renamed member, record or alias. A GDAL comparison from debug info finishes
+  in about 13 minutes instead of not at all; GEOS takes about a quarter less time.
 - DWARF extraction decodes entries faster and demangles names in one batch.
 - Macro tables, macro environments and namespace alias tables are built once per
   comparison instead of once per finding.

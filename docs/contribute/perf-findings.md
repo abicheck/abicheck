@@ -54,6 +54,7 @@ decided about yet.
 | pyelftools built every DIE through generic form parsers, and `c++filt` ran once per unexported function | `tests/unit/extract/test_dwarf_die_decoder.py` (every entry equals the one pyelftools builds) |
 | Both sides of a cold compare built their clang trees at once whatever the memory; the second now waits when the two would not fit, and the stored document leaves out `includedFrom` (~30% of its size) | `tests/unit/workflows/test_side_memory_gate.py`, `tests/test_json_compact.py` |
 | Renumbering lambda types encoded, spliced and decoded the whole graph for the few entities that name one; now only those entities | `tests/unit/storage/test_graph_renumber_edges.py` (differential against the whole-document rewrite) |
+| The internal-leak walk expanded a type again for every public entry point that reaches it; PImpl holders were resolved again for every renamed member, and virtual owners, alias targets and record leaves were scanned per record or alias. A GDAL compare from debug info did not finish in 25 minutes. Each is now read once | `tests/unit/compare/test_internal_leak_walk.py` (differential against a plain walk), `tests/unit/compare/test_comparison_shared_work.py` |
 
 ## Measured, not changed
 

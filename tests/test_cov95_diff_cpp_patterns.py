@@ -27,6 +27,7 @@ import pytest
 
 from abicheck.checker_policy import ChangeKind
 from abicheck.compare.internal_leak_names import _split_top_level_commas
+from abicheck.compare.pimpl_holders import public_pimpl_holders
 from abicheck.compare.template_param_defaults import (
     _extract_template_args,
     _stable_leading_template_args,
@@ -37,7 +38,6 @@ from abicheck.diff_cpp_patterns import (
     _cohort_key,
     _emit_inline_body_findings,
     _extract_soname_major,
-    _find_public_pimpl_holders,
     _inline_accessors_for,
     _last_segment,
     _parent_namespace,
@@ -381,8 +381,8 @@ class TestFindPublicPimplHolders:
                 TypeField(name="impl_", type="std::unique_ptr<mylib::detail::Impl>")
             ],
         )
-        found = _find_public_pimpl_holders([holder], "mylib::detail::Impl", ("detail",))
-        assert found == {"mylib::Widget"}
+        found = public_pimpl_holders([holder], ("detail",))
+        assert found["mylib::detail::Impl"] == {"mylib::Widget"}
 
     def test_skips_internal_type_itself(self) -> None:
         # A type that is itself internal is not a public holder (line 824).
@@ -392,10 +392,8 @@ class TestFindPublicPimplHolders:
             size_bits=64,
             fields=[TypeField(name="self_", type="mylib::detail::Impl*")],
         )
-        found = _find_public_pimpl_holders(
-            [internal], "mylib::detail::Impl", ("detail",)
-        )
-        assert found == set()
+        found = public_pimpl_holders([internal], ("detail",))
+        assert "mylib::detail::Impl" not in found
 
     def test_no_matching_field_no_holder(self) -> None:
         holder = RecordType(
@@ -404,8 +402,8 @@ class TestFindPublicPimplHolders:
             size_bits=32,
             fields=[TypeField(name="x", type="int")],
         )
-        found = _find_public_pimpl_holders([holder], "mylib::detail::Impl", ("detail",))
-        assert found == set()
+        found = public_pimpl_holders([holder], ("detail",))
+        assert "mylib::detail::Impl" not in found
 
 
 class TestInlineAccessorsFor:
