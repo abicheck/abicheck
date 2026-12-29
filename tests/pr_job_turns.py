@@ -36,6 +36,7 @@ _FILE = re.compile(
 #: abicheck nor runs a compiler. With what the module that its step names imports.
 _CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
 _DETECTORS = {
+    "linux-coverage-map": {".github/coverage-warm-subprocess.ini"},
     "linux-native-witness-coverage": {
         ".github/coverage-subprocess.ini",
         "abicheck/buildsource/source_extractors/clang_variadic.py",
