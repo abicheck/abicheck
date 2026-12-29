@@ -117,6 +117,7 @@ def resolve_base_artifact_cmd(
             branch=branch,
             base_sha=base_sha,
             artifact_name=artifact_name,
+            allow_merge_group=True,
         ),
         lookup_failed=lookup_failed,
         accept_in_progress=True,

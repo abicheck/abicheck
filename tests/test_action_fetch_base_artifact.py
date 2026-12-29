@@ -35,6 +35,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 _SH = _ROOT / "actions" / "fetch-base-artifact" / "run.sh"
 _WF = ".github/workflows/build.yml"
 _NAME = "svs-linux-x86_64"
+_QUEUE = "gh-readonly-queue/main/pr-42-abcdef"
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
 
@@ -178,6 +179,31 @@ def test_downloads_the_artifact_built_from_the_constructed_base(
     assert (Path(fields["artifact-path"]) / "svs-1.0.tar.gz").read_text() == "tarball"
 
 
+@needs_git
+@pytest.mark.parametrize(
+    ("event", "branch", "same_commit"),
+    [
+        ("merge_group", "main", True),
+        ("merge_group", "gh-readonly-queue/main/", True),
+        ("merge_group", "gh-readonly-queue/main/other/pr-42-abcdef", True),
+        ("merge_group", "gh-readonly-queue/main-next/pr-42-abcdef", True),
+        ("merge_group", _QUEUE, False),
+        ("push", _QUEUE, True),
+        ("pull_request", _QUEUE, True),
+    ],
+)
+def test_rejects_mismatched_queue_producer(
+    tmp_path: Path, event: str, branch: str, same_commit: bool
+) -> None:
+    repo, mode, base = _history(tmp_path, "old-branch-merge-commit")
+    sha = base if same_commit else repo.git("rev-parse", "HEAD")
+    runs = [_producer(70, sha, event=event, branch=branch)]
+    fields = _fetch(tmp_path, repo, mode, [_art(7, 70)], runs)
+    assert fields["outcome"] == "untrusted_source"
+    assert "artifact-path" not in fields
+    assert "/artifacts/7/zip" not in (tmp_path / "data/calls").read_text()
+
+
 def _one(
     tmp_path: Path, artifacts: list[Any], runs_for: Any, **kw: Any
 ) -> dict[str, str]:
@@ -191,6 +217,27 @@ def _one(
 @pytest.mark.parametrize(
     ("label", "artifacts", "runs_for", "outcome"),
     [
+        (
+            "merge queue built this base",
+            [_art(7, 70)],
+            lambda b: [_producer(70, b, event="merge_group", branch=_QUEUE)],
+            "resolved",
+        ),
+        (
+            "merge queue still building this base",
+            [],
+            lambda b: [
+                _producer(
+                    70,
+                    b,
+                    event="merge_group",
+                    branch=_QUEUE,
+                    status="in_progress",
+                    conclusion="",
+                )
+            ],
+            "base_pending",
+        ),
         # Uploaded by the build job; the producer's test jobs still run.
         (
             "in progress, uploaded",

@@ -31,10 +31,10 @@ It reuses `fetch-main-snapshot`'s two decisions unchanged:
   merge-queue entry; or the commit the caller passes as `base-sha` (push,
   `workflow_dispatch`). Never a nearby commit.
 - **Provenance.** The artifact must have exactly `artifact-name`, and the run
-  that uploaded it must be a run of `workflow` in this repository, triggered
-  by `push`, `workflow_dispatch` or `schedule` (never `pull_request`), on
-  `branch`, for the base commit. A same-named artifact of any other run is
-  rejected and listed in the log.
+  that uploaded it must have built the exact base commit using `workflow`
+  in this repository. Eligible runs are `push`, `workflow_dispatch` or
+  `schedule` on `branch`, and `merge_group` on that branch's merge queue.
+  A `pull_request` run can never supply the base.
 
 Unlike a snapshot, the artifact is accepted while its producer run is still
 in progress: a build job typically uploads the package before the test jobs
@@ -58,6 +58,26 @@ start. By default a run that has *finished* must have succeeded; set
 ```
 
 The job needs `permissions: actions: read`.
+
+### Merge queues
+
+If GitHub fast-forwards the target branch to the commit built by the queue,
+the next PR can reuse that build without a duplicate push build. The
+`merge_group` run must have a `head_branch` of
+`gh-readonly-queue/<branch>/<entry>` and a `head_sha` equal to the selected
+base SHA. If merging changes the SHA, build the resulting commit separately.
+
+When the check runs inside the queue, the previous entry may still be
+building. Allow enough time for its upload and set the job timeout above
+that limit. For example, to wait up to an hour in the queue and ten minutes
+on PRs, set this input under `with`:
+
+```yaml
+wait-timeout: ${{ github.event_name == 'merge_group' && 3600 || 600 }}
+```
+
+The Action waits while a matching run is pending. A longer timeout cannot
+help if no matching run exists.
 
 ### Push and `workflow_dispatch`
 

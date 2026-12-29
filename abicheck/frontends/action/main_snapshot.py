@@ -272,6 +272,8 @@ class SnapshotExpectation:
     branch: str
     base_sha: str
     artifact_name: str
+    # Only ordinary build artifacts can come from the base branch's merge queue.
+    allow_merge_group: bool = False
 
 
 @dataclass(frozen=True)
@@ -313,9 +315,14 @@ def _producer_problem(run: SourceRun, expected: SnapshotExpectation) -> str:
         )
     except SourceRunRejected as exc:
         return f"{exc.code}: {exc.message}"
-    if run.event not in SNAPSHOT_PRODUCER_EVENTS:
+    if run.event == "merge_group" and expected.allow_merge_group:
+        # Match the entire target, including slashes in release branch names.
+        queue, _, entry = run.head_branch.rpartition("/")
+        if not entry or queue != f"gh-readonly-queue/{expected.branch}":
+            return f"branch-mismatch: {run.head_branch!r} is outside the queue for {expected.branch!r}"
+    elif run.event not in SNAPSHOT_PRODUCER_EVENTS:
         return f"wrong-event: triggered by {run.event or '(unknown)'!r}"
-    if run.head_branch != expected.branch:
+    elif run.head_branch != expected.branch:
         return f"branch-mismatch: ran on {run.head_branch or '(none)'!r}, needed {expected.branch!r}"
     if run.head_sha != expected.base_sha:
         return f"head-sha-mismatch: built {run.head_sha or '(none)'}, needed {expected.base_sha}"
