@@ -1184,6 +1184,9 @@ def link_source_abi(
     surface.scalar_histories = fold_function_observations(
         (tu.scalar_histories for tu in tus), exported
     )
+    surface.member_pointer_targets = fold_function_observations(
+        (tu.member_pointer_targets for tu in tus), exported
+    )
     record_non_public_members(surface, tus)
     for tu in tus:
         for header in tu.public_header_roots:

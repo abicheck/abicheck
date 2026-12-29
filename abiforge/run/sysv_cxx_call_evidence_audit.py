@@ -86,15 +86,20 @@ def _declared_pointer(receipts: Path) -> dict[str, Any]:
 
 
 def _hidden_pointer(report: dict[str, Any], target: str, axis: int) -> dict[str, Any]:
-    control = "left-direct"
+    control = "right-virtual"
     rows = report["rows"]
     old, new = rows[control], rows[target]
-    if any(
-        (row["l0"], row["l2"], row["l4_l5"])
-        != ("UNCONFIRMED", "NO_CHANGE", "NO_CHANGE")
-        for row in (old, new)
+    symbol = ("choose_data", "choose_method")[axis]
+    if (
+        any(
+            (row["l0"], row["l2"]) != ("UNCONFIRMED", "NO_CHANGE") for row in (old, new)
+        )
+        or (old["l4_l5"], new["l4_l5"]) != ("NO_CHANGE", "COMPATIBLE_WITH_RISK")
+        or old["findings"]
+        or [(f[0], f[1]) for f in new["findings"]]
+        != [("source_member_pointer_target_changed", symbol)]
     ):
-        raise ValueError(f"{target}: static layers distinguish the hidden member value")
+        raise ValueError(f"{target}: source reports did not isolate {symbol}")
     changed = [
         i
         for i, (before, after) in enumerate(
@@ -155,12 +160,12 @@ def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
     add(
         pointers.WITNESSES[1],
         "frozen-client",
-        _hidden_pointer(report, "right-direct", 0),
+        _hidden_pointer(report, "left-virtual", 0),
     )
     add(
         pointers.WITNESSES[2],
         "frozen-client",
-        _hidden_pointer(report, "left-virtual", 1),
+        _hidden_pointer(report, "right-direct", 1),
     )
 
     rows = _load(receipts, "member-transport")

@@ -321,6 +321,9 @@ _JUDGED: dict[str, Row] = {
         L4_ONLY,
         note="direct calls involving retained parameters are read from the body",
     ),
+    "SOURCE_MEMBER_POINTER_TARGET_CHANGED": Row(
+        L4_ONLY, note="the selected member is observed in the function definition"
+    ),
     "SOURCE_SCALAR_HISTORY_RETURN_CHANGED": Row(
         L4_ONLY, note="the modeled call history uses the definition and its local state"
     ),

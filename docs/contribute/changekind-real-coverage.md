@@ -15,10 +15,10 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **509**
-- Kinds with at least one real source: **509**
+- Total kinds: **510**
+- Kinds with at least one real source: **510**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 438
+- Kinds per source: catalog 162, field_shapes 11, integration 439
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -26,7 +26,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | L1 | 102 | 0 |
 | L2 | 149 | 0 |
 | L3 | 22 | 0 |
-| L4 | 17 | 0 |
+| L4 | 18 | 0 |
 | L5 | 20 | 0 |
 
 ## Most important zero-source kinds (top 20)
@@ -542,6 +542,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `public_typedef_removed` | API_BREAK | 1 | 0 | 0 |
 | `source_binary_provenance_mismatch` | RISK | 0 | 0 | 1 |
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
+| `source_member_pointer_target_changed` | RISK | 0 | 0 | 1 |
 | `source_parameter_effect_changed` | RISK | 0 | 0 | 1 |
 | `source_scalar_history_return_changed` | RISK | 0 | 0 | 1 |
 | `source_surface_dso_mismatch` | RISK | 0 | 0 | 1 |

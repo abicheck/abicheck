@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import json
+from collections import Counter
 from itertools import product
+from pathlib import Path
 
 import pytest
 
@@ -98,3 +102,36 @@ def test_duplicate_profile_and_failed_reference_control_are_rejected() -> None:
     anchor["findings"] = [FINDING]
     with pytest.raises(ValueError, match="reference must distinguish"):
         classify_profiles(AXES, before, after, REFERENCE, KIND, "BREAKING")
+
+
+def test_sysv_two_build_inventory_covers_registered_classes() -> None:
+    root = Path(__file__).resolve().parents[1]
+    with (root / "formal/fixtures/c_abi_evidence_floor.csv").open() as stream:
+        registry = dict(csv.reader(stream))
+    inventory = json.loads(
+        (root / "research/standard-space/two-build-evidence.json").read_text()
+    )
+    classes = inventory["classes"]
+    assert {
+        name: entry["native_inventory_floor"] for name, entry in classes.items()
+    } == registry
+    assert (
+        Counter(entry["status"] for entry in classes.values())
+        == inventory["count_by_status"]
+    )
+    contexts = inventory["external_context_traces"]
+    assert set(contexts) == {
+        name
+        for name, entry in classes.items()
+        if entry["status"] == "external_context_demonstrated"
+    }
+    for name, entry in classes.items():
+        if name in contexts:
+            assert (
+                entry["contextual_fact"]
+                and entry["receipt"] in inventory["receipt_sha256"]
+            )
+        if entry["status"] == "native_witness_present_build_only_result_unestablished":
+            assert entry["remaining_observation"] and entry["native_receipts"]
+        if entry["status"] == "artifact_matrix_measured":
+            assert entry["receipt"] in inventory["receipt_sha256"]

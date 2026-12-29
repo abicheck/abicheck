@@ -35,6 +35,8 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     # tests/test_c_client_contracts.py
     ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
     ChangeKind.SOURCE_SCALAR_HISTORY_RETURN_CHANGED,
+    # tests/test_sysv_cxx_member_pointers.py
+    ChangeKind.SOURCE_MEMBER_POINTER_TARGET_CHANGED,
     # tests/test_module_cxx_exports.py
     ChangeKind.MODULE_EXPORT_REMOVED,
     # tests/test_source_names_integration.py

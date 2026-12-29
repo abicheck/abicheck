@@ -214,3 +214,30 @@ def diff_scalar_histories(
             )
             break
     return changes
+
+
+def diff_member_pointer_targets(
+    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
+) -> list[Change]:
+    if not compat.structured_facts_comparable or not (
+        old.member_pointer_targets and new.member_pointer_targets
+    ):
+        return []
+    changes = []
+    for symbol, after in _retained_exports(old, new):
+        before = old.member_pointer_targets.get(symbol, {}).get("")
+        current = new.member_pointer_targets.get(symbol, {}).get("")
+        if not before or not current or before == current:
+            continue
+        changes.append(
+            Change(
+                kind=ChangeKind.SOURCE_MEMBER_POINTER_TARGET_CHANGED,
+                symbol=symbol,
+                description=f"{symbol!r} changed its selected C++ member "
+                f"from {before!r} to {current!r}.",
+                old_value=before,
+                new_value=current,
+                source_location=source_location(after),
+            )
+        )
+    return changes

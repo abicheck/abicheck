@@ -242,17 +242,33 @@ def replay_hidden(root: Path, *, audit: bool = True) -> dict[str, Any]:
             language="c++",
             operands=(old, candidate),
         )
-        if any(
-            report["verdict"] != "NO_CHANGE" or report["changes"]
-            for report in (headers, source)
+        wanted = {
+            symbol
+            for symbol, unchanged in (
+                ("choose_data", selection.data == RELEASED.data),
+                ("choose_method", selection.method == RELEASED.method),
+            )
+            if not unchanged
+        }
+        findings = [
+            (f["kind"], f["symbol"], f.get("old_value"), f.get("new_value"))
+            for f in source["changes"]
+        ]
+        if (
+            headers["verdict"] != "NO_CHANGE"
+            or headers["changes"]
+            or source["verdict"] != ("COMPATIBLE_WITH_RISK" if wanted else "NO_CHANGE")
+            or {(kind, symbol) for kind, symbol, _, _ in findings}
+            != {("source_member_pointer_target_changed", symbol) for symbol in wanted}
         ):
-            raise ValueError(f"{selection.name}: unexpected checker findings")
+            raise ValueError(f"{selection.name}: unexpected checker findings {findings}")
         rows[selection.name] = {
             "results": results,
             "encoding": reference[2:] if reference is not None else None,
             "l0": elf["verdict"],
             "l2": headers["verdict"],
             "l4_l5": source["verdict"],
+            "findings": findings,
         }
     if sha256(client.read_bytes()).hexdigest() != digest:
         raise ValueError("frozen member-pointer client changed during replay")

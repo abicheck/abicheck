@@ -393,6 +393,7 @@ class SourceAbiTu:
     parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
     #: Returned values indexed by bounded selector histories from initial state.
     scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
+    member_pointer_targets: dict[str, dict[str, str]] = field(default_factory=dict)
     diagnostics: list[str] = field(default_factory=list)
     #: Linker names of private/protected members declared in public headers.
     non_public_members: list[str] = field(default_factory=list)
@@ -457,6 +458,11 @@ class SourceAbiTu:
                 else {}
             ),
             **(
+                {"member_pointer_targets": self.member_pointer_targets}
+                if self.member_pointer_targets
+                else {}
+            ),
+            **(
                 {"scalar_histories": self.scalar_histories}
                 if self.scalar_histories
                 else {}
@@ -508,6 +514,7 @@ class SourceAbiTu:
             variadic_cases=_string_maps(d.get("variadic_cases")),
             parameter_effects=_string_maps(d.get("parameter_effects")),
             scalar_histories=_string_maps(d.get("scalar_histories")),
+            member_pointer_targets=_string_maps(d.get("member_pointer_targets")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -580,6 +587,7 @@ class SourceAbiSurface:
     variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
     parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
     scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
+    member_pointer_targets: dict[str, dict[str, str]] = field(default_factory=dict)
     #: decl_to_binary_symbol maps qualified_name -> exported symbol ("" when the
     #: declaration has no exported symbol, i.e. a public decl that is not shipped)
     mappings: dict[str, Any] = field(
@@ -670,6 +678,11 @@ class SourceAbiSurface:
             **(
                 {"parameter_effects": self.parameter_effects}
                 if self.parameter_effects
+                else {}
+            ),
+            **(
+                {"member_pointer_targets": self.member_pointer_targets}
+                if self.member_pointer_targets
                 else {}
             ),
             **(
@@ -776,6 +789,7 @@ class SourceAbiSurface:
             variadic_cases=_string_maps(d.get("variadic_cases")),
             parameter_effects=_string_maps(d.get("parameter_effects")),
             scalar_histories=_string_maps(d.get("scalar_histories")),
+            member_pointer_targets=_string_maps(d.get("member_pointer_targets")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),

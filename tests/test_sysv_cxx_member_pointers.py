@@ -5,12 +5,17 @@ from __future__ import annotations
 
 import csv
 import json
+import subprocess
 from itertools import product
 from pathlib import Path
 from shutil import which
 
 import pytest
 
+from abicheck.buildsource.source_abi import SourceAbiSurface, SourceAbiTu
+from abicheck.buildsource.source_extractors.clang_member_pointer import (
+    collect_member_pointer_targets,
+)
 from abiforge.model.sysv_cxx_member_pointers import RELEASED, SELECTIONS, Layout
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.sysv_cxx_member_pointers import replay_declared, replay_hidden
@@ -94,4 +99,68 @@ def test_frozen_cxx_hidden_member_pointer_values(tmp_path: Path) -> None:
     assert rows["right-virtual"]["encoding"] == (24, 2, 16, 1)
     assert rows["right-virtual"]["results"] == (29, 229)
     assert all(row["l0"] == "UNCONFIRMED" for row in rows.values())
-    assert all(row["l2"] == row["l4_l5"] == "NO_CHANGE" for row in rows.values())
+    assert all(row["l2"] == "NO_CHANGE" for row in rows.values())
+    assert rows["right-virtual"]["l4_l5"] == "NO_CHANGE"
+    assert rows["left-direct"]["findings"] == [
+        (
+            "source_member_pointer_target_changed",
+            "choose_data",
+            "data member Right::data via Right",
+            "data member Left::data via Left",
+        ),
+        (
+            "source_member_pointer_target_changed",
+            "choose_method",
+            "virtual function Right::eval (_ZNK5Right4evalEv) via Right",
+            "member function Right::read (_ZNK5Right4readEv) via Right",
+        ),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not which("clang++"), reason="requires Clang AST JSON")
+def test_member_pointer_selector_does_not_escape() -> None:
+    source = r"""
+struct Owner { int x; int y; };
+using Pointer = int Owner::*;
+static volatile unsigned local_selector = 1;
+static volatile unsigned exposed_selector = 1;
+
+extern "C" Pointer local() {
+    const unsigned selected = local_selector;
+    if (selected == 1) return &Owner::x;
+    return nullptr;
+}
+extern "C" Pointer exposed() {
+    const unsigned selected = exposed_selector;
+    if (selected == 1) return &Owner::y;
+    return nullptr;
+}
+extern "C" volatile unsigned* change_selector() { return &exposed_selector; }
+"""
+    ast = subprocess.run(
+        [
+            "clang++",
+            "-std=c++17",
+            "-x",
+            "c++",
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-",
+        ],
+        input=source,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    observations = collect_member_pointer_targets(json.loads(ast.stdout))
+    assert observations == {"local": {"": "data member Owner::x"}}
+    tu = SourceAbiTu(member_pointer_targets=observations)
+    surface = SourceAbiSurface(member_pointer_targets=observations)
+    assert SourceAbiTu.from_dict(tu.to_dict()).member_pointer_targets == observations
+    assert (
+        SourceAbiSurface.from_dict(surface.to_dict()).member_pointer_targets
+        == observations
+    )

@@ -82,6 +82,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Check whether callers rely on the previously selected member.",
+        ("source_member_pointer_target_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Verify that callers can still use the function after the reported call sequence.",
         ("source_scalar_history_return_changed",),
     ),

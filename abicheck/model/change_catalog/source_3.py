@@ -79,6 +79,16 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         observable_at=(_OBS_L4,),
     ),
     _E(
+        "source_member_pointer_target_changed",
+        _R,
+        impact="A retained C++ function returns a pointer to a different data member "
+        "or member function. Existing callers may rely on the previous target.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_L4,),
+    ),
+    _E(
         "source_scalar_history_return_changed",
         _R,
         impact="A retained C function returns a different value after a bounded sequence "

@@ -87,6 +87,7 @@ from .clang_fingerprint_norm import authored_record
 from .clang_inline_asm import inline_asm_relation
 from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
+from .clang_member_pointer import collect_member_pointer_targets
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
     _child_access,
@@ -181,7 +182,8 @@ from .launcher_env import effective_directory
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
-CLANG_EXTRACTOR_VERSION = "0.39"
+#: 0.40 records bounded C++ pointer-to-member selections.
+CLANG_EXTRACTOR_VERSION = "0.40"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -309,6 +311,8 @@ def source_abi_from_clang_ast(
         tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
         tu.parameter_effects = collect_parameter_effects(ast_root)
         tu.scalar_histories = collect_scalar_histories(ast_root)
+    if ctx.is_cxx and not sycl_device and not diagnostics:
+        tu.member_pointer_targets = collect_member_pointer_targets(ast_root)
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

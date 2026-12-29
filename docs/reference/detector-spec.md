@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (509 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (510 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -348,6 +348,7 @@ One row per `ChangeKind` (509 total). Columns fuse the verdict partition (`check
 | `source_decl_binary_symbol_mismatch` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `source_decl_binary_symbol_mismatch` | — |
 | `source_fact_coverage_incomplete` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_fact_coverage_incomplete` | — |
 | `source_level_kind_changed` | quality | `COMPATIBLE` | `warning` | L2 | `source_level_kind_changed` | — |
+| `source_member_pointer_target_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_member_pointer_target_changed` | — |
 | `source_parameter_effect_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_parameter_effect_changed` | — |
 | `source_scalar_history_return_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_scalar_history_return_changed` | — |
 | `source_surface_dso_mismatch` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L4 | `source_surface_dso_mismatch` | — |
