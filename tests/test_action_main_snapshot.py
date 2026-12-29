@@ -159,6 +159,12 @@ _CASES: list[tuple[str, list[Any], list[Any], DeltaOutcome]] = [
         DeltaOutcome.UNTRUSTED_SOURCE,
     ),
     (
+        "merge queue builds cannot publish main snapshots",
+        [_art(1, 10)],
+        [_run(10, event="merge_group", branch="gh-readonly-queue/main/pr-42-abcdef")],
+        DeltaOutcome.UNTRUSTED_SOURCE,
+    ),
+    (
         "pull_request run",
         [_art(1, 10)],
         [_run(10, event="pull_request")],

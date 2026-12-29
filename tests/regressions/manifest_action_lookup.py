@@ -8,6 +8,25 @@ __all__ = ["ACTION_LOOKUP_BUG_CLASSES"]
 
 ACTION_LOOKUP_BUG_CLASSES: tuple[BugClass, ...] = (
     BugClass(
+        id="action.merge_queue_base_build_ignored",
+        invariant=(
+            "A merge_group build for the exact base commit and target queue "
+            "can supply an ordinary artifact or keep the lookup pending. "
+            "It cannot publish a main snapshot."
+        ),
+        fixed_by=(2464,),
+        seed_tests=(
+            "tests/test_action_fetch_base_artifact.py",
+            "tests/test_action_main_snapshot.py",
+        ),
+        public_surfaces=("github-action",),
+        axes={
+            "producer-event": ("merge_group", "push", "pull_request"),
+            "queue-target": ("exact", "nested", "sibling", "absent"),
+            "publication": ("uploaded", "in-progress"),
+        },
+    ),
+    BugClass(
         id="action.other_commit_artifact_read_as_untrusted_base",
         invariant=(
             "A same-named artifact whose producer run built a different "

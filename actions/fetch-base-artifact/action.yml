@@ -7,8 +7,8 @@ description: >-
   rule as fetch-main-snapshot (first parent of the PR merge commit; the
   unique merge-base in head mode; base_sha for merge_group), and the artifact
   is accepted only when it carries the configured name and was uploaded by
-  the configured workflow, in this repository, on the base branch, for that
-  commit. An artifact the producer already uploaded is accepted while its
+  the configured workflow, in this repository, on the base branch or its merge
+  queue, for that commit. An artifact the producer already uploaded is accepted while its
   later jobs (tests) still run. Every way the base is unavailable is a named
   `outcome`, never a substitute commit. On push or workflow_dispatch pass
   the base with `base-sha`. With `publisher-jobs`, the named jobs' success
@@ -77,7 +77,7 @@ inputs:
     default: ''
   branch:
     description: >
-      Branch the producer must have run on. Empty = the pull request's base
+      Target branch for direct and merge queue builds. Empty = the pull request's base
       branch, else the repository default branch.
     required: false
     default: ''
