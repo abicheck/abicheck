@@ -424,6 +424,19 @@ control. A minimal profile has no sufficient proper subset among the tested
 profiles. A runtime-only witness does not establish a diagnostic from the
 two builds.
 
+The [layout input campaign](../abiforge/run/sysv_cxx_layout_input_profiles.py)
+checks all 16 assignments of headers and DWARF to the two ELF operands
+for each C++ layout class. It can also consume the generated C and C++
+declaration controls. The campaign accepts a debug-bearing rebuild only
+after its allocated sections match the released fixture.
+An artifact profile counts as minimal only after all its proper subsets
+have been compared on both the compatible and incompatible pairs.
+
+```sh
+python -m abiforge.run.sysv_cxx_layout_input_profiles /tmp/cxx-layout-evidence /tmp/layout-inputs \
+  --c-contracts /tmp/c-client-contracts
+```
+
 The Linux campaign verifies 11 inventory entries against native receipts
 in `evidence-floors.json`. The Clang artifact links two declared C/C++
 layout changes to L2, and five variadic protocols, three direct parameter
