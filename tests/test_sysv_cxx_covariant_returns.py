@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 from shutil import which
@@ -48,6 +49,10 @@ def test_cxx_covariant_return_schedule_matches_lean() -> None:
 def test_frozen_covariant_return_paths_at_l2(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "covariant-returns"
     report = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "covariant-returns-summary.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
     rows = report["rows"]
     assert len(rows) == 36
     assert len(report["clang_thunks"]) == (18 if audit else 0)

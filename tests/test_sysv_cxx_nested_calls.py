@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 from shutil import which
@@ -48,6 +49,10 @@ def test_cxx_nested_call_schedule_matches_lean() -> None:
 def test_frozen_cxx_nested_calls_at_l2(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "nested-calls"
     rows = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "nested-calls-summary.json").write_text(
+            json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+        )
     assert len(rows) == 9
     assert len(list(output.glob("compare-*"))) == (9 if audit else 7)
     for name, canonical, changed, *values in _table():

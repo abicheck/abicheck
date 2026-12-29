@@ -92,6 +92,12 @@ on:
       - 'tests/test_sysv_cxx_nested_padding.py'
       - 'tests/test_sysv_cxx_virtual_membership.py'
       - 'tests/test_sysv_cxx_indirect_membership.py'
+      - 'tests/test_sysv_cxx_member_pointers.py'
+      - 'tests/test_sysv_cxx_member_transport.py'
+      - 'tests/test_sysv_cxx_nested_calls.py'
+      - 'tests/test_sysv_cxx_special_calls.py'
+      - 'tests/test_sysv_cxx_deleted_moves.py'
+      - 'tests/test_sysv_cxx_covariant_returns.py'
       - 'tests/data/secondary_destructor_thunks/**'
       - 'tests/data/vtt_entry_target/**'
       - 'tests/data/vtt_lifetime_targets/**'
@@ -1656,7 +1662,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ g++-14 clang binutils
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
@@ -1724,6 +1730,26 @@ jobs:
             ${{ runner.temp }}/sysv-cxx-layout-evidence-floors.json
             ${{ runner.temp }}/cxx-layout-evidence/**/layout-*.json
           if-no-files-found: error
+      - name: Audit C++ member pointers and call transport
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "18"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-call-evidence" \
+            tests/test_sysv_cxx_member_pointers.py tests/test_sysv_cxx_member_transport.py \
+            tests/test_sysv_cxx_nested_calls.py tests/test_sysv_cxx_special_calls.py \
+            tests/test_sysv_cxx_deleted_moves.py tests/test_sysv_cxx_covariant_returns.py
+          python -m abiforge.run.sysv_cxx_call_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-call-evidence" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-call-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-call-evidence-floors.json
+            ${{ runner.temp }}/cxx-call-evidence/**/*-summary.json
+          if-no-files-found: error
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
@@ -1746,7 +1772,7 @@ jobs:
             "$RUNNER_TEMP/sysv-evidence-progress.json" "$RUNNER_TEMP/evidence-floors.json" \
             "$RUNNER_TEMP/sysv-transport-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json" \
             "$RUNNER_TEMP/sysv-elf-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json" \
-            "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json"
+            "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

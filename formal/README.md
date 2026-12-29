@@ -477,6 +477,14 @@ incompatible pair but keeps every previously available target. Throw,
 cleanup, destruction-thread and unload replays supply the other
 client-observable distinctions.
 
+`sysv-cxx-call-evidence-floors.json` checks 14 member-pointer, call
+transport and covariant-return entries. Eleven have L2 findings. The
+offset-zero covariant case has a compatible finding and preserves the
+released caller's result. Two hidden member-pointer values and the GCC
+inherited immovable argument require frozen-client observations. The
+immovable replay records the GCC and Clang provider traces for the same
+released caller, alongside the separate source-level API diagnostic.
+
 `sysv-evidence-progress.json` lists the Lean entries audited by the
 workflow, their source reports and the remaining entries by floor. The
 workflow rejects duplicate classes, inventory drift and floor mismatches.

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 from shutil import which
@@ -61,6 +62,9 @@ _requires_sysv = pytest.mark.skipif(
 @_requires_sysv
 def test_l2_and_frozen_member_pointer_base_adjustment(tmp_path: Path) -> None:
     rows = replay_declared(tmp_path / "declared")
+    (tmp_path / "declared-member-adjustment-summary.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     for name, changed, old_data, new_data, old_this, new_this in _table(
         "sysv_cxx_member_pointer_layouts"
     ):
@@ -77,6 +81,9 @@ def test_l2_and_frozen_member_pointer_base_adjustment(tmp_path: Path) -> None:
 @_requires_sysv
 def test_frozen_cxx_hidden_member_pointer_values(tmp_path: Path) -> None:
     report = replay_hidden(tmp_path / "hidden")
+    (tmp_path / "hidden-member-values-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     assert report["native_pairs"] == {
         name: label == "true" for name, label, *_ in _table("sysv_cxx_member_pointers")
     }

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 from shutil import which
@@ -55,6 +56,10 @@ def test_cxx_deleted_move_schedule_matches_lean() -> None:
 def test_cxx_frozen_deleted_moves_at_l2(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "deleted-moves"
     report = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "deleted-moves-summary.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
     rows = report["rows"]
     assert len(rows) == 16
     assert len(report["clang_signatures"]) == (4 if audit else 0)

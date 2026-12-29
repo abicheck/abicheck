@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 from shutil import which
@@ -49,6 +50,10 @@ def test_cxx_member_transport_schedule_matches_lean() -> None:
 def test_frozen_cxx_member_transport_at_l2(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "member-transport"
     rows = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "member-transport-summary.json").write_text(
+            json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+        )
     assert len(rows) == 16
     scheduled = set(output.glob("compare-*"))
     assert len(scheduled) == (16 if audit else 9)
