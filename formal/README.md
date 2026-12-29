@@ -165,6 +165,14 @@ Use the fixture directory produced by the vector witness tests in
 `formal-lean.yml`. Omit `--suite prefix` to measure all 24 declared vector
 classes. The result JSON includes the profile outcomes and the report paths.
 
+The inherited immovable-argument witness also has a static route. For
+artifacts produced by GCC 14, the matching native GCC frontend preserves
+the argument transport diagnostic with ELF and headers on each side.
+The native GCC workflow compares a compatible rebuild and an immovable
+replacement after removing their implementation sources. The Clang
+comparison in the call-transport inventory records the API deletion
+separately.
+
 ## Why this rule
 
 `abicheck/diff_types.py::_diff_type_field_pair` is the smallest rule with a
