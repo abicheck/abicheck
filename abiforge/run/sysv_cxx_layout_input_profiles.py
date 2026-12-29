@@ -178,31 +178,56 @@ def _probe(
 ) -> dict[str, Any]:
     (old_dir, old_diff), control, broken = inputs
     new_dir, new_diff = control if role == "control" else broken
-    old_d, old_h, new_d, new_h = flags
     tag = "".join("1" if flag else "0" for flag in flags)
     directory = root / case.name / "reports" / role / tag
+    return _compare_profile(
+        directory, case.standard, (old_dir, old_diff), (new_dir, new_diff), flags
+    )
+
+
+def _compare_profile(
+    directory: Path,
+    standard: str,
+    old: tuple[Path, list[str]],
+    new: tuple[Path, list[str]],
+    flags: tuple[bool, ...],
+    *,
+    stripped_name: str = "elf.so",
+) -> dict[str, Any]:
+    old_dir, old_diff = old
+    new_dir, new_diff = new
+    if len(flags) == 4:
+        old_d, old_h, new_d, new_h = flags
+        old_b = new_b = False
+    else:
+        old_d, old_h, old_b, new_d, new_h, new_b = flags
     directory.mkdir(parents=True)
     if (old_d and old_diff) or (new_d and new_diff):
         return {"flags": flags, "status": "unverified-rebuild"}
     args = [
         "compare",
-        str(old_dir / ("debug.so" if old_d else "elf.so")),
-        str(new_dir / ("debug.so" if new_d else "elf.so")),
+        str(old_dir / ("debug.so" if old_d else stripped_name)),
+        str(new_dir / ("debug.so" if new_d else stripped_name)),
         "--depth",
-        "headers" if old_h or new_h else "binary",
+        "build" if old_b or new_b else "headers" if old_h or new_h else "binary",
     ]
-    for side, layout, enabled in (("old", old_dir, old_h), ("new", new_dir, new_h)):
-        if enabled:
+    for side, layout, header, build in (
+        ("old", old_dir, old_h, old_b),
+        ("new", new_dir, new_h, new_b),
+    ):
+        if header:
             args.extend(("--header", f"{side}={layout / 'api.h'}"))
-    if old_h or new_h:
+        if build:
+            args.extend(("--build-info", f"{side}={layout / 'compile_commands.json'}"))
+    if old_h or new_h or old_b or new_b:
         args.extend(
             (
                 "--set",
-                f"compile.lang={'c++' if case.is_cxx else 'c'}",
+                f"compile.lang={'c++' if standard.startswith('c++') else 'c'}",
                 "--set",
                 "compile.frontend=clang",
                 "--set",
-                f"compile.std={case.standard}",
+                f"compile.std={standard}",
             )
         )
     report = directory / "report.json"

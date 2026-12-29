@@ -1780,6 +1780,12 @@ jobs:
             'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]'
           python -m abiforge.run.sysv_cxx_vector_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
             "$RUNNER_TEMP/cxx-vector-evidence" "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json"
+          python -m abiforge.run.sysv_cxx_vector_input_profiles formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-vector-evidence" "$RUNNER_TEMP/cxx-vector-inputs" --suite prefix
+          jq -e '.suites["avx-padded-to-mixed"].classes["cxx-wide-vector-prefix-reclassification"] |
+            .valid_pairs == 64 and .minimal_exact_profiles ==
+            [["new.build_info", "new.headers", "old.build_info", "old.headers"]]' \
+            "$RUNNER_TEMP/cxx-vector-inputs/vector-input-matrix.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
@@ -1787,6 +1793,7 @@ jobs:
           path: |
             ${{ runner.temp }}/sysv-cxx-vector-evidence-floors.json
             ${{ runner.temp }}/cxx-vector-evidence/**/*-summary.json
+            ${{ runner.temp }}/cxx-vector-inputs/vector-input-matrix.json
           if-no-files-found: error
       - name: Audit C++ local-static guards and loader contracts
         if: matrix.backend == 'clang'

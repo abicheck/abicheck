@@ -146,6 +146,25 @@ dependencies (`lake-manifest.json` has `packages: []`); `lake build` →
 `Build completed successfully`; gcc 13.3.0 (clang 18.1.3 also present);
 castxml 0.7.0. `grep -rn 'sorry\|admit\|^axiom\|native_decide\|implemented_by\|extern' formal/lean/AbiLean` is empty.
 
+The Linux x86-64 vector input audit measures which artifacts from each
+build preserve the tested diagnostic, including its symbol, operands and
+message. It checks all 64 independent availability profiles for headers,
+DWARF and compile information, with ELF from both builds in every profile.
+A minimum requires a matching breaking result, a compatible control and
+observations for all proper subsets. The runner keeps implementation sources
+out of the comparison and checks that adding DWARF preserves the allocated
+ELF sections, apart from the build ID.
+
+```bash
+python -m abiforge.run.sysv_cxx_vector_input_profiles \
+  formal/fixtures/c_abi_evidence_floor.csv /path/to/cxx-vector-evidence \
+  /path/to/vector-input-results --suite prefix
+```
+
+Use the fixture directory produced by the vector witness tests in
+`formal-lean.yml`. Omit `--suite prefix` to measure all 24 declared vector
+classes. The result JSON includes the profile outcomes and the report paths.
+
 ## Why this rule
 
 `abicheck/diff_types.py::_diff_type_field_pair` is the smallest rule with a
