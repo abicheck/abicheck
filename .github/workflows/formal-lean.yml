@@ -1610,7 +1610,7 @@ jobs:
         # CLI used by the larger replay executes calls in forked workers.
         env:
           COVERAGE_CORE: sysmon
-          ABICHECK_MIN_EXECUTED: "44"
+          ABICHECK_MIN_EXECUTED: "56"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
@@ -1621,7 +1621,9 @@ jobs:
             tests/test_abiforge_sysv_vector_stack.py::test_sysv_aligned_hidden_result_replay \
             tests/test_abiforge_sysv_flexible_rows.py \
             tests/test_sysv_cxx_casts.py \
-            tests/test_sysv_cxx_covariant_vbase.py::test_covariant_vbase_native_replay \
+            tests/test_sysv_cxx_covariant_vbase.py \
+            tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_verified_debuglink \
+            tests/test_vtt_entry_targets_elf.py::test_stripped_local_vtt_uses_resolved_build_id \
             tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py \
             'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]' \
             tests/test_sysv_cxx_vector_destructor.py \

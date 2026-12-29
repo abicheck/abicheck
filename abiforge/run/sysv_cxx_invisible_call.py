@@ -26,7 +26,7 @@ _TYPES = """\
 static unsigned copies, destructions;
 static uintptr_t copied_leaf;
 static unsigned long destroyed_value;
-extern "C" { uintptr_t result_address; }
+extern "C" { uintptr_t result_address; const void *source_leaf; }
 
 template <bool> struct InputLeaf { unsigned long word; };
 template <> struct InputLeaf<true> {
@@ -120,12 +120,17 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
             f"destroyed_value == {71 if f.destructor else 0}",
         )
     )
+    source_address = ""
     if f.copy:
-        checks.append("copied_leaf != (uintptr_t)&argument.leaf")
+        # The opaque callee can observe the original through this pointer.
+        # GCC 13 otherwise reuses its storage for the copy at -O1.
+        source_address = "    source_leaf = &argument.leaf;\n"
+        checks.append("copied_leaf != (uintptr_t)source_leaf")
     source = (
         f"static void verify_{i}(void) {{\n"
         "    copies = destructions = 0; copied_leaf = destroyed_value = 0;\n"
         f"    {payload} argument{{InputLeaf<{copy}>{{13}}, 17.5}};\n"
+        f"{source_address}"
         f"    alignas({returned}) unsigned char output[sizeof({returned})];\n"
         "    result_address = (uintptr_t)output;\n"
         f"{receiver}"
