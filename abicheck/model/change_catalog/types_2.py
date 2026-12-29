@@ -34,7 +34,7 @@ the "Adding a new ChangeKind" procedure names those five modules by name.
 
 from __future__ import annotations
 
-from .observability import ObservabilityCondition, Platform, observable
+from .observability import ELF_X86_64, ObservabilityCondition, Platform, observable
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -59,6 +59,7 @@ _OBS_B_ELF_MACHO = observable(
     ),
 )
 _OBS_B = observable(("B",))
+_OBS_B_ELF_X86_64 = observable(("B",), condition=ELF_X86_64)
 _OBS_H_HEADER = observable(
     ("B", "H"),
     rationale="a header-level fact: the public header declares the opaque type or typedef; neither the export table nor DWARF carries it",
@@ -650,7 +651,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF,),
+        observable_at=(_OBS_B_ELF_X86_64,),
     ),
     _E(
         "vtable_thunk_offset_changed",

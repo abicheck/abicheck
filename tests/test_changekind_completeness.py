@@ -432,6 +432,7 @@ ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     ChangeKind.SYMBOL_BINDING_BECAME_UNIQUE,
     ChangeKind.SYMBOL_BINDING_LOST_UNIQUE,
     # G23 Phase B1 — Itanium thunk/VTT machinery (tests/test_g23_vtable_b1.py)
+    ChangeKind.SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED,
     ChangeKind.VTABLE_THUNK_OFFSET_CHANGED,
     ChangeKind.VTABLE_THUNK_SET_CHANGED,
     ChangeKind.VTT_SLOT_COUNT_CHANGED,

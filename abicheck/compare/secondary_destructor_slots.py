@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.decline_category import DeclineCategory
+from ..model.elf_facts import SymbolType
 from ..model.secondary_destructors import (
     SlotPair,
     ThunkPairs,
@@ -46,8 +47,10 @@ def _prefix_change(
         previous_getter and current_getter and previous_getter != current_getter
     ) or not getter:
         return None
-    if not all(getter in meta.symbol_map for meta in (old, new)):
-        return None
+    for meta in (old, new):
+        aliases = meta.symbol_aliases.get(getter, [])
+        if len(aliases) != 1 or aliases[0].sym_type is not SymbolType.FUNC:
+            return None
 
     def describe(digit: str) -> str:
         return (

@@ -199,6 +199,7 @@ rtti_inheritance_changed  B:ELF  # diff_elf_layout.py:391-404: shape inferred fr
 type_visibility_changed  DH  # compare/type_visibility.py:112-142: class-own-symbol visibility maps through typed class records
 type_vtable_changed  DH  # diff_types_vtable.py:350,579: vtable content from the typed vtable_fact (DWARF/header), not raw symbols
 vtable_slot_count_changed        B:ELF_MACHO
+secondary_destructor_entry_effect_changed B:ELF_X86_64  # live secondary vtable relocation, entry instructions and exported state accessor
 vtable_thunk_offset_changed      B:ELF_MACHO
 vtable_thunk_set_changed         B:ELF_MACHO
 vtt_slot_count_changed           B:ELF_MACHO

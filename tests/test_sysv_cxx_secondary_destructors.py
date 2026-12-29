@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.checker import compare
+from abicheck.compare.secondary_destructor_slots import check_secondary_destructor_slots
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
 from abicheck.model.change_catalog.kinds import ChangeKind
@@ -98,6 +99,46 @@ def test_coverage_requires_a_corroborated_secondary_destructor_address_point(
     if expected is not None:
         entity, reason = detector.declined[0]
         assert entity == table and reason.startswith(f"Secondary destructor {expected}")
+
+
+@pytest.mark.parametrize(
+    ("accessors", "expected"),
+    [
+        ([ElfSymbol("trace", sym_type=SymbolType.FUNC)], True),
+        ([], False),
+        ([ElfSymbol("trace", sym_type=SymbolType.OBJECT)], False),
+        (
+            [
+                ElfSymbol("trace", sym_type=SymbolType.FUNC, version="V1"),
+                ElfSymbol("trace", sym_type=SymbolType.FUNC, version="V2"),
+            ],
+            False,
+        ),
+    ],
+)
+def test_destructor_state_effect_requires_an_unambiguous_retained_accessor(
+    accessors: list[ElfSymbol], expected: bool
+) -> None:
+    table = "_ZTV1D"
+    thunks = [ElfSymbol(name) for name in destructors.SYMBOLS]
+    complete, deleting = destructors.SYMBOLS
+    old = ElfMetadata(
+        symbols=[*thunks, *accessors],
+        secondary_destructor_slots={table: {"8": (48, complete, deleting)}},
+        secondary_destructor_prefixes={table: {"48": "plain", "56": "plain"}},
+    )
+    new = ElfMetadata(
+        symbols=[*thunks, ElfSymbol("trace", sym_type=SymbolType.FUNC)],
+        secondary_destructor_slots={table: {"8": (48, None, deleting)}},
+        secondary_destructor_prefixes={table: {"48": "5:trace", "56": "plain"}},
+    )
+    changes = check_secondary_destructor_slots(old, new, {table})
+    assert [change.kind for change in changes] == (
+        [ChangeKind.SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED] if expected else []
+    )
+    if expected:
+        assert changes[0].field_name == "D1 slot at byte offset 48"
+        assert changes[0].new_value == "10 × state + 5"
 
 
 def _rows(suffix: str = "") -> list[list[str]]:

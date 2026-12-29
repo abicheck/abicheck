@@ -595,6 +595,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "vptr_introduced",
         "vtable_slot_count_changed",
         "vtable_symbol_identity_changed",
+        "secondary_destructor_entry_effect_changed",
         "vtable_thunk_offset_changed",
         "vtable_thunk_set_changed",
         "vtt_slot_count_changed",
