@@ -274,6 +274,7 @@ The whole CLI is five root commands. Most single-library projects only ever need
 | I want to… | Use |
 |------------|-----|
 | Check whether a library upgrade breaks existing consumers | [`abicheck compare`](https://abicheck.github.io/abicheck/use/cli-usage/) |
+| Audit a single build for ABI hygiene | [`abicheck compare --no-baseline`](docs/use/abi-lints.md) |
 | Compare a co-versioned **multi-library release** as one bundle (bundle-level analysis is [ELF/Linux-only](https://abicheck.github.io/abicheck/use/multi-binary/#platform-support)) | [`abicheck compare old-release/ new-release/`](https://abicheck.github.io/abicheck/use/multi-binary/) |
 | Check whether **my application** survives a library upgrade | [`abicheck compare --used-by ./myapp`](https://abicheck.github.io/abicheck/use/appcompat/) |
 | Check whether a **plugin** still satisfies its host's entrypoints | [`abicheck compare --set consumers.required_symbols=[SYM]`](https://abicheck.github.io/abicheck/use/plugin-systems/) |
@@ -300,6 +301,8 @@ The whole CLI is five root commands. Most single-library projects only ever need
 ```
 
 The action installs Python, castxml, and abicheck, runs the comparison, sets the exit code, and can post a PR comment or upload SARIF to the Security tab. Outputs: `verdict`, `exit-code`, `report-path`. The default compare path needs only checkout access; grant `pull-requests: write` for PR comments and `security-events: write` for SARIF upload. Matrix builds, cross-compilation, and gating flags: [GitHub Action](https://abicheck.github.io/abicheck/use/github-action/).
+
+See the [Integration Lab](https://github.com/abicheck/integration-lab) for a working GitHub Actions integration. Its C++ library demonstrates Bazel, CMake, and Make setups, reusable workflows, and pull requests with real abicheck reports.
 
 ### Exit codes
 
@@ -372,13 +375,17 @@ Details, including which toolchains each lane exercises: [Platform Support](http
 
 ## Examples and validation
 
-The [`examples/`](examples/README.md) directory contains **232 real-world ABI/API scenarios and evidence-model fixtures** with ground-truth verdicts: 227 single-library cases (most are compiled `v1`/`v2` pairs with a consumer app modelled on real breaks; the rest are single-snapshot audits and hand-built L3 to L5 evidence-model fixtures for breaks no artifact layer can see) plus 5 multi-library bundle releases. They double as the regression corpus and as a case encyclopedia of how real breaks look ([browse it](https://abicheck.github.io/abicheck/reference/examples/)).
+The [compatibility catalog](catalog/README.md) contains **232 real-world ABI/API scenarios and evidence-model fixtures** with ground-truth verdicts: 227 single-library cases (most are compiled `v1`/`v2` pairs with a consumer app modelled on real breaks; the rest are single-snapshot audits and hand-built L3 to L5 evidence-model fixtures for breaks no artifact layer can see) plus 5 multi-library bundle releases. They double as the regression corpus and as a case encyclopedia of how real breaks look ([browse it](https://abicheck.github.io/abicheck/reference/examples/)).
 
 **232 fixtures is not 232 independent concepts, and the catalog no longer reports it as if it were.** Those cases resolve to **194 demonstrated compatibility rules** (each with a definition in `catalog/catalog_rules.yaml`), of which **5 rules with a variant** carry a genuine robustness demonstration and **2 rules with a duplicate** merely restate one, plus **31 composed scenarios** and **17 referenced-only rules** the catalog names but does not yet isolate in a case of its own. The full 232-case accounting stays as the regression-completeness measure it is; the per-dimension breakdown lives in [catalog coverage](docs/contribute/catalog-coverage.md).
 
 Separately from the calibration catalog, [`examples/workflows/`](examples/README.md) holds curated, task-oriented walkthroughs — start there to *use* abicheck. Each one's documented commands are executed in CI, so a walkthrough cannot rot into something that no longer works.
 
 CI validates the full **232-case catalog** on every pull request that touches the engine, the tests, or the examples, split between GCC and Clang. The weekly run repeats it on each compiler and combines both with runtime smoke, artifact variants, and bundle checks into one proof matrix (the [validation runbook](docs/contribute/examples-validation-runbook.md) describes how to reproduce it). `python scripts/benchmark_comparison.py --suite all` scores the catalog's verdict accuracy locally, which is a narrower check than that matrix. Each GitHub Release additionally runs and attaches the pinned 74-case cross-tool subset (`case01` to `case73` plus `case26b`; `python scripts/benchmark_comparison.py --suite pinned74`) for apples-to-apples comparison with libabigail and ABICC.
+
+[ABIForge](docs/contribute/abiforge.md) generates controlled old/new C and C++ library pairs from seeds and edit operators. It builds both sides, checks the observed findings against declared expectations, and can compile or run consumers to measure the effect. The full regression catalog and ABIForge’s generated matrix measure different coverage. ABIForge tracks its bounded edit space and enforces verified per-tier finding floors. See the [coverage guide](docs/contribute/abiforge.md#what-coverage-means) for prerequisites and gaps.
+
+When adding a compatibility case or workflow scenario, record it in the [appropriate validation suite](docs/contribute/abiforge.md#add-a-case-or-scenario) with its expected result and required evidence.
 
 ## Documentation
 

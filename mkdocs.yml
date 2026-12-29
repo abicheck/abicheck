@@ -85,6 +85,7 @@ nav:
       - Change Acknowledgment: use/acknowledgments.md
       - Disposition Audit: use/disposition-audit.md
     - Specialised Checks:
+      - Single-Build ABI Lints: use/abi-lints.md
       - Packages & Multi-Library Products:
         - Debian Symbols Files: use/debian-symbols.md
         - Multi-Binary Releases: use/multi-binary.md
@@ -314,6 +315,7 @@ nav:
       - Writing Documentation: contribute/documentation.md
       - ABI/API Failure Taxonomy: contribute/abi-api-failure-taxonomy.md
       - Testing: contribute/testing.md
+      - Lint and Static Checks: contribute/lint-checks.md
       - ABIForge: contribute/abiforge.md
       - Detector Impact Contract: contribute/detector-impact-contract.md
       - Use-Case Impact: contribute/use-case-impact.md

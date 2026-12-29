@@ -5,6 +5,10 @@
 This document explains how `abicheck` is tested, why the current test layout exists,
 and where coverage expansion should go next.
 
+For contributor commands, see [Lint and static checks](lint-checks.md).
+For a worked example of how generated compatibility tests run and what
+they cover, start with [ABIForge](abiforge.md).
+
 ## Testing strategy
 
 `abicheck` uses a **layered testing strategy**:
