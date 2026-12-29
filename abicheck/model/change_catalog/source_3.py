@@ -63,6 +63,9 @@ _OBS_BHS = observable(
     ("B", "H", "S"),
     rationale="single-TU source fact: carried by the translation unit's sources",
 )
+_OBS_L4 = observable(
+    ("B", "H", "BD", "S"), rationale="needs the source translation unit (S)"
+)
 
 SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
@@ -73,12 +76,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(
-            observable(
-                ("B", "H", "BD", "S"),
-                rationale="requires the exported declaration and replayed C function body",
-            ),
-        ),
+        observable_at=(_OBS_L4,),
     ),
     _E(
         "source_scalar_history_return_changed",
@@ -88,12 +86,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(
-            observable(
-                ("B", "H", "BD", "S"),
-                rationale="needs the exported declaration and initial state in the replayed C body",
-            ),
-        ),
+        observable_at=(_OBS_L4,),
     ),
     _E(
         "source_variadic_read_type_changed",
@@ -104,7 +97,7 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_BHS,),
+        observable_at=(_OBS_L4,),
     ),
     _E(
         "fortran_module_record_components_changed",

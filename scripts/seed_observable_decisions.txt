@@ -356,7 +356,9 @@ public_macro_version_changed     H
 public_not_exported              BH
 public_surface_grew              H
 public_surface_shrank            H
-source_variadic_read_type_changed BHS  # bounded source replay of the callee's variadic reads
+source_parameter_effect_changed L4  # bounded source replay of direct parameter effects
+source_scalar_history_return_changed L4  # bounded source replay from the initial scalar state
+source_variadic_read_type_changed L4  # bounded source replay of the callee's variadic reads
 unclassified_surface_change      B
 public_typedef_removed           H
 public_typedef_target_changed    H
