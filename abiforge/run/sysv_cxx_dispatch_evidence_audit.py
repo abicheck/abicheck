@@ -154,10 +154,14 @@ def _vcall(rows: dict[str, Any], pair_key: str) -> dict[str, Any]:
             trace = case["trace"]
             mid = len(trace) // 2
             changed = pair[0] != pair[1]
+            verified = compiler == "g++" and pair == "01"
+            declined = changed and not verified
+            kinds = [finding["kind"] for finding in case["findings"]]
             if (
-                case["l2"] != "NO_CHANGE"
-                or case["assurance"] != ("partial" if changed else "complete")
-                or bool(case["declined"]) != changed
+                case["l2"] != ("BREAKING" if verified else "NO_CHANGE")
+                or case["assurance"] != ("partial" if declined else "complete")
+                or bool(case["declined"]) != declined
+                or kinds != (["vtable_thunk_offset_changed"] if verified else [])
                 or (trace[:mid] != trace[mid:]) != changed
             ):
                 raise ValueError(f"{compiler}/{pair}: unexpected vcall replay evidence")

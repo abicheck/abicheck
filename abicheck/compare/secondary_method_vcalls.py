@@ -9,8 +9,10 @@ from ..model.covariant_vbase import covariant_receiver_lookup
 from ..model.decline_category import DeclineCategory
 from ..model.secondary_destructors import exported_virtual_methods
 from .declined_comparisons import record_declined
+from .verified_vcall import mismatched_virtual_receiver
 
 if TYPE_CHECKING:
+    from ..model.change import Change
     from ..model.elf_facts import ElfMetadata
 
 SECONDARY_METHOD_DECLINE = "Secondary virtual method "
@@ -19,7 +21,7 @@ COVARIANT_RECEIVER_DECLINE = "Covariant receiver "
 
 def check_secondary_method_vcalls(
     old: ElfMetadata, new: ElfMetadata, tables: set[str]
-) -> None:
+) -> list[Change]:
     before = old.secondary_method_vcalls or {}
     after = new.secondary_method_vcalls or {}
     old_covariant = old.secondary_covariant_vcalls or {}
@@ -28,7 +30,8 @@ def check_secondary_method_vcalls(
         before.keys() | after.keys() | old_covariant.keys() | new_covariant.keys()
     )
     if not captured:
-        return
+        return []
+    changes: list[Change] = []
     exports = {s.name for s in old.symbols} & {s.name for s in new.symbols}
     common = exported_virtual_methods(exports)
     # Local names are already anchored to an executable relocation by the reader.
@@ -55,6 +58,18 @@ def check_secondary_method_vcalls(
                 if old_word is None or new_word is None:
                     detail = f"vcall word at byte offset {word_offset} was unavailable"
                 elif old_word != new_word:
+                    finding = mismatched_virtual_receiver(
+                        old,
+                        new,
+                        table=table,
+                        slot=slot,
+                        thunk=target,
+                        before=old_word,
+                        after=new_word,
+                    )
+                    if finding is not None:
+                        changes.append(finding)
+                        continue
                     detail = (
                         f"vcall word at byte offset {word_offset} "
                         f"changed from {old_word:+d} to {new_word:+d}"
@@ -75,3 +90,4 @@ def check_secondary_method_vcalls(
                 f"{detail}; replay the affected call with a released client",
                 category=category,
             )
+    return changes

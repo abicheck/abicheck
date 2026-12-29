@@ -552,6 +552,8 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
         checks = []
         for before, after, direction, *trace in full:
             left, right = int(before), int(after)
+            verified = compiler == "g++" and (left, right) == (0, 1)
+            declined = left != right and not verified
             assert direction == matrix.direction(bool(left), bool(right))
             # Reuse the released binary on the unchanged side so the control
             # compares independent links with different relocation forms.
@@ -560,13 +562,20 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
                 candidates[right],
                 root,
                 headers=True,
-                expected=int(left != right),
+                expected=4 if verified else int(declined),
                 config=strict,
             )
             assert measured[left] + measured[right] == tuple(map(int, trace))
-            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+            assert report["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
+            if verified:
+                (finding,) = report["changes"]
+                assert finding["kind"] == "vtable_thunk_offset_changed"
+                assert finding["symbol"] == "_ZTv0_n24_N1DD1Ev"
+                assert finding["old_value"] == "-8" and finding["new_value"] == "8"
+            else:
+                assert not report["changes"]
             status = report["analysis_assurance"]["status"]
-            assert status == ("complete" if left == right else "partial")
+            assert status == ("partial" if declined else "complete")
             reasons = next(
                 (
                     d["declined"]
@@ -575,7 +584,7 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
                 ),
                 [],
             )
-            assert len(reasons) == int(left != right)
+            assert len(reasons) == int(declined)
             if reasons:
                 assert reasons[0]["entity"] == "_ZTV1D"
                 assert (
@@ -591,9 +600,14 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
                     "l2": report["verdict"],
                     "assurance": status,
                     "declined": reasons,
+                    "findings": report["changes"],
                 }
             )
         if compiler == "g++":
+            binary = compare_stripped_cxx(
+                old, candidates[1], root, headers=False, expected=4
+            )
+            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
             _check_stored_vcall_evidence(old, candidates[1], strict, root)
         summary[compiler] = checks
     (tmp_path / "secondary-destructor-vcall-summary.json").write_text(
@@ -630,16 +644,18 @@ def _check_stored_vcall_evidence(
         strict,
         "-o",
         f"json={report}",
-        expected=1,
+        expected=4,
     )
     doc = json.loads(report.read_text())
-    assert doc["verdict"] == "NO_CHANGE"
-    assert doc["analysis_assurance"]["status"] == "partial"
-    detector = next(d for d in doc["detectors"] if d["name"] == "elf_layout")
-    assert "changed from -8 to +8" in detector["declined"][0]["reason"]
+    assert doc["verdict"] == "BREAKING"
+    assert doc["analysis_assurance"]["status"] == "complete"
+    assert doc["changes"][0]["kind"] == "vtable_thunk_offset_changed"
 
     legacy = json.loads(snapshots[0].read_text())
     extensions = legacy["sections"]["binary"]["extensions"]
+    assert extensions.pop("abicheck.elf_secondary_verified_vcall_tops") == {
+        "_ZTV1D": {"64": -8}
+    }
     assert extensions.pop("abicheck.elf_secondary_destructor_vcalls") == {
         "_ZTV1D": {"40": -8}
     }

@@ -13,8 +13,10 @@ from ..model.secondary_destructors import (
     virtual_lookup_offset,
 )
 from .declined_comparisons import record_declined
+from .verified_vcall import mismatched_virtual_receiver
 
 if TYPE_CHECKING:
+    from ..model.change import Change
     from ..model.elf_facts import ElfMetadata
 
 SECONDARY_DESTRUCTOR_DECLINE = "Secondary destructor "
@@ -29,11 +31,12 @@ def _anchored(row: SlotPair | None, common: ThunkPairs, adjustment: str) -> bool
 
 def check_secondary_destructor_slots(
     old: ElfMetadata, new: ElfMetadata, tables: set[str]
-) -> None:
+) -> list[Change]:
     before = old.secondary_destructor_slots or {}
     after = new.secondary_destructor_slots or {}
     if not before and not after:
-        return
+        return []
+    changes: list[Change] = []
     old_pairs = exported_destructor_pairs(s.name for s in old.symbols)
     new_pairs = exported_destructor_pairs(s.name for s in new.symbols)
     old_vcalls = old.secondary_destructor_vcalls or {}
@@ -87,6 +90,18 @@ def check_secondary_destructor_slots(
             if old_word is None or new_word is None:
                 detail = "could not be read on both sides"
             elif old_word != new_word:
+                finding = mismatched_virtual_receiver(
+                    old,
+                    new,
+                    table=table,
+                    slot=str(left[0]),
+                    thunk=left[1],
+                    before=old_word,
+                    after=new_word,
+                )
+                if finding is not None:
+                    changes.append(finding)
+                    continue
                 detail = f"changed from {old_word:+d} to {new_word:+d}"
             else:
                 continue
@@ -96,3 +111,4 @@ def check_secondary_destructor_slots(
                 f"{detail}; replay the affected destruction route with a released client",
                 category=DeclineCategory.SECONDARY_DESTRUCTOR,
             )
+    return changes

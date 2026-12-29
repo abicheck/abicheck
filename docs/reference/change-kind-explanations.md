@@ -1181,7 +1181,7 @@ The class's emitted vtable changed size: virtual functions were added or removed
 
 ### vtable_thunk_offset_changed
 
-A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the ABI visible to already-compiled consumers. A fixed offset can change when a base subobject moves. A virtual adjustment also encodes the displacement of a vtable lookup, which may change when entries are reordered. Evidence comes from thunk names and can be present even when the primary vtable symbol size is unchanged.
+A virtual-override thunk's this-pointer adjustment offset changed (e.g. `_ZThn8_` → `_ZThn16_` for the same target method). In the Itanium C++ ABI a thunk fixes up `this` when a call arrives through a secondary base's vtable, and the adjustment is baked into the ABI visible to already-compiled consumers. A fixed offset can change when a base subobject moves. A virtual adjustment also encodes the displacement of a vtable lookup, which may change when entries are reordered. Thunk names record the encoded adjustment. A verified direct thunk and its vtable can also show an incorrect receiver even when the symbol name and vtable size stay the same.
 
 - **Maintainer:** Do not add, remove or reorder virtual functions in a released class; add a new interface class, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.

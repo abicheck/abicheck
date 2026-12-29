@@ -334,6 +334,11 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Secondary vtable slot -> offset-to-top, for a verified direct receiver thunk.
+    secondary_verified_vcall_tops: dict[str, dict[str, int]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # ADR-063 Phase 5 (seventh batch): Fact[...] siblings for this
     # dataclass's own schema-version-driven case-(b) fields -- the identical
     # "resting value can't distinguish not-captured from confirmed-empty"

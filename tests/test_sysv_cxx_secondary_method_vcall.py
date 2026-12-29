@@ -94,12 +94,12 @@ def _check_snapshot_gap(old: Path, adjusted: Path, strict: Path, root: Path) -> 
     assert facts.pop("abicheck.elf_secondary_method_vcalls") == {
         "_ZTV1D": {str(method.ADDRESS_POINT): [method.THUNK, method.ADDRESS_POINT, -16]}
     }
+    assert facts.pop("abicheck.elf_secondary_verified_vcall_tops") == {
+        "_ZTV1D": {"80": -16}
+    }
     legacy, report = root / "legacy.json", root / "stored.json"
     legacy.write_text(json.dumps(old_document), encoding="utf-8")
-    for baseline, diagnostic in (
-        (snapshots[0], "changed from -16 to +8"),
-        (legacy, "could not be matched"),
-    ):
+    for baseline, expected in ((snapshots[0], 4), (legacy, 1)):
         _cli(
             "compare",
             baseline,
@@ -110,14 +110,20 @@ def _check_snapshot_gap(old: Path, adjusted: Path, strict: Path, root: Path) -> 
             strict,
             "-o",
             f"json={report}",
-            expected=1,
+            expected=expected,
         )
         result = json.loads(report.read_text())
-        assert result["analysis_assurance"]["status"] == "partial"
-        assert result["verdict"] == "NO_CHANGE"
-        detector = next(d for d in result["detectors"] if d["name"] == "elf_layout")
-        (reason,) = detector["declined"]
-        assert reason["entity"] == "_ZTV1D" and diagnostic in reason["reason"]
+        if expected == 4:
+            assert result["verdict"] == "BREAKING"
+            assert result["analysis_assurance"]["status"] == "complete"
+            assert result["changes"][0]["kind"] == "vtable_thunk_offset_changed"
+        else:
+            assert result["analysis_assurance"]["status"] == "partial"
+            assert result["verdict"] == "NO_CHANGE"
+            detector = next(d for d in result["detectors"] if d["name"] == "elf_layout")
+            (reason,) = detector["declined"]
+            assert reason["entity"] == "_ZTV1D"
+            assert "could not be matched" in reason["reason"]
 
 
 @pytest.mark.integration
@@ -213,6 +219,8 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
         for before, after, label, old_token, new_token in full:
             left, right = int(before), int(after)
             changed = left != right
+            verified = compiler == "g++" and (left, right) == (0, 1)
+            declined = changed and not verified
             assert direction(bool(left), bool(right)) == label
             assert [responses[left * 2], responses[right * 2]] == [
                 int(old_token),
@@ -223,12 +231,19 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
                 (control, edited)[right],
                 folder,
                 headers=True,
-                expected=int(changed),
+                expected=4 if verified else int(declined),
                 config=strict,
             )
-            assert result["verdict"] == "NO_CHANGE" and not result["changes"]
+            assert result["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
+            if verified:
+                (finding,) = result["changes"]
+                assert finding["kind"] == "vtable_thunk_offset_changed"
+                assert finding["symbol"] == method.THUNK
+                assert finding["old_value"] == "-16" and finding["new_value"] == "8"
+            else:
+                assert not result["changes"]
             assurance = result["analysis_assurance"]
-            assert assurance["status"] == ("partial" if changed else "complete")
+            assert assurance["status"] == ("partial" if declined else "complete")
             notes = next(
                 (
                     d["declined"]
@@ -237,8 +252,8 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
                 ),
                 [],
             )
-            assert len(notes) == int(changed)
-            if changed:
+            assert len(notes) == int(declined)
+            if declined:
                 assert (
                     "Secondary virtual method compatibility remains unverified."
                     in " ".join(assurance["notes"])
@@ -256,9 +271,14 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
                     "l2": result["verdict"],
                     "assurance": assurance["status"],
                     "declined": notes,
+                    "findings": result["changes"],
                 }
             )
         if compiler == "g++":
+            binary = compare_stripped_cxx(
+                old, edited, folder, headers=False, expected=4
+            )
+            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
             _check_snapshot_gap(old, edited, strict, folder)
         summary[compiler] = results
     (tmp_path / "secondary-method-vcall-summary.json").write_text(

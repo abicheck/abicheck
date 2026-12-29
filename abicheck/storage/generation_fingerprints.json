@@ -108,7 +108,7 @@
       "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rdi_load.py": "b90cfacc8913a6ca55344d733d6c5432fba93385b95543b3f65162c6a8c0ee74",
       "abicheck/extract/elf_rtti_access.py": "775a4b084ac01f2bae972dbfeefba98259df77b13af1bdb10c2e3359f7646f84",
-      "abicheck/extract/elf_secondary_destructors.py": "7ba619bf123cf3f6924510456506fe95c41ca6367652fedf20d1d3e6b7548a05",
+      "abicheck/extract/elf_secondary_destructors.py": "d8e6151cd1fb4348d20e0da693eed724b0861d9aabf5d044d53b0b38e4a4f95f",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
       "abicheck/extract/elf_symbol_classify.py": "e763f709ce165dd3fccbf08b89a609af71f1143bbd52c4e049eab57c8ea684b0",
@@ -116,6 +116,7 @@
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "1469a3949d67631cf9c3f9d5b926532ad0a80c78c5479fe0d50a0aa328a746f1",
+      "abicheck/extract/elf_verified_vcall.py": "f86d312d8013d59e5a21862a46c0eea39721025319ec719541bb1c4ab4b03921",
       "abicheck/extract/elf_vtt_entries.py": "169274029684a4e32957794058562b46d3faf46a2139ad9d3b24e37a88daaea7",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
       "abicheck/extract/export_symbol_identity.py": "03676a2c2f9363999b4c2bcb97977e10de1099b90c43a020d766cd9280d3c978",
@@ -464,10 +465,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "284007047c8b8f7448753b0296934413c5cb18c7a168fe13fceb75f93adb00d7",
+    "fingerprint": "02b2080e87ab4958005c74c47adc89f8df6deacb0760950033327b283f6631f0",
     "generation": 150,
     "pending_release": true,
-    "reason": "Preserve pending ELF layout, Clang option-aware layout, packed reserved fields, lazy templates and vector target flag provenance. Include the CastXML glibc complex.h and private-friend completion changes and large-scan extraction improvements from main."
+    "reason": "Verify direct virtual receiver thunk instructions"
   },
   "resolver": {
     "files": {
@@ -492,7 +493,7 @@
     "fingerprint": "803ef627f141712a0b6cb0214300d3b41c9d46fa5151f04af3296e215bf9466a",
     "generation": 10,
     "pending_release": true,
-    "reason": "Compare bounded C++ member-pointer observations for retained exports"
+    "reason": "Compare inferred source targets and byte-verified virtual receiver adjustments"
   },
   "source": {
     "files": {
@@ -519,7 +520,7 @@
       "abicheck/buildsource/source_extractors/base.py": "67ee459b28a8cc15ac66d219407857d61b5fb3c42c6d9118e81b8cd73bcf5584",
       "abicheck/buildsource/source_extractors/castxml.py": "e0893a91b3c25e084d041db64a1e824d04b5eeeaa3d1fd583c6350107cca3df3",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
-      "abicheck/buildsource/source_extractors/clang.py": "aa6abc88920a23e9bdf6fe580952fe8c5a62e61706f76d4db3c978d84fef3eb6",
+      "abicheck/buildsource/source_extractors/clang.py": "81a7cf36b1d72441aa31ab497d5605a41d8c3e6b37d6a33d860848e06ca1bd11",
       "abicheck/buildsource/source_extractors/clang_command.py": "05b8a88d65ae21f6b68adb34136fcd9e556d12fc4c5bc9772a297ccb8af21fdb",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "45919e82987cf5df5398b7d741d6c5d2c59c5b3a667a7d5e099712cf0273df2f",
@@ -528,7 +529,7 @@
       "abicheck/buildsource/source_extractors/clang_lambda_scope.py": "9a3adf6cf377e3018c2af2eaa1acf5bc1bbc7cce7f1f2bbb1dc98fe66b3be36d",
       "abicheck/buildsource/source_extractors/clang_literals.py": "ad28e66875ae2d92b11058297c161e364c1c5957e4e83d2d4bfa5c250fac5c2d",
       "abicheck/buildsource/source_extractors/clang_macros.py": "e6347d6d435d9b3323b7c7f0c8e95750a92379bf7623c1cd13fc99a084dbfadf",
-      "abicheck/buildsource/source_extractors/clang_member_pointer.py": "9673b1c5bebf8717abdd3e8f268b54408c4475886e25fe9cd0f43ab46d5d16ca",
+      "abicheck/buildsource/source_extractors/clang_member_pointer.py": "73b4f0e869b6dff6a5a39573d8ded4fc7d187fda6e231960c7225e1298cafdf3",
       "abicheck/buildsource/source_extractors/clang_node_predicates.py": "8503f83206f41bbbf6901ebc94bb661013f129bc14e8bd33ed225b11f4f1518d",
       "abicheck/buildsource/source_extractors/clang_nodes.py": "09e699cda42426f1ef6a79108775b457a61b25ce638d6bd8edee7c54714c3df6",
       "abicheck/buildsource/source_extractors/clang_parameter_effects.py": "92ded09d95a8aebb70db8e84e6aad2dc4a6ad0b3d176ed6186635e5d25f74c39",
@@ -562,7 +563,7 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "6975ffb21c704a12dccbf62bb3a255cc5757b8166a9d8152c150198f28548b6d",
+    "fingerprint": "901fedb0475a023280d1a6f85569efda0fde47eb74593d2ba0bb1955032a1cd1",
     "generation": 26,
     "pending_release": true,
     "reason": "Collect bounded C++ member-pointer observations from source"

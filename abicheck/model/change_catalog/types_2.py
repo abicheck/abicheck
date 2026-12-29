@@ -651,8 +651,9 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "ABI visible to already-compiled consumers. A fixed offset can change "
         "when a base subobject moves. A virtual adjustment also encodes the "
         "displacement of a vtable lookup, which may change when entries are "
-        "reordered. Evidence comes from thunk names and can be present even "
-        "when the primary vtable symbol size is unchanged.",
+        "reordered. Thunk names record the encoded adjustment. A verified "
+        "direct thunk and its vtable can also show an incorrect receiver even "
+        "when the symbol name and vtable size stay the same.",
         description_template="Vtable thunk offset changed for {name}: {old} → {new} — a base subobject moved; old binaries mis-adjust `this` on virtual dispatch",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,

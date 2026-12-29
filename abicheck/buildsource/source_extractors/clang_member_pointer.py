@@ -163,7 +163,7 @@ def collect_member_pointer_targets(root: Node) -> dict[str, dict[str, str]]:
     candidates = list(_selector_declarations(root))
     if not candidates:
         return {}
-    members = {}
+    members: dict[str, str] = {}
     references: Counter[str] = Counter()
     functions = []
     for node, scope in _nodes(root):
@@ -173,7 +173,9 @@ def collect_member_pointer_targets(root: Node) -> dict[str, dict[str, str]]:
         if kind == "DeclRefExpr":
             references[_ref(node)] += 1
         elif kind in {"FieldDecl", "CXXMethodDecl"}:
-            name = _member_name(node, scope) or members.get(node.get("previousDecl"))
+            name = _member_name(node, scope) or members.get(
+                node.get("previousDecl", "")
+            )
             if name and node.get("id"):
                 members[node["id"]] = name
         elif (

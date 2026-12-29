@@ -25,6 +25,7 @@ __all__ = [
     "ELF_SECONDARY_DESTRUCTOR_SLOTS",
     "ELF_SECONDARY_DESTRUCTOR_VCALLS",
     "ELF_SECONDARY_METHOD_VCALLS",
+    "ELF_SECONDARY_VERIFIED_VCALL_TOPS",
     "apply_elf_access_facts",
     "sync_elf_access_facts",
 ]
@@ -193,6 +194,19 @@ ELF_SECONDARY_DESTRUCTOR_VCALLS: ExtensionFact[dict[str, dict[str, int]]] = (
 )
 
 
+ELF_SECONDARY_VERIFIED_VCALL_TOPS: ExtensionFact[dict[str, dict[str, int]]] = (
+    ExtensionFact(
+        name="abicheck.elf_secondary_verified_vcall_tops",
+        section="binary",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="physical virtual receiver thunks were not verified",
+        owner="ADR-062",
+        encode=_secondary_vcalls_codec,
+        decode=_secondary_vcalls_codec,
+    )
+)
+
+
 def _secondary_method_vcalls_codec(value: Any, *, prefix: str = "_ZTv") -> MethodVcalls:
     if not isinstance(value, dict):
         raise ValueError("expected a map of vtables to secondary virtual methods")
@@ -335,6 +349,7 @@ _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("secondary_destructor_vcalls", ELF_SECONDARY_DESTRUCTOR_VCALLS),
     ("secondary_method_vcalls", ELF_SECONDARY_METHOD_VCALLS),
     ("secondary_covariant_vcalls", ELF_SECONDARY_COVARIANT_VCALLS),
+    ("secondary_verified_vcall_tops", ELF_SECONDARY_VERIFIED_VCALL_TOPS),
 )
 
 

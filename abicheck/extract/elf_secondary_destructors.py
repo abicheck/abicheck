@@ -26,6 +26,7 @@ from ..model.secondary_destructors import (
     virtual_lookup_offset,
 )
 from .elf_bulk_entries import symbols_of
+from .elf_verified_vcall import read_verified_virtual_thunks, targets_complete_owner
 from .elf_vtt_entries import _backed, _companion_sections, _slot_relocations
 from .parse_failures import export_read_failed
 
@@ -37,6 +38,7 @@ SecondaryFacts = tuple[
     dict[str, dict[str, int]],
     MethodVcalls,
     MethodVcalls,
+    dict[str, dict[str, int]],
 ]
 
 
@@ -50,7 +52,9 @@ def attach_secondary_vtables(
             meta.secondary_destructor_vcalls,
             meta.secondary_method_vcalls,
             meta.secondary_covariant_vcalls,
+            verified_tops,
         ) = facts
+        meta.secondary_verified_vcall_tops = verified_tops or None
 
 
 def _read_secondary_vtables(
@@ -65,9 +69,9 @@ def _read_secondary_vtables(
     methods = exported_virtual_methods(exports)
     exported_tables = {name for name in exports if name.startswith("_ZTV")}
     if not exported_tables:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     try:
-        return _read(elf, exports, exported_tables, pairs, methods, companion)
+        return _read(elf, meta, exports, exported_tables, pairs, methods, companion)
     except Exception as exc:  # noqa: BLE001 - optional evidence
         log.debug("Secondary vtables not read: %s", exc)
         return None
@@ -75,6 +79,7 @@ def _read_secondary_vtables(
 
 def _read(
     elf: Any,
+    meta: ElfMetadata,
     exports: set[str],
     exported_tables: set[str],
     pairs: dict[str, ThunkPairs],
@@ -98,9 +103,15 @@ def _read(
         separate = companion.get_section_by_name(".symtab")
         if isinstance(separate, SymbolTableSection):
             symbol_sources.append((separate, _companion_sections(elf, companion)))
+    destructor_thunks = {
+        thunk for rows in pairs.values() for pair in rows for thunk in pair
+    }
+    verified_thunks = read_verified_virtual_thunks(
+        elf, dynsym, meta, methods.keys() | destructor_thunks
+    )
     local_methods = _local_covariant_receivers(elf, exports, symbol_sources)
     if not pairs and not methods and not local_methods:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     spans: dict[str, tuple[int, int, int] | None] = {}
     wanted = exported_tables if methods or local_methods else pairs
     for sym in symbols_of(dynsym):
@@ -128,7 +139,7 @@ def _read(
         for offset in range(0, size, _WORD)
     }
     if not slots:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
     relocs = _slot_relocations(elf, slots)
     if relocs is None:
         return None
@@ -150,6 +161,7 @@ def _read(
     vcalls: dict[str, dict[str, int]] = {}
     method_vcalls: MethodVcalls = {}
     covariant_vcalls: MethodVcalls = {}
+    verified_tops: dict[str, dict[str, int]] = {}
     for table, vtable_span in spans.items():
         if vtable_span is None:
             continue
@@ -208,6 +220,10 @@ def _read(
                         covariant_slots if thunk.startswith("_ZTc") else method_slots
                     )
                     slots_by_kind[str(slot)] = (thunk, address_point, value)
+                    if thunk in verified_thunks and targets_complete_owner(
+                        thunk, table
+                    ):
+                        verified_tops.setdefault(table, {})[str(slot)] = -delta
             adjustment = str(delta)
             if address_point + _WORD >= len(raw) or (
                 None not in constraints and adjustment not in constraints
@@ -230,7 +246,7 @@ def _read(
             groups.pop(adjustment)
         if groups:
             result[table] = groups
-        for address_point, complete_name, deleting_name in groups.values():
+        for adjustment, (address_point, complete_name, deleting_name) in groups.items():
             if (
                 complete_name is None
                 or (complete_name, deleting_name) not in table_pairs
@@ -238,10 +254,16 @@ def _read(
                 continue
             word = virtual_lookup_offset(complete_name, address_point)
             if word is not None and start + word not in relocs:
+                if complete_name in verified_thunks and targets_complete_owner(
+                    complete_name, table
+                ):
+                    verified_tops.setdefault(table, {})[str(address_point)] = -int(
+                        adjustment
+                    )
                 vcalls.setdefault(table, {})[str(word)] = int.from_bytes(
                     raw[word : word + _WORD], "little", signed=True
                 )
-    return result, vcalls, method_vcalls, covariant_vcalls
+    return result, vcalls, method_vcalls, covariant_vcalls, verified_tops
 
 
 def _local_covariant_receivers(
