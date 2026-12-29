@@ -75,6 +75,9 @@ def test_sysv_cxx_guard_transitive_need_frozen_clients(
     assert fallback["elf"]["has_verneed"] and fallback["elf"]["has_versym"]
     assert not fallback["elf"]["has_verdef"]
     assert fallback["L2"]["verdict"] == "BREAKING"
+    plain = report["auxiliaries"]["plain"]["elf"]
+    assert plain["seed_export"] == "aux_seed"
+    assert plain["has_versym"] and not plain["has_verdef"]
     assert rows["needs-only/retained/lazy"]["loader_diagnostic"] == ""
     assert report["startup"]["needs-only/retained"]["trace"] == (1, 0, 17, 1, 0)
     assert rows["needs-only/wrong-node/lazy"]["process_status"] == 5

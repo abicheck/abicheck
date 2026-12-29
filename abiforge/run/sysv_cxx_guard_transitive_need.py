@@ -42,11 +42,14 @@ def _aux(folder: Path, shape: Aux, *, release: bool = False) -> dict[str, Any]:
         script.write_text(nodes[shape] + "\n", encoding="utf-8")
         flags += (f"-Wl,--version-script={script}",)
     body = "return 17;" if release else "int volatile value = 17; return value;"
+    # Keep a libc version need in every auxiliary provider. The plain provider
+    # has an unversioned aux_seed and no VERDEF, but still has a VERSYM table.
     return _build(
         folder,
         Source(
             'extern "C" int aux_seed();\n',
-            f'#include "api.h"\nint aux_seed() {{ {body} }}\n',
+            f'#include "api.h"\n#include <unistd.h>\n'
+            f'int aux_seed() {{ (void)getpid(); {body} }}\n',
             is_cxx=True,
         ),
         extra_flags=flags,
@@ -299,7 +302,10 @@ def _aux_symbols(folder: Path, shape: Aux) -> dict[str, Any]:
         "hole": "aux_seed@@AUX_2",
         "wrong-node": "aux_seed@@AUX_2",
     }[shape]
-    return _audit(folder, "aux_seed", "AUX", export, wanted)
+    result = _audit(folder, "aux_seed", "AUX", export, wanted)
+    if not result["has_versym"] or "File: libc.so.6" not in result["version_info"]:
+        raise ValueError(f"{folder}: expected an auxiliary libc version requirement")
+    return result
 
 
 def replay(
