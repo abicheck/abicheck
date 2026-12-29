@@ -430,7 +430,7 @@ def _decl(name: str, mangled: str):
     return Function(name=name, mangled=mangled, return_type="int")
 
 
-def test_cell_by_identity() -> None:
+def test_cell_by_identity(tmp_path: Path) -> None:
     """An implementation declaration survives relocation and redeclaration ordering."""
     from abicheck.buildsource.source_abi import SourceEntity, SourceLocation
     from abicheck.buildsource.source_diff_declarations import by_identity
@@ -461,8 +461,8 @@ def test_cell_by_identity() -> None:
             ),
         ]
 
-    first = by_identity(declarations("/work/build/a"))
-    moved = by_identity(list(reversed(declarations("/tmp/build with spaces/b"))))
+    first = by_identity(declarations(str(tmp_path / "first build")))
+    moved = by_identity(list(reversed(declarations(str(tmp_path / "relocated build")))))
     assert set(first) == set(moved) == {"_ZN3lib4callEi", "_ZN3lib4callEd"}
     assert (
         first["_ZN3lib4callEi"].body_hash
