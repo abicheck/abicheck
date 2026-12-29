@@ -102,7 +102,7 @@
     },
     {
       "path": "abicheck/buildsource/graph_reconcile.py",
-      "baseline_lines": 893,
+      "baseline_lines": 868,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -190,7 +190,7 @@
     },
     {
       "path": "abicheck/buildsource/source_graph_findings.py",
-      "baseline_lines": 1622,
+      "baseline_lines": 1620,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -520,7 +520,7 @@
     },
     {
       "path": "abicheck/dumper.py",
-      "baseline_lines": 992,
+      "baseline_lines": 990,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

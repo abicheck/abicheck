@@ -732,8 +732,7 @@ def load_cached_ast(
     *cache_path* is the caller's resolved :func:`_cache_path`, so a caller's
     (or test's) patched ``_cache_path`` governs the path read here.
 
-    *on_disk_load* -- applied only to a tree decoded from disk, before it is
-    memoized (clang's ``materialize_locations``; storage cannot import extract).
+    *on_disk_load* -- applied to a tree decoded from disk before it is memoized.
 
     *memoize* -- ``False`` for the *final* consumer of this AST (the
     header-graph attach after a castxml primary pass): it has no same-thread
@@ -780,7 +779,8 @@ def load_cached_ast(
         AST_DISK_CACHE.record(hit=False)
         return None
     AST_DISK_CACHE.record(hit=True)
-    mark_ast_intake("ast.intake:start", backend=backend, source="cache")
+    size = cache_path.stat().st_size
+    mark_ast_intake("ast.intake:start", size, backend=backend, source="cache")
     try:
         text = cache_path.read_text(encoding="utf-8")
         with gc_paused():  # a tree has no cycles: storage.acyclic_json

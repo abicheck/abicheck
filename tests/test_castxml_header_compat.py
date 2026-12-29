@@ -25,6 +25,7 @@ from __future__ import annotations
 import itertools
 import os
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -143,9 +144,27 @@ def test_deducing_this_is_withdrawn_only_where_clang_refuses_it(
     assert ("DEDUCES" in out.stdout) is (std is not None and not refused)
 
 
-def test_the_preamble_includes_nothing() -> None:
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("gcc"), reason="needs a C preprocessor")
+@pytest.mark.parametrize("gnuc", [6, 7, 12, 13, 15])
+@pytest.mark.parametrize("lang", ["c", "c++"])
+def test_the_one_file_the_preamble_includes_adds_no_declaration(
+    tmp_path: Path, lang: str, gnuc: int
+) -> None:
     """A file it included would add its declarations to every header parsed."""
-    assert "#include" not in compat.CASTXML_HEADER_PREAMBLE
+    included = re.findall(r"#include\s*(\S+)", compat.CASTXML_HEADER_PREAMBLE)
+    assert included == ["<bits/floatn.h>"]
+    pre = tmp_path / compat.PREAMBLE_FILENAME
+    pre.write_text(compat.CASTXML_HEADER_PREAMBLE)
+    macros = ["-D__castxml__=1", "-D_Float32=__castxml_Float32"]
+    macros += [f"-U{m}" for m in ("__GNUC__", "__GNUC_MINOR__", "_Float128")]
+    macros += [f"-D__GNUC__={gnuc}", "-D__GNUC_MINOR__=0", "-D_Float128=x"]
+    cmd = ["gcc", "-E", "-P", "-x", lang, *macros]
+    text = subprocess.run(
+        [*cmd, str(pre)], capture_output=True, text=True, check=True
+    ).stdout
+    # Only the AArch64 vector typedefs, a block of their own.
+    assert [line for line in text.splitlines() if "vector_type" not in line] == []
 
 
 # -- Nothing synthetic reaches a snapshot ------------------------------------
@@ -348,3 +367,41 @@ def test_preamble_is_inert_on_the_host_target(tmp_path: Path, monkeypatch) -> No
             without.declarations.types,
         )
     _assert_clean(with_preamble)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("castxml"), reason="needs castxml")
+@pytest.mark.parametrize(
+    ("lang", "std"),
+    [("c", "gnu11"), ("c", "gnu17"), ("c++", "gnu++11"), ("c++", "gnu++20")],
+)
+@pytest.mark.parametrize("library", ["complex.h", "math.h", "stdlib.h"])
+def test_glibc_headers_that_name_complex_float_n_parse(
+    tmp_path: Path, lang: str, std: str, library: str
+) -> None:
+    """With what the header itself asks of ``<features.h>`` still honored: the
+    declaration below exists only where ``_GNU_SOURCE`` took effect."""
+    if not Path("/usr/include").joinpath("features.h").exists():
+        pytest.skip("not a glibc host")
+    api = tmp_path / "api.h"
+    api.write_text(
+        "#ifndef _GNU_SOURCE\n#define _GNU_SOURCE\n#endif\n"
+        f"#include <{library}>\n#include <string.h>\n"
+        "static __inline__ void *probe(void) { return memmem(0, 0, 0, 0); }\n"
+        "double plain(double);\n"
+    )
+    agg = compat.write_castxml_aggregate([api], ".hpp" if lang == "c++" else ".h")
+    compiler = "g++" if lang == "c++" else "gcc"
+    gnu = "--castxml-cc-gnu" if lang == "c++" else "--castxml-cc-gnu-c"
+    out = tmp_path / "out.xml"
+    try:
+        done = subprocess.run(
+            ["castxml", "--castxml-output=1", gnu, "(", compiler, f"-std={std}", ")"]
+            + ["-x", lang, f"-std={std}", "-o", str(out), str(agg)],
+            capture_output=True,
+            text=True,
+        )
+    finally:
+        shutil.rmtree(agg.parent)
+    assert done.returncode == 0, done.stderr
+    assert 'name="plain"' in out.read_text()

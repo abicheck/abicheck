@@ -8,13 +8,17 @@ real ones."""
 
 from __future__ import annotations
 
+import itertools
 import re
 import subprocess
+import weakref
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from abicheck.extract.headers.clang.named_specializations import (
-    complete_named_specializations,
+    Completion,
     named_specializations,
 )
 from abicheck.extract.headers.gcc.named_specializations import acquire_completed
@@ -90,13 +94,68 @@ def test_clang_completes_what_it_can_and_what_that_names(tmp_path: Path) -> None
     def parse(_: subprocess.CompletedProcess[str]) -> dict[str, Any]:
         return _tree(header, set(_asserted(aggregate.read_text()).values()))
 
-    root = complete_named_specializations(
-        _tree(header, set()), [header], aggregate, run, parse
-    )
+    root = Completion([header], aggregate, run).complete(_tree(header, set()), parse)
 
     a, bad, c = "::n::A<int>", "::n::Bad<int>", "::n::C<int>"
     assert runs == [[a, bad], [a], [a, c]]
     assert named_specializations(root, [header]) == (bad,)
+
+
+@pytest.mark.parametrize("count", range(4))
+def test_names_known_beforehand_save_the_parse_that_would_find_them(
+    tmp_path: Path, count: int
+) -> None:
+    """Whichever are known: same tree and refusals, never one parse more."""
+    header, aggregate = tmp_path / "api.h", tmp_path / "agg.hpp"
+    header.write_text("")
+
+    def tree_of_aggregate(_: Any) -> dict[str, Any]:
+        return _tree(header, set(_asserted(aggregate.read_text()).values()))
+
+    results = []
+    names = ("::n::A<int>", "::n::Bad<int>", "::n::C<int>")
+    for known in [(), *itertools.combinations(names, count)]:
+        runs = 0
+
+        def run() -> subprocess.CompletedProcess[str]:
+            nonlocal runs
+            runs += 1
+            asked = _asserted(aggregate.read_text())
+            bad = [n for n, name in asked.items() if "Bad" in name]
+            text = "".join(f"{aggregate}:{n}:1: error: no\n" for n in bad)
+            return subprocess.CompletedProcess([], int(bool(bad)), "", text)
+
+        completion = Completion([header], aggregate, run)
+        root = completion.complete(
+            tree_of_aggregate(completion.first(known)), tree_of_aggregate
+        )
+        results.append((root, set(completion.accepted), completion.refused, runs))
+    plain = results[0]
+    assert all(result[:3] == plain[:3] for result in results)
+    assert all(result[3] <= plain[3] for result in results)
+
+
+def test_a_rerun_never_holds_two_trees(tmp_path: Path) -> None:
+    """Each tree can take gigabytes: the old one goes before the new is read."""
+
+    class Tree(dict[str, Any]):
+        """A tree whose life can be observed."""
+
+    header, aggregate = tmp_path / "api.h", tmp_path / "agg.hpp"
+    header.write_text("")
+    alive: list[weakref.ref[Tree]] = []
+    seen: list[int] = []
+
+    def parse(_: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+        seen.append(sum(ref() is not None for ref in alive))
+        text = aggregate.read_text() if aggregate.exists() else ""
+        tree = Tree(_tree(header, set(_asserted(text).values())))
+        alive.append(weakref.ref(tree))
+        return tree
+
+    done = subprocess.CompletedProcess([], 0, "", "")
+    Completion([header], aggregate, lambda: done).complete(parse(done), parse)
+    assert len(seen) > 2 and set(seen) == {0}
 
 
 def test_clang_keeps_the_first_parse_when_no_line_is_named(tmp_path: Path) -> None:
@@ -104,9 +163,7 @@ def test_clang_keeps_the_first_parse_when_no_line_is_named(tmp_path: Path) -> No
     root = _tree(header, set())
     failed = subprocess.CompletedProcess([], 1, "", "out of memory")
     aggregate = tmp_path / "agg.hpp"
-    kept = complete_named_specializations(
-        root, [header], aggregate, lambda: failed, lambda _: {}
-    )
+    kept = Completion([header], aggregate, lambda: failed).complete(root, lambda _: {})
     assert kept is root
 
 

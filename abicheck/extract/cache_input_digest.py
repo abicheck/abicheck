@@ -54,6 +54,7 @@ import abicheck.deadline as deadline
 
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
+from ..storage.persistent_cache import persistent_cache_enabled
 from . import cache_digest_store, cache_tree_bounds
 from .cache_header_scan import iter_cache_input_rel_parts
 
@@ -131,6 +132,10 @@ _RACY_WINDOW_NS = 2_000_000_000
 _STORE_SIGNATURES_TRUSTED = sys.platform != "win32"
 
 
+def _store_in_use() -> bool:
+    return _STORE_SIGNATURES_TRUSTED and persistent_cache_enabled()
+
+
 def _signature(st: os.stat_result) -> tuple[int, ...]:
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
 
@@ -184,7 +189,7 @@ def _load_store_once() -> None:
     """Merge the on-disk digest store into the memo, once per process."""
     if _STORE_STATE["loaded"]:
         return
-    entries = cache_digest_store.load_entries() if _STORE_SIGNATURES_TRUSTED else {}
+    entries = cache_digest_store.load_entries() if _store_in_use() else {}
     with _LOCK:
         if _STORE_STATE["loaded"]:
             return
@@ -198,7 +203,7 @@ def flush_digest_store() -> None:
     with _LOCK:
         pending = dict(_DIRTY)
         _DIRTY.clear()
-    if _STORE_SIGNATURES_TRUSTED:
+    if _store_in_use():
         cache_digest_store.save_entries(pending)
 
 
@@ -320,8 +325,17 @@ def _tree_digest(
     )
 
 
+def _stat_material(path: str) -> str:
+    try:
+        return repr(_signature(os.stat(path)))
+    except OSError:
+        return "unreadable"
+
+
 def _walk_tree_digest(
-    root: Path | str, listing_only: frozenset[str], outputs: frozenset[str]
+    root: Path | str,
+    listing_only: frozenset[str],
+    outputs: frozenset[str],
 ) -> str:
     p = Path(root)
     try:
@@ -345,6 +359,9 @@ def _walk_tree_digest(
     join = os.path.join
     absolute_base = os.path.abspath(base) if outputs else base
     splitext = os.path.splitext
+    # No later run reads what this one's keys name, and within the run a stat
+    # tells an edited file: reading the whole tree would buy nothing.
+    entry_digest = _marked_digest if persistent_cache_enabled() else _stat_material
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")
@@ -354,7 +371,7 @@ def _walk_tree_digest(
         if listing_only and splitext(parts[-1])[1].lower() in listing_only:
             h.update(b"listed\x00")
             continue
-        h.update(_marked_digest(join(base, *parts)).encode())
+        h.update(entry_digest(join(base, *parts)).encode())
         h.update(b"\x00")
     flush_digest_store()
     return ("root:" if listing_only else "dir:") + h.hexdigest()

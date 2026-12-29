@@ -236,7 +236,7 @@ def test_a_graph_whose_text_holds_no_marker_is_returned_as_is(monkeypatch) -> No
     # attrs/facts); the JSON-text search is what decides.
     import abicheck.storage.closure_graph_renumber as cgr
 
-    monkeypatch.setattr(cgr, "_may_hold", lambda graph: True)
+    monkeypatch.setattr(cgr, "_entity_hinted", lambda entity: True)
     graph = _graph(GraphNode(id="decl://plain", kind="source_decl", label="p"))
     seen: list[list[str]] = []
     assert renumber_graph(graph, lambda s: seen.append(s)) is graph

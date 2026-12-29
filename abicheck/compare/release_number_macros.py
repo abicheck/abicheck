@@ -118,8 +118,7 @@ def _releases(table: MacroTable, library: str = "") -> dict[str, _Release]:
     parts: dict[str, dict[int, int]] = {}
     found: dict[str, _Release] = {}
     for name in sorted(table.every_name()):
-        stem, read = _stem(name), _numbers(name, table)
-        if stem is None or read is None:
+        if (stem := _stem(name)) is None or (read := _numbers(name, table)) is None:
             continue
         words = (_words(name) or ("", []))[1]
         if isinstance(read, str):

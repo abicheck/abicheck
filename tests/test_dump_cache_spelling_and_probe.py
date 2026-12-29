@@ -119,7 +119,7 @@ def test_probe_signal_passes_broad_exception_fallbacks():
 def test_only_cold_sides_are_forked_and_order_is_kept(monkeypatch, warm_mask):
     forked: list[list[str]] = []
 
-    def fake_run_isolated(fns, *, concurrent):
+    def fake_run_isolated(fns, *, concurrent, may_wait):
         forked.append([fn() for fn in fns])
         return forked[-1]
 
@@ -170,7 +170,7 @@ def test_sequential_isolation_forks_even_warm_sides(monkeypatch, concurrent):
     """``low-memory`` (sequential isolation) keeps every side out of process."""
     forked: list[int] = []
 
-    def fake_run_isolated(fns, *, concurrent):
+    def fake_run_isolated(fns, *, concurrent, may_wait):
         forked.append(len(fns))
         return [fn() for fn in fns]
 

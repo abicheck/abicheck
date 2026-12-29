@@ -135,6 +135,11 @@ NON_SHAPING_MODULES: dict[str, str] = {
     "abicheck.storage.ast_size_observer": "size telemetry",
     "abicheck.workflows.memory_trace": "memory telemetry, called through the size observer's hook when installed",
     "abicheck.storage.cache_integrity": "digests the written entry for read-time verification",
+    "abicheck.storage.scratch_dir": "names where a frontend's temporary output lives",
+    "abicheck.storage.persistent_cache": "decides whether an entry outlives the run, not what it holds",
+    "abicheck.extract.headers.language_detection": (
+        "picks C or C++ before the frontend runs; the mode is part of the cache key"
+    ),
     "abicheck.storage.ast_cache_location": "names where the cache lives, not what an entry holds",
     "abicheck.storage.derived_ast": "offers the on-disk document to a derived consumer",
     # Resolves the clang binary and SYCL mode before clang runs; the failing-header

@@ -65,6 +65,8 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Any, Generic, TypeVar, cast, overload
 
+from .call_binding import name_binder
+
 __all__ = [
     "REFERENCE_MODE_ENV_VAR",
     "CacheStats",
@@ -624,6 +626,7 @@ def _memoize(
     )
     if any(p.default is p.empty for p in params if p.kind == p.KEYWORD_ONLY):
         kw_defaults = None
+    bind_by_name = name_binder(params) if fixed else None
     lock = threading.Lock()
     entries: dict[Hashable, tuple[Any, Hashable]] = {}
     env_get = _ENV_DATA.get if _ENV_DATA is not None else None
@@ -636,6 +639,10 @@ def _memoize(
                 return args
             if fixed and kw_defaults is not None:
                 return args + kw_defaults
+        if bind_by_name is not None:
+            named = bind_by_name(args, kwargs)
+            if named is not None:
+                return named
         bound = sig.bind(*args, **kwargs)
         bound.apply_defaults()
         if fixed:  # the same shape the fast paths build

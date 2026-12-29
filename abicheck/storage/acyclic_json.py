@@ -72,6 +72,8 @@ _restore_enabled = False
 #: disable collection for a whole run.
 MAX_CONTINUOUS_PAUSE_S = 0.5
 _clock = time.monotonic
+#: This thread's own live pauses, oldest first.
+_own = threading.local()
 _off_since = 0.0
 
 
@@ -80,6 +82,9 @@ def gc_paused() -> Iterator[None]:
     """Pause cyclic garbage collection for the ``with`` body, then restore
     whatever setting was in effect before the outermost overlapping pause."""
     global _active, _restore_enabled, _off_since
+    live = _own.__dict__.setdefault("live", [])
+    token = object()
+    live.append(token)
     with _lock:
         if _active == 0:
             _restore_enabled = gc.isenabled()
@@ -90,12 +95,20 @@ def gc_paused() -> Iterator[None]:
         yield
     finally:
         overdue = False
+        outermost = live[0] is token
+        live.remove(token)
         with _lock:
             _active -= 1
             if _active == 0:
                 if _restore_enabled:
                     gc.enable()
-            elif _restore_enabled and _clock() - _off_since >= MAX_CONTINUOUS_PAUSE_S:
+            # A pause nested in this thread's own outer one never collects:
+            # the outer one is still building the tree, and ends it itself.
+            elif (
+                outermost
+                and _restore_enabled
+                and _clock() - _off_since >= MAX_CONTINUOUS_PAUSE_S
+            ):
                 # Other pauses are still live and will keep collection off:
                 # collect once now rather than never (see module docstring).
                 _off_since = _clock()

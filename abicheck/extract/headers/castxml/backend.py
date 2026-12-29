@@ -38,6 +38,7 @@ from ....storage.header_ast_cache import (
     ast_acquisition_active,
     run_ast_acquisition,
 )
+from ....storage.scratch_dir import process_scratch_dir
 from ....storage.tu_parse_store import TuParseStore
 from ... import cache_dep_manifest
 from ...builtin_abi import builtin_layout_options
@@ -421,7 +422,9 @@ def castxml_dump(
             _surface_key_out.append((joined_key, target))
         return _with_clang_facts(_cached_root, force_cpp)
 
-    with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(
+        suffix=".xml", dir=process_scratch_dir(), delete=False
+    ) as tmp:
         out_xml = Path(tmp.name)
 
     final_force_cpp = force_cpp
@@ -568,6 +571,11 @@ def castxml_dump(
                 )
             )
         return _with_clang_facts(root, final_force_cpp)
+    except SnapshotError:
+        # A caller may go on without the rejected headers, and nothing recorded
+        # what those read: a snapshot built past them must not be stored.
+        cache_dep_manifest.note(None)
+        raise
     finally:
         parse_deps.close()
         out_xml.unlink(missing_ok=True)

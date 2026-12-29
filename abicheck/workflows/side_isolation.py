@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import gc
 import multiprocessing
+import os
 import pickle
 import sys
 import threading
@@ -172,6 +173,7 @@ def run_cold_isolated(
     wrap: Callable[[Callable[[], _T]], Callable[[], _T]],
     *,
     concurrent: bool,
+    may_wait: bool = False,
 ) -> list[_T]:
     """Resolve each of *fns*: a cache-served one here, the rest through
     :func:`run_isolated` (each wrapped by *wrap* first), results in order.
@@ -192,24 +194,30 @@ def run_cold_isolated(
         # The warm loads above ran outside any worker's deadline re-check.
         check_deadline()
         cold = [wrap(fn) for fn, res in zip(fns, warm, strict=True) if res is None]
-        forked = iter(run_isolated(cold, concurrent=concurrent) if cold else [])
+        forked = iter(
+            run_isolated(cold, concurrent=concurrent, may_wait=may_wait) if cold else []
+        )
         return [res if res is not None else next(forked) for res in warm]
 
 
-def run_isolated(fns: Sequence[Callable[[], _T]], *, concurrent: bool) -> list[_T]:
+def run_isolated(
+    fns: Sequence[Callable[[], _T]], *, concurrent: bool, may_wait: bool = False
+) -> list[_T]:
     """Run each of *fns* and return their results in order.
 
     In forked children when :func:`isolation_supported`, else in-process. With
     *concurrent* the children all start before the first result is read;
     otherwise each finishes before the next starts, which bounds peak memory
     to one side at a time (the ``ABICHECK_PARALLEL_EXTRACTION=0`` contract).
+    With *may_wait* (two sides that share no header input), the second one
+    waits for the first when its AST shows both would not fit in memory.
     """
     if not isolation_supported():
         return [fn() for fn in fns]
     ctx = multiprocessing.get_context("fork")
     if not concurrent:
         return [_run_children(ctx, [fn])[0] for fn in fns]
-    return _run_children(ctx, list(fns))
+    return _run_children(ctx, list(fns), may_wait)
 
 
 def fork_child(
@@ -242,7 +250,7 @@ def _with_ast_sizes(fn: Callable[[], _T]) -> Callable[[], tuple[_T, int]]:
     """*fn*, also returning the header-AST bytes its dumps reported, so the
     parent can re-report them to an enclosing ``observe_ast_sizes`` sink (a
     release member's memory admission learns from them)."""
-    from ..storage.ast_size_observer import observe_ast_sizes
+    from ..storage.ast_size_observer import observe_ast_sizes, sole_observer_scope
 
     def run() -> tuple[_T, int]:
         seen = [0]
@@ -250,7 +258,7 @@ def _with_ast_sizes(fn: Callable[[], _T]) -> Callable[[], tuple[_T, int]]:
         def _sink(nbytes: int) -> None:
             seen[0] += nbytes
 
-        with observe_ast_sizes(_sink):
+        with observe_ast_sizes(_sink), sole_observer_scope():
             value = fn()
         return value, seen[0]
 
@@ -260,13 +268,75 @@ def _with_ast_sizes(fn: Callable[[], _T]) -> Callable[[], tuple[_T, int]]:
 _SIDE_WAIT = "a side-resolution child process"
 
 
-def _run_children(ctx: Any, fns: list[Callable[[], _T]]) -> list[_T]:
+#: Peak resident bytes one side needs per byte of its stored AST document,
+#: beyond the interpreter: measured 9-10x on re2 and glog, 6x on protobuf.
+_PEAK_PER_AST_BYTE = 9.0
+#: What a side holds before it reads an AST.
+_SIDE_FLOOR_BYTES = 256 << 20
+#: The part of the available memory two concurrent sides may plan for.
+_COMMITTABLE = 0.85
+
+
+def _after_first_side(
+    fn: Callable[[], _T], first_done: int, committable: float
+) -> Callable[[], _T]:
+    """*fn*, which waits for the first side to end before building a tree
+    that would not fit beside it.
+
+    The AST's size is known only once the frontend has written it, so the two
+    sides start together and the second decides here. Only the second ever
+    waits, so the two cannot wait for each other. *first_done* is a pipe's
+    read end that reports end of file when the first child exits.
+    """
+    from ..storage.ast_size_observer import ast_intake_gate
+
+    def gate(nbytes: int) -> None:
+        if 2 * (_SIDE_FLOOR_BYTES + _PEAK_PER_AST_BYTE * nbytes) <= committable:
+            return
+        import select
+
+        from ..deadline import check as check_deadline
+
+        while not select.select([first_done], [], [], 0.2)[0]:
+            check_deadline()
+
+    def run() -> _T:
+        with ast_intake_gate(gate):
+            return fn()
+
+    return run
+
+
+def _fork_sides(
+    ctx: Any, fns: list[Callable[[], _T]], may_wait: bool
+) -> list[tuple[Any, Any]]:
+    from ..process_resources import available_mem_gib
+
+    available = available_mem_gib() if may_wait and len(fns) == 2 else None
+    if available is None:
+        return [fork_child(ctx, _with_ast_sizes(fn)) for fn in fns]
+    first_done, held_by_first = os.pipe()
+    try:
+        try:
+            first = fork_child(ctx, _with_ast_sizes(fns[0]))
+        finally:
+            os.close(held_by_first)
+        committable = available * _COMMITTABLE * (1 << 30)
+        second = _after_first_side(_with_ast_sizes(fns[1]), first_done, committable)
+        return [first, fork_child(ctx, second)]
+    finally:
+        os.close(first_done)
+
+
+def _run_children(
+    ctx: Any, fns: list[Callable[[], _T]], may_wait: bool = False
+) -> list[_T]:
     from ..storage.ast_size_observer import report_ast_size
+    from ..storage.scratch_dir import process_scratch_dir
     from .run_deadline import recv_bounded
 
-    started: list[tuple[Any, Any]] = [
-        fork_child(ctx, _with_ast_sizes(fn)) for fn in fns
-    ]
+    process_scratch_dir()  # the children share it; theirs would never be removed
+    started = _fork_sides(ctx, fns, may_wait)
     results: list[_T] = []
     error: BaseException | None = None
     try:

@@ -39,11 +39,7 @@ _HEADERS = {
 }
 #: The third names a specialization no declaration completes: clang's document is
 #: read, found incomplete, and written again with the specialization completed.
-_CLANG_RUNS = {"templates": 1, "inline": 1, "constexpr": 3}
-if sys.platform == "win32":
-    # The graph is parsed after the dump there, whose exports give the target, so
-    # it reads the completed document.
-    _CLANG_RUNS["constexpr"] = 2
+_CLANG_RUNS = {"templates": 1, "inline": 1, "constexpr": 2}
 
 
 _Seen = list[tuple[Path, Any]]
@@ -200,6 +196,51 @@ def test_a_dump_runs_clang_once_and_reads_the_same(
     alone, _ = _dump(monkeypatch, header, library, shared=False)
     assert shared == alone
     assert runs == _CLANG_RUNS[name]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("stream_mib", ["0", "4096"])
+@pytest.mark.parametrize("bad", [("b.hpp",), ("a.hpp", "d.hpp")])
+def test_a_dump_that_drops_headers_still_shares_one_tree(
+    bad: tuple[str, ...],
+    stream_mib: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Every library whose directory holds a header that cannot be parsed alone:
+    the rest was parsed, and its tree built, once for the dump and once more for
+    the graph, both at the same time."""
+    if not all(map(shutil.which, ("castxml", "clang++", "g++"))):
+        pytest.skip("needs castxml, clang++ and g++")
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB", stream_mib)
+    _, library = _library(tmp_path, "inline")
+    headers = tmp_path / "include"
+    headers.mkdir()
+    for name in ("a.hpp", "b.hpp", "c.hpp", "d.hpp"):
+        body = f"struct S_{name[0]} {{ int v; }};\nS_{name[0]} f_{name[0]}(int);\n"
+        error = "#error unsupported\n" if name in bad else ""
+        (headers / name).write_text(error + body)
+    trees: list[int] = []
+    for name in ("load", "loads"):
+
+        def counting(*args: Any, real: Any = getattr(json, name), **kw: Any) -> Any:
+            tree = real(*args, **kw)
+            if isinstance(tree, dict) and tree.get("kind") == "TranslationUnitDecl":
+                trees.append(1)
+            return tree
+
+        monkeypatch.setattr(json, name, counting)
+    shared, runs = _dump(monkeypatch, headers, library, shared=True)
+    built = len(trees)
+    alone, _ = _dump(monkeypatch, headers, library, shared=False)
+    assert shared == alone
+    assert "S_c" in json.dumps(shared) and "S_a" not in json.dumps(shared) * (
+        "a.hpp" in bad
+    )
+    if sys.platform != "win32":
+        # All of them, which fails, and the ones that are left.
+        assert runs == 2
+        assert built == 1
 
 
 @pytest.mark.integration

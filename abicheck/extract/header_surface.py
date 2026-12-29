@@ -28,6 +28,7 @@ from ..model.header_surface_inputs import (
     CxxAbiTarget,
     ExportTable,
 )
+from ..storage.ast_size_observer import sole_observer
 from ..storage.code_identity import abicheck_code_fingerprint
 from ..storage.header_ast_cache import ast_acquisition_active, run_ast_acquisition
 from ..storage.header_observation_cache import load_or_observe
@@ -79,7 +80,9 @@ def observe(parser: object, *, producer: str) -> HeaderSurface:
     return _observe(parser, producer=producer, publish=True)
 
 
-def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
+def _observe(
+    parser: object, *, producer: str, publish: bool, retain: bool = True
+) -> HeaderSurface:
     source = observation_source(parser)
     if source is None:
         raise TypeError(f"{type(parser).__name__} cannot observe a header surface")
@@ -112,12 +115,16 @@ def _observe(parser: object, *, producer: str, publish: bool) -> HeaderSurface:
     )
     if source.observation_key is not None:
         key = content_key((source.observation_key, scope, abicheck_code_fingerprint()))
+        if not retain:
+            return HeaderSurface(producer, parse_class, read_cached_fields(key))
         fields = run_ast_acquisition(
             f"{producer}-persistent-surface",
             key,
             lambda: read_cached_fields(key),
             witness=cache_dep_manifest.witnessed,
         )
+    elif not retain:
+        fields = read_fields()
     elif root is not None:
         key = repr((id(root), scope))
         fields = run_ast_acquisition(
@@ -160,6 +167,15 @@ def parse_header_ast_fields(
     if source is None:
         return _normalized(parser, producer)
     shared = ast_acquisition_active()
+    if shared and sole_observer():
+        # Still published (another run may bind it to another binary), but
+        # read past the request's table, so its declarations are ours.
+        surface = _observe(parser, producer=producer, publish=True, retain=False)
+        if source.exports == NO_EXPORTS:
+            return surface.fields
+        return _rebind_fields(
+            surface.fields, source.exports, producer, normalize=False, owned=True
+        )
     # A release can amortize publication across its members. A standalone
     # dump can consume that cache and already has a whole-snapshot cache.
     surface = _observe(parser, producer=producer, publish=shared)

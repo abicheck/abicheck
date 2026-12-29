@@ -40,6 +40,16 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_clang_template_index_reuse.py",
             "tests/test_clang_template_index_reuse_e2e.py",
             "tests/test_export_existence_reconciliation.py",
+            # Found by profiling the 100 most downloaded conda-forge native
+            # libraries: name tables, macro environments, demangled names and
+            # node equality recomputed per finding, function or node pair.
+            "tests/unit/compare/test_comparison_shared_work.py",
+            "tests/unit/buildsource/test_graph_reconcile_cost.py",
+            "tests/unit/extract/test_dwarf_die_decoder.py",
+            "tests/unit/model/test_call_binding.py",
+            "tests/unit/model/test_edge_subset.py",
+            "tests/test_inline_variable_cpp_detection.py",
+            "tests/unit/extract/test_castxml_private_class_reach.py",
         ),
         public_surfaces=("cli", "python-api"),
         axes={

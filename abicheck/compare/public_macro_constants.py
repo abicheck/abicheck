@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 from ..detector_registry import registry
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.comparison_memo import comparison_memoized_pair
 from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
     ALL_NAMES,
@@ -49,7 +50,7 @@ from .macro_definition_change import (
     macro_removed,
     value_changed,
 )
-from .macro_environment import environment_names
+from .macro_environment import environment_names, macro_table
 from .macro_hidden_names import (
     ClientNames,
     client_names,
@@ -88,8 +89,12 @@ def _inventories(
 def macro_tables(old: AbiSnapshot, new: AbiSnapshot) -> tuple[MacroTable, MacroTable]:
     """The macros of both headers. The old one reads the system headers that the
     new one added as well: a client that used them had to include them."""
-    after = MacroTable(new.public_macro_constants or {})
-    return MacroTable(old.public_macro_constants or {}).with_system_of(after), after
+    before = macro_table(old.public_macro_constants or {})
+    after = macro_table(new.public_macro_constants or {})
+    joined = comparison_memoized_pair(
+        "macro_tables", before, after, lambda: before.with_system_of(after)
+    )
+    return joined, after
 
 
 def differing_through_system(old: AbiSnapshot, new: AbiSnapshot) -> list[str]:
@@ -109,7 +114,7 @@ def selector_values(snapshot: AbiSnapshot) -> dict[str, str]:
     that is an integer constant expression reads as its value."""
     values = enumerators(snapshot)
     entries = snapshot.public_macro_constants or {}
-    table = MacroTable(entries)
+    table = macro_table(entries)
     for name, value in client_macros(entries).items():
         if value == SELF_VALUE and name in values:
             continue

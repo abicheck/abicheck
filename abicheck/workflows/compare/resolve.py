@@ -468,6 +468,9 @@ def _resolve_compare_request_once(
             sides,
             lambda fn: functools.partial(_deadline_bound_side_worker, deadline_ts, fn),
             concurrent=not tuning.isolate_sides,
+            # Sides that read one header set wait on each other's parse lock,
+            # so neither may also wait for the other to end.
+            may_wait=set(request.old.headers).isdisjoint(request.new.headers),
         )
 
     def _again(

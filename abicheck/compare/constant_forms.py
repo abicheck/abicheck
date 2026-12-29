@@ -26,7 +26,6 @@ from ..model.header_only_definition import (
     qualified_source_name,
 )
 from ..model.identity import InlineNamespace, Namespace, Record
-from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
     client_macros,
     incomparable_context,
@@ -39,7 +38,7 @@ from ..model.resolved_constants import resolved_constant_values
 from ..model.snapshot import AbiSnapshot
 from ..model.source_contract_evidence import public_reachability
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
-from .macro_environment import environment_names
+from .macro_environment import environment_names, macro_table
 
 _MACRO, _ENUMERATOR, _CONSTANT = "macro", "enumerator", "constant"
 
@@ -96,7 +95,7 @@ class _Forms:
 
         if macros:
             inventory = snapshot.public_macro_constants or {}
-            table, cxx = MacroTable(inventory), snapshot.language_profile != "c"
+            table, cxx = macro_table(inventory), snapshot.language_profile != "c"
             for name in sorted(client_macros(inventory)):
                 d = table.get(name)
                 if d is None or d.params is not None:

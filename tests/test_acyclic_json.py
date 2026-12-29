@@ -195,3 +195,29 @@ def test_chained_pauses_do_not_collect_when_the_caller_had_collection_off() -> N
         aj._clock = old_clock
     assert calls == []
     assert not gc.isenabled()
+
+
+@pytest.mark.parametrize("depth", [2, 3, 6])
+def test_a_pause_inside_the_same_threads_own_pause_never_collects(
+    monkeypatch: pytest.MonkeyPatch, depth: int
+) -> None:
+    """The outer pause is still building its tree, so a collection there scans
+    all of it and frees nothing."""
+    from abicheck.storage import acyclic_json as aj
+
+    now = [0.0]
+    collected: list[float] = []
+    monkeypatch.setattr(aj, "_clock", lambda: now[0])
+    monkeypatch.setattr(aj.gc, "collect", lambda *_: collected.append(now[0]))
+    gc.enable()
+
+    def nest(levels: int) -> None:
+        with gc_paused():
+            now[0] += 10 * aj.MAX_CONTINUOUS_PAUSE_S
+            if levels > 1:
+                nest(levels - 1)
+                nest(levels - 1)
+
+    nest(depth)
+    assert collected == []
+    assert gc.isenabled()

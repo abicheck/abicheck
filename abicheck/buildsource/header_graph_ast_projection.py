@@ -323,7 +323,6 @@ def parse_header_groups_bisecting(
     parse: Callable[[list[_H]], HeaderGraphAstProjection],
     errors: tuple[type[BaseException], ...],
     *,
-    known_failed: Sequence[_H] = (),
     probe: Callable[[list[_H]], object] | None = None,
 ) -> tuple[list[HeaderGraphAstProjection], list[_H]]:
     """Parse *headers* in groups, halving any group whose parse raises.
@@ -336,20 +335,13 @@ def parse_header_groups_bisecting(
     concurrently, so the wall time is ``O(log n)`` waves; parts and failures
     come back in header order, exactly as a serial walk returns them.
 
-    *known_failed* are headers the failed batch's own diagnostics already
-    blame. They are dropped first and the rest parsed as one group: one
-    parse instead of ~2 * f * log2(n), each of which re-reads the whole
-    shared include closure (18 parses, 3.75 GB of AST JSON, on oneDNN's
-    SYCL headers). Only when that group fails too -- the diagnostics missed
-    a header -- does the bisect run, over the rest.
-
     *probe*, when given, answers the bisect's questions instead of *parse*:
     it raises one of *errors* exactly when *parse* would, but builds nothing
     (a ``-fsyntax-only`` run against a full AST dump). The groups it passes
     are then parsed as one, again one parse instead of one per group, and
-    the same one translation unit a batch with no failure (or with
-    *known_failed*) gets: macros an earlier header defines reach the later
-    ones, as in the library's real aggregate. Should
+    the same one translation unit a batch with no failure gets: macros an
+    earlier header defines reach the later ones, as in the library's real
+    aggregate. Should
     that parse still fail where the probe did not, each group is parsed (and
     if need be bisected) on its own, which is the answer without a probe.
     """
@@ -357,16 +349,6 @@ def parse_header_groups_bisecting(
     failed: list[_H] = []
     pending: list[list[_H]] = []
     items = list(headers)
-    if known_failed:
-        blamed = set(known_failed)
-        rest = [h for h in items if h not in blamed]
-        failed = [h for h in items if h in blamed]
-        if not rest:
-            return parts, failed
-        try:
-            return [parse(rest)], failed
-        except errors:
-            items = rest
     if len(items) <= 1:
         return parts, failed + items
     mid = len(items) // 2

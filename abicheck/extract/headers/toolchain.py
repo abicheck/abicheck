@@ -56,8 +56,6 @@ from ..toolchain_identity import (
     _compiler_family_from_toolchain as _compiler_family_from_toolchain,
 )
 from .ast_config import (
-    _CPP_ONLY_PATTERNS,
-    _detect_cpp_headers,
     _exported_symbols_indicate_cpp,
     _header_declared_identifiers,
 )
@@ -67,6 +65,7 @@ from .backend_plan import (
     ast_frontend_pin,
     auto_selected,
 )
+from .language_detection import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from .undecided_language import undecided_header_is_cxx
 
 log = logging.getLogger(__name__)

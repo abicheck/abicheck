@@ -472,8 +472,6 @@ def _drop_untrusted_role_edges(
     agrees) -- no copy needed for a no-op filter."""
     if not untrusted_roles:
         return graph
-    import dataclasses
-
     kept = [
         e
         for e in graph.edges
@@ -481,7 +479,7 @@ def _drop_untrusted_role_edges(
     ]
     if len(kept) == len(graph.edges):
         return graph
-    return dataclasses.replace(graph, edges=kept)
+    return graph.with_edge_subset(kept)
 
 
 def _common_dependency_edge_kinds(

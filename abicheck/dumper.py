@@ -88,11 +88,9 @@ from .extract.header_ast_backend import (
 from .extract.header_order_witness import header_order_proof
 from .extract.header_surface import parse_header_ast_fields
 from .extract.headers.ast_config import (
-    _CPP_ONLY_PATTERNS as _CPP_ONLY_PATTERNS,
     _build_castxml_command as _build_castxml_command,
     _build_clang_header_command as _build_clang_header_command,
     _cache_key as _cache_key,
-    _detect_cpp_headers as _detect_cpp_headers,
     _resolve_compiler_binary as _resolve_compiler_binary,
 )
 from .extract.headers.castxml.dumper import (
