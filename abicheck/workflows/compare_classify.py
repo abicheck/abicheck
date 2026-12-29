@@ -168,6 +168,7 @@ def classify_resolved_pair(
     """
     from ..buildsource.evidence_report import attach_evidence_metrics
     from ..deadline import check as check_deadline
+    from ..model.comparison_memo import comparison_memo_scope
     from ..policy.depth_evidence_contract import record_depth_evidence_contract_error
     from ..policy.depth_projection import header_scope_excluded_by_depth
     from . import abi3_audit
@@ -218,59 +219,61 @@ def classify_resolved_pair(
         on_output=on_output,
     )
     extra_changes = folded.extra_changes
-    result = compare_snapshots(
-        old,
-        new,
-        suppression=policy.suppression,
-        policy=request.policy_profile,
-        policy_file=policy.policy_file,
-        acknowledgments=policy.acknowledgments.records,
-        acknowledgment_policy=policy.acknowledgments.policy,
-        scope_to_public_surface=scope_public,
-        force_public_symbols=(
-            set(request.public_symbols) if request.public_symbols else None
-        ),
-        extra_changes=extra_changes,
-        public_surface_allowlist=(
-            set(request.public_surface_allowlist)
-            if request.public_surface_allowlist is not None
-            else None
-        ),
-        # The request's own field: ADR-027's opt-in default stays a default
-        # change needing its own amendment (PR #1154 follow-up), so a bare
-        # `CompareRequest()` keeps it and the CLI states `True`.
-        # `surface_metrics`/`reconcile_build_context` are not request fields:
-        # `compare_snapshots` forces both on for every caller.
-        pattern_verdicts=request.pattern_verdicts,
-        collapse_versioned_symbols=request.collapse_versioned_symbols,
-        env_matrix=request.env_matrix,
-        diagnostic_comparison=request.diagnostic_comparison,
-        # ADR-091 R10: contract relevance is always evaluated, as the CLI does;
-        # the typed request no longer carries an opt-out to forward.
-        contract_evaluation=True,
-        contract_mode=request.contract,
-        surface_residual=request.unclassified_surface,
-    )
-    if folded.layer_coverage_rows:
-        result.layer_coverage = folded.layer_coverage_rows
-    # All injected findings (probe matrix + evidence), so "artifact-backed"
-    # excludes them -- none come from L0-L2 diffing.
-    attach_evidence_metrics(
-        result, folded.evidence_metrics, extra_changes or [], on_output=on_output
-    )
-    abi3_audit.record_abi3_evidence_contract_error(result, folded.abi3_failure)
-    # ADR-068 §3 #28 -- `compare`'s only depth-floor mechanism since PR #1195.
-    record_depth_evidence_contract_error(
-        result,
-        request.depth,
-        old,
-        new,
-        old_is_live=operands.old_live,
-        new_is_live=operands.new_live,
-    )
-    if asymmetry_warning is not None:
-        result.coverage_warnings.append(asymmetry_warning)
-    _attach_pair_report_fields(request, pair, result, old, new, operands)
+    # The report fields read the same per-snapshot facts the comparison derived.
+    with comparison_memo_scope():
+        result = compare_snapshots(
+            old,
+            new,
+            suppression=policy.suppression,
+            policy=request.policy_profile,
+            policy_file=policy.policy_file,
+            acknowledgments=policy.acknowledgments.records,
+            acknowledgment_policy=policy.acknowledgments.policy,
+            scope_to_public_surface=scope_public,
+            force_public_symbols=(
+                set(request.public_symbols) if request.public_symbols else None
+            ),
+            extra_changes=extra_changes,
+            public_surface_allowlist=(
+                set(request.public_surface_allowlist)
+                if request.public_surface_allowlist is not None
+                else None
+            ),
+            # The request's own field: ADR-027's opt-in default stays a default
+            # change needing its own amendment (PR #1154 follow-up), so a bare
+            # `CompareRequest()` keeps it and the CLI states `True`.
+            # `surface_metrics`/`reconcile_build_context` are not request fields:
+            # `compare_snapshots` forces both on for every caller.
+            pattern_verdicts=request.pattern_verdicts,
+            collapse_versioned_symbols=request.collapse_versioned_symbols,
+            env_matrix=request.env_matrix,
+            diagnostic_comparison=request.diagnostic_comparison,
+            # ADR-091 R10: contract relevance is always evaluated, as the CLI does;
+            # the typed request no longer carries an opt-out to forward.
+            contract_evaluation=True,
+            contract_mode=request.contract,
+            surface_residual=request.unclassified_surface,
+        )
+        if folded.layer_coverage_rows:
+            result.layer_coverage = folded.layer_coverage_rows
+        # All injected findings (probe matrix + evidence), so "artifact-backed"
+        # excludes them -- none come from L0-L2 diffing.
+        attach_evidence_metrics(
+            result, folded.evidence_metrics, extra_changes or [], on_output=on_output
+        )
+        abi3_audit.record_abi3_evidence_contract_error(result, folded.abi3_failure)
+        # ADR-068 §3 #28 -- `compare`'s only depth-floor mechanism since PR #1195.
+        record_depth_evidence_contract_error(
+            result,
+            request.depth,
+            old,
+            new,
+            old_is_live=operands.old_live,
+            new_is_live=operands.new_live,
+        )
+        if asymmetry_warning is not None:
+            result.coverage_warnings.append(asymmetry_warning)
+        _attach_pair_report_fields(request, pair, result, old, new, operands)
     return ClassifiedPair(result, old, new, folded.abi3_failure)
 
 

@@ -1,0 +1,101 @@
+# Copyright 2026 Nikolay Petrov
+# SPDX-License-Identifier: Apache-2.0
+
+"""What one comparison derives from a snapshot is derived once, whatever its size.
+
+Each check doubles the number of askers and expects the same number of
+derivations. The results are compared with a direct restatement of the rule."""
+
+from __future__ import annotations
+
+import random
+from typing import Any
+
+import pytest
+
+from abicheck.compare import macro_environment, namespace_alias_reach
+from abicheck.compare.reexported_names import _members_by_scope
+from abicheck.model import AbiSnapshot, Function
+from abicheck.model.comparison_memo import (
+    comparison_memo_scope,
+    comparison_memoized_pair,
+)
+
+
+def _counting(monkeypatch: pytest.MonkeyPatch, module: Any, name: str) -> list[int]:
+    calls = [0]
+    real = getattr(module, name)
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        calls[0] += 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, name, counted)
+    return calls
+
+
+@pytest.mark.parametrize("removed", [1, 5, 50])
+def test_removed_functions_share_one_reading_of_the_name_table(
+    monkeypatch: pytest.MonkeyPatch, removed: int
+) -> None:
+    calls = _counting(monkeypatch, namespace_alias_reach, "family_rows")
+    monkeypatch.setattr(
+        namespace_alias_reach, "is_export_confirmed_absent", lambda _: True
+    )
+    new = AbiSnapshot(
+        library="l", version="2", functions=[], cxx_source_names={"k": "v"}
+    )
+    with comparison_memo_scope():
+        for i in range(removed):
+            old = Function(name=f"f{i}", mangled=f"_ZN2v11{i}Ev", return_type="int")
+            assert not namespace_alias_reach.reached_through_alias(
+                old.mangled, old, new
+            )
+    assert calls[0] == 2  # inline namespaces and namespace aliases
+
+
+@pytest.mark.parametrize("readers", [1, 7])
+def test_macro_tables_are_built_once_per_inventory(
+    monkeypatch: pytest.MonkeyPatch, readers: int
+) -> None:
+    built = _counting(monkeypatch, macro_environment, "MacroTable")
+    old, new = {"A": "1", "B": "A + 1"}, {"A": "2", "B": "A + 1"}
+    with comparison_memo_scope():
+        answers = [
+            (
+                macro_environment.environment_names(old, new),
+                macro_environment.differing_through_environment(old, new),
+            )
+            for _ in range(readers)
+        ]
+    assert built[0] == 2
+    alone = macro_environment.environment_names(old, new)  # no comparison, no memo
+    assert all(names == alone for names, _ in answers)
+
+
+def test_a_pair_is_answered_by_both_of_its_members() -> None:
+    a, b, c = object(), object(), object()
+    with comparison_memo_scope():
+        seen = {
+            (i, j): comparison_memoized_pair("t", x, y, lambda i=i, j=j: (i, j))
+            for i, x in enumerate((a, b, c))
+            for j, y in enumerate((a, b, c))
+        }
+    assert all(key == value for key, value in seen.items())
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_members_by_scope_equal_a_prefix_scan(seed: int) -> None:
+    rng = random.Random(seed)
+    parts = ["a", "b", "ab", "a<b>", ""]
+    names = {
+        "::".join(rng.choices(parts, k=rng.randrange(1, 5)))
+        for _ in range(rng.randrange(40))
+    }
+    scopes = frozenset(rng.sample(sorted(names | {"a", "a::b"}), k=2))
+    found = _members_by_scope(names, scopes)
+    for scope in scopes:
+        prefix = f"{scope}::"
+        assert sorted(found.get(scope, ())) == sorted(
+            n[len(prefix) :] for n in names if n.startswith(prefix) and n != prefix
+        )

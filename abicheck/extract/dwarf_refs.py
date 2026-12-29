@@ -7,6 +7,7 @@ from typing import Any
 
 from elftools.dwarf.compileunit import CompileUnit
 
+from .dwarf_die_decoder import unit_end
 from .dwarf_linked_forms import LINKED_FORM_PREFIX
 from .parse_failures import note_debug_info_read_failure
 
@@ -52,7 +53,7 @@ def die_at(unit: Any, offset: int) -> Any:
     """
     if not isinstance(unit, CompileUnit):
         return unit.get_DIE_from_refaddr(offset)
-    if unit.cu_offset <= offset < unit.cu_offset + unit.size:
+    if unit.cu_offset <= offset < unit_end(unit):
         return stub_definition(unit.get_DIE_from_refaddr(offset))
     return stub_definition(unit.dwarfinfo.get_DIE_from_refaddr(offset))
 
@@ -105,7 +106,7 @@ def resolve_die_ref(die: Any, attr_name: str, CU: Any) -> Any:
     # The target is in this very unit, so nothing but corruption loses it. A
     # reference that leaves the unit may name a companion file nobody gave.
     try:
-        if not unit.cu_die_offset <= offset < unit.cu_offset + unit.size:
+        if not unit.cu_die_offset <= offset < unit_end(unit):
             raise ValueError(f"{attr_name} at {die.offset} leaves its unit")
         target = unit.get_DIE_from_refaddr(offset)
         if target.is_null():

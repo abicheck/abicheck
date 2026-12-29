@@ -275,3 +275,55 @@ class TestMigrateLegacyEntry:
         assert migrate_legacy_entry(p) is False
         assert p.read_bytes() == raw
         assert list(tmp_path.iterdir()) == [p]
+
+
+def _without_included_from(value):
+    if isinstance(value, dict):
+        return {
+            k: _without_included_from(v)
+            for k, v in value.items()
+            if k != "includedFrom"
+        }
+    return [_without_included_from(v) for v in value] if type(value) is list else value
+
+
+_tricky = st.sampled_from(
+    [
+        "a.h",
+        'q"uote.h',
+        "back\\slash",
+        ', "includedFrom": {"file": "x"}',
+        'end\\", "includedFrom": {"file": "',
+        "\u00e9.h",
+    ]
+)
+#: In clang's own member order: the include chain never comes first.
+_location = st.builds(
+    lambda head, tail: {**head, **tail},
+    st.fixed_dictionaries({"offset": st.integers(0, 9), "file": _tricky}),
+    st.fixed_dictionaries(
+        {}, optional={"includedFrom": st.fixed_dictionaries({"file": _tricky})}
+    ),
+)
+_nodes = st.recursive(
+    st.fixed_dictionaries({"loc": _location, "value": _tricky}),
+    lambda inner: st.fixed_dictionaries(
+        {"loc": _location, "name": _tricky, "inner": st.lists(inner, max_size=3)}
+    ),
+    max_leaves=12,
+)
+
+
+@settings(max_examples=300, deadline=None)
+@given(root=_nodes, chunk_size=st.integers(min_value=1, max_value=4096))
+def test_dropping_the_include_chain_changes_nothing_else(root, chunk_size):
+    """Written as clang writes it. A member split over two chunks may stay."""
+    doc = json.dumps(root, indent=2, ensure_ascii=False).encode("utf-8")
+    out = io.BytesIO()
+    compact_json_stream(
+        io.BytesIO(doc), out, chunk_size=chunk_size, drop_included_from=True
+    )
+    left = json.loads(out.getvalue())
+    assert _without_included_from(left) == _without_included_from(root)
+    if chunk_size > len(doc):
+        assert left == _without_included_from(root)

@@ -21,6 +21,7 @@ import itertools
 
 import pytest
 
+from abicheck.extract import header_surface
 from abicheck.extract.header_surface import (
     HeaderObservationSource,
     attach_observation_source,
@@ -38,6 +39,7 @@ from abicheck.model.header_surface_inputs import (
     HeaderLanguage,
 )
 from abicheck.model.identity import entity_id_for_function
+from abicheck.storage.ast_size_observer import sole_observer_scope
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 
 
@@ -124,6 +126,25 @@ def test_observation_without_a_disk_key_shares_only_the_same_ast() -> None:
         member = parse_header_ast_fields(same_ast, producer="castxml")
     assert member.functions == initial.fields.functions
     assert member.functions[0] is not initial.fields.functions[0]
+
+
+@pytest.mark.parametrize("names", [(), ("_Z1fv",), ("other",)])
+def test_a_side_nobody_shares_reads_the_same_without_a_copy(
+    monkeypatch: pytest.MonkeyPatch, names: tuple[str, ...]
+) -> None:
+    def parser() -> _Parser:
+        found = _attached(ExportTable.of(names, ()) if names else NO_EXPORTS)
+        found._root = object()
+        return found
+
+    with ast_acquisition_scope():
+        borrowed = parse_header_ast_fields(parser(), producer="castxml")
+        monkeypatch.setattr(
+            header_surface, "deepcopy", lambda _: pytest.fail("copied a declaration")
+        )
+        with sole_observer_scope():
+            owned = parse_header_ast_fields(parser(), producer="castxml")
+    assert owned == borrowed
 
 
 @pytest.mark.parametrize("attached", [False, True])

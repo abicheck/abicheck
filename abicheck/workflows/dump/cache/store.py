@@ -28,6 +28,7 @@ from ....extract import cache_dep_manifest, progress
 from ....extract.cache_dep_manifest import DepManifest
 from ....model.execution_cache_scoped import DiskCache
 from ....storage.cache_integrity import DEPS_SUFFIX
+from ....storage.persistent_cache import persistent_cache_enabled, run_cache_base
 from . import declaring_headers
 from .background_store import run_store, wait_for_pending_stores
 
@@ -47,8 +48,11 @@ def _get_cache_dir() -> Path:
     temporary = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
     if temporary:
         return Path(temporary)
+    run_base = run_cache_base()
     xdg = os.environ.get("XDG_CACHE_HOME", "")
-    if xdg:
+    if run_base is not None:
+        base = run_base
+    elif xdg:
         base = Path(xdg)
     else:
         try:
@@ -84,7 +88,9 @@ def _write_enabled() -> bool:
     ~37% peak RSS."""
     from ....extract.env_flags import env_flag
 
-    return env_flag("ABICHECK_SNAPSHOT_CACHE_WRITE")
+    # A directory shared by the processes of one run is not a persistent cache.
+    kept = persistent_cache_enabled() or "ABICHECK_TEMPORARY_SNAPSHOT_DIR" in os.environ
+    return kept and env_flag("ABICHECK_SNAPSHOT_CACHE_WRITE")
 
 
 def _lookup_key(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | None:

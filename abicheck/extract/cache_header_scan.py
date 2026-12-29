@@ -36,6 +36,7 @@ import threading
 from pathlib import Path
 
 from ..header_utils import CACHE_HEADER_SUFFIXES
+from ..storage.persistent_cache import run_cache_base
 from . import cache_tree_bounds
 
 __all__ = [
@@ -191,6 +192,9 @@ def _own_cache_roots() -> frozenset[str]:
     cache's ``store._get_cache_dir`` resolve (including the temp fallback).
     """
     bases: list[str] = [tempfile.gettempdir()]
+    run_base = run_cache_base()
+    if run_base is not None:
+        bases.append(os.fspath(run_base))
     xdg = os.environ.get("XDG_CACHE_HOME")
     if xdg:
         bases.append(xdg)

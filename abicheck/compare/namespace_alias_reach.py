@@ -9,9 +9,12 @@ library never exported has no linker name to lose either, so nothing was removed
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ..diff_cxx_rules import itanium_scope_components
+from ..model.comparison_memo import comparison_memoized
 from ..model.source_name_table import (
     INLINE_NAMESPACE,
     NAMESPACE_ALIAS,
@@ -28,13 +31,22 @@ def _encoded(components: tuple[str, ...]) -> str:
     return "".join(f"{len(part)}{part}" for part in components)
 
 
+def _alias_rows(table: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    return family_rows(table, INLINE_NAMESPACE), family_rows(table, NAMESPACE_ALIAS)
+
+
 def reached_through_alias(mangled: str, f_old: Function, new: AbiSnapshot) -> bool:
     """Whether *new* declares *f_old* in the namespace that its old namespace's
     name is now an alias of."""
     if new.cxx_source_names is None or not is_export_confirmed_absent(f_old):
         return False
-    inline = family_rows(new.cxx_source_names, INLINE_NAMESPACE)
-    aliases = family_rows(new.cxx_source_names, NAMESPACE_ALIAS)
+    # Read once per comparison: a removed function asks, and the table grows
+    # with the declarations.
+    inline, aliases = comparison_memoized(
+        "namespace_alias_rows",
+        new,
+        functools.partial(_alias_rows, new.cxx_source_names),
+    )
     if not aliases:
         return False
     components = itanium_scope_components(mangled) or ()

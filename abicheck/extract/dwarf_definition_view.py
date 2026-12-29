@@ -42,6 +42,7 @@ from ..model.identity import ScopePath
 from .dwarf_access import access_from_dwarf, default_member_access_for_tag
 from .dwarf_refs import absolute_ref, resolve_die_ref
 from .dwarf_scope import namespace_scope_segment, record_scope_segment
+from .dwarf_subtree_index import parent_die
 from .dwarf_template_names import declared_name
 
 __all__ = ["declaration_placement", "definition_view"]
@@ -93,7 +94,7 @@ def _enclosing_scope(declaration: Any) -> tuple[str, ScopePath] | None:
     ``None`` when a parent cannot be named (an anonymous record)."""
     names: list[str] = []
     segments: list[Any] = []
-    parent = declaration.get_parent()
+    parent = parent_die(declaration)
     while parent is not None and parent.tag not in _ROOT_TAGS:
         if "DW_AT_specification" in parent.attributes:
             parent = resolve_die_ref(parent, "DW_AT_specification", parent.cu)
@@ -105,7 +106,7 @@ def _enclosing_scope(declaration: Any) -> tuple[str, ScopePath] | None:
         elif parent.tag in _RECORD_TAGS:
             if not name:
                 return None
-            grand = parent.get_parent()
+            grand = parent_die(parent)
             default = default_member_access_for_tag(
                 grand.tag if grand is not None else ""
             )
@@ -114,7 +115,7 @@ def _enclosing_scope(declaration: Any) -> tuple[str, ScopePath] | None:
             segments.append(record_scope_segment(name, access=access.value))
         else:
             return None
-        parent = parent.get_parent()
+        parent = parent_die(parent)
     names.reverse()
     segments.reverse()
     return "::".join(names), tuple(segments)
@@ -127,7 +128,7 @@ def declaration_placement(decl: Any) -> tuple[str, ScopePath, AccessLevel] | Non
         enclosing = _enclosing_scope(decl)
     except Exception:  # noqa: BLE001 - unreadable parents place nothing
         return None
-    owner = decl.get_parent()
+    owner = parent_die(decl)
     if enclosing is None or owner is None:
         return None
     access = (

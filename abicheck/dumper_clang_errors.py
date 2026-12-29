@@ -55,6 +55,7 @@ from .storage.header_ast_cache import (
 )
 from .storage.json_chunked_write import _atomic_write_json
 from .storage.json_compact import CompactedAst, compacted_ast
+from .storage.scratch_dir import process_scratch_dir
 from .sycl_context import decode_and_select_frontend_context_from_path
 
 log = logging.getLogger(__name__)
@@ -399,7 +400,9 @@ def run_clang_to_ast_file(
     :func:`deadline.run_bounded`; ``deadline.DeadlineExceeded`` and
     ``subprocess.TimeoutExpired`` propagate uncaught for the caller to handle.
     """
-    fd, name = tempfile.mkstemp(prefix="abicheck-l2-ast-", suffix=".json")
+    fd, name = tempfile.mkstemp(
+        prefix="abicheck-l2-ast-", suffix=".json", dir=process_scratch_dir()
+    )
     path = Path(name)
     on_created(path)
     with (
@@ -679,7 +682,8 @@ def _parse_clang_ast_result(
             prune_enabled = _streaming_prune_enabled()
             try:
                 # GC paused: a tree has no cycles (`storage.acyclic_json`).
-                mark_ast_intake("ast.intake:start", backend="clang", source="new")
+                size = doc.path.stat().st_size
+                mark_ast_intake("ast.intake:start", size, backend="clang", source="new")
                 with (
                     open(doc.path, "rb") as fh,
                     gc_paused(),

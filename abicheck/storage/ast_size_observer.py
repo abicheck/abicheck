@@ -39,10 +39,13 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 __all__ = [
+    "ast_intake_gate",
     "mark_ast_intake",
     "observe_ast_sizes",
     "report_ast_size",
     "set_ast_intake_hook",
+    "sole_observer",
+    "sole_observer_scope",
 ]
 
 _SINK: ContextVar[Callable[[int], None] | None] = ContextVar(
@@ -67,6 +70,41 @@ def report_ast_size(nbytes: int) -> None:
         sink(nbytes)
 
 
+#: Called with a document's size before its tree is built; may block.
+_GATE: ContextVar[Callable[[int], None] | None] = ContextVar(
+    "abicheck_ast_intake_gate", default=None
+)
+
+
+@contextmanager
+def ast_intake_gate(gate: Callable[[int], None]) -> Iterator[None]:
+    """Ask *gate* before every AST document is decoded inside this block."""
+    token = _GATE.set(gate)
+    try:
+        yield
+    finally:
+        _GATE.reset(token)
+
+
+#: Set where nothing but the current dump can read its header observation.
+_sole_observer: ContextVar[bool] = ContextVar("_sole_observer", default=False)
+
+
+@contextmanager
+def sole_observer_scope() -> Iterator[None]:
+    """This process resolves one side and exits: nobody borrows the header
+    observation its dump builds, so the dump may take it over in place."""
+    token = _sole_observer.set(True)
+    try:
+        yield
+    finally:
+        _sole_observer.reset(token)
+
+
+def sole_observer() -> bool:
+    return _sole_observer.get()
+
+
 #: Process-wide stage-boundary hook for AST intake. Installed by
 #: ``workflows.memory_trace`` when it is imported: the parse sites live in
 #: layers that may not import ``workflows``, and without a boundary here the
@@ -81,8 +119,14 @@ def set_ast_intake_hook(hook: Callable[..., None] | None) -> None:
     _INTAKE_HOOK = hook
 
 
-def mark_ast_intake(event: str, /, **attrs: object) -> None:
-    """Report an AST-intake boundary (``ast.intake:start``/``:done``)."""
+def mark_ast_intake(event: str, nbytes: int = 0, /, **attrs: object) -> None:
+    """Report an AST-intake boundary (``ast.intake:start``/``:done``).
+
+    A start states the document's *nbytes*, and returns once an enclosing
+    :func:`ast_intake_gate` admits the tree about to be built from it."""
+    gate = _GATE.get()
+    if gate is not None and nbytes:
+        gate(nbytes)
     hook = _INTAKE_HOOK
     if hook is not None:
         hook(event, **attrs)

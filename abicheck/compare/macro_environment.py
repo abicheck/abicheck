@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from ..model.comparison_memo import comparison_memoized, comparison_memoized_pair
 from ..model.macro_definitions import MacroTable
 from ..model.public_macro_values import (
     ENVIRONMENT_PREFIX,
@@ -21,14 +22,29 @@ from ..model.public_macro_values import (
     environment_differs,
 )
 
-__all__ = ["differing_through_environment", "environment_names"]
+__all__ = ["differing_through_environment", "environment_names", "macro_table"]
 
 _Inventory = Mapping[str, str]
 
 
+def macro_table(inventory: _Inventory) -> MacroTable:
+    """The table of *inventory*, one for all readers inside a comparison: it
+    keeps every expansion it was asked for."""
+    return comparison_memoized("macro_table", inventory, lambda: MacroTable(inventory))
+
+
 def environment_names(left: _Inventory, right: _Inventory) -> frozenset[str]:
     """The macros whose difference, if any, an outside macro can explain."""
-    before, after = MacroTable(left), MacroTable(right)
+    return comparison_memoized_pair(
+        "macro_environment_names",
+        left,
+        right,
+        lambda: _environment_names(left, right),
+    )
+
+
+def _environment_names(left: _Inventory, right: _Inventory) -> frozenset[str]:
+    before, after = macro_table(left), macro_table(right)
     return frozenset(
         name
         for name in client_macros(left).keys() | client_macros(right).keys()
@@ -39,7 +55,7 @@ def environment_names(left: _Inventory, right: _Inventory) -> frozenset[str]:
 
 def differing_through_environment(left: _Inventory, right: _Inventory) -> list[str]:
     """Those of the old headers that read differently now."""
-    before, after = MacroTable(left), MacroTable(right)
+    before, after = macro_table(left), macro_table(right)
     old, new = client_macros(left), client_macros(right)
 
     def differs(name: str) -> bool:
@@ -66,13 +82,14 @@ def _names_one(
     """Whether the text of *name* reads an outside macro on both sides that only
     one side defines, or that has two definitions. The expansion stops at such a
     name, because an inventory holds no definition for it."""
-    outside = dependencies(name, left) | dependencies(name, right)
+    outside = {
+        word
+        for word in dependencies(name, left) | dependencies(name, right)
+        if left.get(ENVIRONMENT_PREFIX + word) != right.get(ENVIRONMENT_PREFIX + word)
+    }
     if not outside or before.get(name) is None or after.get(name) is None:
         return False
-    return any(
-        left.get(ENVIRONMENT_PREFIX + word) != right.get(ENVIRONMENT_PREFIX + word)
-        for word in outside & _words(before, name) & _words(after, name)
-    )
+    return bool(outside & _words(before, name) & _words(after, name))
 
 
 def _words(table: MacroTable, name: str) -> set[str]:

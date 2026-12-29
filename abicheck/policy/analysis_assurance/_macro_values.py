@@ -10,14 +10,13 @@ holds plain integers only. Nothing here says that a value changed.
 
 from __future__ import annotations
 
-from ...compare.macro_environment import differing_through_environment
+from ...compare.macro_environment import differing_through_environment, macro_table
 from ...compare.macro_hidden_names import client_names, tag_names
 from ...compare.public_macro_constants import (
     differing_through_system,
     has_all_names,
     selector_values,
 )
-from ...model.macro_definitions import MacroTable
 from ...model.public_macro_values import (
     ENVIRONMENT_KEY,
     FORMAT_KEY,
@@ -117,7 +116,7 @@ def _no_plain_integer(
 
 def _changed_elsewhere(left: dict[str, str], right: dict[str, str]) -> list[str]:
     """Macros a client also gets from headers the public one includes."""
-    before, after = MacroTable(left), MacroTable(right)
+    before, after = macro_table(left), macro_table(right)
     return sorted(
         name
         for name in before.included_names()

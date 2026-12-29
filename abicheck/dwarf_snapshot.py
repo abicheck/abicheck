@@ -72,6 +72,7 @@ from .extract.dwarf_declaration_signatures import (
     pointer_depth as _pointer_depth,
 )
 from .extract.dwarf_definition_view import definition_view
+from .extract.dwarf_demangle_ahead import demangler_for
 from .extract.dwarf_enum_type import enum_type_facts
 from .extract.dwarf_export_bindings import ExportBindings
 from .extract.dwarf_records import (
@@ -273,10 +274,10 @@ class _DwarfSnapshotBuilder:
                 ):
                     self._exported_names.add(sym.name)
 
-        # Build demangled export index for C++ fallback matching (FIX-B).
-        # This allows matching DWARF functions against ELF exports even when
-        # the mangled names differ slightly (e.g. const qualifier variance).
+        # Demangled exports match a DWARF function whose mangled name differs
+        # slightly, e.g. by a const qualifier (FIX-B).
         self._demangled_exports: set[str] = set()
+        self._demangle = demangler_for(None, (), ())
         from .demangle import demangle_batch
 
         cpp_names = [s for s in self._exported_names if s.startswith("_Z")]
@@ -407,6 +408,8 @@ class _DwarfSnapshotBuilder:
         ``dwarf_utils.free_cu_die_cache``'s docstring).
         """
         low_memory = dwarf_low_memory_mode(dwarf)
+        names = self._exported_names, self._demangled_exports
+        self._demangle = demangler_for(dwarf, *names)
         # First pass: extract all functions, variables, types, enums, typedefs
         for CU in described_units(dwarf, self._elf_path, self.variables):
             try:
@@ -557,14 +560,6 @@ class _DwarfSnapshotBuilder:
         mangled = _members.chained_linkage_name(die, CU) or name
         qualified_name = f"{scope}::{name}" if scope else name
 
-        # The linkage name can prove that a std template uses an application
-        # type even when the qualified DWARF spelling loses that distinction.
-        if not self._is_abi_relevant_export(mangled) or not (
-            self._is_abi_relevant_export(qualified_name)
-            or has_foreign_template_argument(mangled)
-        ):
-            return
-
         # DWARF 5 can mark an explicitly deleted function without an ELF symbol.
         is_deleted = _attr_bool(die, "DW_AT_deleted")
 
@@ -572,6 +567,14 @@ class _DwarfSnapshotBuilder:
         # one for cross-reference and a member pure virtual (it has no definition DIE).
         is_pure = _members.is_member_scope(scope_path) and self._pv.member_is_pure(die)
         if _attr_bool(die, "DW_AT_declaration") and not (is_deleted or is_pure):
+            return
+
+        # The linkage name can prove that a std template uses an application
+        # type even when the qualified DWARF spelling loses that distinction.
+        if not self._is_abi_relevant_export(mangled) or not (
+            self._is_abi_relevant_export(qualified_name)
+            or has_foreign_template_argument(mangled)
+        ):
             return
 
         exported = self._export_match(mangled, name)
@@ -1485,17 +1488,14 @@ class _DwarfSnapshotBuilder:
         return self._export_match(mangled, name) is not ExportMatch.ABSENT
 
     def _export_match(self, mangled: str, name: str) -> ExportMatch:
-        """FIX-B's exact-mangled / plain-name / demangled tiers against the
-        ELF export set, through the shared ``model.export_index.match_export``
-        -- a demangled hit is its own tier, never the join's dynamic match."""
-        from . import demangle as _demangle_mod
-
+        """FIX-B's tiers against the ELF export set (``match_export``): a
+        demangled hit is its own tier, never the join's dynamic match."""
         return match_export(
             (mangled,),
             name,
             dynamic=self._exported_names,
             demangled_dynamic=self._demangled_exports,
-            demangle=_demangle_mod.demangle,
+            demangle=self._demangle,
         )
 
     # -------------------------------------------------------------------

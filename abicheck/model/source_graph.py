@@ -318,6 +318,21 @@ class SourceGraphSummary:
         if self.entity_resolver.aliases:
             self.resolve_entities()
 
+    def with_edge_subset(self, kept: list[GraphEdge]) -> SourceGraphSummary:
+        """A shallow copy holding only *kept*, a subset of this graph's own edges.
+
+        All of them are registered already; ``dataclasses.replace`` would
+        register each node and edge a second time."""
+        clone = copy.copy(self)
+        clone.nodes = list(self.nodes)
+        clone.edges = list(kept)
+        clone._node_ids = set(self._node_ids)
+        clone._node_by_id = dict(self._node_by_id)
+        clone._edge_by_key = {e.relation_key(): e for e in kept}
+        clone._edge_keys = set(clone._edge_by_key)
+        clone._shared = SharedGraphValues()
+        return clone
+
     # -- mutation helpers ---------------------------------------------------
 
     def add_node(self, node: GraphNode) -> None:

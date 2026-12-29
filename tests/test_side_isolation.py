@@ -146,9 +146,9 @@ def test_compare_report_is_identical_with_isolation(tmp_path, monkeypatch):
     forked: list[int] = []
     real = iso._run_children
 
-    def spy(ctx, fns):
+    def spy(ctx, fns, *rest):
         forked.append(len(fns))
-        return real(ctx, fns)
+        return real(ctx, fns, *rest)
 
     monkeypatch.setattr(iso, "_run_children", spy)
     # A single-threaded caller, as the CLI is: the routing must not depend on

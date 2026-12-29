@@ -638,6 +638,10 @@ def free_cu_die_cache(CU: Any) -> None:
     dielist = getattr(CU, "_dielist", None)
     if dielist is not None:
         dielist.clear()
+    for name in ("_abicheck_dies", "_abicheck_children"):
+        held = getattr(CU, "__dict__", {}).get(name)
+        if held is not None:
+            held.clear()
     diemap = getattr(CU, "_diemap", None)
     if diemap is not None:
         diemap.clear()

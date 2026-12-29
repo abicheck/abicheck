@@ -54,12 +54,14 @@ from __future__ import annotations
 
 import logging
 import types
+from bisect import bisect_left
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from ..model.execution_cache import reference_mode, request_key
 from ..model.execution_cache_scoped import InstanceMemo
+from .dwarf_die_decoder import install_die_decoder, unit_end
 from .dwarf_linked import link_dwarf
 from .dwarf_linked_forms import LINKED_FORM_PREFIX
 from .dwarf_sections import decode_zstd_sections
@@ -74,6 +76,7 @@ __all__ = [
     "iter_formal_parameter_type_refs",
     "iter_formal_parameters",
     "open_indexed_dwarf_info",
+    "parent_die",
     "subtree_ends",
 ]
 
@@ -290,6 +293,7 @@ class _CuIndex:
         "ends",
         "little_endian",
         "offset_size",
+        "parents",
         "plans",
         "start",
         "type_ref_plans",
@@ -314,6 +318,7 @@ class _CuIndex:
         self.cu_offset = cu_offset
         self.little_endian = little_endian
         self.type_ref_plans: dict[int, tuple[tuple[int, ...], str] | None] = {}
+        self.parents: tuple[list[int], dict[int, int]] | None = None
         self.start = start
         self.data = data
         self.plans = plans
@@ -342,6 +347,28 @@ class _CuIndex:
                     data, pos, step, self.address_size, self.offset_size, self.version
                 )
         return self.start + pos, tag
+
+    def parent_offset(self, offset: int) -> int | None:
+        """The offset of the innermost entry whose subtree holds *offset*,
+        ``None`` for the unit's top entry."""
+        ends = self.ends
+        if self.parents is None:
+            starts = sorted(ends)
+            above: dict[int, int] = {}
+            open_at: list[int] = []
+            for start in starts:
+                while open_at and ends[open_at[-1]] <= start:
+                    open_at.pop()
+                if open_at:
+                    above[start] = open_at[-1]
+                open_at.append(start)
+            self.parents = starts, above
+        starts, above = self.parents
+        at = bisect_left(starts, offset) - 1
+        holder = starts[at] if at >= 0 else None
+        while holder is not None and ends[holder] <= offset:
+            holder = above.get(holder)
+        return holder
 
     def type_ref(self, offset: int) -> int | None | _NotDecodable:
         """The section-absolute offset the DIE at *offset*'s ``DW_AT_type``
@@ -446,6 +473,27 @@ def drop_index(CU: Any) -> None:
     _INDEX_MEMO.drop(CU)
 
 
+def parent_die(die: Any) -> Any:
+    """``die.get_parent()``, from the unit's index.
+
+    pyelftools finds the parent of an entry reached by reference by decoding
+    every child of each ancestor from the top of the unit down.
+    """
+    known = getattr(die, "_parent", None)
+    if known is not None:
+        return known
+    cu: Any = getattr(die, "cu", None)
+    if getattr(cu, "_abicheck_dies", None) is None or die.offset == cu.cu_die_offset:
+        return die.get_parent()
+    index = _index_for(cu)
+    at = None if index is None else index.parent_offset(die.offset)
+    if at is None:
+        return die.get_parent()
+    parent = cu._get_cached_DIE(at)
+    die.set_parent(parent)
+    return parent
+
+
 def subtree_ends(CU: Any) -> dict[int, int] | None:
     """Map each DIE of *CU* that has children to the offset just past its subtree.
 
@@ -546,22 +594,34 @@ def _indexed_iter_DIE_children(self: Any, die: Any) -> Any:
     for ``DW_AT_sibling``. Same DIEs, same order, same ``_terminator``."""
     if not die.has_children:
         return
+    listed = getattr(self, "_abicheck_children", None)
+    known = listed.get(die.offset) if listed is not None else None
+    if known is not None:
+        yield from known
+        return
+    read: list[Any] = []
     cur_offset = die.offset + die.size
+    end_of_unit = unit_end(self)
     while True:
         child = self._get_cached_DIE(cur_offset)
         child.set_parent(die)
         if child.is_null():
             die._terminator = child
+            if listed is not None:
+                listed[die.offset] = read
             return
+        read.append(child)
         yield child
         if not child.has_children:
-            cur_offset = _next_sibling(self, child, cur_offset + child.size)
+            cur_offset = _next_sibling(end_of_unit, child, cur_offset + child.size)
             continue
         sibling = child.attributes.get("DW_AT_sibling")
         if sibling is not None and sibling.form in _CU_RELATIVE_REF_FORMS:
             # The producer said where the next sibling is (GCC does): the
             # stock rule, and no reason to scan the unit at all.
-            cur_offset = _next_sibling(self, child, sibling.value + self.cu_offset)
+            cur_offset = _next_sibling(
+                end_of_unit, child, sibling.value + self.cu_offset
+            )
             continue
         index = _index_for(self)
         end = index.ends.get(child.offset) if index is not None else None
@@ -570,10 +630,10 @@ def _indexed_iter_DIE_children(self: Any, die: Any) -> Any:
             # parent's children the stock way from here.
             yield from _stock_children_from(self, die, child)
             return
-        cur_offset = _next_sibling(self, child, end)
+        cur_offset = _next_sibling(end_of_unit, child, end)
 
 
-def _next_sibling(CU: Any, child: Any, offset: int) -> int:
+def _next_sibling(end_of_unit: int, child: Any, offset: int) -> int:
     """*offset* as *child*'s next sibling, refused unless it moves forward and
     stays inside the unit.
 
@@ -585,11 +645,10 @@ def _next_sibling(CU: Any, child: Any, offset: int) -> int:
     ``ValueError``: the readers' per-unit guards record it as an unreadable
     unit.
     """
-    unit_end = int(CU.cu_offset) + int(CU.size)
-    if not int(child.offset) < offset < unit_end:
+    if not child.offset < offset < end_of_unit:
         raise ValueError(
             f"DIE at {child.offset}: next sibling offset {offset} is not after it "
-            f"inside the unit ending at {unit_end}"
+            f"inside the unit ending at {end_of_unit}"
         )
     return offset
 
@@ -669,14 +728,14 @@ def _stock_children_from(CU: Any, die: Any, current: Any) -> Any:
     """Yield *die*'s children after *current* using pyelftools' own stepping."""
     started = False
     last = int(die.offset)
-    unit_end = int(CU.cu_offset) + int(CU.size)
+    end_of_unit = unit_end(CU)
     for child in type(CU).iter_DIE_children(CU, die):
         # pyelftools follows DW_AT_sibling as written: the same forward-and-
         # inside-the-unit rule as _next_sibling, or a corrupt sibling loops.
-        if not last < int(child.offset) < unit_end:
+        if not last < int(child.offset) < end_of_unit:
             raise ValueError(
                 f"DIE at {child.offset} does not follow {last} inside the unit "
-                f"ending at {unit_end}"
+                f"ending at {end_of_unit}"
             )
         last = int(child.offset)
         if started:
@@ -721,6 +780,7 @@ def install_subtree_index(dwarf_info: Any) -> Any:
         CU = factory(offset)
         if hasattr(CU, "_get_cached_DIE") and hasattr(CU, "iter_DIE_children"):
             CU.iter_DIE_children = types.MethodType(_indexed_iter_DIE_children, CU)
+            install_die_decoder(CU)
         return CU
 
     dwarf_info._parse_CU_at_offset = _parse_CU_at_offset

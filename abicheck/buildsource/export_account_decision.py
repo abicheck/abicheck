@@ -41,6 +41,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 
 from ..model import AbiSnapshot, Function, ScopeOrigin, Variable
+from ..model.comparison_memo import comparison_memoized
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
@@ -213,7 +214,13 @@ def accounting_context(
     interposer = _ALLOCATOR_INTERPOSER_MARKER in exported
     ctx = _CONTEXTS.get_or_compute(
         request_key(name="accounting_context", subject=id(snapshot), extra=interposer),
-        lambda: _build_context(snapshot, interposer),
+        # A comparison asks again after its hygiene checks (surface metrics,
+        # export resolution), so the context lives as long as it does.
+        lambda: comparison_memoized(
+            f"export_accounting_context:{interposer}",
+            snapshot,
+            lambda: _build_context(snapshot, interposer),
+        ),
         pin=snapshot,
     )
     if not admitted_templates:

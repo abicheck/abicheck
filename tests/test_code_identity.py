@@ -18,6 +18,7 @@ Three layers of tests:
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -399,3 +400,31 @@ def test_running_package_modules_fingerprint_matches_primitive() -> None:
     assert code_identity.abicheck_modules_fingerprint(
         mods
     ) == code_identity.compute_modules_fingerprint(code_identity.PACKAGE_ROOT, mods)
+
+
+def test_fingerprint_equals_a_plain_tree_walk(tmp_path: Path) -> None:
+    """The stated recipe, restated with ``rglob``: every source file below the
+    root in path order, ``__pycache__`` left out, links to files followed."""
+    tree = {
+        "b.py": b"1",
+        "a/z.py": b"2",
+        "a-b.py": b"3",
+        "a/__pycache__/z.py": b"4",
+        "a/s.pyi": b"5",
+        "a/data.txt": b"6",
+        "a/deep/er/x.py": b"7",
+    }
+    root = _write(tmp_path / "pkg", tree)
+    (root / "link.py").symlink_to(root / "b.py")
+    (root / "dir.py").mkdir()
+    h = hashlib.sha256(b"abicheck-code-identity-v1\0")
+    for path in sorted(root.rglob("*")):
+        name = path.relative_to(root)
+        if (
+            path.suffix in {".py", ".pyi"}
+            and path.is_file()
+            and "__pycache__" not in name.parts
+        ):
+            h.update(name.as_posix().encode() + b"\0")
+            h.update(hashlib.sha256(path.read_bytes()).digest())
+    assert compute_code_fingerprint(root) == h.hexdigest()

@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import deadline
+from ..storage.scratch_dir import process_scratch_dir
 from .build_evidence import CompileUnit
 from .source_extractors._argv import unredact_home
 from .source_extractors._deadline_bound import run_bounded_for_extraction
@@ -126,7 +127,9 @@ def dump_tu_ast(
     flags, and salvaging edges from it is deliberate. The caller records it
     (``returncode``) so coverage never counts that TU as cleanly parsed.
     """
-    fd, name = tempfile.mkstemp(prefix="abicheck-tu-ast-", suffix=".json")
+    fd, name = tempfile.mkstemp(
+        prefix="abicheck-tu-ast-", suffix=".json", dir=process_scratch_dir()
+    )
     path = Path(name)
     try:
         with os.fdopen(fd, "wb") as out:

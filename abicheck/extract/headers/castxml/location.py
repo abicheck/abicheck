@@ -45,7 +45,7 @@ from ...declaration_provenance import (
 )
 from ...path_aliases import source_header_alias_segments
 from ..clang.explicit_specifier import converter_source_explicit
-from .context import CastxmlParserContext
+from .context import CastxmlParserContext, HandedOutScope
 
 
 def is_builtin_element(ctx: CastxmlParserContext, el: Element) -> bool:
@@ -398,6 +398,33 @@ def _mentioned_types(ctx: CastxmlParserContext, el: Element) -> set[str]:
     return found
 
 
+def _offers(ctx: CastxmlParserContext, scope: Element) -> HandedOutScope:
+    """What a caller, or a friend, can get from *scope*'s own members. Read once:
+    every private class of a library asks about the same friends."""
+    ident = scope.get("id", "")
+    known = ctx.handed_out_scopes.get(ident)
+    if known is not None:
+        return known
+    records: list[Element] = []
+    mentioned: set[str] = set()
+    references = scope.get("members", "").split()
+    references += scope.get("befriending", "").split()
+    for member in map(ctx.id_map.get, references):
+        # An element without children is false, so only None is tested.
+        if member is None or access_level(member) is AccessLevel.PRIVATE:
+            continue
+        if member.tag in _RECORD_TAGS:
+            records.append(member)
+        else:
+            mentioned |= _mentioned_types(ctx, member)
+    # An instance names its arguments and links to none of them.
+    names = {ctx.id_map[m].get("name", "") for m in mentioned}
+    instances = "\n".join(sorted(n for n in names if "<" in n))
+    found = HandedOutScope(tuple(records), frozenset(mentioned), instances)
+    ctx.handed_out_scopes[ident] = found
+    return found
+
+
 def _handed_out(ctx: CastxmlParserContext, private: Element) -> bool:
     """Whether a member a caller may use, or a friend, gives it an object, a
     reference or another name of the *private* member class: ``auto`` then
@@ -407,28 +434,18 @@ def _handed_out(ctx: CastxmlParserContext, private: Element) -> bool:
         return ctx.handed_out_cache[ident]
     named = re.compile(rf"\b{re.escape(leaf)}\b")
     pending = [ctx.id_map.get(private.get("context", ""))]
+    seen: set[str] = set()  # two classes can be friends of each other
     answer = False
     while pending and not answer:
         scope = pending.pop()
-        if scope is None:
+        if scope is None or scope.get("id", "") in seen:
             continue
-        references = scope.get("members", "").split()
-        references += scope.get("befriending", "").split()
-        for member in map(ctx.id_map.get, references):
-            # An element without children is false, so only None is tested.
-            if member is None or access_level(member) is AccessLevel.PRIVATE:
-                continue
-            if member.tag in _RECORD_TAGS:
-                pending.append(member)
-                continue
-            mentioned = _mentioned_types(ctx, member)
-            if ident in mentioned or any(
-                # An instance names its arguments and links to none of them.
-                "<" in (text := ctx.id_map[m].get("name", "")) and named.search(text)
-                for m in mentioned
-            ):
-                answer = True
-                break
+        seen.add(scope.get("id", ""))
+        offers = _offers(ctx, scope)
+        pending += offers.records
+        answer = ident in offers.mentioned or bool(
+            offers.instances and named.search(offers.instances)
+        )
     ctx.handed_out_cache[ident] = answer
     return answer
 

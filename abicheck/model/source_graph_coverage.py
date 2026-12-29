@@ -27,7 +27,6 @@ Scope units are compile-unit / file paths, with
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -355,7 +354,7 @@ def _narrow(graph: _G, keep: Mapping[str, frozenset[str]]) -> _G:
     kept = [e for e in edges if e.kind not in keep or e.src in keep[e.kind]]
     if len(kept) == len(edges):
         return graph
-    return cast(_G, dataclasses.replace(cast(Any, graph), edges=kept))
+    return cast(_G, cast(Any, graph).with_edge_subset(kept))
 
 
 def trusted_kinds(
