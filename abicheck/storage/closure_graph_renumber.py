@@ -27,6 +27,7 @@ graph rewrite as the eager path.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from collections.abc import Callable, Iterator
@@ -88,63 +89,95 @@ def _hinted(text: str) -> bool:
     return "(" in text and any(h in text for h in _MARKER_HINTS)
 
 
-def _may_hold(graph: Any) -> bool:
-    """Whether any node or edge of *graph* can spell a marker -- a cheap
-    pre-check, so the common marker-free graph is never re-encoded. Retained
-    ``facts`` are scanned too: a fact can keep a spelling its entity's
-    resolved ``attrs`` no longer show."""
-    for node in getattr(graph, "nodes", ()):
-        if (
-            _hinted(node.id)
-            or _hinted(node.label)
-            or _hinted(str(node.attrs))
-            or _hinted(str(getattr(node, "facts", "")))
-        ):
-            return True
-    for edge in getattr(graph, "edges", ()):
-        if (
-            _hinted(edge.src)
-            or _hinted(edge.dst)
-            or _hinted(str(edge.attrs))
-            or _hinted(str(getattr(edge, "facts", "")))
-        ):
-            return True
-    return _hinted(str(getattr(graph, "identity_aliases", "")))
+def _entity_hinted(entity: Any) -> bool:
+    """Whether a node or an edge can spell a marker. Its retained ``facts``
+    are asked too: a fact can keep a spelling its resolved ``attrs`` no longer
+    show."""
+    ends = (
+        (entity.id, entity.label) if hasattr(entity, "id") else (entity.src, entity.dst)
+    )
+    return (
+        any(map(_hinted, ends))
+        or _hinted(str(entity.attrs))
+        or _hinted(str(getattr(entity, "facts", "")))
+    )
+
+
+class _Marked:
+    """One JSON document that may spell markers, as text: the search and the
+    splice run in C."""
+
+    def __init__(self, document: Any) -> None:
+        self.text = json.dumps(document, ensure_ascii=False)
+        self.spans = _marker_spans(self.text)
+        # Every token decoded in one parse, as the elements of a JSON array.
+        tokens = ",".join(self.text[a:b] for a, b in self.spans)
+        self.strings: list[str] = json.loads(f"[{tokens}]")
+
+    def rewritten(self, changed: dict[str, str]) -> Any:
+        """The document with *changed* applied; ``None`` when it holds none."""
+        pieces: list[str] = []
+        cursor = 0
+        for (a, b), old in zip(self.spans, self.strings, strict=True):
+            if old in changed:
+                new = json.dumps(changed[old], ensure_ascii=False)
+                pieces += (self.text[cursor:a], new)
+                cursor = b
+        if not pieces:
+            return None
+        return json.loads("".join([*pieces, self.text[cursor:]]))
+
+
+def _own_copy(entity: Any) -> Any:
+    """*entity* for another graph, which may merge a second registration into
+    it: that rebinds its fields and appends to ``facts``."""
+    clone = copy.copy(entity)
+    clone.facts = list(entity.facts)
+    return clone
 
 
 def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     """*graph* (a decoded `SourceGraphSummary`) with its closure markers
     rewritten by *make_rewrite*; *graph* itself when it names no marker.
-    Never mutates *graph*."""
-    if graph is None or not hasattr(graph, "to_dict") or not _may_hold(graph):
+    Never mutates *graph*.
+
+    Only an entity that spells a marker is encoded and built again. Encoding
+    the whole graph held a second and a third copy of it for a rewrite that
+    reaches a few of its entities -- gigabytes on protobuf's."""
+    if graph is None or not hasattr(graph, "to_dict"):
         return graph
-    # Walked as JSON text, the graph's storage form, so the search and the
-    # splice run in C; a stored graph already took this round trip.
-    text = json.dumps(graph.to_dict(), ensure_ascii=False)
-    spans = _marker_spans(text)
-    if not spans:
+    marked = {
+        id(entity): _Marked(entity.to_dict())
+        for entity in (*graph.nodes, *graph.edges)
+        if _entity_hinted(entity)
+    }
+    if not marked and not _hinted(str(getattr(graph, "identity_aliases", ""))):
         return graph
-    # Every token decoded in one parse, as the elements of a JSON array.
-    strings: list[str] = json.loads("[" + ",".join(text[a:b] for a, b in spans) + "]")
-    make = make_rewrite(strings)
+    shell = copy.copy(graph)
+    shell.nodes, shell.edges = [], []
+    head = _Marked(shell.to_dict())
+    strings = [s for part in (head, *marked.values()) for s in part.strings]
+    make = make_rewrite(strings) if strings else None
     if make is None:
         return graph
     # One rewrite per distinct marker-bearing string; the rest pass through.
     changed = {s: new for s in dict.fromkeys(strings) if (new := make(s)) != s}
     if not changed:
         return graph
-    pieces: list[str] = []
-    cursor = 0
-    for (a, b), old in zip(spans, strings, strict=True):
-        if old in changed:
-            pieces += (text[cursor:a], json.dumps(changed[old], ensure_ascii=False))
-            cursor = b
-    pieces.append(text[cursor:])
-    rewritten = json.loads("".join(pieces))
+
+    def rebuilt(entities: list[Any]) -> Iterator[Any]:
+        for entity in entities:
+            part = marked.pop(id(entity), None)
+            document = None if part is None else part.rewritten(changed)
+            if document is None:
+                yield _own_copy(entity)
+            else:
+                yield type(entity).from_dict(document)
+
+    fields = head.rewritten(changed) or json.loads(head.text)
     # Content-derived: recomputed from the renumbered nodes and edges.
-    rewritten.pop("graph_id", None)
-    rewritten.pop("indexes", None)
-    return type(graph).from_dict(rewritten)
+    fields.pop("graph_id", None)
+    return type(graph).from_parts(fields, rebuilt(graph.nodes), rebuilt(graph.edges))
 
 
 def _wire_markers(value: Any) -> Iterator[str]:

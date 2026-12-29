@@ -121,7 +121,7 @@ from .header_probes import record_header_probes
 from .i386_transport import i386_metadata
 from .locations import materialize_locations
 from .module_reexports import collect_module_reexports
-from .named_specializations import entry_needs_completion, parse_completed
+from .named_specializations import Completion, parse_completed, uncompleted_names
 from .option_tokens import probe_option_tokens
 
 # The orchestrator's logger name, kept from before the move so callers and
@@ -192,8 +192,7 @@ def clang_header_dump(
     fraction of the cost of a dump clang writes and Python reads).
     Disable `record_probes` for constraint-only readers that use the
     primary AST and do not consume supplemental ABI observations.
-    Disable `cache_ast` for one-shot reads with a disposable input tree.
-    Input stability and compiler diagnostics are still checked.
+    Disable `cache_ast` for one-shot reads of a disposable tree (still checked).
     """
     # Canonicalize includes before sharing the acquisition cache key.
     extra_includes = absolutize_include_roots(list(extra_includes))
@@ -376,9 +375,12 @@ def clang_header_dump(
             entry_gate=cache_dep_manifest.entry_gate,
         )
     )
-    if _cached_result is not None and not entry_needs_completion(
-        _cached_result, headers, cached
-    ):
+    names = (
+        ()
+        if _cached_result is None
+        else uncompleted_names(_cached_result, headers, cached)
+    )
+    if _cached_result is not None and not names:
         manifest = cache_dep_manifest.take_verified()
         cache_dep_manifest.note(manifest)
         root = cast("dict[str, Any]", _cached_result)
@@ -387,7 +389,7 @@ def clang_header_dump(
             _surface_key_out.append(key)
         return root, resolved_kind, force_cpp
 
-    ast_timeout = clang_ast_timeout()
+    _cached_result = None  # a tree to complete must not outlive its reparse
     if is_adaptivecpp_driver(clang_bin):
         # The wrapper classifies the action by source suffix even with -x c++.
         # A header suffix bypasses its SYCL macro, SDK and plugin setup.
@@ -429,11 +431,13 @@ def clang_header_dump(
             if dpcpp_multi_context and not _probe_only:
                 return run_ast(
                     cmd,
-                    timeout=ast_timeout,
+                    timeout=clang_ast_timeout(),
                     on_created=_ast_paths.append,
                     sycl_context=frontend_context,
                 )
-            return run_ast(cmd, timeout=ast_timeout, on_created=_ast_paths.append)
+            return run_ast(
+                cmd, timeout=clang_ast_timeout(), on_created=_ast_paths.append
+            )
         except subprocess.TimeoutExpired as exc:
             raise SnapshotError(
                 f"clang timed out after {exc.timeout:g} seconds parsing the header(s). "
@@ -441,12 +445,15 @@ def clang_header_dump(
             ) from exc
 
     try:
-        result = _run_clang(force_cpp, force_cpp20, system_includes)
-        # C→C++ self-heal: a pure-``#include`` umbrella header (e.g. oneTBB's
-        # ``oneapi/tbb.h``) picks C mode, then ``#include <cstddef>`` fails — a
-        # missing C++ *standard* header is an unambiguous "this is C++" signal, so
-        # retry once in C++ mode with the pre-resolved C++ system includes. Skipped
-        # when already C++ or the failure is anything but a missing C++ stdlib header.
+        cur_fcpp, cur_fcpp20, cur_sysinc = force_cpp, force_cpp20, system_includes
+        completion = Completion(
+            active_headers,
+            agg_path,
+            lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
+        )
+        result = completion.first(names)
+        # C→C++ self-heal: an umbrella of ``#include``s (oneTBB's ``tbb.h``) picks C
+        # mode, and a missing C++ *standard* header then says it is C++: retry once.
         if (
             result.returncode != 0
             and not force_cpp
@@ -454,12 +461,10 @@ def clang_header_dump(
         ):
             log_c_to_cpp_selfheal(log, explicit_c_request)
             cur_fcpp, cur_fcpp20, cur_sysinc = _cpp_retry_mode()
-            result = _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc)
-        else:
-            cur_fcpp, cur_fcpp20, cur_sysinc = force_cpp, force_cpp20, system_includes
+            result = completion.run()
         result = retry_excluding_error_headers(
             result=result,
-            run_clang=lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
+            run_clang=completion.run,
             write_agg=_write_agg,
             agg_path=agg_path,
             active_headers=active_headers,
@@ -473,8 +478,7 @@ def clang_header_dump(
             log.warning(
                 "AST toolchain changed during clang execution; skipping cache write"
             )
-        # Write under the mode that ACTUALLY produced `result`, not the
-        # stale pre-retry `key`/`cached` (see this function's own docstring).
+        # Write under the mode that produced `result`, not the pre-retry `key`.
         write_key = (
             key
             if cur_fcpp == force_cpp
@@ -513,13 +517,11 @@ def clang_header_dump(
             # Under the lookup path too: the memo handoff is keyed there.
             cache_dep_manifest.remember(str(cached), manifest)
             cache_dep_manifest.remember(str(write_cached), manifest)
-        # A dependency modified mid-parse leaves no manifest: nothing is
-        # stored, since no digest taken now describes what clang read.
         identities_stable = (
             cache_ast
             and identities_stable
             and complete
-            and manifest is not None
+            and manifest is not None  # else a dependency changed mid-parse
             and cache_dep_manifest.write_sidecar(write_cached, manifest)
         )
 
@@ -541,9 +543,7 @@ def clang_header_dump(
             root = parse_completed(
                 result,
                 write_cached if identities_stable else None,
-                active_headers,
-                agg_path,
-                lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
+                completion,
                 _parse,
             )
         else:

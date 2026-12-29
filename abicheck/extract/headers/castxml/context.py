@@ -42,6 +42,7 @@ properties. Anything else reads the context directly (``parser._ctx``).
 from __future__ import annotations
 
 import json
+from typing import NamedTuple
 from xml.etree.ElementTree import Element
 
 from ....model.abi_fundamental import FundamentalEncoding
@@ -86,6 +87,17 @@ FUNCTION_TAGS: tuple[str, ...] = (
 # CastXML uses separate elements for conversions and overloaded operators.
 # Keep vtable indexing and override applicability on the same member kinds.
 VIRTUAL_CAPABLE_TAGS = ("Method", "Destructor", "Converter", "OperatorMethod")
+
+
+class HandedOutScope(NamedTuple):
+    """What the members of one class a caller, or a friend, may use refer to."""
+
+    #: The classes among them.
+    records: tuple[Element, ...]
+    #: Ids of the types the others are made of.
+    mentioned: frozenset[str]
+    #: Names of the template instances among those, one per line.
+    instances: str
 
 
 class CastxmlParserContext:
@@ -147,6 +159,7 @@ class CastxmlParserContext:
         self.owned_dirs: tuple[object, list[tuple[str, ...]]] | None = None
         #: Whether a member hands out each private nested class (``location``).
         self.handed_out_cache: dict[str, bool] = {}
+        self.handed_out_scopes: dict[str, HandedOutScope] = {}
         #: Preprocessed declaration text and the target's default calling
         #: convention (``preprocessed_text``); ``None`` when the document
         #: carries none.

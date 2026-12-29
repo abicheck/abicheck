@@ -14,8 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from abicheck.extract.headers.ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from abicheck.extract.headers.castxml.inline_variables import declared_inline
+from abicheck.extract.headers.language_detection import (
+    _CPP_ONLY_PATTERNS,
+    _detect_cpp_headers,
+)
 from abicheck.extract.headers.toolchain import _resolve_force_cpp
 
 
@@ -104,3 +107,25 @@ def test_a_line_number_counts_the_lines_a_compiler_counts(
     header.write_text(text, encoding="utf-8")
     found = [line for line in range(5) if declared_inline(f"{header}:{line}", "x")]
     assert found == [2]
+
+
+def test_a_header_is_scanned_once_until_its_text_changes(tmp_path, monkeypatch) -> None:
+    """A search for unparseable headers asks about each group it parses."""
+    scans = []
+
+    class Pattern:
+        def search(self, line: bytes) -> bool:
+            scans.append(line)
+            return b"class" in line
+
+    patterns = (Pattern(),)
+    headers = [tmp_path / f"h{i}.h" for i in range(6)]
+    for header in headers:
+        header.write_text("int f(void);")
+    for size in (6, 3, 3, 2, 1):
+        assert _detect_cpp_headers(headers[:size], patterns) is False
+    assert len(scans) == len(headers)
+    headers[2].write_text("class C {};")
+    assert _detect_cpp_headers(headers, patterns) is True
+    headers[2].unlink()
+    assert _detect_cpp_headers(headers, patterns) is False

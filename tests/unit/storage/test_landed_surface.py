@@ -78,6 +78,8 @@ _INTERNAL_MODULES = (
     "abicheck.storage.env_limits",
     "abicheck.storage.zstd_level",
     "abicheck.storage.ast_size_observer",
+    "abicheck.storage.persistent_cache",
+    "abicheck.storage.scratch_dir",
     "abicheck.storage.ast_parse_exclusions",
     "abicheck.storage.json_compact",
     "abicheck.storage.cache_integrity",

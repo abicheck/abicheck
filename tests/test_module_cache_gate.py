@@ -58,6 +58,7 @@ ALLOWLIST: dict[str, str] = {
     "abicheck/workflows/dump/cache/background_store.py::_PENDING": "pids of forked cache-store children not yet reaped, kept only so a lookup and the scope exit can wait for them; never read as a cache",
     "abicheck/model/execution_cache.py::_REGISTRY": "the cache wrapper's own registry: one record per cache definition, written at import, never per request",
     "abicheck/model/name_heuristics.py::_REGISTRY": "the name-heuristic registry: one record per heuristic, written by register_name_heuristic at import, never per request or per comparison",
+    "abicheck/storage/scratch_dir.py::_STATE": "the scratch directory this process holds the lock of, per temp root; a resource kept until exit, never read as a cache",
     "abicheck/storage/ast_cache_location.py::_REFERENCE_SCRATCH": "reference mode's scratch-directory list, kept only to delete them at exit; never read as a cache",
     "abicheck/storage/snapshot_evidence.py::_STORED": "load provenance, not a cache: the ADR-062 D16 evidence digest a stored package recorded for the snapshot object decoded from it, held by weak reference and dropped with it; reference mode has nothing to recompute",
     "abicheck/buildsource/include_graph_workers.py::_SHARED_POOL": "the process-wide probe pool (a pool, not a cache); reference mode never uses it (an inline executor instead)",

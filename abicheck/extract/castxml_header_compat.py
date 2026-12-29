@@ -66,6 +66,16 @@ C++20) ``<ranges>`` then failed to parse. The preamble defines
 layout. Including that file and withdrawing the macro would add its functions
 to every header, also to one that uses no standard header.
 
+**Complex ``_FloatN``.** castxml defines ``_Float32``/``_Float64``/... as
+macros for *records* of its own, and ``_Complex`` accepts no record. glibc's
+``<complex.h>`` declares every function for ``_Complex _FloatN`` too (from GCC
+7 on in C, 13 in C++), so each header that included it failed to parse,
+OpenBLAS's and LAPACKE's among them. glibc spells these types through the
+``__CFLOATN`` macros of ``<bits/floatn.h>``; the preamble reads that file first
+and gives them the standard type of the same format. For these compilers the
+file holds macros only, so it adds no declaration. ``<features.h>`` is held back
+meanwhile: it acts on the feature macros a library header may still define.
+
 All blocks are additionally gated on ``__castxml__``, so the file is inert if
 anything other than castxml ever reads it.
 
@@ -134,6 +144,33 @@ typedef __attribute__((__neon_vector_type__(2))) double __Float64x2_t;
 #if defined(__castxml__) && defined(__cplusplus) \\
     && defined(__GNUC__) && __GNUC__ >= 16
 #define _GLIBCXX_CLANG 1
+#endif
+#if defined(__castxml__) && defined(__GNUC__) && defined(_Float32) \\
+    && (__GNUC__ >= 13 || (!defined(__cplusplus) && __GNUC__ >= 7))
+#if __has_include(<bits/floatn.h>)
+#define _FEATURES_H 1
+#define __GNUC_PREREQ(maj, min) \\
+  ((__GNUC__ << 16) + __GNUC_MINOR__ >= ((maj) << 16) + (min))
+#define __glibc_clang_prereq(maj, min) 0
+#include <bits/floatn.h>
+#undef __glibc_clang_prereq
+#undef __GNUC_PREREQ
+#undef _FEATURES_H
+#undef __CFLOAT32
+#undef __CFLOAT32X
+#undef __CFLOAT64
+#undef __CFLOAT64X
+#undef __CFLOAT128
+#define __CFLOAT32 _Complex float
+#define __CFLOAT32X _Complex double
+#define __CFLOAT64 _Complex double
+#define __CFLOAT64X _Complex long double
+#if __LDBL_MANT_DIG__ == 113
+#define __CFLOAT128 _Complex long double
+#else
+#define __CFLOAT128 _Complex __float128
+#endif
+#endif
 #endif
 """
 

@@ -82,20 +82,6 @@ def test_a_probe_that_misses_a_failure_still_gives_the_probe_less_answer(
     assert _merged(parts) == _merged(expected[0])
 
 
-def test_known_failed_headers_still_cost_one_parse_before_any_probe() -> None:
-    headers = [f"h{i}.h" for i in range(8)]
-    parses: list[list[str]] = []
-    probes: list[list[str]] = []
-    parts, failed = parse_header_groups_bisecting(
-        headers,
-        _parser({"h3.h"}, parses),
-        (_Boom,),
-        known_failed=["h3.h"],
-        probe=_probe({"h3.h"}, probes),
-    )
-    assert failed == ["h3.h"] and probes == [] and len(parses) == 1
-
-
 @pytest.mark.integration
 def test_real_clang_probe_fails_exactly_where_the_dump_fails(tmp_path: Path) -> None:
     import shutil

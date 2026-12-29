@@ -22,7 +22,7 @@ check for contradictory evidence here before accepting a pair.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Mapping
 
 from ..model.entity_identity import CanonicalIdentity
 from ..model.fundamental_type import is_fundamental_type_spelling
@@ -107,3 +107,53 @@ def has_structural_context(context: Iterable[tuple[str, str, str]]) -> bool:
         direction != "in" or relation.partition(":")[0] != "DECL_REFERENCES_DECL"
         for direction, relation, _ in context
     )
+
+
+def _is_unqualified_identity(ident: CanonicalIdentity) -> bool:
+    """True when *ident* carries no more disambiguating evidence than a
+    bare short name: no scope-qualified name (no ``::``) and no
+    arity-distinguishing param types (the normalized-signature arity
+    segment is ``"0"``). Used to decide whether the "qualified:"/plain
+    signature aliases are trustworthy Tier-2 evidence or are, in
+    substance, exactly as weak as a "name:" alias (see
+    :func:`strong_aliases`).
+    """
+    if "::" in ident.qualified_name:
+        return False
+    sig_parts = ident.normalized_signature.split("\x1f")
+    return len(sig_parts) < 3 or sig_parts[2] == "0"
+
+
+def strong_aliases(ident: CanonicalIdentity) -> set[str]:
+    """The subset of *ident*'s aliases trustworthy for Tier-2 alias
+    matching in :func:`~.graph_reconcile.reconcile_added_removed`.
+
+    A bare "name:<short>" alias is always excluded (ADR-045: an ambiguous
+    fallback key must resolve to no match). When the identity itself is
+    unqualified (see :func:`_is_unqualified_identity`) -- e.g. a
+    header-only-graph ``source_decl`` node seeded with only a bare
+    label/name and no explicit ``qualified_name`` attr -- the
+    "qualified:"/plain signature aliases carry that exact same weak
+    evidence (``resolve_identity_for_node`` silently derives
+    ``qualified_name`` from the bare label), so they are excluded too
+    (Codex review, fresh evidence).
+    """
+    if _is_unqualified_identity(ident):
+        return {
+            a
+            for a in ident.aliases
+            if not a.startswith(("name:", "qualified:", "sig:"))
+        }
+    return {a for a in ident.aliases if not a.startswith("name:")}
+
+
+def ids_by_strong_alias(
+    identities: Mapping[str, CanonicalIdentity], matched: Collection[str]
+) -> dict[str, list[str]]:
+    """The node ids of *identities* outside *matched*, under each strong alias."""
+    found: dict[str, list[str]] = {}
+    for node_id, ident in identities.items():
+        if node_id not in matched:
+            for alias in strong_aliases(ident):
+                found.setdefault(alias, []).append(node_id)
+    return found

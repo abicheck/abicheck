@@ -80,7 +80,36 @@ def _escape_char(match: re.Match[str]) -> str:
     return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
 
 
-def _compact(block: bytes) -> bytes:
+#: The include chain clang writes beside every location in an included header.
+#: Every L2 reader drops it (``extract.headers.clang.locations``), so a stored
+#: AST need not hold it: it is ~30% of the compact bytes and of the tree. The
+#: leading comma cannot be string content -- inside a string the quote after
+#: it would be escaped, and no string value is followed by a bare word.
+_INCLUDED_FROM = re.compile(
+    rb',[ ]?"includedFrom": \{"file": "[^"\\]*(?:\\.[^"\\]*)*"\}'
+)
+
+
+#: How that member starts in a block whose lines are joined.
+_MEMBER = b',"includedFrom": {"file": "'
+
+
+def _without_included_from(joined: bytes) -> bytes:
+    """*joined* without its :data:`_INCLUDED_FROM` members.
+
+    Cut at the member's literal start: twice as fast as the pattern, which
+    still decides on a path with an escape in it or an unusual layout."""
+    first, *rest = joined.split(_MEMBER)
+    kept = [first]
+    for part in rest:
+        end = part.find(b'"')
+        if part[end : end + 2] != b'"}' or b"\\" in part[:end]:
+            return _INCLUDED_FROM.sub(b"", joined)
+        kept.append(part[end + 2 :])
+    return b"".join(kept)
+
+
+def _compact(block: bytes, drop_included_from: bool = False) -> bytes:
     # A line never begins or ends inside a string (see the module docstring),
     # so its leading and trailing whitespace is always insignificant. The
     # space clang writes after each key's colon is kept: removing it safely
@@ -89,6 +118,8 @@ def _compact(block: bytes) -> bytes:
     # strings and which cannot sit at a line edge inside one; `map` over the
     # method measured 1.29x faster than the equivalent generator.
     out = b"".join(map(bytes.strip, block.split(b"\n")))
+    if drop_included_from:
+        out = _without_included_from(out)
     if out.isascii():
         return out
     # Non-ASCII bytes can only sit inside strings; the block is a run of
@@ -96,8 +127,17 @@ def _compact(block: bytes) -> bytes:
     return _NON_ASCII.sub(_escape_char, out.decode("utf-8")).encode("ascii")
 
 
-def compact_json_stream(src: BinaryIO, dst: BinaryIO, chunk_size: int = _CHUNK) -> int:
+def compact_json_stream(
+    src: BinaryIO,
+    dst: BinaryIO,
+    chunk_size: int = _CHUNK,
+    *,
+    drop_included_from: bool = False,
+) -> int:
     """Copy the JSON document in *src* to *dst* compact and ASCII-only.
+
+    *drop_included_from* (a clang AST) also leaves out the ``includedFrom``
+    members; one split across two read chunks may stay, which is harmless.
 
     Returns the number of bytes written. Raises ``UnicodeDecodeError`` on
     input that is not UTF-8 (clang always emits UTF-8); the caller decides
@@ -115,12 +155,12 @@ def compact_json_stream(src: BinaryIO, dst: BinaryIO, chunk_size: int = _CHUNK) 
         cut = carry.rfind(b"\n", searched)
         if cut <= 0:
             continue
-        out = _compact(bytes(carry[:cut]))
+        out = _compact(bytes(carry[:cut]), drop_included_from)
         del carry[:cut]
         dst.write(out)
         written += len(out)
     if carry:
-        out = _compact(bytes(carry))
+        out = _compact(bytes(carry), drop_included_from)
         dst.write(out)
         written += len(out)
     return written
@@ -183,7 +223,7 @@ def compacted_ast(source: Path, work_dir: Path | None) -> Iterator[CompactedAst]
         fd, name = tempfile.mkstemp(dir=str(directory), prefix=".ast.", suffix=".json")
         compact = Path(name)
         with os.fdopen(fd, "wb") as dst, source.open("rb") as src:
-            compact_json_stream(src, dst)
+            compact_json_stream(src, dst, drop_included_from=True)
     except (OSError, UnicodeDecodeError):
         if compact is not None:
             compact.unlink(missing_ok=True)

@@ -54,7 +54,7 @@ from ....errors import (
 )
 from ....model.execution_cache import memoized, path_witness
 from ....storage.castxml_xml import parse_castxml_text, parse_castxml_xml
-from ..ast_config import _CPP_ONLY_PATTERNS, _detect_cpp_headers
+from ..language_detection import _CPP_ONLY_PATTERNS, _detect_cpp_headers
 from .policy import (
     parse_castxml_version_output as _parse_castxml_version,
 )
@@ -413,8 +413,6 @@ def _search_memo_key(
         header_list_signature,
     )
     from ..ast_config import (
-        _CPP_ONLY_PATTERNS,
-        _detect_cpp_headers,
         _header_declared_identifiers,
     )
     from ..undecided_language import undecided_header_is_cxx

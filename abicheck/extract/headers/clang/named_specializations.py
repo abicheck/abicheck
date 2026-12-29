@@ -21,6 +21,7 @@ import re
 import subprocess
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import suppress
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -33,10 +34,10 @@ from .explicit_specialization_records import SpecializationContext
 from .template_param_indexes import build_template_param_indexes
 
 __all__ = [
-    "complete_named_specializations",
-    "entry_needs_completion",
+    "Completion",
     "named_specializations",
     "parse_completed",
+    "uncompleted_names",
 ]
 
 log = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ _PARTIAL = "ClassTemplatePartialSpecializationDecl"
 _UNSPELLABLE = re.compile(r"`|\((?:lambda|unnamed|anonymous)")
 
 _Node = dict[str, Any]
+_Finished = subprocess.CompletedProcess[str]
 _Candidate = tuple[_Node, tuple[str, ...]]
 
 
@@ -162,13 +164,107 @@ def _uncompleted_mark(entry: Path) -> Path:
     return entry.with_name(entry.name + ".uncompleted")
 
 
+def uncompleted_names(
+    root: _Node, headers: Iterable[Path], entry: Path
+) -> tuple[str, ...]:
+    """The incomplete specializations *root*, read from *entry*, still names.
+
+    Such an entry is dropped with everything derived from it, for the caller to
+    parse again with them. One with nothing to complete loses its mark.
+    """
+    mark = _uncompleted_mark(entry)
+    if carries_superseded_ast(root) or not mark.exists():
+        return ()
+    names = named_specializations(root, headers)
+    if names:
+        evict_with_derived(entry)
+    else:
+        mark.unlink(missing_ok=True)
+    return names
+
+
+@dataclass
+class Completion:
+    """Which specializations of one header set a rerun of its parse completes."""
+
+    headers: list[Path]
+    aggregate: Path
+    #: Parses *aggregate*, which is rewritten here.
+    run: Callable[[], _Finished]
+    accepted: tuple[str, ...] = ()
+    refused: set[str] = field(default_factory=set)
+    stopped: bool = False
+
+    def first(self, names: Iterable[str]) -> _Finished:
+        """The header set's first parse, with the *names* a stored document of it
+        left incomplete already asked for: parsing it again without them would
+        only read that document a second time."""
+        result = self.rerun(names)
+        if result is None:
+            text = clang_aggregate_text(self.headers)
+            self.aggregate.write_text(text, encoding="utf-8")
+            result = self.run()
+        return result
+
+    def rerun(self, names: Iterable[str]) -> _Finished | None:
+        """A successful parse with all *names* clang accepts complete, too.
+
+        ``None`` when it accepts none of them, or fails for another reason:
+        *stopped* then tells the two apart."""
+        self.stopped = False
+        line = re.compile(re.escape(str(self.aggregate)) + r":(\d+):")
+        wanted = (*self.accepted, *names)
+        while not set(wanted) <= set(self.accepted):
+            self.aggregate.write_text(
+                clang_aggregate_text(self.headers)
+                + "".join(f'static_assert(sizeof({n}) > 0, "");\n' for n in wanted),
+                encoding="utf-8",
+            )
+            result = self.run()
+            if result.returncode == 0:
+                self.accepted = wanted
+                return result
+            named = {
+                int(number) - len(self.headers) - 1
+                for number in line.findall(result.stderr or "")
+            }
+            rejected = {wanted[i] for i in named if 0 <= i < len(wanted)}
+            if not rejected:
+                log.debug("specialization completion stopped: %s", result.stderr)
+                self.stopped = True
+                return None
+            self.refused |= rejected
+            wanted = tuple(name for name in wanted if name not in rejected)
+        return None
+
+    def complete(self, root: _Node, parse: Callable[[_Finished], _Node]) -> _Node:
+        """*root*, or a rerun of the same parse with named specializations
+        complete. *parse* reads and caches a successful run, so the cache stores
+        what is returned."""
+        for _ in range(_MAX_ROUNDS):
+            found = [
+                name
+                for name in named_specializations(root, self.headers)
+                if name not in self.refused and name not in self.accepted
+            ]
+            if not found:
+                break
+            result = self.rerun(found)
+            if result is not None:
+                # The rerun replaces the tree: free the old one before reading
+                # it, so two whole trees are never resident together.
+                del root
+                root = parse(result)
+            elif self.stopped:
+                break
+        return root
+
+
 def parse_completed(
-    result: subprocess.CompletedProcess[str],
+    result: _Finished,
     entry: Path | None,
-    headers: list[Path],
-    aggregate: Path,
-    run: Callable[[], subprocess.CompletedProcess[str]],
-    parse: Callable[[subprocess.CompletedProcess[str]], _Node],
+    completion: Completion,
+    parse: Callable[[_Finished], _Node],
 ) -> _Node:
     """The tree of *result* with its named specializations complete.
 
@@ -181,73 +277,7 @@ def parse_completed(
     if mark is not None:
         with suppress(OSError):
             mark.touch()
-    root = complete_named_specializations(parse(result), headers, aggregate, run, parse)
+    root = completion.complete(parse(result), parse)
     if mark is not None and not carries_superseded_ast(root):
         mark.unlink(missing_ok=True)
-    return root
-
-
-def entry_needs_completion(root: _Node, headers: Iterable[Path], entry: Path) -> bool:
-    """Whether *root*, read from *entry*, still names incomplete specializations.
-
-    Such an entry is dropped with everything derived from it, for the caller
-    to parse again. One with nothing to complete loses its mark.
-    """
-    mark = _uncompleted_mark(entry)
-    if carries_superseded_ast(root) or not mark.exists():
-        return False
-    if named_specializations(root, headers):
-        evict_with_derived(entry)
-        return True
-    mark.unlink(missing_ok=True)
-    return False
-
-
-def complete_named_specializations(
-    root: _Node,
-    headers: list[Path],
-    aggregate: Path,
-    run: Callable[[], subprocess.CompletedProcess[str]],
-    parse: Callable[[subprocess.CompletedProcess[str]], _Node],
-) -> _Node:
-    """*root*, or a rerun of the same parse with named specializations complete.
-
-    *run* parses *aggregate*, which is rewritten here; *parse* reads and caches
-    a successful run, so the cache stores what is returned.
-    """
-    accepted: tuple[str, ...] = ()
-    refused: set[str] = set()
-    line = re.compile(re.escape(str(aggregate)) + r":(\d+):")
-    for _ in range(_MAX_ROUNDS):
-        found = [
-            name
-            for name in named_specializations(root, headers)
-            if name not in refused and name not in accepted
-        ]
-        if not found:
-            break
-        wanted = (*accepted, *found)
-        while wanted:
-            aggregate.write_text(
-                clang_aggregate_text(headers)
-                + "".join(f'static_assert(sizeof({n}) > 0, "");\n' for n in wanted),
-                encoding="utf-8",
-            )
-            result = run()
-            if result.returncode == 0:
-                break
-            named = {
-                int(number) - len(headers) - 1
-                for number in line.findall(result.stderr or "")
-            }
-            rejected = {wanted[i] for i in named if 0 <= i < len(wanted)}
-            if not rejected:
-                log.debug("specialization completion stopped: %s", result.stderr)
-                return root
-            refused |= rejected
-            wanted = tuple(name for name in wanted if name not in rejected)
-        if set(wanted) <= set(accepted):
-            continue
-        accepted = wanted
-        root = parse(result)
     return root

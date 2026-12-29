@@ -39,9 +39,8 @@ from __future__ import annotations
 import logging
 import os
 from concurrent.futures import Future
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -491,6 +490,56 @@ def _acquire_header_graph_ast(
         streamed_paths.append(ast_path)
         return projection
 
+    def _clang(group: list[Path], probe: bool = False) -> tuple[Any, Any, bool]:
+        return clang_header_dump(
+            group,
+            eff_includes,
+            compiler="cc" if _is_c else "c++",
+            gcc_path=cc.gcc_path,
+            gcc_prefix=cc.gcc_prefix,
+            gcc_options=cc.gcc_options,
+            gcc_option_tokens=eff_tokens,
+            sysroot=cc.sysroot,
+            nostdinc=cc.nostdinc,
+            lang=lang,
+            extra_hash_dirs=deferred_dirs,
+            frontend_context=cc.frontend_context,
+            resolved_lang_mode=resolved_lang_mode,
+            # Use the same witness scope as the declaration pass so its
+            # AST and this graph's projection share one cache entry.
+            pruning_header_roots=(
+                (*map(str, group), *public_probe_roots)
+                if public_probe_roots is not None
+                else None
+            ),
+            # The *final* consumer of this AST: nothing in this process
+            # reads it from the memo afterwards. An entry the primary pass
+            # wrote there is still read (and popped).
+            memoize=False,
+            _probe_only=probe,
+        )
+
+    def _acquire(group: list[Path]) -> tuple[Any, bool]:
+        """The tree of *group*, or a marker with ``derived_projection`` filled."""
+        nonlocal derived_projection
+        if derived_projection.lock is not None:
+            # A failed parse's lock: the AST's own is taken before a projection's.
+            derived_projection.lock.close()
+        # `derived_ast_scope` offers the AST cache entry's own path to
+        # `load_cached_projection` *before* anything is read, so a warm run
+        # skips the 822 MiB read and the ~1 GiB of dicts it would become.
+        # A miss still records the path, where the projection is then stored.
+        with (
+            suppress_streaming_prune(),
+            memory_trace.phase("dump.header_graph.clang_ast"),
+            derived_ast_scope(_projection_for) as derived_projection,
+        ):
+            root, _resolved_kind, force_cpp = _clang(group)
+            if handoff is not None and derived_projection.value is DEFERRED:
+                handoff.hand_over(derived_projection, store_tree_projection)
+                root, _resolved_kind, force_cpp = _clang(group)
+        return root, force_cpp
+
     ast_failure: str | None = None
     projection_from_groups: HeaderGraphAstProjection | None = None
     # Libraries sharing a header tree and flags share a failed parse's
@@ -570,50 +619,7 @@ def _acquire_header_graph_ast(
         # parse case (a memo-hit is separately covered by
         # `_streaming_prune_enabled()`'s own `ast_memoize_active()` check,
         # which applies to the *primary* pass this memo entry came from).
-        # The projection cache goes here rather than around this whole
-        # block: `derived_ast_scope` offers the AST cache entry's own path to
-        # `load_cached_projection` *before* anything is read, so a warm run
-        # skips the 822 MiB read and the ~1 GiB of dicts it would become.
-        # A miss still records the path, which is how the cold run below
-        # knows where to store what it computed.
-        with (
-            suppress_streaming_prune(),
-            memory_trace.phase("dump.header_graph.clang_ast"),
-            derived_ast_scope(_projection_for) as derived_projection,
-        ):
-            _dump_ast = partial(
-                clang_header_dump,
-                resolved_headers,
-                eff_includes,
-                compiler="cc" if _is_c else "c++",
-                gcc_path=cc.gcc_path,
-                gcc_prefix=cc.gcc_prefix,
-                gcc_options=cc.gcc_options,
-                gcc_option_tokens=eff_tokens,
-                sysroot=cc.sysroot,
-                nostdinc=cc.nostdinc,
-                lang=lang,
-                extra_hash_dirs=deferred_dirs,
-                frontend_context=cc.frontend_context,
-                resolved_lang_mode=resolved_lang_mode,
-                # Use the same witness scope as the declaration pass so its
-                # AST and this graph's projection share one cache entry.
-                pruning_header_roots=(
-                    (*map(str, resolved_headers), *public_probe_roots)
-                    if public_probe_roots is not None
-                    else None
-                ),
-                # This is the *final* consumer of this AST -- writing it into
-                # the in-process memo here would have no further same-process
-                # reader to hand off to (Codex review). A memo entry the
-                # primary snapshot pass already wrote is still read (and
-                # popped) above; only the write-back on a miss is suppressed.
-                memoize=False,
-            )
-            ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
-            if handoff is not None and derived_projection.value is DEFERRED:
-                handoff.hand_over(derived_projection, store_tree_projection)
-                ast_root, _resolved_kind, resolved_force_cpp = _dump_ast()
+        ast_root, resolved_force_cpp = _acquire(resolved_headers)
     except (SnapshotError, ValidationError) as exc:
         # The mode it attempted (`clang_header_dump`'s own decision), so the
         # attach re-parses only a parse that tried C.
@@ -642,44 +648,38 @@ def _acquire_header_graph_ast(
         else:
             # One header the frontend rejects (a SYCL header needing a flag
             # this host parse lacks, say) must not cost every other header
-            # its call/reference edges. Re-parse in halves and keep each
-            # group that succeeds; only the headers that fail on their own
-            # are lost, and the pass stays marked degraded below.
+            # its call/reference edges. Those the diagnostics blame are dropped
+            # and the rest acquired as the whole set is: the dump drops the
+            # same ones, so the two share that tree too. Only when that fails
+            # is the rest re-parsed in halves; the pass stays degraded below.
+            blamed = set(
+                memo_hit[0]
+                if memo_hit is not None
+                else attribute_failing_headers(exc, resolved_headers)
+                if isinstance(exc, SnapshotError)
+                else ()
+            )
+            failed = [h for h in resolved_headers if h in blamed]
+            rest = [h for h in resolved_headers if h not in blamed]
+            parts: list[HeaderGraphAstProjection] = []
+            if blamed and rest:
+                with suppress(SnapshotError, ValidationError):
+                    ast_root, _force_cpp = _acquire(rest)
+
             def _dump_group(group: list[Path], probe: bool = False) -> Any:
                 # As the batch parse: the graph needs what a prune collapses.
                 with suppress_streaming_prune():
-                    return clang_header_dump(
-                        group,
-                        eff_includes,
-                        compiler="cc" if _is_c else "c++",
-                        gcc_path=cc.gcc_path,
-                        gcc_prefix=cc.gcc_prefix,
-                        gcc_options=cc.gcc_options,
-                        gcc_option_tokens=eff_tokens,
-                        sysroot=cc.sysroot,
-                        nostdinc=cc.nostdinc,
-                        lang=lang,
-                        extra_hash_dirs=deferred_dirs,
-                        frontend_context=cc.frontend_context,
-                        resolved_lang_mode=resolved_lang_mode,
-                        memoize=False,
-                        _probe_only=probe,
-                    )[0]
+                    return _clang(group, probe)[0]
 
-            with memory_trace.phase("dump.header_graph.clang_ast_bisect"):
-                parts, failed = parse_header_groups_bisecting(
-                    resolved_headers,
-                    lambda g: project_header_graph_ast(_dump_group(g)),
-                    (SnapshotError, ValidationError, *_MALFORMED_AST_ERRORS),
-                    known_failed=(
-                        memo_hit[0]
-                        if memo_hit is not None
-                        else attribute_failing_headers(exc, resolved_headers)
-                        if isinstance(exc, SnapshotError)
-                        else ()
-                    ),
-                    probe=lambda g: _dump_group(g, probe=True),
-                )
+            if ast_root is None and rest:
+                with memory_trace.phase("dump.header_graph.clang_ast_bisect"):
+                    parts, lost = parse_header_groups_bisecting(
+                        rest,
+                        lambda g: project_header_graph_ast(_dump_group(g)),
+                        (SnapshotError, ValidationError, *_MALFORMED_AST_ERRORS),
+                        probe=lambda g: _dump_group(g, probe=True),
+                    )
+                failed += lost
             if memo_key is not None and memo_hit is None:
                 bisection_memo.put(memo_key, failed, ast_failure)
             if parts:
@@ -690,7 +690,7 @@ def _acquire_header_graph_ast(
                 f"call/reference edges collected for the other "
                 f"{len(resolved_headers) - len(failed)}; these contribute "
                 "declarations only"
-                if parts
+                if parts or ast_root is not None
                 else "no header could be recovered, so the graph is "
                 "declaration-only (call/reference edges not collected)"
             )

@@ -278,7 +278,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.inline_namespace_move::inline_namespace_moves::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.reexported_names::_moved::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.reexported_names::enumerators_offered::affix.endswith:f'{target}::{member.name}'": "spelling",
-    "abicheck.compare.reexported_names::reexported_names::affix.startswith:(prefix := f'{target}::')": "spelling",
     "abicheck.compare.scope_names::_declares_a_use::re:f\"(?<!\\\\w){re.escape(name.rpartition('::')[2])}(?!\\\\w)\"": "spelling",
     "abicheck.compare.scope_names::_in_library::re:f'_Z(?:N[rVKRO]*{encoded}|T[VSIT]{nested}{encoded})'": "grammar",
     "abicheck.compare.scope_lookup::ScopeLookup._functions::affix.endswith:'operator'": "spelling",

@@ -41,6 +41,7 @@ from typing import Any, TypeVar
 
 from ..model.execution_cache_scoped import DiskCache
 from . import ast_cache_budget
+from .persistent_cache import run_cache_base
 from .tu_parse_store import TuParseStore
 
 __all__ = [
@@ -139,7 +140,10 @@ def backend_cache_dir(backend: str) -> Path:
     (``abicheck.buildsource.header_include_disk_cache``), so each keeps its
     own sub-directory under the one abicheck cache root.
     """
-    if sys.platform == "win32":
+    run_base = run_cache_base()
+    if run_base is not None:
+        cache_dir = run_base / "abi_check" / backend
+    elif sys.platform == "win32":
         local = os.environ.get("LOCALAPPDATA")
         cache_dir = (
             Path(local) / "abi_check" / backend

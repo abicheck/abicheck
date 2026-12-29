@@ -61,6 +61,7 @@ __all__ = [
     "comparison_memo_active",
     "comparison_memo_scope",
     "comparison_memoized",
+    "comparison_memoized_pair",
 ]
 
 _T = TypeVar("_T")
@@ -91,3 +92,16 @@ def comparison_memoized(name: str, snapshot: object, compute: Callable[[], _T]) 
     return _MEMO.get_or_compute(
         request_key(name=name, snapshot=id(snapshot)), compute, pin=snapshot
     )
+
+
+def comparison_memoized_pair(
+    name: str, old: object, new: object, compute: Callable[[], _T]
+) -> _T:
+    """:func:`comparison_memoized` for a pure function of two objects.
+
+    The entry holds both, so neither ``id`` can be reused while it lives."""
+    return _MEMO.get_or_compute(
+        request_key(name=name, old=id(old), new=id(new)),
+        lambda: (new, compute()),
+        pin=old,
+    )[1]

@@ -107,6 +107,7 @@ from __future__ import annotations
 
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from abicheck.model.entity_identity import (
@@ -251,44 +252,6 @@ def _neighbor_identity(node: GraphNode) -> str:
     return node.kind
 
 
-def _is_unqualified_identity(ident: CanonicalIdentity) -> bool:
-    """True when *ident* carries no more disambiguating evidence than a
-    bare short name: no scope-qualified name (no ``::``) and no
-    arity-distinguishing param types (the normalized-signature arity
-    segment is ``"0"``). Used to decide whether the "qualified:"/plain
-    signature aliases are trustworthy Tier-2 evidence or are, in
-    substance, exactly as weak as a "name:" alias (see
-    :func:`_strong_aliases`).
-    """
-    if "::" in ident.qualified_name:
-        return False
-    sig_parts = ident.normalized_signature.split("\x1f")
-    return len(sig_parts) < 3 or sig_parts[2] == "0"
-
-
-def _strong_aliases(ident: CanonicalIdentity) -> set[str]:
-    """The subset of *ident*'s aliases trustworthy for Tier-2 alias
-    matching in :func:`reconcile_added_removed`.
-
-    A bare "name:<short>" alias is always excluded (ADR-045: an ambiguous
-    fallback key must resolve to no match). When the identity itself is
-    unqualified (see :func:`_is_unqualified_identity`) -- e.g. a
-    header-only-graph ``source_decl`` node seeded with only a bare
-    label/name and no explicit ``qualified_name`` attr -- the
-    "qualified:"/plain signature aliases carry that exact same weak
-    evidence (``resolve_identity_for_node`` silently derives
-    ``qualified_name`` from the bare label), so they are excluded too
-    (Codex review, fresh evidence).
-    """
-    if _is_unqualified_identity(ident):
-        return {
-            a
-            for a in ident.aliases
-            if not a.startswith(("name:", "qualified:", "sig:"))
-        }
-    return {a for a in ident.aliases if not a.startswith("name:")}
-
-
 def _all_structural_contexts(
     graph: SourceGraphSummary, node_ids: AbstractSet[str] | None = None
 ) -> dict[str, frozenset[tuple[str, str, str]]]:
@@ -369,6 +332,7 @@ class _KindPass:
     new_list: list[GraphNode]
     old_ident: dict[str, CanonicalIdentity]
     new_ident: dict[str, CanonicalIdentity]
+    new_by_id: dict[str, GraphNode]
 
 
 class _Reconciler:
@@ -391,6 +355,8 @@ class _Reconciler:
     ) -> None:
         self.result = GraphReconciliation()
         self.matched_old: set[str] = set()
+        self._amb_old: set[str] = set()
+        self._amb_new: set[str] = set()
         self.matched_new: set[str] = set()
         # Computed once per side, for the whole graph -- not per kind, and not
         # per node-probed-in-Tier-3 (see _all_structural_contexts' own
@@ -402,6 +368,10 @@ class _Reconciler:
         self.new_contexts = _all_structural_contexts(new_graph, new_ids)
         self.declaring_files = DeclaringFiles(old_graph, new_graph, old_ids, new_ids)
 
+    def _add_amb(self, n: GraphNode) -> None:
+        self._amb_old.add(n.id)
+        self.result.ambiguous_old.append(n)
+
     def _record_pair(
         self,
         kind_pass: _KindPass,
@@ -411,7 +381,7 @@ class _Reconciler:
     ) -> None:
         """Check candidate evidence, classify the pair and mark both nodes matched."""
         oid = old_node.id
-        new_node = next(n for n in kind_pass.new_list if n.id == new_id)
+        new_node = kind_pass.new_by_id[new_id]
         if candidate_evidence.layout_contradicts(old_node, new_node):
             return
         before, after = kind_pass.old_ident[oid], kind_pass.new_ident[new_id]
@@ -509,43 +479,42 @@ class _Reconciler:
         signature alias, both exempt from the name: filter above. Two
         unrelated such nodes sharing a label then reconcile on evidence
         no stronger than a bare name (Codex review, fresh evidence).
-        _strong_aliases() treats those two aliases as equally weak
+        candidate_evidence.strong_aliases() treats those two aliases as equally weak
         whenever the identity carries no scope-qualification ("::") and
         no arity-distinguishing param types.
         """
-        strong_new_by_alias: dict[str, list[str]] = {}
-        for nid, ident in kind_pass.new_ident.items():
-            if nid in self.matched_new:
-                continue
-            for alias in _strong_aliases(ident):
-                strong_new_by_alias.setdefault(alias, []).append(nid)
+        strong_new_by_alias = candidate_evidence.ids_by_strong_alias(
+            kind_pass.new_ident, self.matched_new
+        )
+        old_by_alias = candidate_evidence.ids_by_strong_alias(
+            kind_pass.old_ident, self.matched_old
+        )
         for old_node in kind_pass.old_list:
             oid = old_node.id
             if oid in self.matched_old:
                 continue
             candidate_ids: set[str] = set()
-            for alias in _strong_aliases(kind_pass.old_ident[oid]):
+            for alias in candidate_evidence.strong_aliases(kind_pass.old_ident[oid]):
                 for nid in strong_new_by_alias.get(alias, []):
                     if nid not in self.matched_new:
                         candidate_ids.add(nid)
             if len(candidate_ids) > 1:
-                self.result.ambiguous_old.append(old_node)
+                self._add_amb(old_node)
             elif len(candidate_ids) == 1:
                 cand = next(iter(candidate_ids))
                 # Ambiguity-safe both ways (ADR-045 principle): the candidate
                 # must also see exactly one unmatched old-side alias partner.
                 cand_ident = kind_pass.new_ident[cand]
                 reverse_candidates = {
-                    n.id
-                    for n in kind_pass.old_list
-                    if n.id not in self.matched_old
-                    and _strong_aliases(kind_pass.old_ident[n.id])
-                    & _strong_aliases(cand_ident)
+                    o
+                    for alias in candidate_evidence.strong_aliases(cand_ident)
+                    for o in old_by_alias.get(alias, ())
+                    if o not in self.matched_old
                 }
                 if len(reverse_candidates) == 1:
                     self._record_pair(kind_pass, old_node, cand, _MATCH_KIND_ALIAS)
                 else:
-                    self.result.ambiguous_old.append(old_node)
+                    self._add_amb(old_node)
 
     def match_structural_contexts(self, kind_pass: _KindPass) -> _ContextIndex:
         """Tier 3: structural-context match (weakest — unique position only).
@@ -557,7 +526,7 @@ class _Reconciler:
         remaining_old = [
             n
             for n in kind_pass.old_list
-            if n.id not in self.matched_old and n not in self.result.ambiguous_old
+            if n.id not in self.matched_old and n.id not in self._amb_old
         ]
         ctx_new: _ContextIndex = {}
         for n in kind_pass.new_list:
@@ -566,6 +535,9 @@ class _Reconciler:
             ctx = self.new_contexts.get(n.id, frozenset())
             if candidate_evidence.has_structural_context(ctx):
                 ctx_new.setdefault(ctx, []).append(n.id)
+        ctx_old: dict[Any, list[GraphNode]] = {}
+        for n in remaining_old:
+            ctx_old.setdefault(self.old_contexts.get(n.id, frozenset()), []).append(n)
         for old_node in remaining_old:
             oid = old_node.id
             if oid in self.matched_old:
@@ -573,19 +545,20 @@ class _Reconciler:
             ctx = self.old_contexts.get(oid, frozenset())
             if not candidate_evidence.has_structural_context(ctx):
                 continue
-            candidates = [c for c in ctx_new.get(ctx, []) if c not in self.matched_new]
+            # Two are enough to call the position shared, and a header's functions
+            # can share one context by the thousand.
+            open_new = (c for c in ctx_new.get(ctx, ()) if c not in self.matched_new)
+            candidates = list(islice(open_new, 2))
             if len(candidates) > 1:
-                self.result.ambiguous_old.append(old_node)
+                self._add_amb(old_node)
             elif len(candidates) == 1:
                 # Uniqueness must also hold from the *old* side: no other
                 # unmatched old node of this kind may share the identical
                 # context (else the position itself is ambiguous).
                 sibling_old_matches = [
                     n
-                    for n in remaining_old
-                    if n.id != oid
-                    and n.id not in self.matched_old
-                    and self.old_contexts.get(n.id, frozenset()) == ctx
+                    for n in ctx_old.get(ctx, ())
+                    if n.id != oid and n.id not in self.matched_old
                 ]
                 if not sibling_old_matches:
                     self._record_pair(
@@ -595,10 +568,10 @@ class _Reconciler:
                         _MATCH_KIND_STRUCTURAL_CONTEXT,
                     )
                 else:
-                    self.result.ambiguous_old.append(old_node)
+                    self._add_amb(old_node)
                     for sib in sibling_old_matches:
-                        if sib not in self.result.ambiguous_old:
-                            self.result.ambiguous_old.append(sib)
+                        if sib.id not in self._amb_old:
+                            self._add_amb(sib)
         return ctx_new
 
     def finalize_kind(self, kind_pass: _KindPass, ctx_new: _ContextIndex) -> None:
@@ -611,7 +584,7 @@ class _Reconciler:
         for old_node in kind_pass.old_list:
             if old_node.id in self.matched_old:
                 continue
-            if old_node in self.result.ambiguous_old:
+            if old_node.id in self._amb_old:
                 continue
             self.result.true_removed.append(old_node)
         for new_node in kind_pass.new_list:
@@ -619,7 +592,8 @@ class _Reconciler:
                 continue
             ctx = self.new_contexts.get(new_node.id, frozenset())
             is_ambiguous_new = ctx in ctx_new and len(ctx_new.get(ctx, [])) > 1
-            if is_ambiguous_new and new_node not in self.result.ambiguous_new:
+            if is_ambiguous_new and new_node.id not in self._amb_new:
+                self._amb_new.add(new_node.id)
                 self.result.ambiguous_new.append(new_node)
             elif not is_ambiguous_new:
                 self.result.true_added.append(new_node)
@@ -690,6 +664,7 @@ def reconcile_added_removed(
             new_list,
             {n.id: resolve_identity_for_node(n) for n in old_list},
             {n.id: resolve_identity_for_node(n) for n in new_list},
+            {n.id: n for n in new_list},
         )
         run.match_same_occurrences(kind_pass)
         run.match_canonical_ids(kind_pass)

@@ -46,6 +46,20 @@ __all__ = [
 ]
 
 
+def _members_by_scope(
+    names: Collection[str], scopes: frozenset[str]
+) -> dict[str, list[str]]:
+    """For each of *scopes*, what follows ``scope::`` in every name below it."""
+    found: dict[str, list[str]] = {}
+    for name in names:
+        at = name.find("::")
+        while at != -1:
+            if (scope := name[:at]) in scopes and (member := name[at + 2 :]):
+                found.setdefault(scope, []).append(member)
+            at = name.find("::", at + 1)
+    return found
+
+
 def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
     """``{name: the type it names}`` for each class or enumeration *snap*
     offers under a name of another scope, the member types of one included."""
@@ -76,12 +90,11 @@ def reexported_names(snap: AbiSnapshot) -> dict[str, str]:
         if target in declared:
             named.setdefault(name, target)
     if named:
+        members = _members_by_scope(declared, frozenset(named.values()))
         named |= {
             f"{alias}::{member}": f"{target}::{member}"
             for alias, target in named.items()
-            for name in declared
-            if name.startswith(prefix := f"{target}::")
-            and (member := name[len(prefix) :])
+            for member in members.get(target, ())
         }
     # A class template is its pattern, which ``retained_names`` compares.
     patterns = keys.family_rows(snap.cxx_source_names or {}, keys.TEMPLATE_CLASS)

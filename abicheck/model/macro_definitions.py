@@ -192,6 +192,7 @@ class MacroTable:
         self._included = frozenset(owners[INCLUDED_MACRO_PREFIX])
         self._system = frozenset(owners[SYSTEM_MACRO_PREFIX])
         self._meanings: dict[tuple[str, frozenset[str]], Meaning] = {}
+        self._constants: dict[tuple[str, bool], Constant | None] = {}
         #: What the target of the parse makes of ``long`` and of a pointer.
         self.widths = widths_of(entries.get(WIDTHS_KEY, ""))
 
@@ -237,7 +238,12 @@ class MacroTable:
 
     def constant(self, name: str, *, cxx: bool) -> Constant | None:
         """The constant a use of *name* is, for the target of the parse."""
-        return evaluate(self.expansion(name), cxx=cxx, widths=self.widths)
+        key = (name, cxx)
+        if key not in self._constants:
+            self._constants[key] = evaluate(
+                self.expansion(name), cxx=cxx, widths=self.widths
+            )
+        return self._constants[key]
 
     def meaning(self, name: str, opaque: Collection[str] = ()) -> Meaning:
         """What a use of *name* stands for. A name in *opaque* stays as it is."""

@@ -28,6 +28,8 @@ over the named modules that shape what is stored
 from __future__ import annotations
 
 import hashlib
+import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from ..model.execution_cache import memoized
@@ -51,12 +53,16 @@ SOURCE_SUFFIXES = frozenset({".py", ".pyi"})
 
 
 def _digest_sources(root: Path, files: list[Path]) -> str:
+    return _digest_files((p.relative_to(root).as_posix(), p) for p in files)
+
+
+def _digest_files(files: Iterable[tuple[str, str | Path]]) -> str:
     """The shared hash: each file's root-relative path, then its content digest."""
     h = hashlib.sha256(b"abicheck-code-identity-v1\0")
-    for path in files:
-        h.update(path.relative_to(root).as_posix().encode() + b"\0")
+    for name, path in files:
+        h.update(name.encode() + b"\0")
         try:
-            h.update(hashlib.sha256(path.read_bytes()).digest())
+            h.update(hashlib.sha256(Path(path).read_bytes()).digest())
         except OSError:
             h.update(b"UNREADABLE")
     return h.hexdigest()
@@ -71,14 +77,23 @@ def compute_code_fingerprint(root: Path) -> str:
     unreadable file contributes a marker rather than being skipped, so it can
     never make two different trees hash alike.
     """
-    files = sorted(
-        p
-        for p in root.rglob("*")
-        if p.suffix in SOURCE_SUFFIXES
-        and "__pycache__" not in p.relative_to(root).parts
-        and p.is_file()
-    )
-    return _digest_sources(root, files)
+    files: list[tuple[tuple[str, ...], str]] = []
+    pending: list[tuple[tuple[str, ...], str]] = [((), os.fspath(root))]
+    while pending:
+        parts, directory = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                here = (*parts, entry.name)
+                if entry.is_dir(follow_symlinks=False):
+                    if entry.name != "__pycache__":
+                        pending.append((here, entry.path))
+                elif (
+                    os.path.splitext(entry.name)[1] in SOURCE_SUFFIXES
+                    and entry.is_file()
+                ):
+                    files.append((here, entry.path))
+    files.sort()
+    return _digest_files(("/".join(parts), path) for parts, path in files)
 
 
 def module_source_path(root: Path, module: str) -> Path | None:
