@@ -1,0 +1,1 @@
+Report a changed entry register for a retained C-linked function taking a small floating-payload aggregate on Linux x86-64. The detector compares the entry locations recorded by DWARF for both builds.

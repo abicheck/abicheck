@@ -306,6 +306,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "sycl_images",
                 "sycl_kernel_requirements",
                 "vector_places",
+                "sysv_entry_carriers",
             }:
                 out[f.name] = _nondefault_value(cls, f.name)
                 continue
@@ -339,6 +340,8 @@ def _default_of(f: dataclasses.Field[Any]) -> Any:
 
 
 def _nondefault_value(cls: type, fname: str) -> Any:
+    if fname == "sysv_entry_carriers":
+        return {"synth-a": "xmm0"}
     if fname == "vector_places":
         return {"synth-a": "p0@vector:memory"}
     f = next(x for x in dataclasses.fields(cls) if x.name == fname)

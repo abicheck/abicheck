@@ -5,12 +5,12 @@
       "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
       "abicheck/dumper.py": "3b62daf5217101fd2f8636f0e7ab5b70a6f8dbd3d282e56b6fe91944fdc76844",
       "abicheck/dumper_clang.py": "5306d4fc7353dc0789e8c5ff9bb1d31047cc9a209ad5cf4a0e1a4da4a846b320",
-      "abicheck/dwarf_advanced.py": "15366b78cb1da0d4142ab438e1be85f4703e678632fa606970541be501cc0ace",
+      "abicheck/dwarf_advanced.py": "d5b02d4356ef5c24db8cd99eb86af991349cef8cf36637dcfce09b03969e2246",
       "abicheck/dwarf_metadata.py": "161cc3adda32eeaf2d0f1ed36f6771a9f90a64b5708e400e4226cfe4f9b4d810",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
       "abicheck/dwarf_snapshot.py": "7618d585a37e8776ff81db52ea07e899c34b45a8e6258a140a129338f0826567",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
-      "abicheck/dwarf_unified.py": "302b5f7e8eaebf8e6325facf783fdbace45fdb2660bf88797f099a2960d4c6cf",
+      "abicheck/dwarf_unified.py": "d9d8d9be826936ba4b35268b865a3dda41300efc1063de66097a7c7e6494615d",
       "abicheck/dwarf_utils.py": "b309207b53cd727e3bb8be12fc213b8adcf1b2273f9c755356472493bdb8d6cf",
       "abicheck/elf_metadata.py": "da8674637c9aee846adac9a8215e9c90259b7bf29e9de707414ed5753109ac85",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
@@ -64,7 +64,7 @@
       "abicheck/extract/dwarf_demangle_ahead.py": "4b3323ae8e490b48e8af82a77c7d6c6383f3ce5deb3f467899e1e4c59d2f29c0",
       "abicheck/extract/dwarf_die_decoder.py": "55217c8d88da49fb74c38cec59658166ccb067a464e51a2eef0e7be96b94682e",
       "abicheck/extract/dwarf_enum_type.py": "5357ca87b1b71ebae16ae6f0d971f4699de64e3f75627b542b014fa5aafcabb9",
-      "abicheck/extract/dwarf_export_bindings.py": "ced55de860bed336fce45c206401cd7c0d843d805879d841e4635ff8580b810e",
+      "abicheck/extract/dwarf_export_bindings.py": "f5129df9bb9618c462a674940ed1d7510793bd9282ef09c9012ca68b625c6c25",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
       "abicheck/extract/dwarf_layout_backfill.py": "a32c8e35570baeb362a9aa628ffb71e370749b491d75573592e85822c3ae6891",
@@ -85,6 +85,7 @@
       "abicheck/extract/dwarf_slot_types.py": "689233a48873eaf2e9bd5af27a1f092b3a21d391190a29ca121c9c28b0af40f3",
       "abicheck/extract/dwarf_standard_layout.py": "e7a62911c8093c68fd78292f1cb3d68b63451a5c93da2037c38e3b185a349d19",
       "abicheck/extract/dwarf_subtree_index.py": "6473d1bbaefb84482990e8b194ed6a33f249ab56873cdcba4cca934b08975ef6",
+      "abicheck/extract/dwarf_sysv_entry_carrier.py": "a5ab88d4d4f3057ff5a46049682f9aa325ed4c236d06d495dd008af9e4ba4eff",
       "abicheck/extract/dwarf_template_names.py": "552ede66a251d07fadca5b3a9a1cfc7bb389f3940ef93e4e55137fa304e4f3a4",
       "abicheck/extract/dwarf_type_alignment.py": "26897230d2b88662cd61e3e64180f6ca57a6ff361baebe33e61b046ebee68951",
       "abicheck/extract/dwarf_type_identities.py": "8571aa4ced70290408247208432f54ff41c5c4687046d6de80e676692c3b42a3",
@@ -465,10 +466,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "07de87ac9448f7ac8c9068a51490dae828faec9fa577761defa9708866c1708b",
+    "fingerprint": "9bd58c12eadc1e13d09f1b8a0418e0e6a913e7b85cb230dc15e331f1343e135e",
     "generation": 150,
     "pending_release": true,
-    "reason": "Corroborate virtual-base positions and verify GCC and Clang covariant result thunks"
+    "reason": "Read the actual SysV AMD64 argument register in the DWARF entry location of C-linked exports"
   },
   "resolver": {
     "files": {

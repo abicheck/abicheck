@@ -3,12 +3,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
+from itertools import product
 from pathlib import Path
 from shutil import which
 
 import pytest
+from elftools.elf.elffile import ELFFile
 
+from abiforge.checkers.warm_cli import command
+from abiforge.model.calibration import Source
 from abiforge.model.sysv_aggregate_classification import result_registers
 from abiforge.model.sysv_bit_field_transport import (
     EXPORT,
@@ -33,12 +39,14 @@ from abiforge.run.sysv_signed_bit_fields import (
     replay as replay_signed,
 )
 from abiforge.run.sysv_union_bit_fields import (
+    _provider as union_provider,
     certified_schedule as union_schedule,
     compare_barrier as compare_union_barrier,
     compare_named as compare_union_named,
     replay as replay_union_bits,
 )
 from abiforge.run.sysv_unnamed_bit_fields import (
+    _provider as unnamed_provider,
     certified_schedule as unnamed_schedule,
     frozen_clients as unnamed_clients,
     replay as replay_unnamed,
@@ -311,6 +319,175 @@ def test_sysv_bit_field_transport_replay_unnamed(tmp_path: Path, frontend: str) 
     (tmp_path / "sysv-unnamed-bit-field-transport-summary.json").write_text(
         json.dumps(
             {"frontend": frontend, "captures": captures, "boundary": boundary}, indent=2
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def _debug_carrier_provider(
+    root: Path, source: Source, compiler: str, *, cxx: bool
+) -> tuple[Path, Path]:
+    root.mkdir(parents=True)
+    header = source.header
+    body = source.implementation
+    if cxx:
+        header = 'extern "C" {\n' + header + "}\n"
+        body = body.replace("_Static_assert", "static_assert").replace(
+            "_Alignof", "alignof"
+        )
+    (root / "api.h").write_text(header, encoding="utf-8")
+    name = "pilot.cpp" if cxx else "pilot.c"
+    (root / name).write_text(body, encoding="utf-8")
+    standard = "c++17" if cxx else "c17"
+    debug, stripped = root / "libpilot.so", root / "no-debug.so"
+    subprocess.run(
+        [
+            compiler,
+            f"-std={standard}",
+            "-O2",
+            "-g",
+            "-shared",
+            "-fPIC",
+            "-fcf-protection=none",
+            "-nostdlib",
+            name,
+            "-o",
+            debug.name,
+        ],
+        cwd=root,
+        check=True,
+        timeout=40,
+    )
+    subprocess.run(
+        ["objcopy", "--strip-debug", debug, stripped], check=True, timeout=20
+    )
+    assert _loaded_sections(debug) == _loaded_sections(stripped)
+    return stripped, debug
+
+
+def _loaded_sections(path: Path) -> dict[str, tuple[int, bytes]]:
+    with path.open("rb") as stream:
+        elf = ELFFile(stream)
+        return {
+            section.name: (section["sh_addr"], section.data())
+            for section in elf.iter_sections()
+            if section["sh_flags"] & 2
+        }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("cxx", [False, True], ids=["c17", "c++17"])
+@pytest.mark.skipif(
+    not native_glibc_version()
+    or not all(which(tool) for tool in ("gcc", "clang", "objcopy")),
+    reason="requires Linux x86-64 glibc, GCC, Clang, GNU objcopy and the ABI checker",
+)
+def test_sysv_bit_field_entry_register_evidence(tmp_path: Path, cxx: bool) -> None:
+    cases = (
+        ("unnamed-0", lambda control: unnamed_provider(0, control=control), False),
+        ("unnamed-8", lambda control: unnamed_provider(8, control=control), True),
+        ("unnamed-32", lambda control: unnamed_provider(32, control=control), True),
+        ("union-absent", lambda control: union_provider("", control=control), False),
+        (
+            "union-0",
+            lambda control: union_provider("unsigned long : 0;", control=control),
+            True,
+        ),
+    )
+    comparisons = {}
+    for name, provider, differing in cases:
+        builds = {
+            (cc, control): _debug_carrier_provider(
+                tmp_path / name / (cc + ("-control" if control else "")),
+                provider(control),
+                cc,
+                cxx=cxx,
+            )
+            for cc, control in product(("gcc", "clang"), (False, True))
+        }
+        traces = []
+        for old, new, control, old_debug, new_debug in product(
+            ("gcc", "clang"),
+            ("gcc", "clang"),
+            (False, True),
+            (False, True),
+            (False, True),
+        ):
+            # A different compiler uses the original source. A repeat build with
+            # the same compiler exercises a compatible body rewrite.
+            if control != (old == new):
+                continue
+            previous, replacement = (
+                builds[old, False][old_debug],
+                builds[new, control][new_debug],
+            )
+            report = tmp_path / "comparison.json"
+            report.unlink(missing_ok=True)
+            process = subprocess.run(
+                command("compare", previous, replacement, "-o", f"json={report}"),
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+            assert report.is_file(), process.stderr
+            result = json.loads(report.read_text())
+            old_register, new_register = (
+                ("rdi", "xmm0") if old == "gcc" else ("xmm0", "rdi")
+            )
+            expected = (
+                [
+                    {
+                        "kind": "calling_convention_changed",
+                        "symbol": "receive",
+                        "old_value": old_register,
+                        "new_value": new_register,
+                        "description": "First by-value aggregate at the entry of receive "
+                        f"changed register from %{old_register} to %{new_register}.",
+                    }
+                ]
+                if differing and old != new and old_debug and new_debug
+                else []
+            )
+            findings = [
+                {
+                    field: change[field]
+                    for field in (
+                        "kind",
+                        "symbol",
+                        "old_value",
+                        "new_value",
+                        "description",
+                    )
+                }
+                for change in result["changes"]
+                if change["kind"] == "calling_convention_changed"
+            ]
+            assert findings == expected
+            if expected:
+                assert result["verdict"] == "BREAKING" and process.returncode == 4
+            elif old_debug and new_debug:
+                assert result["verdict"] == "NO_CHANGE" and process.returncode == 0
+            traces.append(
+                {
+                    "old": old,
+                    "new": new,
+                    "control": control,
+                    "old.DWARF": old_debug,
+                    "new.DWARF": new_debug,
+                    "verdict": result["verdict"],
+                    "exit": process.returncode,
+                    "findings": findings,
+                    "ELF_sha256": [
+                        hashlib.sha256(path.read_bytes()).hexdigest()
+                        for path in (previous, replacement)
+                    ],
+                }
+            )
+        comparisons[name] = traces
+    (tmp_path / "bit-field-entry-carriers.json").write_text(
+        json.dumps(
+            {"language": "C++17" if cxx else "C17", "cases": comparisons}, indent=2
         )
         + "\n",
         encoding="utf-8",

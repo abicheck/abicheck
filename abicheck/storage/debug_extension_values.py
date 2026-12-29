@@ -91,3 +91,23 @@ DWARF_VECTOR_PLACES: ExtensionFact[dict[str, str]] = ExtensionFact(
     encode=_vector_places,
     decode=_vector_places,
 )
+
+
+def sysv_entry_carriers(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str) and register in ("rdi", "xmm0")
+        for name, register in value.items()
+    ):
+        raise ValueError("expected a {C export: SysV entry register} map")
+    return dict(sorted(value.items()))
+
+
+DWARF_SYSV_ENTRY_CARRIERS: ExtensionFact[dict[str, str]] = ExtensionFact(
+    name="abicheck.dwarf_sysv_entry_carriers",
+    section="debug",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="aggregate entry registers were not read and are not compared",
+    owner="ADR-062",
+    encode=sysv_entry_carriers,
+    decode=sysv_entry_carriers,
+)

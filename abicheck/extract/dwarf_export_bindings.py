@@ -25,36 +25,34 @@ from .dwarf_member_slots import MemberSlots
 from .elf_bulk_entries import symbols_of
 from .elf_symbol_versions import decode_versym
 
-__all__ = ["ExportBindings"]
+__all__ = ["C_LANGUAGES", "ExportBindings", "default_export_names"]
 
 #: ``DW_LANG_C89``, ``C``, ``C99``, ``C11``, ``C17`` and ``C23``.
-_C_LANGUAGES = frozenset({0x01, 0x02, 0x0C, 0x1D, 0x2C, 0x3E})
+C_LANGUAGES = frozenset({0x01, 0x02, 0x0C, 0x1D, 0x2C, 0x3E})
 
 
-def _default_names(library: Path) -> dict[int, tuple[str, ...]]:
-    """The C names a new link binds at each function address of *library*."""
+def default_export_names(elf: ELFFile) -> dict[int, tuple[str, ...]]:
+    """Defined function names bound by a new C link at each address."""
     found: dict[int, tuple[str, ...]] = {}
     try:
-        with library.open("rb") as stream:
-            elf = ELFFile(stream)  # type: ignore[no-untyped-call]
-            thumb = elf["e_machine"] == "EM_ARM"
-            symbols = list(symbols_of(elf.get_section_by_name(".dynsym")))
-            section = elf.get_section_by_name(".gnu.version")
-            versions = section and decode_versym(section, len(symbols))
-            if section is not None and versions is None:
-                return {}  # which name is the default one is unknown
-            for index, symbol in enumerate(symbols):
-                address = symbol["st_value"]
-                if (
-                    symbol["st_info"]["type"] != "STT_FUNC"
-                    or symbol["st_shndx"] == "SHN_UNDEF"
-                    or not address
-                    or symbol.name.startswith("_Z")
-                    or (versions and versions[index][1])
-                ):
-                    continue
-                key = address & ~1 if thumb else address
-                found[key] = (*found.get(key, ()), symbol.name)
+        thumb = elf["e_machine"] == "EM_ARM"
+        symbols = list(symbols_of(elf.get_section_by_name(".dynsym")))
+        section = elf.get_section_by_name(".gnu.version")
+        versions = section and decode_versym(section, len(symbols))
+        if section is not None and versions is None:
+            return {}  # which name is the default one is unknown
+        for index, symbol in enumerate(symbols):
+            address = symbol["st_value"]
+            if (
+                symbol["st_info"]["type"] != "STT_FUNC"
+                or symbol["st_shndx"] == "SHN_UNDEF"
+                or not address
+                or symbol.name.startswith("_Z")
+                or (versions and versions[index][1])
+            ):
+                continue
+            key = address & ~1 if thumb else address
+            found[key] = (*found.get(key, ()), symbol.name)
     except Exception:  # noqa: BLE001 - an unreadable table binds nothing
         return {}
     return found
@@ -70,7 +68,12 @@ class ExportBindings:
 
     @classmethod
     def of(cls, library: Path) -> ExportBindings:
-        return cls(_default_names(library))
+        try:
+            with library.open("rb") as stream:
+                elf = ELFFile(stream)  # type: ignore[no-untyped-call]
+                return cls(default_export_names(elf))
+        except Exception:  # noqa: BLE001 - an unreadable ELF binds nothing
+            return cls()
 
     def note(
         self,
@@ -88,7 +91,7 @@ class ExportBindings:
                 function = build(name)
                 function.is_static = False  # the definition's linkage, not its own
                 self._built[name] = function, own
-                if attr_int(die.cu.get_top_DIE(), "DW_AT_language") in _C_LANGUAGES:
+                if attr_int(die.cu.get_top_DIE(), "DW_AT_language") in C_LANGUAGES:
                     self._c_definitions.add(own)
 
     def unnamed(self, described: Collection[str], slots: MemberSlots) -> list[Function]:

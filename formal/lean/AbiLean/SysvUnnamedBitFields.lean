@@ -61,6 +61,17 @@ theorem outcome_preserved (a b : Width) (same : signature a = signature b) (old 
   · rw [gcc, clang]
   · rw [gcc, clang]
 
+def entryDiagnostic (width : Width) (old new : Compiler) (oldDwarf newDwarf : Bool) : Bool :=
+  oldDwarf && newDwarf && breaks width old new
+
+theorem entry_diagnostic_exact (width : Width) (old new : Compiler) :
+    entryDiagnostic width old new true true = breaks width old new := by rfl
+
+theorem entry_diagnostic_needs_both (oldDwarf newDwarf : Bool) :
+    entryDiagnostic .eight .gcc .clang oldDwarf newDwarf = true ↔
+      oldDwarf = true ∧ newDwarf = true := by
+  cases oldDwarf <;> cases newDwarf <;> decide
+
 def label : Carrier → String
   | .integer => "i" | .sse => "s"
 

@@ -33,7 +33,11 @@ from typing import Any
 
 from ..errors import SnapshotError
 from ..model.abi_fundamental import AbiFundamental
-from .debug_extension_values import DWARF_QUALIFIED_MEMBER_TYPES, DWARF_VECTOR_PLACES
+from .debug_extension_values import (
+    DWARF_QUALIFIED_MEMBER_TYPES,
+    DWARF_SYSV_ENTRY_CARRIERS,
+    DWARF_VECTOR_PLACES,
+)
 from .extension_fact_catalog import LEGACY_BITFIELD_UNITS
 from .extension_fact_types import ExtensionFact
 from .fact_decode import abi_fundamental_from_json
@@ -163,10 +167,35 @@ def restore_vector_places(snap: Any, places: dict[str, str]) -> None:
     advanced.vector_places = places
 
 
+def _collect_sysv_entry_carriers(snap: Any) -> dict[str, str]:
+    advanced = snap.declarations.debug_advanced
+    return advanced.sysv_entry_carriers if advanced is not None else {}
+
+
+def _restore_sysv_entry_carriers(snap: Any, carriers: dict[str, str]) -> None:
+    advanced = snap.declarations.debug_advanced
+    if advanced is None:
+        raise SnapshotError("SysV entry carriers require advanced DWARF metadata")
+    advanced.sysv_entry_carriers = carriers
+
+
+def refuse_flat_sysv_entry_carriers(snap: Any) -> None:
+    if _collect_sysv_entry_carriers(snap):
+        raise SnapshotError(
+            f"Snapshot holds {DWARF_SYSV_ENTRY_CARRIERS.name}, which a flat "
+            "snapshot_to_dict document cannot carry. Write the AbiSnapshot instead."
+        )
+
+
 MEMBER_FACTS: tuple[
     tuple[ExtensionFact[Any], Callable[[Any], Any], Callable[[Any, Any], None]], ...
 ] = (
     (DWARF_VECTOR_PLACES, collect_vector_places, restore_vector_places),
+    (
+        DWARF_SYSV_ENTRY_CARRIERS,
+        _collect_sysv_entry_carriers,
+        _restore_sysv_entry_carriers,
+    ),
     (LEGACY_BITFIELD_UNITS, collect_bitfield_units, restore_bitfield_units),
     (
         DWARF_QUALIFIED_MEMBER_TYPES,

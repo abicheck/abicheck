@@ -739,6 +739,26 @@ def _diff_calling_conventions(
                     new_cc,
                 )
             )
+    for fname in sorted(
+        old_meta.sysv_entry_carriers.keys() & new_meta.sysv_entry_carriers.keys()
+    ):
+        if _named_convention(
+            old_meta.calling_conventions.get(fname, "normal")
+        ) != _named_convention(new_meta.calling_conventions.get(fname, "normal")):
+            continue
+        old_register = old_meta.sysv_entry_carriers[fname]
+        new_register = new_meta.sysv_entry_carriers[fname]
+        if old_register != new_register:
+            results.append(
+                (
+                    "calling_convention_changed",
+                    fname,
+                    f"First by-value aggregate at the entry of {fname} changed register "
+                    f"from %{old_register} to %{new_register}.",
+                    old_register,
+                    new_register,
+                )
+            )
     already_reported_cc = {
         fname
         for fname in (old_cc_keys & new_cc_keys)
