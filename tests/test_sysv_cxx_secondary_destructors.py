@@ -120,15 +120,18 @@ def test_destructor_state_effect_requires_an_unambiguous_retained_accessor(
     accessors: list[ElfSymbol], expected: bool
 ) -> None:
     table = "_ZTV1D"
-    thunks = [ElfSymbol(name) for name in destructors.SYMBOLS]
+    exports = [
+        ElfSymbol(table, sym_type=SymbolType.OBJECT),
+        *(ElfSymbol(name) for name in destructors.SYMBOLS),
+    ]
     complete, deleting = destructors.SYMBOLS
     old = ElfMetadata(
-        symbols=[*thunks, *accessors],
+        symbols=[*exports, *accessors],
         secondary_destructor_slots={table: {"8": (48, complete, deleting)}},
         secondary_destructor_prefixes={table: {"48": "plain", "56": "plain"}},
     )
     new = ElfMetadata(
-        symbols=[*thunks, ElfSymbol("trace", sym_type=SymbolType.FUNC)],
+        symbols=[*exports, ElfSymbol("trace", sym_type=SymbolType.FUNC)],
         secondary_destructor_slots={table: {"8": (48, None, deleting)}},
         secondary_destructor_prefixes={table: {"48": "5:trace", "56": "plain"}},
     )
