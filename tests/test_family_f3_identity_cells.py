@@ -430,6 +430,48 @@ def _decl(name: str, mangled: str):
     return Function(name=name, mangled=mangled, return_type="int")
 
 
+def test_cell_by_identity() -> None:
+    """An implementation declaration survives relocation and redeclaration ordering."""
+    from abicheck.buildsource.source_abi import SourceEntity, SourceLocation
+    from abicheck.buildsource.source_diff_declarations import by_identity
+
+    def declarations(root: str) -> list[SourceEntity]:
+        return [
+            SourceEntity(
+                "declaration",
+                "function",
+                "lib::call",
+                "_ZN3lib4callEi",
+                source_location=SourceLocation(path=f"{root}/api.h", line=1),
+            ),
+            SourceEntity(
+                "definition",
+                "function",
+                "lib::call",
+                "_ZN3lib4callEi",
+                body_hash="stable-body",
+                source_location=SourceLocation(path=f"{root}/api.cc", line=2),
+            ),
+            SourceEntity(
+                "overload",
+                "function",
+                "lib::call",
+                "_ZN3lib4callEd",
+                source_location=SourceLocation(path=f"{root}/api.h", line=3),
+            ),
+        ]
+
+    first = by_identity(declarations("/work/build/a"))
+    moved = by_identity(list(reversed(declarations("/tmp/build with spaces/b"))))
+    assert set(first) == set(moved) == {"_ZN3lib4callEi", "_ZN3lib4callEd"}
+    assert (
+        first["_ZN3lib4callEi"].body_hash
+        == moved["_ZN3lib4callEi"].body_hash
+        == "stable-body"
+    )
+    assert first["_ZN3lib4callEd"].id == moved["_ZN3lib4callEd"].id == "overload"
+
+
 def test_cell_alias_identity() -> None:
     """The ambiguity-safe tier keeps the namespace and drops what lives only
     in the mangling (signature, ABI tag)."""

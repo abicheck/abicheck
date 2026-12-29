@@ -112,3 +112,93 @@ def test_nested_rethrow_refuses_unchecked_execution(
     assert not collect_nested_rethrows(
         _ast(tmp_path / "rejected", supported.header, mutate(supported.implementation))
     )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not which("clang++"), reason="requires a Clang C++ AST")
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("return state.value++;", "return ++state.value;"),
+        ("state.notify = notify;", "state.value = 0;"),
+        ("state.context = context;", "state.context = nullptr;"),
+        ("return initializer;", "return initializer + 1;"),
+        ("return initializer;", "static int value = initializer; return value;"),
+        ("return initializer;", "return 17;"),
+        ("Notify notify = nullptr;", "Notify notify = select_callback();"),
+        ("return state.value++;", 'asm volatile(""); return state.value++;'),
+    ],
+)
+def test_tls_first_return_refuses_unchecked_mutation(
+    tmp_path: Path, before: str, after: str
+) -> None:
+    from abicheck.buildsource.source_extractors.clang_tls_first_return import (
+        collect_tls_first_returns,
+    )
+    from abiforge.run.sysv_cxx_tls_lifecycle import _HEADER, _PROVIDER
+
+    source = (
+        _PROVIDER.replace("INITIAL_VALUE", "17")
+        .replace("DELIVERS_CALLBACK", "true")
+        .replace("SEED", "return initializer;")
+    )
+    assert collect_tls_first_returns(_ast(tmp_path / "control", _HEADER, source))
+    rewritten = source.replace(before, after)
+    if "select_callback()" in after:
+        rewritten = rewritten.replace(
+            "struct State {", "Notify select_callback();\nstruct State {"
+        )
+    assert not collect_tls_first_returns(
+        _ast(tmp_path / "mutation", _HEADER, rewritten)
+    )
+
+
+def _member_pointer_program() -> str:
+    return """
+struct Left { int value; };
+struct Right { int value; };
+struct Owner : Left, Right {};
+using Data = int Owner::*;
+extern "C" Data choose();
+static volatile unsigned selection = 1;
+extern "C" Data choose() {
+    const unsigned local = selection;
+    if (local == 1) return static_cast<Data>(&Left::value);
+    if (local == 2) return static_cast<Data>(&Right::value);
+    return nullptr;
+}
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not which("clang++"), reason="requires a Clang C++ AST")
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda source: source + 'extern "C" void configure() { selection = 2; }\n',
+        lambda source: source.replace("unsigned local", "unsigned long local"),
+        lambda source: source.replace(
+            "const unsigned local", "static const unsigned local"
+        ),
+        lambda source: source.replace("local = selection;", "local = selection + 1;"),
+        lambda source: source.replace("local == 1", "local != 1"),
+        lambda source: source.replace(
+            "if (local == 1)", 'asm volatile(""); if (local == 1)'
+        ),
+        lambda source: source.replace(
+            "return static_cast<Data>(&Left::value);", "return choose();"
+        ),
+    ],
+)
+def test_member_pointer_selection_refuses_an_untracked_control(
+    tmp_path: Path, mutate: Callable[[str], str]
+) -> None:
+    from abicheck.buildsource.source_extractors.clang_member_pointer import (
+        collect_member_pointer_targets,
+    )
+
+    source = _member_pointer_program()
+    assert collect_member_pointer_targets(_ast(tmp_path / "control", "", source))
+    assert not collect_member_pointer_targets(
+        _ast(tmp_path / "mutation", "", mutate(source))
+    )
