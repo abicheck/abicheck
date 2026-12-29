@@ -150,13 +150,16 @@ def _check_stored(
     }
     assert not facts["abicheck.elf_secondary_method_vcalls"]
     cases = [(snapshots[0], {"_ZTV6Result": "changed from +16 to +48"})]
+    if not local_table:
+        assert facts.pop("abicheck.elf_secondary_verified_vcall_tops") == {
+            "_ZTV7Factory": {"80": -24}
+        }
     legacy = root / "legacy.json"
     if local_table:
         sizes = facts.pop("abicheck.elf_rtti_local_vtable_sizes")
         assert sizes == {"_ZTV6Result": 64}
         cases.append((legacy, {"_ZTV6Result": "could not be matched"}))
     else:
-        cases[0][1]["_ZTV7Factory"] = "changed from -24 to +8"
         facts.pop("abicheck.elf_rtti_virtual_base_words")
         facts.pop("abicheck.elf_secondary_covariant_vcalls")
         cases.append(
@@ -178,6 +181,7 @@ def _check_stored(
         )
     report = root / "stored-report.json"
     for before, details in cases:
+        verified = before == snapshots[0] and not local_table
         _cli(
             "compare",
             before,
@@ -188,11 +192,13 @@ def _check_stored(
             strict,
             "-o",
             f"json={report}",
-            expected=1,
+            expected=4 if verified else 1,
         )
         result = json.loads(report.read_text())
         assert result["analysis_assurance"]["status"] == "partial"
-        assert result["verdict"] == "NO_CHANGE"
+        assert result["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
+        if verified:
+            assert result["changes"][0]["kind"] == "vtable_thunk_offset_changed"
         reasons = _declines(result)
         assert reasons.keys() == details.keys()
         assert all(detail in reasons[table] for table, detail in details.items())
@@ -324,17 +330,30 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
 
         results = []
         for before, after, receiver, result, *observed in basis:
+            verified = (
+                compiler == "g++" and not declared[before][0] and declared[after][0]
+            )
+            declined = result != "unchanged" or (
+                receiver != "unchanged" and not verified
+            )
             report = compare_stripped_cxx(
                 providers[before],
                 control if after == "00" else providers[after],
                 root,
                 headers=True,
-                expected=int(before != after),
+                expected=4 if verified else int(declined),
                 config=strict,
             )
             assurance = report["analysis_assurance"]["status"]
-            assert assurance == ("partial" if before != after else "complete")
-            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+            assert assurance == ("partial" if declined else "complete")
+            assert report["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
+            if verified:
+                (finding,) = report["changes"]
+                assert finding["kind"] == "vtable_thunk_offset_changed"
+                assert finding["symbol"] == covariance.THUNK
+                assert finding["old_value"] == "-24" and finding["new_value"] == "8"
+            else:
+                assert not report["changes"]
             reasons = _declines(report)
             expected = {
                 table
@@ -342,7 +361,7 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
                     ("_ZTV7Factory", receiver),
                     ("_ZTV6Result", result),
                 )
-                if route != "unchanged"
+                if route != "unchanged" and not (table == "_ZTV7Factory" and verified)
             }
             assert reasons.keys() == expected
             for axis, (table, route, word, offset, kind) in enumerate(
@@ -351,7 +370,7 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
                     ("_ZTV6Result", result, covariance.vbase_word, 0, "vbase"),
                 )
             ):
-                if route != "unchanged":
+                if table in expected:
                     assert (
                         f"{kind} word at byte offset {offset} changed from "
                         f"{word(declared[before][axis]):+d} to {word(declared[after][axis]):+d}"
@@ -363,9 +382,14 @@ def test_covariant_vbase_native_replay(tmp_path: Path):
                     "trace": list(map(int, observed)),
                     "assurance": assurance,
                     "declined": reasons,
+                    "findings": report["changes"],
                 }
             )
         if compiler == "g++":
+            binary = compare_stripped_cxx(
+                providers["00"], providers["10"], root, headers=False, expected=4
+            )
+            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
             _check_stored(providers["00"], providers["11"], strict, root)
         summary[compiler] = {"traces": traces, "basis": results}
     (tmp_path / "covariant-vbase-summary.json").write_text(
@@ -765,19 +789,29 @@ def test_covariant_vbase_local_replay(
         results = []
         for before, after, kind, *observed in basis:
             left, right = int(before), int(after)
+            verified = (
+                compiler == "g++" and axis == "receiver" and (left, right) == (0, 1)
+            )
+            declined = left != right and not verified
             report = compare_stripped_cxx(
                 (old, adjusted)[left],
                 (control, adjusted)[right],
                 root,
                 headers=True,
-                expected=int(left != right),
+                expected=4 if verified else int(declined),
                 config=strict,
             )
             assurance = report["analysis_assurance"]["status"]
-            assert assurance == ("partial" if left != right else "complete")
-            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
+            assert assurance == ("partial" if declined else "complete")
+            assert report["verdict"] == ("BREAKING" if verified else "NO_CHANGE")
+            if verified:
+                (finding,) = report["changes"]
+                assert finding["kind"] == "vtable_thunk_offset_changed"
+                assert finding["symbol"] == covariance.THUNK
+            else:
+                assert not report["changes"]
             reasons = _declines(report)
-            assert reasons.keys() == ({table} if left != right else set())
+            assert reasons.keys() == ({table} if declined else set())
             if reasons:
                 message = (
                     "Covariant receiver slot at byte offset 80: vcall word at byte offset 40"
@@ -794,8 +828,14 @@ def test_covariant_vbase_local_replay(
                     "trace": list(map(int, observed)),
                     "assurance": assurance,
                     "declined": reasons,
+                    "findings": report["changes"],
                 }
             )
+        if axis == "receiver" and compiler == "g++":
+            binary = compare_stripped_cxx(
+                old, adjusted, root, headers=False, expected=4
+            )
+            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
         summary[compiler] = {
             "basis": results,
             "foreign_companion": _rejected_companions(

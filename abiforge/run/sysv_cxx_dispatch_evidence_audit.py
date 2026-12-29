@@ -154,7 +154,7 @@ def _vcall(rows: dict[str, Any], pair_key: str) -> dict[str, Any]:
             trace = case["trace"]
             mid = len(trace) // 2
             changed = pair[0] != pair[1]
-            verified = compiler == "g++" and pair == "01"
+            verified = pair == "01"
             declined = changed and not verified
             kinds = [finding["kind"] for finding in case["findings"]]
             if (
@@ -170,12 +170,21 @@ def _vcall(rows: dict[str, Any], pair_key: str) -> dict[str, Any]:
 
 
 def _covariant_pair(
-    control: dict[str, Any], change: dict[str, Any], table: str, changed_result: int
+    control: dict[str, Any],
+    change: dict[str, Any],
+    table: str,
+    changed_result: int,
+    *,
+    verified: bool = False,
 ) -> dict[str, Any]:
+    kinds = [finding["kind"] for finding in change["findings"]]
     if (
-        (control["assurance"], change["assurance"]) != ("complete", "partial")
+        (control["assurance"], change["assurance"])
+        != ("complete", "complete" if verified else "partial")
         or control["declined"]
-        or set(change["declined"]) != {table}
+        or control["findings"]
+        or kinds != (["vtable_thunk_offset_changed"] if verified else [])
+        or set(change["declined"]) != (set() if verified else {table})
         or control["trace"] != [101, 1, 101, 1]
         or change["trace"] != [101, 1, changed_result, 1]
     ):
@@ -209,7 +218,11 @@ def _covariant_evidence(receipts: Path) -> dict[str, Any]:
         for compiler in ("g++", "clang++"):
             rows = {tuple(row["pair"]): row for row in named[compiler]["basis"]}
             result[name][compiler] = _covariant_pair(
-                rows["00", "00"], rows["00", replacement], table, value
+                rows["00", "00"],
+                rows["00", replacement],
+                table,
+                value,
+                verified=compiler == "g++" and replacement == "10",
             )
 
     for name, variants in (
@@ -236,6 +249,7 @@ def _covariant_evidence(receipts: Path) -> dict[str, Any]:
                     local_rows["01"],
                     table,
                     value,
+                    verified=compiler == "g++" and variant == "receiver",
                 )
 
     for name, variant, key, reason in (

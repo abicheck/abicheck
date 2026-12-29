@@ -228,7 +228,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `visibility_leak` | COMPATIBLE | 0 | 0 | 2 |
 | `vtable_slot_count_changed` | BREAKING | 1 | 0 | 3 |
 | `vtable_symbol_identity_changed` | RISK | 0 | 0 | 1 |
-| `vtable_thunk_offset_changed` | BREAKING | 1 | 0 | 1 |
+| `vtable_thunk_offset_changed` | BREAKING | 1 | 0 | 5 |
 | `vtable_thunk_set_changed` | BREAKING | 0 | 0 | 1 |
 | `vtt_entry_target_changed` | BREAKING | 0 | 0 | 1 |
 | `vtt_slot_count_changed` | BREAKING | 1 | 0 | 0 |

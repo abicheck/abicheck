@@ -108,7 +108,7 @@
       "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rdi_load.py": "b90cfacc8913a6ca55344d733d6c5432fba93385b95543b3f65162c6a8c0ee74",
       "abicheck/extract/elf_rtti_access.py": "775a4b084ac01f2bae972dbfeefba98259df77b13af1bdb10c2e3359f7646f84",
-      "abicheck/extract/elf_secondary_destructors.py": "d8e6151cd1fb4348d20e0da693eed724b0861d9aabf5d044d53b0b38e4a4f95f",
+      "abicheck/extract/elf_secondary_destructors.py": "4fc9b94448e54a69b92f98fb948301701b107765b31c80a40f2309bc5ebcacc6",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
       "abicheck/extract/elf_symbol_classify.py": "e763f709ce165dd3fccbf08b89a609af71f1143bbd52c4e049eab57c8ea684b0",
@@ -116,7 +116,7 @@
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "1469a3949d67631cf9c3f9d5b926532ad0a80c78c5479fe0d50a0aa328a746f1",
-      "abicheck/extract/elf_verified_vcall.py": "f86d312d8013d59e5a21862a46c0eea39721025319ec719541bb1c4ab4b03921",
+      "abicheck/extract/elf_verified_vcall.py": "96055b7bbfd1b49004249e5400f394158c131b3af8c59023310b0ff474838c80",
       "abicheck/extract/elf_vtt_entries.py": "169274029684a4e32957794058562b46d3faf46a2139ad9d3b24e37a88daaea7",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
       "abicheck/extract/export_symbol_identity.py": "03676a2c2f9363999b4c2bcb97977e10de1099b90c43a020d766cd9280d3c978",
@@ -465,10 +465,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "02b2080e87ab4958005c74c47adc89f8df6deacb0760950033327b283f6631f0",
+    "fingerprint": "be4f93e0858f13ce121cd27f91b478703108f69e1a4236927fdd33c4fc2b105e",
     "generation": 150,
     "pending_release": true,
-    "reason": "Verify direct virtual receiver thunk instructions"
+    "reason": "Verify virtual receiver adjustments and tail-jump relocations"
   },
   "resolver": {
     "files": {

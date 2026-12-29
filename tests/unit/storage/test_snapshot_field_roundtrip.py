@@ -292,6 +292,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "secondary_destructor_vcalls",
                 "secondary_method_vcalls",
                 "secondary_covariant_vcalls",
+                "secondary_verified_vcall_tops",
                 "version_imports",
                 "unversioned_imports",
                 "object_alias_groups",
@@ -406,6 +407,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         return {
             "_ZTV7Factory": {"80": ("_ZTcv0_n32_v0_n24_N7Factory6selectEb", 72, -24)}
         }
+    if fname == "secondary_verified_vcall_tops":
+        return {"_ZTV1D": {"80": -16}}
     if fname == "secondary_method_vcalls":
         return {"_ZTV1D": {"80": ("_ZTv0_n24_N1D5tokenEv", 80, -16)}}
     if fname == "rtti_access":

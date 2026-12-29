@@ -552,7 +552,7 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
         checks = []
         for before, after, direction, *trace in full:
             left, right = int(before), int(after)
-            verified = compiler == "g++" and (left, right) == (0, 1)
+            verified = (left, right) == (0, 1)
             declined = left != right and not verified
             assert direction == matrix.direction(bool(left), bool(right))
             # Reuse the released binary on the unchanged side so the control
@@ -603,11 +603,15 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
                     "findings": report["changes"],
                 }
             )
+        compatible = compare_stripped_cxx(
+            old, candidates[0], root, headers=False, expected=1
+        )
+        assert not compatible["changes"]
+        binary = compare_stripped_cxx(
+            old, candidates[1], root, headers=False, expected=4
+        )
+        assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
         if compiler == "g++":
-            binary = compare_stripped_cxx(
-                old, candidates[1], root, headers=False, expected=4
-            )
-            assert binary["changes"][0]["kind"] == "vtable_thunk_offset_changed"
             _check_stored_vcall_evidence(old, candidates[1], strict, root)
         summary[compiler] = checks
     (tmp_path / "secondary-destructor-vcall-summary.json").write_text(

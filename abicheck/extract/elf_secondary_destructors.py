@@ -106,10 +106,14 @@ def _read(
     destructor_thunks = {
         thunk for rows in pairs.values() for pair in rows for thunk in pair
     }
-    verified_thunks = read_verified_virtual_thunks(
-        elf, dynsym, meta, methods.keys() | destructor_thunks
-    )
     local_methods = _local_covariant_receivers(elf, exports, symbol_sources)
+    verified_thunks = read_verified_virtual_thunks(
+        elf,
+        dynsym,
+        meta,
+        methods.keys() | destructor_thunks,
+        {reference: size for reference, (_, size) in local_methods.items() if size > 0},
+    )
     if not pairs and not methods and not local_methods:
         return {}, {}, {}, {}, {}
     spans: dict[str, tuple[int, int, int] | None] = {}
@@ -203,7 +207,9 @@ def _read(
                         and relocation is not None
                         and relocation[0] == "addr"
                     ):
-                        distance = local_methods.get((relocation[1], thunk))
+                        local = local_methods.get((relocation[1], thunk))
+                        if local is not None:
+                            distance = local[0]
                     if distance is None or distance > address_point:
                         continue
                     method_word = address_point - distance
@@ -220,7 +226,14 @@ def _read(
                         covariant_slots if thunk.startswith("_ZTc") else method_slots
                     )
                     slots_by_kind[str(slot)] = (thunk, address_point, value)
-                    if thunk in verified_thunks and targets_complete_owner(
+                    address = None
+                    if (
+                        relocation is not None
+                        and relocation[0] == "addr"
+                        and isinstance(relocation[1], int)
+                    ):
+                        address = relocation[1]
+                    if (address, thunk) in verified_thunks and targets_complete_owner(
                         thunk, table
                     ):
                         verified_tops.setdefault(table, {})[str(slot)] = -delta
@@ -254,7 +267,7 @@ def _read(
                 continue
             word = virtual_lookup_offset(complete_name, address_point)
             if word is not None and start + word not in relocs:
-                if complete_name in verified_thunks and targets_complete_owner(
+                if (None, complete_name) in verified_thunks and targets_complete_owner(
                     complete_name, table
                 ):
                     verified_tops.setdefault(table, {})[str(address_point)] = -int(
@@ -270,7 +283,7 @@ def _local_covariant_receivers(
     elf: Any,
     exports: set[str],
     sources: list[tuple[SymbolTableSection, dict[int, tuple[int, int, int]] | None]],
-) -> dict[tuple[int, str], int]:
+) -> dict[tuple[int, str], tuple[int, int]]:
     """Names can come from a companion, but executable backing is always live."""
     methods = {}
     for table, mapped in sources:
@@ -299,7 +312,11 @@ def _local_covariant_receivers(
                 and section["sh_flags"] & SH_FLAGS.SHF_EXECINSTR
                 and _backed(elf, index, (address, 1))
             ):
-                methods[address, sym.name] = lookup[1]
+                size = int(sym["st_size"])
+                backed_size = (
+                    size if size > 0 and _backed(elf, index, (address, size)) else 0
+                )
+                methods[address, sym.name] = (lookup[1], backed_size)
     return methods
 
 

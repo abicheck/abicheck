@@ -22,6 +22,7 @@ def mismatched_virtual_receiver(
     new_top = (new.secondary_verified_vcall_tops or {}).get(table, {}).get(slot)
     if (
         old_top is None
+        or old_top >= 0
         or new_top != old_top
         or before != old_top
         or after is None

@@ -261,7 +261,9 @@ def replay_hidden(root: Path, *, audit: bool = True) -> dict[str, Any]:
             or {(kind, symbol) for kind, symbol, _, _ in findings}
             != {("source_member_pointer_target_changed", symbol) for symbol in wanted}
         ):
-            raise ValueError(f"{selection.name}: unexpected checker findings {findings}")
+            raise ValueError(
+                f"{selection.name}: unexpected checker findings {findings}"
+            )
         rows[selection.name] = {
             "results": results,
             "encoding": reference[2:] if reference is not None else None,

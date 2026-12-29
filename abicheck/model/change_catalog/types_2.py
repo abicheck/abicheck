@@ -652,7 +652,7 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         "when a base subobject moves. A virtual adjustment also encodes the "
         "displacement of a vtable lookup, which may change when entries are "
         "reordered. Thunk names record the encoded adjustment. A verified "
-        "direct thunk and its vtable can also show an incorrect receiver even "
+        "receiver thunk and its vtable can also show an incorrect receiver even "
         "when the symbol name and vtable size stay the same.",
         description_template="Vtable thunk offset changed for {name}: {old} → {new} — a base subobject moved; old binaries mis-adjust `this` on virtual dispatch",
         entity=_ENT.TYPE,

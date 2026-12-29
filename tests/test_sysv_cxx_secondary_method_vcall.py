@@ -219,7 +219,7 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
         for before, after, label, old_token, new_token in full:
             left, right = int(before), int(after)
             changed = left != right
-            verified = compiler == "g++" and (left, right) == (0, 1)
+            verified = (left, right) == (0, 1)
             declined = changed and not verified
             assert direction(bool(left), bool(right)) == label
             assert [responses[left * 2], responses[right * 2]] == [

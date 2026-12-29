@@ -177,6 +177,35 @@ theorem enumeration (e : Edit) : e ∈ edits := by
 
 theorem unique : edits.Nodup := by decide
 
+/-- For a verified thunk, the loaded adjustment is added directly to the
+    secondary receiver. A stable offset-to-top fixes the complete-object
+    address independently of the adjustment word. -/
+theorem incorrect_verified_receiver (secondary offsetToTop oldWord newWord : Int)
+    (oldCorrect : oldWord = offsetToTop) (replacementDiffers : newWord ≠ oldWord) :
+    secondary + newWord ≠ secondary + offsetToTop := by
+  omega
+
+/-- The static finding certifies a correct release receiver that the
+    replacement displaces. A release already using another receiver does
+    not satisfy that premise. -/
+def certifiedReceiverBreak (e : Edit) : Bool := !e.1 && e.2
+
+theorem both_verified_words_suffice :
+    Exact (fun e : Edit => (word e.1, word e.2)) certifiedReceiverBreak := by
+  refine ⟨fun pair => pair.1 == -8 && pair.2 != -8, ?_⟩
+  rintro ⟨old, new⟩
+  cases old <;> cases new <;> rfl
+
+theorem release_word_alone_insufficient :
+    ¬ Exact (fun e : Edit => word e.1) certifiedReceiverBreak := by
+  intro h
+  cases h.same_label (false, false) (false, true) rfl
+
+theorem replacement_word_alone_insufficient :
+    ¬ Exact (fun e : Edit => word e.2) certifiedReceiverBreak := by
+  intro h
+  cases h.same_label (false, true) (true, true) rfl
+
 theorem declared_slots_insufficient : ¬ Exact (fun _ : Edit => ()) changed := by
   intro h
   cases h.same_label (false, false) (false, true) rfl

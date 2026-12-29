@@ -356,6 +356,7 @@ public_macro_version_changed     H
 public_not_exported              BH
 public_surface_grew              H
 public_surface_shrank            H
+source_member_pointer_target_changed L4  # bounded source replay of the selected C++ member
 source_parameter_effect_changed L4  # bounded source replay of direct parameter effects
 source_scalar_history_return_changed L4  # bounded source replay from the initial scalar state
 source_variadic_read_type_changed L4  # bounded source replay of the callee's variadic reads
