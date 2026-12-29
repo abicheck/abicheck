@@ -326,6 +326,8 @@ def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
                         "facts": {"requires_cast_to_affected_target": False},
                     },
                     target | {"name": "unknown-usage", "facts": {}},
+                    target
+                    | {"name": "unobserved", "subject": "unseen_factory", "facts": {}},
                 ],
             }
         )
@@ -356,6 +358,10 @@ def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
         "requires-right": "breaking",
         "left-only": "compatible",
         "unknown-usage": "unknown",
+        "unobserved": "unknown",
     }
-    assert {row["finding"]["level"] for row in rows} == {"L4"}
-    assert rows[-1]["missing_facts"] == ["requires_cast_to_affected_target"]
+    assert {row["finding"]["level"] for row in rows if row["finding"] is not None} == {
+        "L4"
+    }
+    assert rows[-2]["missing_facts"] == ["requires_cast_to_affected_target"]
+    assert rows[-1]["unknown_reason"] == "finding_not_observed"

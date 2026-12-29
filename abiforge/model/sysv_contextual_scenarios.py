@@ -34,11 +34,27 @@ class Fact:
 @dataclass(frozen=True)
 class Verdict:
     scenario: str
-    finding: ConditionalFinding
+    target: tuple[str, str, str]
+    finding: ConditionalFinding | None
     outcome: Outcome
     facts: dict[str, Fact]
     missing_facts: tuple[str, ...]
     unknown_reason: str | None
+
+    @classmethod
+    def unobserved(cls, scenario: Scenario) -> Verdict:
+        return cls(
+            scenario.name,
+            scenario.target,
+            None,
+            Outcome.UNKNOWN,
+            {
+                name: Fact(value, "deployment contract")
+                for name, value in scenario.facts.items()
+            },
+            (),
+            "finding_not_observed",
+        )
 
 
 def _row(value: Any) -> Scenario:
@@ -123,5 +139,11 @@ def evaluate_scenario(
     if outcome is Outcome.UNKNOWN:
         reason = "missing_context_facts" if missing else "outside_certified_scenarios"
     return Verdict(
-        scenario.name, finding, outcome, dict(sorted(facts.items())), missing, reason
+        scenario.name,
+        scenario.target,
+        finding,
+        outcome,
+        dict(sorted(facts.items())),
+        missing,
+        reason,
     )

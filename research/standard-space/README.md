@@ -177,8 +177,9 @@ one of `breaking`, `compatible` or `unknown` per observed finding and
 scenario. `false` excludes a fact for the declared scenario. Omit a fact
 whose value is unknown. Use `new_observation` to select the exact replacement
 observation if several findings share the same check, component and subject.
-An explicit scenario must match one observed finding. An unmatched section
-of the matrix has no scenario verdict.
+An explicit scenario with no observed finding is reported as `unknown`
+with reason `finding_not_observed`. Select an unambiguous observation
+when a scenario matches several findings.
 
 A version 1 contract with `"scenarios": []` evaluates every observed finding
 using build facts and reports the remaining context. The ELF extractor

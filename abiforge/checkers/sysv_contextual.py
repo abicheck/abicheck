@@ -168,6 +168,10 @@ def decide_builds(
     verdicts = []
     covered: set[ConditionalFinding] = set()
     for scenario in scenarios:
+        if scenario.component not in build:
+            raise ValueError(
+                f"{scenario.name}: unknown component {scenario.component!r}"
+            )
         candidates = [
             row
             for row in findings
@@ -176,7 +180,10 @@ def decide_builds(
                 scenario.new_observation is None or row.new == scenario.new_observation
             )
         ]
-        if len(candidates) != 1:
+        if not candidates:
+            verdicts.append(Verdict.unobserved(scenario))
+            continue
+        if len(candidates) > 1:
             raise ValueError(
                 f"{scenario.name}: expected one observed finding for {scenario.target!r}, found {len(candidates)}"
             )
