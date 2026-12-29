@@ -173,6 +173,13 @@ replacement after removing their implementation sources. The Clang
 comparison in the call-transport inventory records the API deletion
 separately.
 
+The stripped construction and lifetime VTT witnesses recover the
+binary-level target diagnostic when the release build supplies a verified
+debug companion with the local construction-vtable symbols. The
+replacement needs only its ELF image because the replacement targets are
+exported. The dispatch tests also compare compatible relinks against the
+same release image.
+
 ## Why this rule
 
 `abicheck/diff_types.py::_diff_type_field_pair` is the smallest rule with a

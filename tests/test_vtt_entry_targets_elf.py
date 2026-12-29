@@ -192,6 +192,44 @@ def _vtt_findings(report: dict) -> list[dict]:
     return [c for c in report["changes"] if c["kind"] == "vtt_entry_target_changed"]
 
 
+def _check_retargeted_vtt_with_old_companion(
+    output: Path,
+    *,
+    named_old: Path,
+    stripped_old: Path,
+    control: Path,
+    replacement: Path,
+    expected: list[tuple[str, str, str, str]],
+) -> dict:
+    output.mkdir()
+    binary = shutil.copy2(stripped_old, output / stripped_old.name)
+    companion = output / "released.debug"
+    _run(["objcopy", "--only-keep-debug", named_old, companion])
+    _run(["objcopy", f"--add-gnu-debuglink={companion}", binary])
+
+    _, without = _compare(
+        stripped_old, replacement, output / "bare.json", "--depth", "binary"
+    )
+    assert not _vtt_findings(without)
+    _, stable = _compare(binary, control, output / "control.json", "--depth", "binary")
+    assert stable["verdict"] != "BREAKING" and not _vtt_findings(stable)
+    code, broken = _compare(
+        binary, replacement, output / "replacement.json", "--depth", "binary"
+    )
+    assert (code, broken["verdict"]) == (4, "BREAKING")
+    assert [
+        (f["symbol"], f["old_value"], f["new_value"], f["description"])
+        for f in _vtt_findings(broken)
+    ] == expected
+    return {
+        "inputs": {"old": ["elf", "verified_debug_companion"], "new": ["elf"]},
+        "bare_verdict": without["verdict"],
+        "control_verdict": stable["verdict"],
+        "replacement_verdict": broken["verdict"],
+        "replacement_diagnostics": expected,
+    }
+
+
 def _vtt_declined(report: dict) -> list:
     """The detector's declines; a detector with no finding and no decline
     is not listed in the report."""
@@ -451,6 +489,16 @@ def test_construction_dispatch_evidence_floors_match_lean(built, tmp_path: Path)
             "stripped_declines": _vtt_declined(l2),
         }
     assert len({json.dumps(k) for k in diagnostic_keys.values()}) == 3
+    if shutil.which("objcopy"):
+        changed = rows["old-to-vtt-entry"]
+        changed["verified_old_companion"] = _check_retargeted_vtt_with_old_companion(
+            tmp_path / "released-companion",
+            named_old=libraries["old"],
+            stripped_old=stripped["old"],
+            control=stripped["relink"],
+            replacement=stripped["vtt-entry"],
+            expected=changed["named_diagnostics"],
+        )
     (tmp_path / "construction-dispatch-summary.json").write_text(
         json.dumps(rows, indent=2) + "\n", encoding="utf-8"
     )
@@ -633,6 +681,20 @@ def test_lifetime_dispatch_evidence_floors_match_lean(tmp_path: Path):
         rows[case]["stripped_l2"] = report["verdict"]
         rows[case]["stripped_strict_exit"] = code
         rows[case]["stripped_declines"] = _vtt_declined(report)
+    if shutil.which("objcopy"):
+        stripped_control = tmp_path / "stripped-relink"
+        stripped_control.mkdir()
+        control = shutil.copy2(symbolic[baseline], stripped_control / "libp.so")
+        _run(["strip", "--strip-unneeded", control])
+        changed = rows["00-to-11"]
+        changed["verified_old_companion"] = _check_retargeted_vtt_with_old_companion(
+            tmp_path / "released-companion",
+            named_old=named[baseline],
+            stripped_old=stripped[baseline],
+            control=control,
+            replacement=stripped[(True, True)],
+            expected=changed["named_diagnostics"],
+        )
     (tmp_path / "lifetime-summary.json").write_text(
         json.dumps(rows, indent=2) + "\n", encoding="utf-8"
     )
