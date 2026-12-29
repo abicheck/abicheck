@@ -49,11 +49,30 @@ def main() -> None:
         "--contract", type=Path, help="Version 1 deployment scenario JSON"
     )
     parser.add_argument(
+        "--auto",
+        action="store_true",
+        help="Evaluate from build artifacts without a deployment contract",
+    )
+    parser.add_argument(
+        "--startup-root",
+        action="append",
+        nargs=3,
+        default=[],
+        metavar=("ROLE", "OLD_EXE", "NEW_EXE"),
+        help="Paired glibc executables from the builds, for the compared startup closure",
+    )
+    parser.add_argument(
         "--list-rules", action="store_true", help="Print all 38 verdict rules as JSON"
     )
     args = parser.parse_args()
     if args.list_rules:
-        if args.component or args.compile_db or args.contract:
+        if (
+            args.component
+            or args.compile_db
+            or args.contract
+            or args.auto
+            or args.startup_root
+        ):
             parser.error("--list-rules does not accept build or contract inputs")
         print(
             json.dumps(
@@ -64,17 +83,29 @@ def main() -> None:
         return
     if not args.component:
         parser.error("at least one --component is required")
+    if args.auto and args.contract:
+        parser.error("select either --auto or --contract")
+    if args.startup_root and not args.auto:
+        parser.error("--startup-root requires --auto")
     report: dict[str, object] = {"scope": "linux-x86-64-sysv-lp64"}
     try:
         pairs, source = _pairs(args.component), _pairs(args.compile_db)
-        if args.contract is None:
+        if args.contract is None and not args.auto:
             findings = compare_builds(pairs, source_pairs=source, clang=args.clang)
         else:
-            scenarios = parse_contract(
-                json.loads(args.contract.read_text(encoding="utf-8"))
+            scenarios = (
+                []
+                if args.auto
+                else parse_contract(
+                    json.loads(args.contract.read_text(encoding="utf-8"))
+                )
             )
             findings, verdicts = decide_builds(
-                pairs, scenarios, source_pairs=source, clang=args.clang
+                pairs,
+                scenarios,
+                source_pairs=source,
+                clang=args.clang,
+                startup_roots=_pairs(args.startup_root),
             )
             report["scenario_verdicts"] = [asdict(row) for row in verdicts]
     except (ELFError, OSError, ValueError) as exc:

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections import Counter, deque
 from pathlib import Path
 
 from elftools.elf.elffile import ELFFile
@@ -16,6 +17,7 @@ from abicheck.model.elf_facts import BENIGN_OSABI, ElfMetadata
 from abiforge.checkers.sysv_contextual_elf import elf_contextual_findings
 from abiforge.checkers.sysv_contextual_source import (
     collect_source,
+    inaccessible_cast,
     source_contextual_findings,
 )
 from abiforge.model.sysv_contextual import ConditionalFinding
@@ -47,7 +49,7 @@ def _lazy_slots(path: Path) -> set[str]:
         return names
 
 
-def _parse_binary(path: Path) -> ElfMetadata:
+def _parse_binary(path: Path, *, startup_root: bool = False) -> ElfMetadata:
     if not path.is_file():
         raise ValueError(f"{path}: expected a shared library")
     with recording_export_read_failures() as failures:
@@ -57,10 +59,11 @@ def _parse_binary(path: Path) -> ElfMetadata:
     if (
         (elf.machine, elf.elf_class, elf.ei_data) != ("EM_X86_64", 64, "LSB")
         or elf.osabi not in BENIGN_OSABI
-        or elf.is_pie
-        or elf.interpreter
+        or (not startup_root and (elf.is_pie or elf.interpreter))
+        or (startup_root and Path(elf.interpreter).name != "ld-linux-x86-64.so.2")
     ):
-        raise ValueError(f"{path}: expected an x86-64 SysV LP64 shared library")
+        kind = "glibc executable" if startup_root else "shared library"
+        raise ValueError(f"{path}: expected an x86-64 SysV LP64 {kind}")
     return elf
 
 
@@ -71,7 +74,7 @@ def compare_builds(
     clang: str = "clang",
 ) -> list[ConditionalFinding]:
     """Compare matching provider roles. No code from the providers is executed."""
-    findings, _ = _compare(pairs, source_pairs, clang)
+    findings, *_ = _compare(pairs, source_pairs, clang)
     return findings
 
 
@@ -79,7 +82,12 @@ def _compare(
     pairs: dict[str, tuple[Path, Path]],
     source_pairs: dict[str, tuple[Path, Path]] | None,
     clang: str,
-) -> tuple[list[ConditionalFinding], dict[str, ElfMetadata]]:
+) -> tuple[
+    list[ConditionalFinding],
+    dict[str, ElfMetadata],
+    dict[str, ElfMetadata],
+    dict[str, frozenset[tuple[str, str, str]]],
+]:
     old, new = {}, {}
     for component, (left, right) in pairs.items():
         old[component], new[component] = _parse_binary(left), _parse_binary(right)
@@ -88,19 +96,23 @@ def _compare(
         for role, (left, right) in pairs.items()
     }
     findings = list(elf_contextual_findings(old, new, lazy))
+    source_routes = {}
     for component, (old_db, new_db) in (source_pairs or {}).items():
         if component not in pairs:
             raise ValueError(f"source role {component!r} has no matching ELF pair")
         before = collect_source(old_db, old[component], clang)
         after = collect_source(new_db, new[component], clang)
         findings.extend(source_contextual_findings(component, before, after))
-    return sorted(set(findings)), new
+        source_routes[component] = before.cast_routes & after.cast_routes
+    return sorted(set(findings)), old, new, source_routes
 
 
 def _missing_strong_need(
     finding: ConditionalFinding,
     scenario: Scenario,
     build: dict[str, ElfMetadata],
+    *,
+    previous_provider: ElfMetadata | None = None,
 ) -> Fact | None:
     provider = build[finding.component]
     soname = provider.soname
@@ -125,10 +137,21 @@ def _missing_strong_need(
                 if (imported.name, imported.version, imported.version_soname)
                 == (symbol, version, soname)
             }
+        if previous_provider is not None:
+            missing &= {
+                imported.version
+                for imported in dependent.imports
+                if imported.version_soname == soname
+                and any(
+                    row.sym_type == imported.sym_type and not row.version
+                    for row in previous_provider.symbol_aliases.get(imported.name, ())
+                )
+            }
         if missing:
             return Fact(
                 True,
-                f"declared loaded role {role}, replacement ELF DT_NEEDED/DT_VERNEED for {soname}",
+                f"loaded role {role}, replacement ELF DT_NEEDED/DT_VERNEED for "
+                f"{soname} ({', '.join(sorted(missing))})",
             )
     return None
 
@@ -147,6 +170,12 @@ def _artifact_facts(
         result["replacement_nodelete"] = Fact(
             "NODELETE" in flags, "replacement ELF DT_FLAGS_1"
         )
+    if (
+        finding.check == "template-static-gnu-unique-lookup-retention"
+        and flags is not None
+        and "NODELETE" in flags
+    ):
+        result["replacement_pinned"] = Fact(True, "replacement ELF DT_FLAGS_1 NODELETE")
     if scenario.loaded_dependents:
         if unknown := set(scenario.loaded_dependents) - build.keys():
             raise ValueError(
@@ -157,14 +186,93 @@ def _artifact_facts(
     return result
 
 
+def _startup_closure(
+    role: str,
+    root: ElfMetadata,
+    build: dict[str, ElfMetadata],
+) -> dict[str, ElfMetadata]:
+    counts = Counter(elf.soname for elf in build.values())
+    by_soname = {
+        elf.soname: (name, elf)
+        for name, elf in build.items()
+        if elf.soname and counts[elf.soname] == 1
+    }
+    queue = deque([(role, root)])
+    reachable = {}
+    while queue:
+        name, elf = queue.popleft()
+        if name in reachable:
+            continue
+        reachable[name] = elf
+        queue.extend(by_soname[soname] for soname in elf.needed if soname in by_soname)
+    return reachable
+
+
+def _startup_verdicts(
+    findings: list[ConditionalFinding],
+    old: dict[str, ElfMetadata],
+    new: dict[str, ElfMetadata],
+    roots: dict[str, tuple[Path, Path]],
+) -> list[Verdict]:
+    results = []
+    for role, (left, right) in roots.items():
+        if role in new:
+            raise ValueError(
+                f"startup root role {role!r} collides with a provider role"
+            )
+        old_closure = _startup_closure(
+            role, _parse_binary(left, startup_root=True), old
+        )
+        new_closure = _startup_closure(
+            role, _parse_binary(right, startup_root=True), new
+        )
+        for finding in findings:
+            component = finding.component
+            if (
+                finding.check != "static-guard-unversioned-needed-fallback"
+                or component not in old_closure.keys() & new_closure.keys()
+            ):
+                continue
+            # The old provider must have been eligible to satisfy an unversioned
+            # fallback. A root that already lacks the required version has no
+            # admission regression to prove here.
+            if old[component].versions_defined:
+                continue
+            scenario = Scenario(
+                f"compared startup closure: {role}",
+                finding.check,
+                component,
+                finding.subject,
+                {},
+                tuple(sorted(new_closure)),
+            )
+            if need := _missing_strong_need(
+                finding, scenario, new | new_closure, previous_provider=old[component]
+            ):
+                results.append(
+                    evaluate_scenario(
+                        finding,
+                        scenario,
+                        {
+                            "loaded_dependent_requires_missing_version": Fact(
+                                True,
+                                f"paired ELF startup roots for {role}: {need.source}",
+                            ),
+                        },
+                    )
+                )
+    return results
+
+
 def decide_builds(
     pairs: dict[str, tuple[Path, Path]],
     scenarios: list[Scenario],
     *,
     source_pairs: dict[str, tuple[Path, Path]] | None = None,
     clang: str = "clang",
+    startup_roots: dict[str, tuple[Path, Path]] | None = None,
 ) -> tuple[list[ConditionalFinding], list[Verdict]]:
-    findings, build = _compare(pairs, source_pairs, clang)
+    findings, old, build, routes = _compare(pairs, source_pairs, clang)
     verdicts = []
     covered: set[ConditionalFinding] = set()
     for scenario in scenarios:
@@ -204,4 +312,30 @@ def decide_builds(
                     finding, scenario, _artifact_facts(finding, scenario, build)
                 )
             )
+        if finding.check == "hidden-dynamic-cast":
+            for wrapper, factory, target in sorted(routes.get(finding.component, ())):
+                if (factory, inaccessible_cast(target)) == (
+                    finding.subject,
+                    finding.new,
+                ):
+                    scenario = Scenario(
+                        f"public return path: {wrapper}",
+                        finding.check,
+                        finding.component,
+                        finding.subject,
+                        {},
+                    )
+                    verdicts.append(
+                        evaluate_scenario(
+                            finding,
+                            scenario,
+                            {
+                                "requires_cast_to_affected_target": Fact(
+                                    True,
+                                    f"paired L4 return expressions and exact L5 call edges from {wrapper} to ELF-protected {factory}",
+                                ),
+                            },
+                        )
+                    )
+    verdicts.extend(_startup_verdicts(findings, old, build, startup_roots or {}))
     return findings, verdicts

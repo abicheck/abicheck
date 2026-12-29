@@ -1714,7 +1714,7 @@ jobs:
       - name: Verify contextual findings from provider artifacts
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "112"
+          ABICHECK_MIN_EXECUTED: "115"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py

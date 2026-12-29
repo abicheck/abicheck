@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from abicheck.buildsource.adapters.compile_db import CompileDbAdapter
+from abicheck.buildsource.call_graph import parse_clang_ast_calls
 from abicheck.buildsource.clang_ast_run import dump_tu_ast
 from abicheck.buildsource.source_extractors.clang_command import (
     ast_clang_binary,
     build_clang_command,
     compile_unit_invocation,
 )
-from abicheck.model.elf_facts import ElfMetadata
+from abicheck.model.elf_facts import ElfMetadata, SymbolType
 from abiforge.checkers.sysv_contextual_destructors import destructor_paths
 from abiforge.checkers.sysv_contextual_exceptions import exception_paths
 from abiforge.checkers.sysv_contextual_guards import provider_flags
@@ -145,22 +146,74 @@ class SourceFacts:
     casts: dict[str, _CastTargets]
     flags: dict[tuple[str, str], int]
     paths: dict[tuple[str, str], str]
+    cast_routes: frozenset[tuple[str, str, str]]
+    defined_exports: frozenset[str]
+
+
+def _closed_cast_routes(
+    ast: Node,
+    nodes: list[Node],
+    exports: dict[str, Node],
+    casts: dict[str, _CastTargets],
+    elf: ElfMetadata,
+) -> frozenset[tuple[str, str, str]]:
+    names = {
+        node["id"]: node["mangledName"]
+        for node in nodes
+        if node.get("kind") == "FunctionDecl"
+        and node.get("id")
+        and node.get("mangledName")
+    }
+    candidates = set()
+    for wrapper, node in exports.items():
+        wrapper_symbols = elf.symbol_aliases[wrapper]
+        if len(wrapper_symbols) != 1 or wrapper_symbols[0].sym_type != SymbolType.FUNC:
+            continue
+        # The only accepted body is return dynamic_cast<T*>(factory()).
+        cast = _only(_only(_body(node), "ReturnStmt"), "CXXDynamicCastExpr")
+        call = _only(cast, "CallExpr")
+        ref = _only(_only(call, "ImplicitCastExpr"), "DeclRefExpr")
+        factory = names.get(ref.get("referencedDecl", {}).get("id"), "")
+        if factory not in casts or cast.get("castKind") != "Dynamic":
+            continue
+        target = _type(cast).removesuffix(" *")
+        if _type(cast) != f"{target} *" or target not in casts[factory].access:
+            continue
+        aliases = elf.symbol_aliases[factory]
+        if (
+            len(aliases) != 1
+            or aliases[0].visibility != "protected"
+            or aliases[0].sym_type != SymbolType.FUNC
+        ):
+            continue
+        candidates.add((wrapper, factory, target))
+    if not candidates:
+        return frozenset()
+    edges = {
+        (edge.caller, edge.callee)
+        for edge in parse_clang_ast_calls(ast)
+        if (edge.call_kind, edge.resolution) == ("direct", "exact")
+    }
+    return frozenset(row for row in candidates if row[:2] in edges)
 
 
 def _unit_facts(ast: Node, elf: ElfMetadata) -> SourceFacts:
     nodes = list(_walk(ast))
     exports = _function_exports(nodes, elf)
     imports = {row.name for row in elf.imports}
+    casts = {
+        export: targets
+        for export, node in exports.items()
+        if (targets := _factory_targets(node, nodes)) is not None
+    }
     return SourceFacts(
-        {
-            export: targets
-            for export, node in exports.items()
-            if (targets := _factory_targets(node, nodes)) is not None
-        },
+        casts,
         provider_flags(nodes, exports, imports),
         exception_paths(nodes, exports, imports)
         | tls_paths(ast, nodes, exports, elf)
         | destructor_paths(nodes, exports, elf),
+        _closed_cast_routes(ast, nodes, exports, casts, elf),
+        frozenset(exports),
     )
 
 
@@ -176,6 +229,9 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
     conflicting_flags: set[tuple[str, str]] = set()
     paths: dict[tuple[str, str], str] = {}
     conflicting_paths: set[tuple[str, str]] = set()
+    routes: set[tuple[str, str, str]] = set()
+    definitions: set[str] = set()
+    duplicate_exports: set[str] = set()
     for unit in units:
         source, cwd = compile_unit_invocation(unit)
         driver = ast_clang_binary(clang, unit.language)
@@ -193,10 +249,19 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
         flags.update(projection.flags)
         conflicting_paths.update(paths.keys() & projection.paths.keys())
         paths.update(projection.paths)
+        duplicate_exports.update(definitions & projection.defined_exports)
+        definitions.update(projection.defined_exports)
+        routes.update(projection.cast_routes)
     return SourceFacts(
         {key: val for key, val in casts.items() if key not in ambiguous},
         {key: val for key, val in flags.items() if key not in conflicting_flags},
         {key: val for key, val in paths.items() if key not in conflicting_paths},
+        frozenset(
+            row
+            for row in routes
+            if row[0] not in duplicate_exports and row[1] not in duplicate_exports
+        ),
+        frozenset(definitions),
     )
 
 
@@ -317,9 +382,13 @@ def _cast_findings(
                     component,
                     export,
                     f"{target}: public direct base of returned complete object",
-                    f"{target}: inaccessible direct base of returned complete object",
+                    inaccessible_cast(target),
                     f"The caller cross-casts the {left.root} pointer returned by "
                     f"{export} to {target} and relies on success.",
                     f"Whether the caller needs a successful cross-cast to {target}.",
                     level="L4",
                 )
+
+
+def inaccessible_cast(target: str) -> str:
+    return f"{target}: inaccessible direct base of returned complete object"

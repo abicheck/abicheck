@@ -200,3 +200,19 @@ contract that excludes the old exception can still leave a result unknown.
 The verdict tests compare all 38 rules against the captured native
 controls and check that full Boolean assignments cannot prove conflicting
 outcomes.
+
+Run `--auto` without a deployment contract to evaluate artifact evidence
+alone. With `--compile-db` the checker also looks for matching exported
+return paths. It can prove a lost cross-cast on a public wrapper that
+directly returns that cast in both builds when the exact call graph edge
+leads to a protected factory. The verdict is scoped to calling that wrapper.
+
+For startup analysis, repeat `--startup-root ROLE OLD_EXE NEW_EXE` with
+actual executables from the two builds. The checker follows uniquely
+matched ELF `DT_NEEDED` entries and can prove a version admission failure
+when the supplied replacement provider lacks a mandatory version. The
+result is scoped to the supplied startup closure. Only the files shipped
+in the two compared builds participate in the analysis.
+
+The [automatic audit of the 38 provider pairs](contextual-automatic-audit.md)
+records verdict counts and the remaining facts by class.

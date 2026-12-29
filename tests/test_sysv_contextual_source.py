@@ -365,3 +365,46 @@ def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
     }
     assert rows[-2]["missing_facts"] == ["requires_cast_to_affected_target"]
     assert rows[-1]["unknown_reason"] == "finding_not_observed"
+
+
+@pytest.mark.parametrize("protected", (True, False))
+def test_automatic_verdict_for_a_closed_public_cast_path(
+    tmp_path: Path,
+    protected: bool,
+) -> None:
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    before, after = tmp_path / "before", tmp_path / "after"
+    for directory, mask in ((before, 3), (after, 1)):
+        fixture = casts._provider(mask, HIDDEN)
+        header = fixture.header
+        if protected:
+            header = header.replace(
+                'extern "C" Root* entry();',
+                'extern "C" __attribute__((visibility("protected"))) Root* entry();',
+            )
+        body = (
+            fixture.implementation
+            + """
+extern "C" Right* as_right() { return dynamic_cast<Right*>(entry()); }
+"""
+        )
+        _build(directory, Source(header, body, is_cxx=True))
+    _, rows = decide_builds(
+        {"library": (before / "libpilot.so", after / "libpilot.so")},
+        [],
+        source_pairs={
+            "library": (
+                before / "compile_commands.json",
+                after / "compile_commands.json",
+            )
+        },
+    )
+    cast = {row.scenario: row for row in rows if row.target[0] == "hidden-dynamic-cast"}
+    assert cast["unspecified"].outcome == "unknown"
+    if protected:
+        public = cast["public return path: as_right"]
+        assert public.outcome == "breaking"
+        assert "L5" in public.facts["requires_cast_to_affected_target"].source
+    else:
+        assert set(cast) == {"unspecified"}

@@ -263,3 +263,100 @@ def test_rejects_missing_elf(tmp_path: Path) -> None:
     file = tmp_path / "absent.so"
     with pytest.raises(ValueError, match="expected a shared library"):
         compare_builds({"provider": (file, file)})
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not native_glibc_version() or which("gcc") is None,
+    reason="requires native GCC on glibc x86-64",
+)
+def test_automatic_startup_version_need_from_paired_executables(tmp_path: Path) -> None:
+    import json
+    import sys
+
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    old, new, link = (tmp_path / name for name in ("old", "new", "link"))
+    provider = tmp_path / "provider.c"
+    provider.write_text("int seed(void) { return 7; }\n")
+    program = tmp_path / "program.c"
+    program.write_text("extern int seed(void); int main(void) { return seed(); }\n")
+    for directory, script in (
+        (old, ""),
+        (new, "V2 {};"),
+        (link, "V1 { global: seed; };"),
+    ):
+        directory.mkdir()
+        flags = []
+        if script:
+            versions = directory / "versions.map"
+            versions.write_text(script)
+            flags.append(f"-Wl,--version-script={versions}")
+        run(
+            [
+                "gcc",
+                "-shared",
+                "-fPIC",
+                str(provider),
+                "-Wl,-soname,libpilot.so",
+                *flags,
+                "-o",
+                str(directory / "libpilot.so"),
+            ],
+            check=True,
+            timeout=30,
+        )
+    for directory in (old, new):
+        run(
+            [
+                "gcc",
+                str(program),
+                f"-L{link}",
+                "-lpilot",
+                "-o",
+                str(directory / "program"),
+            ],
+            check=True,
+            timeout=30,
+        )
+    pair = (old / "libpilot.so", new / "libpilot.so")
+    roots = {"program": (old / "program", new / "program")}
+    _, verdicts = decide_builds({"provider": pair}, [], startup_roots=roots)
+    rows = {
+        row.scenario: row
+        for row in verdicts
+        if row.target[0] == "static-guard-unversioned-needed-fallback"
+    }
+    assert rows["unspecified"].outcome == "unknown"
+    startup = rows["compared startup closure: program"]
+    assert startup.outcome == "breaking"
+    assert (
+        "DT_VERNEED"
+        in startup.facts["loaded_dependent_requires_missing_version"].source
+    )
+    result = run(
+        [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--auto",
+            "--component",
+            "provider",
+            *map(str, pair),
+            "--startup-root",
+            "program",
+            *map(str, roots["program"]),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert {
+        row["scenario"]: row["outcome"]
+        for row in json.loads(result.stdout)["scenario_verdicts"]
+    } == {"unspecified": "unknown", "compared startup closure: program": "breaking"}
+    _, ambiguous = decide_builds(
+        {"provider": pair, "also_provider": pair}, [], startup_roots=roots
+    )
+    assert all(row.outcome == "unknown" for row in ambiguous)
