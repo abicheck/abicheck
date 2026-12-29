@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -57,6 +58,9 @@ def test_sysv_cxx_tail_padding_frozen_client(
     if not which(compiler):
         pytest.skip(f"requires {compiler}")
     report = replay(tmp_path / "tail-padding", compiler=compiler, frontend=frontend)
+    (tmp_path / f"layout-tail-padding-{compiler}-{frontend}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     rows = report["rows"]
     assert report["frontend"] == frontend
     assert len(rows) == 4

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 from shutil import which
@@ -51,6 +52,9 @@ def test_l2_and_frozen_client_on_indirect_virtual_base_membership(
     tmp_path: Path,
 ) -> None:
     rows = replay(tmp_path / "indirect-membership")
+    (tmp_path / "layout-indirect-membership.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(rows) == 16
     assert Counter(row["l2"] for row in rows.values()) == {
         "BREAKING": 12,

@@ -84,6 +84,14 @@ on:
       - 'tests/test_sysv_cxx_tls_two_workers.py'
       - 'tests/test_sysv_cxx_tls_teardown_order.py'
       - 'tests/test_sysv_cxx_tls_reentrant.py'
+      - 'tests/test_sysv_cxx_permutations.py'
+      - 'tests/test_sysv_cxx_virtual_diamond.py'
+      - 'tests/test_sysv_cxx_tail_padding.py'
+      - 'tests/test_sysv_cxx_empty_members.py'
+      - 'tests/test_sysv_cxx_mixed_bases.py'
+      - 'tests/test_sysv_cxx_nested_padding.py'
+      - 'tests/test_sysv_cxx_virtual_membership.py'
+      - 'tests/test_sysv_cxx_indirect_membership.py'
       - 'tests/data/secondary_destructor_thunks/**'
       - 'tests/data/vtt_entry_target/**'
       - 'tests/data/vtt_lifetime_targets/**'
@@ -1692,6 +1700,27 @@ jobs:
           path: |
             ${{ runner.temp }}/sysv-elf-evidence-floors.json
             ${{ runner.temp }}/elf-evidence/**/elf-*.json
+          if-no-files-found: error
+      - name: Audit C++ layout and virtual membership evidence floors
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "33"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-layout-evidence" \
+            tests/test_sysv_cxx_permutations.py tests/test_sysv_cxx_virtual_diamond.py \
+            tests/test_sysv_cxx_tail_padding.py tests/test_sysv_cxx_empty_members.py \
+            tests/test_sysv_cxx_mixed_bases.py tests/test_sysv_cxx_nested_padding.py \
+            tests/test_sysv_cxx_virtual_membership.py tests/test_sysv_cxx_indirect_membership.py
+          python -m abiforge.run.sysv_cxx_layout_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-layout-evidence" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-layout-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-layout-evidence-floors.json
+            ${{ runner.temp }}/cxx-layout-evidence/**/layout-*.json
           if-no-files-found: error
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -399,6 +400,9 @@ def test_cxx_permutation_replay(tmp_path: Path, family: str, compiler: str) -> N
     if not which(compiler):
         pytest.skip(f"requires {compiler}")
     report = replay(tmp_path / family, family, compiler=compiler)
+    (tmp_path / f"layout-{family}-{compiler}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(report["rows"]) == 6
     for label, row in report["rows"].items():
         assert row["reference"] == row["decoded"]

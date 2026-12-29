@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -55,6 +56,9 @@ def test_sysv_cxx_mixed_bases_native(
     if not which(compiler):
         pytest.skip(f"requires {compiler}")
     report = replay(tmp_path / "mixed-bases", compiler=compiler, frontend=frontend)
+    (tmp_path / f"layout-mixed-bases-{compiler}-{frontend}.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(report["rows"]) == 4
     for name, broken, *offsets in _table():
         row = report["rows"][name]

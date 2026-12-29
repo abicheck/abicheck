@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -67,6 +68,9 @@ def test_sysv_cxx_empty_members_native(
     if not which(compiler):
         pytest.skip(f"requires {compiler}")
     rows = replay(tmp_path / "members", compiler=compiler, frontend=frontend)["rows"]
+    (tmp_path / f"layout-empty-members-{compiler}-{frontend}.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     assert len(rows) == 4
     for name, binary, source, classification, *addresses in _table():
         row = rows[name]

@@ -2,6 +2,7 @@
 """Check L2 and old virtual callers across root slot transpositions."""
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -44,6 +45,10 @@ def test_virtual_diamond_matches_lean() -> None:
 def test_virtual_diamond_frozen_client(tmp_path: Path, audit: bool) -> None:
     output = tmp_path / "diamond"
     report = replay(output, audit=audit)
+    if audit:
+        (tmp_path / "layout-diamond-dispatch.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
     assert len(report["rows"]) == 14
     assert len(list(output.glob("compare-*"))) == (14 if audit else 7)
     assert len(report["clang_tables"]) == (8 if audit else 0)

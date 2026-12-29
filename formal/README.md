@@ -451,6 +451,14 @@ interposition replays use both GCC and Clang.
 Changing the default ELF version changes unqualified lookup. The already
 versioned clients in that case still resolve the same bindings.
 
+`sysv-cxx-layout-evidence-floors.json` checks 18 L2 entries against the
+native C++ layout and virtual-membership matrices. Seventeen entries
+cover binary changes, including virtual slots, empty-base addresses,
+padding reuse and direct or indirect virtual bases. The designated
+initializer entry preserves the old-client trace and rejects source
+recompilation. The padding and empty-subobject matrices record and check
+the actual Clang and CastXML header frontends.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -43,6 +44,9 @@ def test_virtual_membership_generation_matches_lean() -> None:
 )
 def test_l2_and_frozen_client_on_virtual_base_membership(tmp_path: Path) -> None:
     rows = replay(tmp_path / "memberships")
+    (tmp_path / "layout-virtual-membership.json").write_text(
+        json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+    )
     changed = {name for name, row in rows.items() if row["l2"] == "BREAKING"}
     assert changed == {name for name, _, _ in cases()}
     assert len(rows) == 10
