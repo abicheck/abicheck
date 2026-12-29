@@ -140,3 +140,62 @@ finding leaves the compatibility verdict open until the condition can be
 evaluated for the deployment. The checks cover the bounded routes exercised
 in the 38 external-context rows above. The corresponding native controls use
 generated callers to verify outcomes independently.
+
+### Deployment verdicts for the 38 contextual classes
+
+Use `--list-rules` to print every fact name and the breaking and compatible
+clauses. Each clause is a conjunction of `[fact, expected_boolean]` pairs.
+Any satisfied clause establishes its outcome for that scenario.
+
+Pass `--contract deployment.json` to evaluate scenarios. For example, if a
+finding for `entry` in `library` reports a lost cross-cast to `Right`:
+
+```json
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "name": "plugin-requires-right",
+      "check": "hidden-dynamic-cast",
+      "component": "library",
+      "subject": "entry",
+      "facts": {"requires_cast_to_affected_target": true}
+    },
+    {
+      "name": "left-only-plugin",
+      "check": "hidden-dynamic-cast",
+      "component": "library",
+      "subject": "entry",
+      "facts": {"requires_cast_to_affected_target": false}
+    }
+  ]
+}
+```
+
+The result adds `scenario_verdicts` with the evidence, fact provenance and
+one of `breaking`, `compatible` or `unknown` per observed finding and
+scenario. `false` excludes a fact for the declared scenario. Omit a fact
+whose value is unknown. Use `new_observation` to select the exact replacement
+observation if several findings share the same check, component and subject.
+An explicit scenario must match one observed finding. An unmatched section
+of the matrix has no scenario verdict.
+
+A version 1 contract with `"scenarios": []` evaluates every observed finding
+using build facts and reports the remaining context. The ELF extractor
+establishes `replacement_nodelete` for the relevant loader-lifetime rules.
+For the missing strong version rule, `loaded_dependents` can name roles
+already supplied as build components. The checker corroborates a declared
+loaded role with its `DT_NEEDED` and strong `DT_VERNEED` edge to an
+unambiguous compared provider. Provider-side L4 and L5 still prove the
+underlying code and graph observations. A contract can supply runtime
+facts such as selected API routes, load order, or callback behavior.
+
+A verdict applies to the detected change and the declared deployment
+scenario. A scenario must guarantee its stated facts. Give separate rows
+for alternative schedules. A compatible row excludes the modeled
+break condition for that route. Overall compatibility requires coverage
+of every allowed route. An unobserved runtime path or an exception
+contract that excludes the old exception can still leave a result unknown.
+The verdict tests compare all 38 rules against the captured native
+controls and check that full Boolean assignments cannot prove conflicting
+outcomes.

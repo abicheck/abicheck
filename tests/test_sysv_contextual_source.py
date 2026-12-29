@@ -294,3 +294,68 @@ def test_alias_only_disables_one_version_of_tls_registration(tmp_path: Path) -> 
         )
     assert _findings(release, omitted) == {"elf-tls-weak-version-need-lifecycle": "L4"}
     assert _findings(release, control) == {}
+
+
+def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
+    import json
+    import subprocess
+    import sys
+
+    left, right = tmp_path / "left", tmp_path / "right"
+    _build(left, casts._provider(3, HIDDEN))
+    _build(right, casts._provider(1, HIDDEN))
+    path = tmp_path / "contract.json"
+    target = {
+        "check": "hidden-dynamic-cast",
+        "component": "provider",
+        "subject": "entry",
+    }
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "scenarios": [
+                    target
+                    | {
+                        "name": "requires-right",
+                        "facts": {"requires_cast_to_affected_target": True},
+                    },
+                    target
+                    | {
+                        "name": "left-only",
+                        "facts": {"requires_cast_to_affected_target": False},
+                    },
+                    target | {"name": "unknown-usage", "facts": {}},
+                ],
+            }
+        )
+    )
+    report = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--component",
+            "provider",
+            str(left / "libpilot.so"),
+            str(right / "libpilot.so"),
+            "--compile-db",
+            "provider",
+            str(left / "compile_commands.json"),
+            str(right / "compile_commands.json"),
+            "--contract",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    rows = json.loads(report.stdout)["scenario_verdicts"]
+    assert {row["scenario"]: row["outcome"] for row in rows} == {
+        "requires-right": "breaking",
+        "left-only": "compatible",
+        "unknown-usage": "unknown",
+    }
+    assert {row["finding"]["level"] for row in rows} == {"L4"}
+    assert rows[-1]["missing_facts"] == ["requires_cast_to_affected_target"]

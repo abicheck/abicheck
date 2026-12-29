@@ -1713,10 +1713,10 @@ jobs:
       - name: Verify contextual findings from provider artifacts
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "31"
+          ABICHECK_MIN_EXECUTED: "112"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

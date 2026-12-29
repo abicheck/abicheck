@@ -10,7 +10,9 @@ from pathlib import Path
 
 from elftools.common.exceptions import ELFError
 
-from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual import compare_builds, decide_builds
+from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES
+from abiforge.model.sysv_contextual_scenarios import parse_contract
 
 
 def _pairs(args: list[list[str]]) -> dict[str, tuple[Path, Path]]:
@@ -28,7 +30,7 @@ def main() -> None:
         "--component",
         action="append",
         nargs=3,
-        required=True,
+        default=[],
         metavar=("ROLE", "OLD_ELF", "NEW_ELF"),
         help="Matched provider component, repeated for a build with several DSOs",
     )
@@ -43,24 +45,42 @@ def main() -> None:
     parser.add_argument(
         "--clang", default="clang", help="Clang executable for source replay"
     )
+    parser.add_argument(
+        "--contract", type=Path, help="Version 1 deployment scenario JSON"
+    )
+    parser.add_argument(
+        "--list-rules", action="store_true", help="Print all 38 verdict rules as JSON"
+    )
     args = parser.parse_args()
-    try:
-        findings = compare_builds(
-            _pairs(args.component),
-            source_pairs=_pairs(args.compile_db),
-            clang=args.clang,
+    if args.list_rules:
+        if args.component or args.compile_db or args.contract:
+            parser.error("--list-rules does not accept build or contract inputs")
+        print(
+            json.dumps(
+                {key: asdict(rule) for key, rule in sorted(CONTEXT_RULES.items())},
+                indent=2,
+            )
         )
+        return
+    if not args.component:
+        parser.error("at least one --component is required")
+    report: dict[str, object] = {"scope": "linux-x86-64-sysv-lp64"}
+    try:
+        pairs, source = _pairs(args.component), _pairs(args.compile_db)
+        if args.contract is None:
+            findings = compare_builds(pairs, source_pairs=source, clang=args.clang)
+        else:
+            scenarios = parse_contract(
+                json.loads(args.contract.read_text(encoding="utf-8"))
+            )
+            findings, verdicts = decide_builds(
+                pairs, scenarios, source_pairs=source, clang=args.clang
+            )
+            report["scenario_verdicts"] = [asdict(row) for row in verdicts]
     except (ELFError, OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(
-        json.dumps(
-            {
-                "scope": "linux-x86-64-sysv-lp64",
-                "findings": [asdict(row) for row in findings],
-            },
-            indent=2,
-        )
-    )
+    report["findings"] = [asdict(row) for row in findings]
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
