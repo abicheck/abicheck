@@ -74,7 +74,8 @@ OpenBLAS's and LAPACKE's among them. glibc spells these types through the
 ``__CFLOATN`` macros of ``<bits/floatn.h>``; the preamble reads that file first
 and gives them the standard type of the same format. For these compilers the
 file holds macros only, so it adds no declaration. ``<features.h>`` is held back
-meanwhile: it acts on the feature macros a library header may still define.
+meanwhile: it acts on the feature macros a library header may still define. Its
+own macros are put back afterwards, for a run that force-included it.
 
 All blocks are additionally gated on ``__castxml__``, so the file is inert if
 anything other than castxml ever reads it.
@@ -148,14 +149,20 @@ typedef __attribute__((__neon_vector_type__(2))) double __Float64x2_t;
 #if defined(__castxml__) && defined(__GNUC__) && defined(_Float32) \\
     && (__GNUC__ >= 13 || (!defined(__cplusplus) && __GNUC__ >= 7))
 #if __has_include(<bits/floatn.h>)
+#pragma push_macro("_FEATURES_H")
+#undef _FEATURES_H
+#pragma push_macro("__GNUC_PREREQ")
+#undef __GNUC_PREREQ
+#pragma push_macro("__glibc_clang_prereq")
+#undef __glibc_clang_prereq
 #define _FEATURES_H 1
 #define __GNUC_PREREQ(maj, min) \\
   ((__GNUC__ << 16) + __GNUC_MINOR__ >= ((maj) << 16) + (min))
 #define __glibc_clang_prereq(maj, min) 0
 #include <bits/floatn.h>
-#undef __glibc_clang_prereq
-#undef __GNUC_PREREQ
-#undef _FEATURES_H
+#pragma pop_macro("_FEATURES_H")
+#pragma pop_macro("__GNUC_PREREQ")
+#pragma pop_macro("__glibc_clang_prereq")
 #undef __CFLOAT32
 #undef __CFLOAT32X
 #undef __CFLOAT64

@@ -163,8 +163,9 @@ def test_the_one_file_the_preamble_includes_adds_no_declaration(
     text = subprocess.run(
         [*cmd, str(pre)], capture_output=True, text=True, check=True
     ).stdout
-    # Only the AArch64 vector typedefs, a block of their own.
-    assert [line for line in text.splitlines() if "vector_type" not in line] == []
+    # Only the AArch64 vector typedefs, a block of their own, and directives.
+    allowed = re.compile(r"\s*(#pragma (push|pop)_macro\(.*\))?\s*|.*vector_type.*")
+    assert [line for line in text.splitlines() if not allowed.fullmatch(line)] == []
 
 
 # -- Nothing synthetic reaches a snapshot ------------------------------------
@@ -376,8 +377,11 @@ def test_preamble_is_inert_on_the_host_target(tmp_path: Path, monkeypatch) -> No
     [("c", "gnu11"), ("c", "gnu17"), ("c++", "gnu++11"), ("c++", "gnu++20")],
 )
 @pytest.mark.parametrize("library", ["complex.h", "math.h", "stdlib.h"])
+@pytest.mark.parametrize(
+    "forced", [[], ["-D_GNU_SOURCE", "-include", "features.h"]], ids=len
+)
 def test_glibc_headers_that_name_complex_float_n_parse(
-    tmp_path: Path, lang: str, std: str, library: str
+    tmp_path: Path, lang: str, std: str, library: str, forced: list[str]
 ) -> None:
     """With what the header itself asks of ``<features.h>`` still honored: the
     declaration below exists only where ``_GNU_SOURCE`` took effect."""
@@ -386,7 +390,8 @@ def test_glibc_headers_that_name_complex_float_n_parse(
     api = tmp_path / "api.h"
     api.write_text(
         "#ifndef _GNU_SOURCE\n#define _GNU_SOURCE\n#endif\n"
-        f"#include <{library}>\n#include <string.h>\n"
+        + ("#if __GNUC_PREREQ(2, 0)\n#endif\n" if forced else "")
+        + f"#include <{library}>\n#include <string.h>\n"
         "static __inline__ void *probe(void) { return memmem(0, 0, 0, 0); }\n"
         "double plain(double);\n"
     )
@@ -397,7 +402,8 @@ def test_glibc_headers_that_name_complex_float_n_parse(
     try:
         done = subprocess.run(
             ["castxml", "--castxml-output=1", gnu, "(", compiler, f"-std={std}", ")"]
-            + ["-x", lang, f"-std={std}", "-o", str(out), str(agg)],
+            + ["-x", lang, f"-std={std}", *forced]
+            + ["-o", str(out), str(agg)],
             capture_output=True,
             text=True,
         )
