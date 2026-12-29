@@ -1,0 +1,296 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise contextual source checks on provider builds without a consumer."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from shutil import which
+
+import pytest
+
+from abiforge.model import (
+    sysv_cxx_exceptions as exception_models,
+    sysv_cxx_tls_dlclose as close_models,
+    sysv_cxx_tls_lifecycle as lifecycle_models,
+    sysv_cxx_tls_teardown_order as order_models,
+)
+from abiforge.model.calibration import Source
+from abiforge.model.sysv_cxx_casts import HIDDEN
+from abiforge.model.sysv_cxx_tls_hook_versions import RELEASED as RELEASED_HOOKS
+from abiforge.run import (
+    sysv_cxx_casts as casts,
+    sysv_cxx_destructors as destructors,
+    sysv_cxx_exception_unload as unload,
+    sysv_cxx_exceptions as exceptions,
+    sysv_cxx_guard_contention as contention,
+    sysv_cxx_guard_reentry as reentry,
+    sysv_cxx_guard_retry as retry,
+    sysv_cxx_tls_dlclose as close,
+    sysv_cxx_tls_hook_versions as hooks,
+    sysv_cxx_tls_lifecycle as lifecycle,
+    sysv_cxx_tls_teardown_order as teardown,
+)
+from abiforge.run.c_abi_l2 import native_glibc_version
+from abiforge.run.c_contract_evidence import _compile_database
+from abiforge.run.sysv_contextual_checks import compare_builds
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        not native_glibc_version()
+        or not all(which(tool) for tool in ("clang++", "g++", "readelf", "nm")),
+        reason="requires glibc x86-64, GCC, Clang and binutils",
+    ),
+]
+
+
+def _build(path: Path, source: Source) -> None:
+    exceptions._build_source_provider(path, source)
+
+
+def _findings(left: Path, right: Path, *, l4: bool = True) -> dict[str, str]:
+    source = (
+        {"provider": (left / "compile_commands.json", right / "compile_commands.json")}
+        if l4
+        else {}
+    )
+    findings = compare_builds(
+        {"provider": (left / "libpilot.so", right / "libpilot.so")},
+        source_pairs=source,
+    )
+    assert all(
+        row.old != row.new and row.break_condition and row.required_fact
+        for row in findings
+    )
+    assert all(row.outcome == "conditional" for row in findings)
+    return {row.check: row.level for row in findings}
+
+
+@pytest.mark.parametrize(
+    ("key", "before", "after", "control"),
+    [
+        (
+            "hidden-dynamic-cast",
+            casts._provider(3, HIDDEN),
+            casts._provider(1, HIDDEN),
+            casts._provider(3, HIDDEN, control=True),
+        ),
+        (
+            "hidden-exception-selection",
+            exceptions._provider(exception_models.RELEASED, control=False),
+            exceptions._provider(
+                exception_models.Variant(False, exception_models.Cleanup.DURING_UNWIND),
+                control=False,
+            ),
+            exceptions._provider(exception_models.RELEASED, control=True),
+        ),
+        (
+            "hidden-unwind-cleanup",
+            exceptions._provider(exception_models.RELEASED, control=False),
+            exceptions._provider(
+                exception_models.Variant(True, exception_models.Cleanup.BEFORE_THROW),
+                control=False,
+            ),
+            exceptions._provider(exception_models.RELEASED, control=True),
+        ),
+        (
+            "hidden-exception-retention",
+            exceptions._retention_provider(
+                exception_models.RELEASED_RETENTION, control=False
+            ),
+            exceptions._retention_provider(
+                exception_models.Retention(True, False), control=False
+            ),
+            exceptions._retention_provider(
+                exception_models.RELEASED_RETENTION, control=True
+            ),
+        ),
+        (
+            "hidden-exception-destruction-thread",
+            exceptions._destruction_provider(
+                exception_models.Destruction.WORKER_DROP, control=False
+            ),
+            exceptions._destruction_provider(
+                exception_models.Destruction.MAIN_DRAIN, control=False
+            ),
+            exceptions._destruction_provider(
+                exception_models.Destruction.WORKER_DROP, control=True
+            ),
+        ),
+        (
+            "hidden-exception-provider-unload",
+            unload._provider(exception_models.ExceptionPin.NODELETE, control=False),
+            unload._provider(exception_models.ExceptionPin.UNLOAD, control=False),
+            unload._provider(exception_models.ExceptionPin.KEEP_HANDLE, control=False),
+        ),
+        (
+            "hidden-placement-cleanup",
+            destructors._provider(False, False),
+            destructors._provider(True, False),
+            destructors._provider(False, False, control=True),
+        ),
+        (
+            "hidden-virtual-deallocation",
+            destructors._provider(False, False),
+            destructors._provider(False, True),
+            destructors._provider(False, False, control=True),
+        ),
+    ],
+    ids=lambda row: row if isinstance(row, str) else None,
+)
+def test_source_contracts(
+    tmp_path: Path,
+    key: str,
+    before: Source,
+    after: Source,
+    control: Source,
+) -> None:
+    left, right, compatible = (
+        tmp_path / name for name in ("left", "right", "compatible")
+    )
+    _build(left, before)
+    _build(right, after)
+    _build(compatible, control)
+    assert _findings(left, right).get(key) == "L4"
+    assert key not in _findings(left, right, l4=False)
+    assert key not in _findings(left, compatible)
+
+
+def _guard_builder(case: str) -> Callable[[Path, bool, bool], object]:
+    if case == "retry":
+        return lambda path, after, released: retry._provider(
+            path, "g++", seals=after, release=released
+        )
+    if case == "reentry":
+        return lambda path, after, released: reentry._provider(
+            path, "g++", global_barrier=after, release=released
+        )
+    body = contention._PROVIDER if case == "contention" else contention._ABORT_PROVIDER
+    return lambda path, after, released: contention._provider(
+        path, "g++", body, altered=after, release=released
+    )
+
+
+@pytest.mark.parametrize(
+    ("case", "checks"),
+    [
+        ("retry", {"hidden-static-guard-exception-retry"}),
+        ("contention", {"hidden-static-guard-concurrent-publication"}),
+        (
+            "abort",
+            {
+                "hidden-static-guard-abort-with-waiter",
+                "hidden-static-guard-repeated-abort-with-waiters",
+            },
+        ),
+        ("reentry", {"hidden-static-guard-cross-slot-reentry"}),
+    ],
+)
+def test_static_guard_conditions(tmp_path: Path, case: str, checks: set[str]) -> None:
+    build = _guard_builder(case)
+    left, right, compatible = (
+        tmp_path / name for name in ("left", "right", "compatible")
+    )
+    build(left, False, True)
+    build(right, True, False)
+    build(compatible, False, False)
+    assert checks <= _findings(left, right).keys()
+    assert not checks & _findings(left, compatible).keys()
+
+
+def test_tls_lifecycle_conditions(tmp_path: Path) -> None:
+    release, omitted, control = (
+        tmp_path / name for name in ("release", "omitted", "control")
+    )
+    for directory, profile, variant in (
+        (release, lifecycle_models.RELEASED, False),
+        (omitted, lifecycle_models.Profile(17, False), False),
+        (control, lifecycle_models.RELEASED, True),
+    ):
+        artifact = lifecycle._build_provider(directory, "g++", profile, control=variant)
+        _compile_database(
+            directory,
+            "pilot.cpp",
+            ["g++", *artifact["flags"], "pilot.cpp", "-o", "libpilot.so"],
+        )
+    assert _findings(release, omitted) == {"hidden-tls-thread-exit-callback": "L4"}
+    assert _findings(release, control) == {}
+
+
+def test_tls_loader_lifetime_conditions(tmp_path: Path) -> None:
+    release, omitted, control = (
+        tmp_path / name for name in ("release", "omitted", "control")
+    )
+    close._build_provider(release, close_models.RELEASED, "g++", release=True)
+    close._build_provider(omitted, close_models.Profile(False, False), "g++")
+    close._build_provider(control, close_models.RELEASED, "g++")
+    keys = {"hidden-tls-pending-dlclose", "hidden-tls-dlmopen-close-and-reload"}
+    assert keys <= _findings(release, omitted).keys()
+    assert not keys & _findings(release, control).keys()
+
+
+def test_tls_two_worker_context(tmp_path: Path) -> None:
+    release, omitted, control = (
+        tmp_path / name for name in ("release", "omitted", "control")
+    )
+    for directory, mask, original in (
+        (release, 3, True),
+        (omitted, 1, False),
+        (control, 3, False),
+    ):
+        close._build_provider(
+            directory,
+            close_models.RELEASED,
+            "g++",
+            release=original,
+            reload_probe=True,
+            worker_mask=mask,
+        )
+    assert _findings(release, omitted) == {
+        "hidden-tls-two-worker-close-and-reload": "L4"
+    }
+    assert _findings(release, control) == {}
+
+
+def test_cross_dso_teardown_conditions(tmp_path: Path) -> None:
+    release, omitted, order, control = (
+        tmp_path / name for name in ("release", "omitted", "order", "control")
+    )
+    teardown._provider(release, "g++", order_models.RELEASED, release=True)
+    teardown._provider(omitted, "g++", order_models.Profile(False, True))
+    teardown._provider(order, "g++", order_models.Profile(True, False))
+    teardown._provider(control, "g++", order_models.RELEASED)
+    assert _findings(release, omitted) == {
+        "hidden-cross-dso-tls-destructor-membership": "L4+L5"
+    }
+    assert _findings(release, order) == {
+        "hidden-cross-dso-tls-destructor-order": "L4+L5"
+    }
+    assert _findings(release, control) == {}
+
+
+def test_alias_only_disables_one_version_of_tls_registration(tmp_path: Path) -> None:
+    release, omitted, control = (
+        tmp_path / name for name in ("release", "omitted", "control")
+    )
+    for directory, register, variant in (
+        (release, True, False),
+        (omitted, False, False),
+        (control, True, True),
+    ):
+        artifact = hooks._build_provider(
+            directory,
+            "g++",
+            RELEASED_HOOKS,
+            lifecycle=True,
+            register_legacy=register,
+            control=variant,
+        )
+        _compile_database(
+            directory,
+            "pilot.cpp",
+            ["g++", *artifact["flags"], "pilot.cpp", "-o", "libpilot.so"],
+        )
+    assert _findings(release, omitted) == {"elf-tls-weak-version-need-lifecycle": "L4"}
+    assert _findings(release, control) == {}

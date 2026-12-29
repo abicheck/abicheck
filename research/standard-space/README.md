@@ -114,3 +114,29 @@ comparison matrices are larger experimental outputs. Re-run the tracked
 [vector sweep](../../abiforge/run/sysv_cxx_vector_input_profiles.py), and
 [layout sweep](../../abiforge/run/sysv_cxx_layout_input_profiles.py) with the
 corresponding controls to regenerate those profiles.
+
+### Contextual findings from two provider builds
+
+Run the AbiForge checker in this checkout with matching component roles.
+For a single provider with sources and build information, use:
+
+```sh
+python -m abiforge.run.sysv_contextual_checks \
+  --component library released/libexample.so replacement/libexample.so \
+  --compile-db library released/compile_commands.json replacement/compile_commands.json
+```
+
+Repeat `--component` for additional providers from the two builds. Supply
+`--compile-db` only where both builds have source and compile information for
+the named component. ELF checks run on every component. L4 replays Clang with
+the recorded compile context. The cross-DSO TLS schedule also verifies its
+private registrar edge with the L5 call graph. The checker parses these
+artifacts without executing either provider.
+
+A JSON finding gives the class, matched component, subject, evidence level,
+old and new observations, `break_condition`, and `required_fact`. An empty
+report means the evaluated checks found no matching change. A contextual
+finding leaves the compatibility verdict open until the condition can be
+evaluated for the deployment. The checks cover the bounded routes exercised
+in the 38 external-context rows above. The corresponding native controls use
+generated callers to verify outcomes independently.

@@ -66,6 +66,7 @@ on:
       - 'tests/test_sysv_cxx_wide_vector.py'
       - 'tests/test_sysv_cxx_destructors.py'
       - 'tests/test_sysv_cxx_guard_*.py'
+      - 'tests/test_sysv_contextual_*.py'
       - 'tests/test_sysv_cxx_unique_*.py'
       - 'tests/test_abiforge_c_contract_evidence.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
@@ -1715,6 +1716,13 @@ jobs:
             tests/test_sysv_cxx_tls_teardown_order.py tests/test_sysv_cxx_tls_reentrant.py
           python -m abiforge.run.sysv_elf_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
             "$RUNNER_TEMP/elf-evidence" "$RUNNER_TEMP/sysv-elf-evidence-floors.json"
+      - name: Verify contextual findings from provider artifacts
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "31"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
