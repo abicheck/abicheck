@@ -154,9 +154,9 @@ def forks(monkeypatch):
     seen: list[int] = []
     real = iso._run_children
 
-    def spy(ctx, fns):
+    def spy(ctx, fns, *rest):
         seen.append(len(fns))
-        return real(ctx, fns)
+        return real(ctx, fns, *rest)
 
     monkeypatch.setattr(iso, "_run_children", spy)
     return seen

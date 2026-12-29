@@ -33,6 +33,7 @@ from abicheck.serialization import load_snapshot
 from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.persistent_cache import PERSISTENT_CACHE_ENV, run_cache_base
 from abicheck.workflows.dump.cache import store
+from tests._abicheck_subprocess import abicheck_command
 
 
 @pytest.mark.parametrize("raw", ["0", "false", " No ", "OFF"])
@@ -124,7 +125,7 @@ def test_a_dump_records_the_same_and_leaves_nothing(tmp_path: Path) -> None:
         out = run / "out.json"
         command = ["dump", str(library), "-H", str(include), "-o", str(out)]
         subprocess.run(
-            [sys.executable, "-m", "abicheck", *command],
+            abicheck_command(*command),
             env={
                 **os.environ,
                 PERSISTENT_CACHE_ENV: switch,
