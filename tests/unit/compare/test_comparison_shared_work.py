@@ -99,3 +99,22 @@ def test_members_by_scope_equal_a_prefix_scan(seed: int) -> None:
         assert sorted(found.get(scope, ())) == sorted(
             n[len(prefix) :] for n in names if n.startswith(prefix) and n != prefix
         )
+
+
+@pytest.mark.parametrize(("mode", "evaluations"), [("0", 1), ("1", 3)])
+def test_a_macro_constant_is_kept_except_in_reference_mode(
+    monkeypatch: pytest.MonkeyPatch, mode: str, evaluations: int
+) -> None:
+    from abicheck.model import macro_definitions
+
+    monkeypatch.setenv("ABICHECK_REFERENCE_MODE", mode)
+    calls: list[object] = []
+    real = macro_definitions.evaluate
+    monkeypatch.setattr(
+        macro_definitions,
+        "evaluate",
+        lambda *a, **k: calls.append(a) or real(*a, **k),
+    )
+    table = macro_definitions.MacroTable({"A": "42"})
+    assert len({table.constant("A", cxx=False) for _ in range(3)}) == 1
+    assert len(calls) == evaluations

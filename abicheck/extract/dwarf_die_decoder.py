@@ -17,6 +17,7 @@ from typing import Any
 
 from elftools.dwarf.die import DIE, AttributeValue
 
+from ..model.execution_cache import reference_mode
 from .dwarf_linked_forms import LINKED_FORM_PREFIX, ResolvedForm
 
 _make = tuple.__new__
@@ -223,8 +224,10 @@ def install_die_decoder(cu: Any) -> None:
     """Make *cu* build its entries with :class:`DieDecoder` and keep them by offset.
 
     pyelftools keeps them in two parallel sorted lists, inserting into and
-    searching both for every entry.
+    searching both for every entry. Reference mode keeps the stock path.
     """
+    if reference_mode():
+        return
     decoder = decoder_for(cu)
     if decoder is None:
         return

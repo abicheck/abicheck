@@ -18,6 +18,7 @@ Three layers of tests:
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
 import json
 import os
@@ -415,7 +416,8 @@ def test_fingerprint_equals_a_plain_tree_walk(tmp_path: Path) -> None:
         "a/deep/er/x.py": b"7",
     }
     root = _write(tmp_path / "pkg", tree)
-    (root / "link.py").symlink_to(root / "b.py")
+    with contextlib.suppress(OSError):  # Windows may refuse to make a link
+        (root / "link.py").symlink_to(root / "b.py")
     (root / "dir.py").mkdir()
     h = hashlib.sha256(b"abicheck-code-identity-v1\0")
     for path in sorted(root.rglob("*")):
