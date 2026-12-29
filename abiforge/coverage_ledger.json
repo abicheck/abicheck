@@ -375,6 +375,8 @@
   ],
   "declared_uncovered": [
     "FOREIGN_INCLUDE_REMOVED",
+    "SOURCE_PARAMETER_EFFECT_CHANGED",
+    "SOURCE_SCALAR_HISTORY_RETURN_CHANGED",
     "SOURCE_VARIADIC_READ_TYPE_CHANGED"
   ],
   "derived_by_construction": [

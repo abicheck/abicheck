@@ -60,6 +60,7 @@ from .source_abi import (
 from .source_diff_declarations import (
     by_identity as _by_identity,
     diff_parameter_effects,
+    diff_scalar_histories,
     diff_variadic_reads,
     source_location as _loc,
 )
@@ -294,6 +295,7 @@ def diff_source_abi(
     changes.extend(_diff_declarations(old, new))
     changes.extend(diff_variadic_reads(old, new, compat))
     changes.extend(diff_parameter_effects(old, new, compat))
+    changes.extend(diff_scalar_histories(old, new, compat))
     changes.extend(_diff_inline_bodies(old, new, compat))
     changes.extend(_diff_templates(old, new, compat))
     changes.extend(_diff_mappings(old, new, compat.structured_facts_comparable))

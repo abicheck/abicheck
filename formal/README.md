@@ -426,10 +426,13 @@ two builds.
 
 The Linux campaign verifies 11 inventory entries against native receipts
 in `evidence-floors.json`. The Clang artifact links two declared C/C++
-layout changes to L2, five variadic protocols and three direct parameter
-effects to L4, and the lifecycle witness to native execution. The parameter
-effect profiles cover conditional calls to `free`, a changed length passed
-to `memset`, and callback invocation counts. The variadic comparison
+layout changes to L2, and five variadic protocols, three direct parameter
+effects and one bounded lifecycle case to L4. The parameter effect profiles
+cover conditional calls to `free`, a changed length passed to `memset`,
+and callback invocation counts. The lifecycle check compares the return
+after up to four calls with selectors 0, 1, and 2 from initial local counter
+state. A native fixture checks the shortest reported history and the
+explicit open, close, reopen sequence. The variadic comparison
 attributes the finding to L4. The Clang campaign verifies the diagnostic
 with both unstripped and stripped libraries, using public headers,
 compilation commands and sources for both builds. Each row includes the

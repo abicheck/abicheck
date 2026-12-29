@@ -13,7 +13,7 @@ from abiforge.checkers.abicheck_readers import report_has_l2_header_evidence
 from abiforge.model.calibration import Source
 from abiforge.run.c_abi_l2 import _cli
 from abiforge.run.c_contract_evidence import _compare, _compile_database
-from abiforge.run.c_hidden_clients import build_family
+from abiforge.run.c_hidden_clients import _observe, build_family
 from abiforge.run.linux_calibration import _build
 
 FAMILIES = ("ownership", "capacity", "callback", "lifecycle")
@@ -28,6 +28,29 @@ SOURCE_EFFECTS = {
         "invoke callback parameter[1]; invoke callback parameter[1]",
     ),
 }
+
+
+def expected_source_findings(family: str, changed: bool) -> list[tuple[str, ...]]:
+    if not changed:
+        return []
+    if family == "lifecycle":
+        return [
+            (
+                "source_scalar_history_return_changed",
+                "entry",
+                "parameter[0] history (1, 1, 0)",
+                "argument[1]",
+                "29",
+            )
+        ]
+    return [
+        (
+            "source_parameter_effect_changed",
+            "entry",
+            "parameter[0] == 1",
+            *SOURCE_EFFECTS[family],
+        )
+    ]
 
 
 def replay_declared_export(root: Path, *, cpp: bool) -> dict[str, Any]:
@@ -150,13 +173,22 @@ def replay_family(root: Path, family: str) -> dict[str, Any]:
             [build["compiler"], *build["flags"], "pilot.c", "-o", "libpilot.so"],
         )
         checked[name] = {"old_client_exits": exits}
+        if family == "lifecycle":
+            repeat = _observe((root / "client").resolve(), path, 2)["exit"]
+            if repeat != wanted[1]:
+                raise ValueError(
+                    f"{family}/{name}: unexpected repeat-open result {repeat}"
+                )
+            checked[name]["repeat_open_exit"] = repeat
         if name == "old":
             continue
         for mode, source in (("L2", False), ("L4+L5", True)):
             report = _compare(
                 root, "clang", "libpilot.so", source=source, replacement=name
             )
-            effect = SOURCE_EFFECTS.get(family) if source and name == "hidden" else None
+            wanted_changes = expected_source_findings(
+                family, source and name == "hidden"
+            )
             changes = [
                 (
                     change["kind"],
@@ -167,19 +199,7 @@ def replay_family(root: Path, family: str) -> dict[str, Any]:
                 )
                 for change in report["changes"]
             ]
-            wanted_changes = (
-                [
-                    (
-                        "source_parameter_effect_changed",
-                        "entry",
-                        "parameter[0] == 1",
-                        *effect,
-                    )
-                ]
-                if effect
-                else []
-            )
-            verdict = "COMPATIBLE_WITH_RISK" if effect else "NO_CHANGE"
+            verdict = "COMPATIBLE_WITH_RISK" if wanted_changes else "NO_CHANGE"
             if report["verdict"] != verdict or changes != wanted_changes:
                 raise ValueError(f"{family}/{name}/{mode}: {report['changes']}")
             checked[name][mode] = report["verdict"]

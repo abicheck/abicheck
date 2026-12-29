@@ -435,6 +435,8 @@ class SourceAbiTu:
     #: Direct call summaries by linker name and selector. An empty function
     #: map records an unsupported definition and must not imply no effects.
     parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Returned values indexed by bounded selector histories from initial state.
+    scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
     diagnostics: list[str] = field(default_factory=list)
     #: Linker names of private/protected members declared in public headers.
     non_public_members: list[str] = field(default_factory=list)
@@ -499,6 +501,11 @@ class SourceAbiTu:
                 else {}
             ),
             **(
+                {"scalar_histories": self.scalar_histories}
+                if self.scalar_histories
+                else {}
+            ),
+            **(
                 {"variadic_cases": _variadic_cases(self.variadic_cases)}
                 if self.variadic_cases
                 else {}
@@ -544,6 +551,7 @@ class SourceAbiTu:
             variadic_reads=_string_dict(d.get("variadic_reads")),
             variadic_cases=_variadic_cases(d.get("variadic_cases")),
             parameter_effects=_variadic_cases(d.get("parameter_effects")),
+            scalar_histories=_variadic_cases(d.get("scalar_histories")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -615,6 +623,7 @@ class SourceAbiSurface:
     variadic_reads: dict[str, str] = field(default_factory=dict)
     variadic_cases: dict[str, dict[str, str]] = field(default_factory=dict)
     parameter_effects: dict[str, dict[str, str]] = field(default_factory=dict)
+    scalar_histories: dict[str, dict[str, str]] = field(default_factory=dict)
     #: decl_to_binary_symbol maps qualified_name -> exported symbol ("" when the
     #: declaration has no exported symbol, i.e. a public decl that is not shipped)
     mappings: dict[str, Any] = field(
@@ -705,6 +714,11 @@ class SourceAbiSurface:
             **(
                 {"parameter_effects": self.parameter_effects}
                 if self.parameter_effects
+                else {}
+            ),
+            **(
+                {"scalar_histories": self.scalar_histories}
+                if self.scalar_histories
                 else {}
             ),
             **(
@@ -805,6 +819,7 @@ class SourceAbiSurface:
             variadic_reads=_string_dict(d.get("variadic_reads")),
             variadic_cases=_variadic_cases(d.get("variadic_cases")),
             parameter_effects=_variadic_cases(d.get("parameter_effects")),
+            scalar_histories=_variadic_cases(d.get("scalar_histories")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),

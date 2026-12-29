@@ -321,10 +321,8 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
             "L2",
         ),
         **{shape: "L4" for shape in EXTENDED_VARIADIC_SHAPES},
-        **dict.fromkeys(("ownership", "capacity", "callback"), "L4"),
-        **dict.fromkeys(
-            ("lifecycle", *EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"
-        ),
+        **dict.fromkeys(FAMILIES, "L4"),
+        **dict.fromkeys((*EXCEPTION_WITNESSES, *MEMBER_POINTERS[1:]), "frozen-client"),
     }
 
 
@@ -345,15 +343,24 @@ def test_frozen_c_clients_distinguish_hidden_contracts(
         "L2": "NO_CHANGE",
         "L4+L5": "NO_CHANGE",
         "L4_findings": [],
+        **({"repeat_open_exit": 17} if family == "lifecycle" else {}),
     }
     hidden = rows["hidden"]
     assert hidden["old_client_exits"] == [17, 29]
     assert hidden["L2"] == "NO_CHANGE"
+    assert hidden["L4+L5"] == "COMPATIBLE_WITH_RISK"
     if family == "lifecycle":
-        assert hidden["L4+L5"] == "NO_CHANGE"
-        assert hidden["L4_findings"] == []
+        assert hidden["repeat_open_exit"] == 29
+        assert hidden["L4_findings"] == [
+            (
+                "source_scalar_history_return_changed",
+                "entry",
+                "parameter[0] history (1, 1, 0)",
+                "argument[1]",
+                "29",
+            )
+        ]
     else:
-        assert hidden["L4+L5"] == "COMPATIBLE_WITH_RISK"
         [(kind, symbol, guard, before, after)] = hidden["L4_findings"]
         assert (kind, symbol, guard) == (
             "source_parameter_effect_changed",

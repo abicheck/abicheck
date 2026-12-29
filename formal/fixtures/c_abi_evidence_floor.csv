@@ -183,4 +183,4 @@ format-string,L4
 ownership,L4
 capacity,L4
 callback,L4
-lifecycle,frozen-client
+lifecycle,L4

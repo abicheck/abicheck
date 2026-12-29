@@ -82,6 +82,11 @@ ROWS: tuple[GuidanceRow, ...] = (
     ),
     (
         Do.CHECK_USAGE,
+        "Verify that callers can still use the function after the reported call sequence.",
+        ("source_scalar_history_return_changed",),
+    ),
+    (
+        Do.CHECK_USAGE,
         "Test calls through this virtual function with the new set of overriders.",
         ("public_virtual_dispatch_set_changed",),
     ),

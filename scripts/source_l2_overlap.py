@@ -317,6 +317,13 @@ _JUDGED: dict[str, Row] = {
     "SOURCE_VARIADIC_READ_TYPE_CHANGED": Row(
         L4_ONLY, note="the selected variadic argument type is recorded from the body"
     ),
+    "SOURCE_PARAMETER_EFFECT_CHANGED": Row(
+        L4_ONLY,
+        note="direct calls involving retained parameters are read from the body",
+    ),
+    "SOURCE_SCALAR_HISTORY_RETURN_CHANGED": Row(
+        L4_ONLY, note="the modeled call history uses the definition and its local state"
+    ),
     "STRUCT_PACKING_CHANGED": Row(
         L2_ONLY, note="header-visible packing; the source tier keeps no packing fact"
     ),

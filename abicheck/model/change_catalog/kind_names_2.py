@@ -523,6 +523,11 @@ KIND_NAMES_2: tuple[tuple[str, str, str | None], ...] = (
     ("SOURCE_VARIADIC_READ_TYPE_CHANGED", "source_variadic_read_type_changed", None),
     ("SOURCE_PARAMETER_EFFECT_CHANGED", "source_parameter_effect_changed", None),
     (
+        "SOURCE_SCALAR_HISTORY_RETURN_CHANGED",
+        "source_scalar_history_return_changed",
+        None,
+    ),
+    (
         "CONSTEXPR_VALUE_CHANGED",
         "constexpr_value_changed",
         "public constexpr value changed → API_BREAK",

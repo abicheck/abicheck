@@ -366,6 +366,15 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         names=frozenset({"source_variadic_read_type_changed"}),
     ),
     ScopeBucket(
+        "c_source_effects",
+        True,
+        "the C contract evidence campaign checks direct parameter effects and "
+        "bounded initial-state call histories against generated native callers",
+        names=frozenset(
+            {"source_parameter_effect_changed", "source_scalar_history_return_changed"}
+        ),
+    ),
+    ScopeBucket(
         "sycl_device_source_evidence",
         True,
         "the SPIR64 source replay campaign changes device-only constants and "

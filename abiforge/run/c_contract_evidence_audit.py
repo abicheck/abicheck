@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from abiforge.run.c_client_contracts import FAMILIES, SOURCE_EFFECTS
+from abiforge.run.c_client_contracts import FAMILIES, expected_source_findings
 from abiforge.run.c_contract_evidence import (
     EXTENDED_VARIADIC_SHAPES,
     VARIADIC_SOURCE_PROFILES,
@@ -96,31 +96,22 @@ def audit(
         for name in FAMILIES:
             case = replays[name]
             versions = case["versions"]
-            floor = "L4" if name in SOURCE_EFFECTS else "frozen-client"
             for candidate, exits in (("control", [17, 17]), ("hidden", [17, 29])):
-                effect = SOURCE_EFFECTS.get(name) if candidate == "hidden" else None
-                wanted = (
-                    [
-                        [
-                            "source_parameter_effect_changed",
-                            "entry",
-                            "parameter[0] == 1",
-                            *effect,
-                        ]
-                    ]
-                    if effect
-                    else []
-                )
+                wanted = [
+                    list(row)
+                    for row in expected_source_findings(name, candidate == "hidden")
+                ]
                 if versions[candidate] != {
                     "old_client_exits": exits,
                     "L2": "NO_CHANGE",
-                    "L4+L5": "COMPATIBLE_WITH_RISK" if effect else "NO_CHANGE",
+                    "L4+L5": "COMPATIBLE_WITH_RISK" if wanted else "NO_CHANGE",
                     "L4_findings": wanted,
+                    **({"repeat_open_exit": exits[1]} if name == "lifecycle" else {}),
                 }:
                     raise ValueError(f"{name}: unexpected {candidate} evidence")
             rows[name] = {
-                "lean_floor": floor,
-                "observed_floor": floor,
+                "lean_floor": "L4",
+                "observed_floor": "L4",
                 "client_sha256": case["client_sha256"],
                 "control": versions["control"],
                 "incompatible": versions["hidden"],

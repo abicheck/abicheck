@@ -81,6 +81,21 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
         ),
     ),
     _E(
+        "source_scalar_history_return_changed",
+        _R,
+        impact="A retained C function returns a different value after a bounded sequence "
+        "of calls from its initial local state. A caller may rely on the earlier result.",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(
+            observable(
+                ("B", "H", "BD", "S"),
+                rationale="needs the exported declaration and initial state in the replayed C body",
+            ),
+        ),
+    ),
+    _E(
         "source_variadic_read_type_changed",
         _R,
         impact="An exported C function reads its unnamed argument with a different "

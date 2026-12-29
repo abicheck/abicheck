@@ -44,7 +44,7 @@ from .declaration_collisions import DeclarationCollisions
 from .fact_set import fact_set_rollup_is_inconsistent, rollup_coverage, rollup_fact_set
 from .source_abi import SourceAbiSurface, SourceAbiTu, SourceEntity
 from .source_link_metadata import (
-    fold_parameter_effects,
+    fold_function_observations,
     fold_tu_source_edges,
     fold_variadic_reads,
 )
@@ -1178,7 +1178,12 @@ def link_source_abi(
     )
     surface.source_edges = fold_tu_source_edges(tus)
     surface.variadic_reads, surface.variadic_cases = fold_variadic_reads(tus, exported)
-    surface.parameter_effects = fold_parameter_effects(tus, exported)
+    surface.parameter_effects = fold_function_observations(
+        (tu.parameter_effects for tu in tus), exported
+    )
+    surface.scalar_histories = fold_function_observations(
+        (tu.scalar_histories for tu in tus), exported
+    )
     record_non_public_members(surface, tus)
     for tu in tus:
         for header in tu.public_header_roots:

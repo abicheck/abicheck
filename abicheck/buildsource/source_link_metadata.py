@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from .source_abi import VARIADIC_HELPER_PREFIX, SourceAbiTu
@@ -110,12 +111,12 @@ def fold_variadic_reads(
     return reads, {symbol: branches for symbol, branches in cases.items() if branches}
 
 
-def fold_parameter_effects(
-    tus: list[SourceAbiTu], exported: set[str]
+def fold_function_observations(
+    per_tu: Iterable[dict[str, dict[str, str]]], exported: set[str]
 ) -> dict[str, dict[str, str]]:
-    effects: dict[str, dict[str, str]] = {}
-    for tu in tus:
-        for symbol, cases in tu.parameter_effects.items():
-            if symbol in exported and effects.setdefault(symbol, cases) != cases:
-                effects[symbol] = {}
-    return {symbol: cases for symbol, cases in effects.items() if cases}
+    observations: dict[str, dict[str, str]] = {}
+    for functions in per_tu:
+        for symbol, cases in functions.items():
+            if symbol in exported and observations.setdefault(symbol, cases) != cases:
+                observations[symbol] = {}
+    return {symbol: cases for symbol, cases in observations.items() if cases}

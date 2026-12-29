@@ -1620,13 +1620,15 @@ jobs:
         # CLI used by the larger replay executes calls in forked workers.
         env:
           COVERAGE_CORE: sysmon
-          ABICHECK_MIN_EXECUTED: "56"
+          ABICHECK_MIN_EXECUTED: "61"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
             --cov=abicheck --cov-config=.github/coverage-subprocess.ini \
             --cov-report=xml:coverage-native-abi.xml \
-            tests/test_abiforge_c_contract_evidence.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py \
+            tests/test_abiforge_c_contract_evidence.py tests/test_c_client_contracts.py::test_frozen_c_clients_distinguish_hidden_contracts \
+            tests/test_c_source_observation_bounds.py \
+            tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py \
             tests/test_abiforge_sysv_vector_stack.py::test_sysv_overaligned_record_stack_replay \
             tests/test_abiforge_sysv_vector_stack.py::test_sysv_aligned_hidden_result_replay \
             tests/test_abiforge_sysv_flexible_rows.py \

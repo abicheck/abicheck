@@ -147,6 +147,7 @@ VALUE_INSENSITIVE = frozenset(
 UNVERIFIED = frozenset(
     {
         "source_parameter_effect_changed",
+        "source_scalar_history_return_changed",
         # ADR-098 slice 5: new_value is the citing knowledge-pack rule id, not a
         # type spelling, so two hazards on one record (wchar_t and long double)
         # stay distinct findings. Spelling-sensitive by design.

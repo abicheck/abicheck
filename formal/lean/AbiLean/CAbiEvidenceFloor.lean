@@ -271,8 +271,8 @@ def minimum : Contract → Evidence
   | .cxxMoveConstructorCall => .l2
   | .offsetZeroCovariance | .adjustedCovariance | .virtualBaseCovariance => .l2
   | .copiedList | .crossFileReader | .indirectReader | .literalTag | .literalFormat => .l4
-  | .ownership | .capacity | .callback => .l4
-  | .lifecycle | .cxxHiddenCast | .cUnnamedBitFields | .cUnionZeroBitFields => .frozenClient
+  | .ownership | .capacity | .callback | .lifecycle => .l4
+  | .cxxHiddenCast | .cUnnamedBitFields | .cUnionZeroBitFields => .frozenClient
   | .cxxNestedRethrow | .cxxExceptionRetention | .cxxExceptionDestructionThread | .cxxExceptionProviderUnload => .frozenClient
   | .cxxExceptionSelection | .cxxUnwindCleanup | .cxxStrippedVttDispatch | .cxxStrippedVttLifetime => .frozenClient
   | .cxxLocalNestedVtt => .frozenClient
@@ -324,7 +324,7 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | .frozenClient, _ => changed
   | .l4, .copiedList | .l4, .crossFileReader | .l4, .indirectReader
   | .l4, .literalTag | .l4, .literalFormat => changed
-  | .l4, .ownership | .l4, .capacity | .l4, .callback => changed
+  | .l4, .ownership | .l4, .capacity | .l4, .callback | .l4, .lifecycle => changed
   | _, _ => false
 
 /-- Check the independently listed projection against the evidence table
@@ -354,6 +354,27 @@ theorem lower_evidence_insufficient (contract : Contract) (evidence : Evidence)
     ¬ Exact (observe contract evidence) id := by
   intro exactness
   exact Nat.not_le_of_gt lower ((exact_iff_at_least_minimum contract evidence).mp exactness)
+
+private def lifecycleHistories : Nat → List (List Nat)
+  | 0 => [[]]
+  | n + 1 => [0, 1, 2].flatMap (fun selector =>
+      (lifecycleHistories n).map (List.cons selector))
+
+/-- Each bit says whether the call returns the failure sentinel instead of its payload. -/
+private def lifecycleResults (changed : Bool) : Nat → List Nat → List Bool
+  | _, [] => []
+  | opens, selector :: tail =>
+    let next := if selector == 1 then opens + 1 else opens
+    (changed && selector == 0 && next == 2) :: lifecycleResults changed next tail
+
+theorem lifecycle_initial_histories :
+    ([1, 2, 3, 4].flatMap lifecycleHistories).length = 120 := by decide
+
+theorem lifecycle_shortest_change :
+    ([0, 1, 2].flatMap lifecycleHistories).all
+      (fun history => lifecycleResults false 0 history == lifecycleResults true 0 history) = true ∧
+    lifecycleResults true 0 [1, 1, 0] = [false, false, true] ∧
+    lifecycleResults true 0 [1, 2, 1, 0] = [false, false, false, true] := by decide
 
 def label : Evidence → String
   | .l0 => "L0"

@@ -147,6 +147,7 @@ from .clang_public_roots import (  # noqa: F401
     _strip_leading_sample_dir,
     clang_cache_identity_extra,
 )
+from .clang_scalar_history import collect_scalar_histories
 from .clang_source_edges import build_source_edges
 from .clang_typedefs import emit_typedef as _emit_typedef
 from .clang_variadic import collect_variadic_protocols
@@ -180,7 +181,7 @@ from .launcher_env import effective_directory
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
-CLANG_EXTRACTOR_VERSION = "0.38"
+CLANG_EXTRACTOR_VERSION = "0.39"
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -307,6 +308,7 @@ def source_abi_from_clang_ast(
     if not ctx.is_cxx and not sycl_device and not diagnostics:
         tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
         tu.parameter_effects = collect_parameter_effects(ast_root)
+        tu.scalar_histories = collect_scalar_histories(ast_root)
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

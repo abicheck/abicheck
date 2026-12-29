@@ -357,6 +357,7 @@ class ChangeKind(StrEnum):
     INLINE_BODY_CHANGED = 'inline_body_changed'
     SOURCE_VARIADIC_READ_TYPE_CHANGED = 'source_variadic_read_type_changed'
     SOURCE_PARAMETER_EFFECT_CHANGED = 'source_parameter_effect_changed'
+    SOURCE_SCALAR_HISTORY_RETURN_CHANGED = 'source_scalar_history_return_changed'
     CONSTEXPR_VALUE_CHANGED = 'constexpr_value_changed'
     TEMPLATE_BODY_CHANGED = 'template_body_changed'
     UNINSTANTIATED_TEMPLATE_REMOVED = 'uninstantiated_template_removed'

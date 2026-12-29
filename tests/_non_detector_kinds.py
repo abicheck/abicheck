@@ -120,6 +120,7 @@ NON_DETECTOR_KINDS: frozenset[str] = frozenset(
         "source_to_binary_mapping_changed",
         "source_variadic_read_type_changed",
         "source_parameter_effect_changed",
+        "source_scalar_history_return_changed",
         "std_reexport_removed",
         "stdlib_debug_mode_changed",
         "struct_packing_mode_changed",

@@ -3052,8 +3052,10 @@ client against both sides. C and C++ field-order changes keep their ELF export
 and receive an unconfirmed binary-only result. L2 reports the changed offsets.
 Ownership, capacity, callback count and lifecycle each have a compatible
 rewrite and a failing replacement. Clang L4 flags changes to direct calls
-on parameters for the first three cases and accepts their controls. L2
-leaves all four unchanged. The lifecycle case tests a sequence of calls.
+on parameters for the first three cases and accepts their controls. In the
+lifecycle case, L4 finds a changed return after two opens and a use. The
+test also runs the longer sequence with a close between the opens. L2
+leaves all four unchanged.
 The Linux ABI map job runs this campaign and uploads its summary.
 
 ```sh

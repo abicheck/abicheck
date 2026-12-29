@@ -32,6 +32,9 @@ from abicheck.model import (
 ASSERTED_CHANGE_KINDS: set[ChangeKind] = {
     # tests/test_abiforge_c_contract_evidence.py
     ChangeKind.SOURCE_VARIADIC_READ_TYPE_CHANGED,
+    # tests/test_c_client_contracts.py
+    ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
+    ChangeKind.SOURCE_SCALAR_HISTORY_RETURN_CHANGED,
     # tests/test_module_cxx_exports.py
     ChangeKind.MODULE_EXPORT_REMOVED,
     # tests/test_source_names_integration.py

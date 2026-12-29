@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (508 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (509 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -2969,6 +2969,14 @@ The L4 source-fact evidence for this comparison is incomplete or produced by inc
 A retained C function changed its direct calls involving a parameter. Ownership, write length or callback counts may differ for existing callers.
 
 - **Maintainer:** Check callers that rely on parameter ownership, write lengths or callback counts.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
+
+### source_scalar_history_return_changed
+
+A retained C function returns a different value after a bounded sequence of calls from its initial local state. A caller may rely on the earlier result.
+
+- **Maintainer:** Verify that callers can still use the function after the reported call sequence.
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L4, + source ABI replay (BuildSourcePack)
 
