@@ -9,6 +9,8 @@ Relocations come from the live image; a verified sidecar supplies only names.
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field
 from typing import Any
 
 from elftools.elf.constants import SH_FLAGS
@@ -28,7 +30,7 @@ from ..model.secondary_destructors import (
 from .elf_bulk_entries import symbols_of
 from .elf_destructor_prefix import DestructorPrefix
 from .elf_verified_vcall import read_verified_virtual_thunks, targets_complete_owner
-from .elf_vtt_entries import _backed, _companion_sections, _slot_relocations
+from .elf_vtt_entries import _backed, _companion_sections, _Resolved, _slot_relocations
 from .parse_failures import export_read_failed
 
 _WORD = 8
@@ -123,25 +125,9 @@ def _read(
     )
     if not pairs and not methods and not local_methods:
         return {}, {}, {}, {}, {}, {}, {}
-    spans: dict[str, tuple[int, int, int] | None] = {}
-    wanted = exported_tables if methods or local_methods else pairs
-    for sym in symbols_of(dynsym):
-        if sym.name not in wanted or sym["st_info"]["type"] != "STT_OBJECT":
-            continue
-        index, size, start = sym["st_shndx"], int(sym["st_size"]), int(sym["st_value"])
-        span = (index, start, size)
-        if sym.name in spans:
-            if spans[sym.name] != span:
-                spans[sym.name] = None
-        else:
-            spans[sym.name] = (
-                span
-                if isinstance(index, int)
-                and size >= 32
-                and size % _WORD == 0
-                and _backed(elf, index, (start, size))
-                else None
-            )
+    spans = _vtable_spans(
+        elf, dynsym, exported_tables if methods or local_methods else pairs
+    )
     slots = {
         start + offset
         for span in spans.values()
@@ -160,191 +146,250 @@ def _read(
     for symtab_section, mapped in symbol_sources:
         _names_at(symtab_section, addresses, names, mapped)
 
-    def referents(address: int) -> set[str]:
-        target = relocs.get(address)
-        if target is None:
-            return set()
-        if target[0] == "sym":
-            return {target[1]} if target[2] == 0 else set()
-        return names.get(target[1], set())
-
-    result: dict[str, dict[str, SlotPair]] = {}
-    vcalls: dict[str, dict[str, int]] = {}
-    method_vcalls: MethodVcalls = {}
-    covariant_vcalls: MethodVcalls = {}
-    verified_tops: dict[str, dict[str, int]] = {}
-    verified_results: dict[str, dict[str, int]] = {}
-    destructor_prefixes: dict[str, dict[str, str]] = {}
-    allow_prefixes = (
-        not meta.has_textrel
+    verification = _Verification(
+        methods, local_methods, verified_thunks, verified_wrappers
+    )
+    prefixes = (
+        DestructorPrefix(elf, dynsym)
+        if pairs
+        and not meta.has_textrel
         and not meta.is_pie
         and elf.header.e_type == "ET_DYN"
         and meta.osabi in BENIGN_OSABI
+        else None
     )
-    prefix_reader: DestructorPrefix | None = None
-    for table, vtable_span in spans.items():
-        if vtable_span is None:
+    collected: dict[str, _TableEvidence] = {}
+    for name, span in spans.items():
+        if span is None:
             continue
-        index, start, size = vtable_span
+        index, start, size = span
         section = elf.get_section(index)
         elf.stream.seek(int(section["sh_offset"]) + start - int(section["sh_addr"]))
         raw = elf.stream.read(size)
         if len(raw) != size:
             continue
-        table_pairs = pairs.get(table, {})
-        constraints = set(table_pairs.values())
-        method_slots: dict[str, MethodVcall] = {}
-        covariant_slots: dict[str, MethodVcall] = {}
-        groups: dict[str, SlotPair] = {}
-        ambiguous = set()
-        for offset in range(0, len(raw) - 2 * _WORD, _WORD):
-            at = start + offset
-            if at in relocs:
-                continue
-            delta = -int.from_bytes(raw[offset : offset + _WORD], "little", signed=True)
-            if not 0 < delta < 10**9:
-                continue
-            if "_ZTI" + table[4:] not in referents(at + _WORD):
-                continue
-            address_point = offset + 2 * _WORD
-            if methods or local_methods:
-                for slot in range(address_point, len(raw), _WORD):
-                    # Scalar words delimit the contiguous relocated function slots.
-                    if start + slot not in relocs:
-                        break
-                    targets = referents(start + slot)
-                    if len(targets) != 1:
-                        continue
-                    thunk = next(iter(targets))
-                    distance = methods.get(thunk)
-                    relocation = relocs.get(start + slot)
-                    if (
-                        distance is None
-                        and relocation is not None
-                        and relocation[0] == "addr"
-                    ):
-                        local = local_methods.get((relocation[1], thunk))
-                        if local is not None:
-                            distance = local[0]
-                    if distance is None or distance > address_point:
-                        continue
-                    method_word = address_point - distance
-                    value = (
-                        None
-                        if start + method_word in relocs
-                        else int.from_bytes(
-                            raw[method_word : method_word + _WORD],
-                            "little",
-                            signed=True,
-                        )
-                    )
-                    slots_by_kind = (
-                        covariant_slots if thunk.startswith("_ZTc") else method_slots
-                    )
-                    slots_by_kind[str(slot)] = (thunk, address_point, value)
-                    address = None
-                    if (
-                        relocation is not None
-                        and relocation[0] == "addr"
-                        and isinstance(relocation[1], int)
-                    ):
-                        address = relocation[1]
-                    if (address, thunk) in verified_wrappers:
-                        result_lookup = covariant_vbase_lookup(thunk)
-                        if result_lookup is not None:
-                            verified_results.setdefault(table, {})[str(slot)] = (
-                                result_lookup[1]
-                            )
-                    if (address, thunk) in verified_thunks and targets_complete_owner(
-                        thunk, table
-                    ):
-                        verified_tops.setdefault(table, {})[str(slot)] = -delta
-            adjustment = str(delta)
-            if address_point + _WORD >= len(raw) or (
-                None not in constraints and adjustment not in constraints
-            ):
-                continue
-            if adjustment in groups:
-                ambiguous.add(adjustment)
-                continue
-            complete, deleting = referents(at + 2 * _WORD), referents(at + 3 * _WORD)
-            groups[adjustment] = (
-                offset + 2 * _WORD,
-                next(iter(complete)) if len(complete) == 1 else None,
-                next(iter(deleting)) if len(deleting) == 1 else None,
-            )
-        if method_slots:
-            method_vcalls[table] = method_slots
-        if covariant_slots:
-            covariant_vcalls[table] = covariant_slots
-        for adjustment in ambiguous:
-            groups.pop(adjustment)
-        if groups:
-            result[table] = groups
-        for adjustment, (address_point, complete_name, deleting_name) in groups.items():
-            for slot, target in (
-                (address_point, complete_name),
-                (address_point + _WORD, deleting_name),
-            ):
-                if not allow_prefixes:
-                    break
-                lookup = None
-                if target and target.endswith(("D1Ev", "D0Ev")):
-                    lookup = virtual_lookup_offset(target[:-4] + "D1Ev", address_point)
-                if (
-                    target is not None
-                    and (None, target) in verified_thunks
-                    and targets_complete_owner(target, table)
-                    and (
-                        target.startswith("_ZTh")
-                        or (
-                            lookup is not None
-                            and start + lookup not in relocs
-                            and int.from_bytes(
-                                raw[lookup : lookup + _WORD], "little", signed=True
-                            )
-                            == -int(adjustment)
-                        )
-                    )
-                ):
-                    destructor_prefixes.setdefault(table, {})[str(slot)] = "plain"
-                    continue
-                relocation = relocs.get(start + slot)
-                if relocation is None or relocation[0] != "addr":
-                    continue
-                if prefix_reader is None:
-                    prefix_reader = DestructorPrefix(elf, dynsym)
-                prefix = prefix_reader.read(relocation[1])
-                if prefix is not None:
-                    getter, digit = prefix
-                    destructor_prefixes.setdefault(table, {})[str(slot)] = (
-                        f"{digit}:{getter}"
-                    )
-            if (
-                complete_name is None
-                or (complete_name, deleting_name) not in table_pairs
-            ):
-                continue
-            word = virtual_lookup_offset(complete_name, address_point)
-            if word is not None and start + word not in relocs:
-                if (None, complete_name) in verified_thunks and targets_complete_owner(
-                    complete_name, table
-                ):
-                    verified_tops.setdefault(table, {})[str(address_point)] = -int(
-                        adjustment
-                    )
-                vcalls.setdefault(table, {})[str(word)] = int.from_bytes(
-                    raw[word : word + _WORD], "little", signed=True
-                )
+        table = _Vtable(name, start, raw, relocs, names)
+        collected[name] = _scan_table(
+            table, pairs.get(name, {}), verification, prefixes
+        )
+    return _assemble(collected)
+
+
+def _assemble(tables: dict[str, _TableEvidence]) -> SecondaryFacts:
     return (
-        result,
-        vcalls,
-        method_vcalls,
-        covariant_vcalls,
-        verified_tops,
-        verified_results,
-        destructor_prefixes,
+        {name: row.destructors for name, row in tables.items() if row.destructors},
+        {name: row.vcalls for name, row in tables.items() if row.vcalls},
+        {name: row.methods for name, row in tables.items() if row.methods},
+        {name: row.covariant for name, row in tables.items() if row.covariant},
+        {name: row.receiver_tops for name, row in tables.items() if row.receiver_tops},
+        {
+            name: row.result_offsets
+            for name, row in tables.items()
+            if row.result_offsets
+        },
+        {name: row.prefixes for name, row in tables.items() if row.prefixes},
     )
+
+
+def _vtable_spans(
+    elf: Any, dynsym: SymbolTableSection, wanted: Collection[str]
+) -> dict[str, tuple[int, int, int] | None]:
+    spans: dict[str, tuple[int, int, int] | None] = {}
+    for sym in symbols_of(dynsym):
+        if sym.name not in wanted or sym["st_info"]["type"] != "STT_OBJECT":
+            continue
+        index, size, start = sym["st_shndx"], int(sym["st_size"]), int(sym["st_value"])
+        span = (index, start, size)
+        if sym.name in spans:
+            if spans[sym.name] != span:
+                spans[sym.name] = None
+        else:
+            spans[sym.name] = (
+                span
+                if isinstance(index, int)
+                and size >= 32
+                and size % _WORD == 0
+                and _backed(elf, index, (start, size))
+                else None
+            )
+    return spans
+
+
+@dataclass(frozen=True)
+class _Vtable:
+    name: str
+    start: int
+    raw: bytes
+    relocs: dict[int, _Resolved | None]
+    names: dict[int, set[str]]
+
+    def targets(self, offset: int) -> set[str]:
+        target = self.relocs.get(self.start + offset)
+        if target is None:
+            return set()
+        if target[0] == "sym":
+            return {target[1]} if target[2] == 0 else set()
+        return self.names.get(target[1], set())
+
+    def word(self, offset: int) -> int | None:
+        if self.start + offset in self.relocs:
+            return None
+        return int.from_bytes(self.raw[offset : offset + _WORD], "little", signed=True)
+
+    def secondary_points(self) -> Iterator[tuple[int, int]]:
+        for offset in range(0, len(self.raw) - 2 * _WORD, _WORD):
+            top = self.word(offset)
+            if (
+                top is not None
+                and -(10**9) < top < 0
+                and "_ZTI" + self.name[4:] in self.targets(offset + _WORD)
+            ):
+                yield offset + 2 * _WORD, -top
+
+
+@dataclass(frozen=True)
+class _Verification:
+    methods: dict[str, int]
+    local: dict[tuple[int, str], tuple[int, int]]
+    receiver: set[tuple[int | None, str]]
+    result: set[tuple[int | None, str]]
+
+
+@dataclass
+class _TableEvidence:
+    destructors: dict[str, SlotPair] = field(default_factory=dict)
+    vcalls: dict[str, int] = field(default_factory=dict)
+    methods: dict[str, MethodVcall] = field(default_factory=dict)
+    covariant: dict[str, MethodVcall] = field(default_factory=dict)
+    receiver_tops: dict[str, int] = field(default_factory=dict)
+    result_offsets: dict[str, int] = field(default_factory=dict)
+    prefixes: dict[str, str] = field(default_factory=dict)
+
+
+def _method_slots(
+    table: _Vtable,
+    point: int,
+    delta: int,
+    proof: _Verification,
+    output: _TableEvidence,
+) -> None:
+    for slot in range(point, len(table.raw), _WORD):
+        # Scalar words delimit the contiguous relocated function slots.
+        place = table.start + slot
+        if place not in table.relocs:
+            break
+        targets = table.targets(slot)
+        if len(targets) != 1:
+            continue
+        thunk = next(iter(targets))
+        relocation = table.relocs.get(place)
+        local_address = (
+            relocation[1]
+            if relocation is not None and relocation[0] == "addr"
+            else None
+        )
+        distance = proof.methods.get(thunk)
+        if distance is None and local_address is not None:
+            local = proof.local.get((local_address, thunk))
+            distance = local[0] if local is not None else None
+        if distance is None or distance > point:
+            continue
+        slot_map = output.covariant if thunk.startswith("_ZTc") else output.methods
+        slot_map[str(slot)] = (thunk, point, table.word(point - distance))
+        if (local_address, thunk) in proof.result:
+            result_lookup = covariant_vbase_lookup(thunk)
+            if result_lookup is not None:
+                output.result_offsets[str(slot)] = result_lookup[1]
+        if (local_address, thunk) in proof.receiver and targets_complete_owner(
+            thunk, table.name
+        ):
+            output.receiver_tops[str(slot)] = -delta
+
+
+def _destructor_prefixes(
+    table: _Vtable,
+    group: SlotPair,
+    adjustment: int,
+    proof: _Verification,
+    reader: DestructorPrefix,
+    output: _TableEvidence,
+) -> None:
+    point, complete, deleting = group
+    for slot, target in ((point, complete), (point + _WORD, deleting)):
+        lookup = (
+            virtual_lookup_offset(target[:-4] + "D1Ev", point)
+            if target and target.endswith(("D1Ev", "D0Ev"))
+            else None
+        )
+        if (
+            target is not None
+            and (None, target) in proof.receiver
+            and targets_complete_owner(target, table.name)
+            and (
+                target.startswith("_ZTh")
+                or (lookup is not None and table.word(lookup) == -adjustment)
+            )
+        ):
+            output.prefixes[str(slot)] = "plain"
+            continue
+        relocation = table.relocs.get(table.start + slot)
+        if (
+            relocation is not None
+            and relocation[0] == "addr"
+            and (prefix := reader.read(relocation[1])) is not None
+        ):
+            getter, digit = prefix
+            output.prefixes[str(slot)] = f"{digit}:{getter}"
+
+
+def _single_target(table: _Vtable, slot: int) -> str | None:
+    targets = table.targets(slot)
+    return next(iter(targets)) if len(targets) == 1 else None
+
+
+def _scan_table(
+    table: _Vtable,
+    thunk_pairs: ThunkPairs,
+    proof: _Verification,
+    prefixes: DestructorPrefix | None,
+) -> _TableEvidence:
+    output = _TableEvidence()
+    constraints = set(thunk_pairs.values())
+    ambiguous: set[str] = set()
+    for point, delta in table.secondary_points():
+        if proof.methods or proof.local:
+            _method_slots(table, point, delta, proof, output)
+        adjustment = str(delta)
+        if point + _WORD >= len(table.raw) or (
+            None not in constraints and adjustment not in constraints
+        ):
+            continue
+        if adjustment in output.destructors:
+            ambiguous.add(adjustment)
+            continue
+        output.destructors[adjustment] = (
+            point,
+            _single_target(table, point),
+            _single_target(table, point + _WORD),
+        )
+    for adjustment in ambiguous:
+        output.destructors.pop(adjustment)
+    for delta_name, group in output.destructors.items():
+        point, complete, deleting = group
+        delta = int(delta_name)
+        if prefixes is not None:
+            _destructor_prefixes(table, group, delta, proof, prefixes, output)
+        if complete is None or (complete, deleting) not in thunk_pairs:
+            continue
+        word = virtual_lookup_offset(complete, point)
+        if word is None or (value := table.word(word)) is None:
+            continue
+        if (None, complete) in proof.receiver and targets_complete_owner(
+            complete, table.name
+        ):
+            output.receiver_tops[str(point)] = -delta
+        output.vcalls[str(word)] = value
+    return output
 
 
 def _local_covariant_receivers(

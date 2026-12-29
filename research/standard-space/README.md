@@ -97,8 +97,13 @@ floor separately from the checker result.
 - **External context demonstrated** identifies one fact outside the pair of
   builds. The included traces show different compatibility outcomes for
   the same provider fingerprints under different contexts.
-- **Build-only result unestablished** records the remaining observation
-  and, where available, the checker diagnostic that narrows the gap.
+
+All 186 declared classes have a disposition. ELF alone is sufficient for
+35 classes. For 113 classes, the inventory gives the minimal additional
+artifact profiles and the diagnostic they preserve. The remaining 38
+classes depend on a demonstrated external fact. Across the two static
+groups, 110 classes can be distinguished using ELF, public headers, and
+debug information, including verified companions.
 
 The minima apply to the named fixtures, toolchains, and measured axes.
 They preserve the designated diagnostic against a compatible control.

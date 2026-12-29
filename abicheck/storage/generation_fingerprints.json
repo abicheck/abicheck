@@ -110,7 +110,7 @@
       "abicheck/extract/elf_pure_virtual_slots.py": "e41491d1f42851934b62d518fbbe49c6ad5c60a42475eb510b889b9c1bcae15f",
       "abicheck/extract/elf_rdi_load.py": "b90cfacc8913a6ca55344d733d6c5432fba93385b95543b3f65162c6a8c0ee74",
       "abicheck/extract/elf_rtti_access.py": "0989830a08025c967ec9512188464858b2a106a35a48dd280dd27b5bc8c43421",
-      "abicheck/extract/elf_secondary_destructors.py": "ea4a41acace14ea4adfad683b880c0aaecda1392da285fbc873524f710716c88",
+      "abicheck/extract/elf_secondary_destructors.py": "fbc03d71dcca8506006f2107bac3fbfc8d6cd697b29d4b6307b8ef40f26a384a",
       "abicheck/extract/elf_static_tls.py": "218380a7e5cfc14f9dbc068b175f154d34d79866aba26309604d61eed971ef9f",
       "abicheck/extract/elf_string_table.py": "8348fa460902944419d2f9fe0918d05d232dc0a6ebce3d606e1b1fcb68c69337",
       "abicheck/extract/elf_symbol_classify.py": "e763f709ce165dd3fccbf08b89a609af71f1143bbd52c4e049eab57c8ea684b0",
@@ -467,10 +467,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "2675ea8bfe5d1bdec4ae09a07681c64c071984d75d5945d6fc40b46b02ad352e",
+    "fingerprint": "7fbb9ec59eac2f0f1e7e1474f2e003f85eb4ab00ecc4fda05a70c383246fb1fc",
     "generation": 150,
     "pending_release": true,
-    "reason": "Verify ELF destructor entry effects and compare DWARF entry registers"
+    "reason": "Verify destructor entry effects with separate relocation and per-table readers"
   },
   "resolver": {
     "files": {

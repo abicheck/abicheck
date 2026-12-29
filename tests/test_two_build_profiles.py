@@ -131,7 +131,10 @@ def test_sysv_two_build_inventory_covers_registered_classes() -> None:
                 entry["contextual_fact"]
                 and entry["receipt"] in inventory["receipt_sha256"]
             )
-        if entry["status"] == "native_witness_present_build_only_result_unestablished":
-            assert entry["remaining_observation"] and entry["native_receipts"]
+        assert entry["status"] in {
+            "elf_only_sufficient",
+            "artifact_matrix_measured",
+            "external_context_demonstrated",
+        }
         if entry["status"] == "artifact_matrix_measured":
             assert entry["receipt"] in inventory["receipt_sha256"]
