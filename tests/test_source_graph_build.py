@@ -19,6 +19,10 @@ along with the production module split (source_graph_build.py)."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+
 from abicheck.buildsource.build_evidence import (
     BuildEvidence,
     CompileUnit,
@@ -564,7 +568,17 @@ def test_fold_source_edges_rejects_kind_outside_dependency_edge_kinds() -> None:
     assert g.edges == []
 
 
-def test_fold_source_edges_marks_dst_defined_in_project() -> None:
+@pytest.mark.parametrize(
+    ("dst_file", "project_file"),
+    [
+        ("src/detail/helper.h", "src/detail/helper.h"),
+        (str(Path.home() / "src/detail/helper.h"), "~/src/detail/helper.h"),
+        ("~/src/detail/helper.h", str(Path.home() / "src/detail/helper.h")),
+    ],
+)
+def test_fold_source_edges_marks_dst_defined_in_project(
+    dst_file: str, project_file: str
+) -> None:
     # The Codex-flagged gap (PR #555): without dst_file -> defined_in_project
     # marking, a callee/reference/type that only ever appears as a
     # source_edges endpoint has no project provenance, so
@@ -577,14 +591,14 @@ def test_fold_source_edges_marks_dst_defined_in_project() -> None:
                 "edge": "DECL_CALLS_DECL",
                 "src": "_ZN3api8publicFnEv",
                 "dst": "_ZN6detail6helperEv",
-                "attrs": {"dst_file": "src/detail/helper.h"},
+                "attrs": {"dst_file": dst_file},
             }
         ],
-        frozenset({"src/detail/helper.h"}),
+        frozenset({project_file}),
     )
     dst_node = next(n for n in g.nodes if n.id == "decl://_ZN6detail6helperEv")
     assert dst_node.attrs.get("defined_in_project") is True
-    assert dst_node.attrs.get("def_file") == "src/detail/helper.h"
+    assert dst_node.attrs.get("def_file") == dst_file
     src_node = next(n for n in g.nodes if n.id == "decl://_ZN3api8publicFnEv")
     assert not src_node.attrs.get("defined_in_project")
 

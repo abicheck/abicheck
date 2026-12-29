@@ -538,7 +538,7 @@
       "abicheck/buildsource/source_extractors/launcher_env.py": "d9d190682bb9be61bc99dd85e275e54d0e8dcc2c5ce3a0a82bb106f07e051827",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
-      "abicheck/buildsource/source_graph_build_source_abi.py": "2580a3f45cc0bf114a02d8cfd6b01a038a78e74a35af69589fcd6a27b667cd8c",
+      "abicheck/buildsource/source_graph_build_source_abi.py": "c6b800c0256c928099eb96511d6fe360d0a267c705e8c74d731a610756069b72",
       "abicheck/buildsource/source_link.py": "601a2efbb26a2ee2bd5f49a812e4022f2f84ef2dacb9282653c7c841d2bdd469",
       "abicheck/buildsource/source_replay.py": "185415bbcf282f98ab996d819988bf07b61853b7d19552750baaf00c128260f8",
       "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
@@ -555,9 +555,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "18a04ac68c7edc01f7340ce460c006857b5c11d29019a31107fef25ec51e5327",
+    "fingerprint": "86b3748202cc87b8fa9e4218385f21b48dae7c841d4a5a411daef0825d8686ee",
     "generation": 26,
     "pending_release": true,
-    "reason": "Preserve the pending Clang and non-public linker facts, including variadic read selectors and cross-file forwarding."
+    "reason": "Preserve local source dependency provenance when build evidence redacts home paths"
   }
 }
