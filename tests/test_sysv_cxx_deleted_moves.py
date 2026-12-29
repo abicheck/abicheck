@@ -84,4 +84,14 @@ def test_cxx_frozen_deleted_moves_at_l2(tmp_path: Path, audit: bool) -> None:
     assert recovered["compact"] == (2,)
     if audit:
         assert rows["immovable-to-immovable"]["clang_provider"][3] == 2
-        assert report["mixed_immovable"]["l2"] in {"NO_CHANGE", "COMPATIBLE"}
+        mixed = report["mixed_immovable"]
+        # Driver and linker defaults can change ELF hardening between compilers.
+        # The replay independently requires no calling-convention diagnostic.
+        risks = {
+            item["kind"]
+            for item in mixed["diagnostics"]
+            if item["compatibility_decision"] == "COMPATIBLE_WITH_RISK"
+        }
+        assert risks <= {"cet_protection_weakened"}, mixed
+        expected = {"COMPATIBLE_WITH_RISK"} if risks else {"NO_CHANGE", "COMPATIBLE"}
+        assert mixed["l2"] in expected, mixed

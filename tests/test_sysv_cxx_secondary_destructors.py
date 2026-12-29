@@ -13,8 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
+from abicheck.model.elf_facts import ElfMetadata, ElfSymbol, SymbolType
+from abicheck.model.secondary_destructors import SlotPair
 from abicheck.serialization import load_snapshot
 from abicheck.storage.snapshot_codec import save_snapshot
 from abiforge.model import (
@@ -31,6 +34,69 @@ from abiforge.run.sysv_cxx_reports import (
 ROOT = Path(__file__).parent
 SRC = ROOT / "data/secondary_destructor_thunks"
 FIXTURES = ROOT.parent / "formal/fixtures"
+
+_VIRTUAL_SLOTS = (64, *destructors.VIRTUAL_SYMBOLS)
+
+
+@pytest.mark.parametrize(
+    ("old_slots", "new_slots", "new_word", "expected"),
+    [
+        (_VIRTUAL_SLOTS, _VIRTUAL_SLOTS, -8, None),
+        (
+            _VIRTUAL_SLOTS,
+            _VIRTUAL_SLOTS,
+            None,
+            "vcall word at byte offset 40 could not be read on both sides",
+        ),
+        (
+            _VIRTUAL_SLOTS,
+            None,
+            -8,
+            "address point for adjustment -8 could not be matched on both sides",
+        ),
+        (
+            _VIRTUAL_SLOTS,
+            (72, *destructors.VIRTUAL_SYMBOLS),
+            -8,
+            "address point for adjustment -8 could not be matched on both sides",
+        ),
+        ((64, None, None), (64, "another_complete_thunk", None), -8, None),
+    ],
+)
+def test_coverage_requires_a_corroborated_secondary_destructor_address_point(
+    old_slots: SlotPair | None,
+    new_slots: SlotPair | None,
+    new_word: int | None,
+    expected: str | None,
+) -> None:
+    table = "_ZTV1D"
+    exports = [
+        ElfSymbol(table, sym_type=SymbolType.OBJECT, size=96),
+        *(ElfSymbol(name) for name in destructors.VIRTUAL_SYMBOLS),
+    ]
+
+    def snapshot(version: str, slots: SlotPair | None, word: int | None) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="libpilot.so",
+            version=version,
+            elf=ElfMetadata(
+                symbols=exports,
+                secondary_destructor_slots={table: {"8": slots}} if slots else None,
+                secondary_destructor_vcalls={table: {"40": word}}
+                if word is not None
+                else None,
+            ),
+        )
+
+    result = compare(
+        snapshot("old", old_slots, -8), snapshot("new", new_slots, new_word)
+    )
+    assert not result.changes
+    detector = next(d for d in result.detector_results if d.name == "elf_layout")
+    assert len(detector.declined) == int(expected is not None)
+    if expected is not None:
+        entity, reason = detector.declined[0]
+        assert entity == table and reason.startswith(f"Secondary destructor {expected}")
 
 
 def _rows(suffix: str = "") -> list[list[str]]:
