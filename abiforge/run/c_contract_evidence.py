@@ -24,6 +24,7 @@ EXTENDED_VARIADIC_SHAPES = (
     "format-selector",
     "format-string",
 )
+VARIADIC_SOURCE_PROFILES = ("L2–L5", "L1–L5")
 VARIADIC_SHAPES = (
     "direct",
     "conditional",
@@ -76,6 +77,7 @@ def _compare(
     binary: str,
     *,
     source: bool = False,
+    source_report: str = "source.json",
     expected: int = 0,
     replacement: str = "new",
     language: str = "c",
@@ -106,7 +108,7 @@ def _compare(
             )
     if source:
         args.extend(["--depth", "source"])
-    path = root / ("source.json" if source else binary + ".json")
+    path = root / (source_report if source else binary + ".json")
     if replacement != "new":
         path = path.with_name(f"{replacement}-{path.name}")
     _cli(*args, "-o", f"json={path}", expected=expected)
@@ -296,12 +298,22 @@ def variadic(
             name="new-format-client",
         )
     reports = {}
+    source_description = None
     for profile, lib, source in (
         ("L2", "libpilot.so", False),
         ("L1+L2", "debug.so", False),
-        ("L1–L5", "debug.so", True),
+        (VARIADIC_SOURCE_PROFILES[0], "libpilot.so", True),
+        (VARIADIC_SOURCE_PROFILES[1], "debug.so", True),
     ):
-        report = _compare(folder, backend, lib, source=source)
+        report = _compare(
+            folder,
+            backend,
+            lib,
+            source=source,
+            source_report="source-stripped.json"
+            if lib == "libpilot.so"
+            else "source.json",
+        )
         notes = [
             s
             for s in report["analysis_assurance"]["notes"]
@@ -349,6 +361,11 @@ def variadic(
             )
         ):
             raise ValueError(f"wrong variadic selector: {report['changes']}")
+        if detected:
+            description = protocol_findings[0]["description"]
+            if source_description is not None and source_description != description:
+                raise ValueError("DWARF changed the variadic diagnostic text")
+            source_description = description
         reports[profile] = {
             "verdict": report["verdict"],
             "scope": notes[0],

@@ -10,7 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.run.c_client_contracts import FAMILIES
-from abiforge.run.c_contract_evidence import EXTENDED_VARIADIC_SHAPES
+from abiforge.run.c_contract_evidence import (
+    EXTENDED_VARIADIC_SHAPES,
+    VARIADIC_SOURCE_PROFILES,
+)
 
 DECLARATIONS = ("c-declaration", "cxx-declaration")
 
@@ -42,8 +45,12 @@ def audit(
                 raise ValueError(
                     f"{name}: frozen-client observation disagrees with edit"
                 )
-            for profile in ("L2", "L1+L2", "L1–L5"):
-                detected = changed and backend == "clang" and profile == "L1–L5"
+            for profile in ("L2", "L1+L2", *VARIADIC_SOURCE_PROFILES):
+                detected = (
+                    changed
+                    and backend == "clang"
+                    and profile in VARIADIC_SOURCE_PROFILES
+                )
                 wanted = (
                     ("COMPATIBLE_WITH_RISK", expectation)
                     if detected

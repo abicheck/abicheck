@@ -9,7 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run.c_contract_evidence import VARIADIC_SHAPES, macro, variadic
+from abiforge.run.c_contract_evidence import (
+    VARIADIC_SHAPES,
+    VARIADIC_SOURCE_PROFILES,
+    macro,
+    variadic,
+)
 
 pytestmark = [
     pytest.mark.integration,
@@ -39,9 +44,9 @@ def test_unnamed_argument_protocol_requires_a_client(
     assert row["old_client"] == [old_value, changed_value if change else old_value]
     if shape != "direct" and not change:
         assert row["new_format_client"] == [255, changed_value]
-    assert set(row["reports"]) == {"L2", "L1+L2", "L1–L5"}
+    assert set(row["reports"]) == {"L2", "L1+L2", *VARIADIC_SOURCE_PROFILES}
     for profile, observed in row["reports"].items():
-        detected = backend == "clang" and change and profile == "L1–L5"
+        detected = backend == "clang" and change and profile in VARIADIC_SOURCE_PROFILES
         assert observed["verdict"] == (
             "COMPATIBLE_WITH_RISK" if detected else "NO_CHANGE"
         )

@@ -415,12 +415,23 @@ can identify the cause of a failure before a client runs. The unnamed
 bit-field receipt records the verified argument and result registers, the
 L2 verdict and the frozen-client verdict for the same upgrade.
 
+For a comparison of two builds, the inputs are their binaries and available
+debug information, public headers, compilation records, or source trees.
+The generator's clients validate the expected outcomes in the test campaign.
+For each diagnostic, an input profile is sufficient when it reproduces the
+full-profile diagnostic for the incompatible pair and accepts the compatible
+control. A minimal profile has no sufficient proper subset among the tested
+profiles. A runtime-only witness does not establish a diagnostic from the
+two builds.
+
 The Linux campaign verifies 11 inventory entries against native receipts
 in `evidence-floors.json`. The Clang artifact links two declared C/C++
 layout changes to L2, five variadic protocols to an L4 source diagnostic,
 and four behavioral promises to frozen clients. The variadic comparison
-collects the full source profile and attributes the finding to L4. Each
-row includes the compatible control and the incompatible result. The
+attributes the finding to L4. The Clang campaign verifies the diagnostic
+with both unstripped and stripped libraries, using public headers,
+compilation commands and sources for both builds. Each row includes the
+compatible control and the incompatible result. The
 CastXML artifact checks the same five variadic protocols and records the observed
 frozen-client boundary for that backend. The inventory count in these
 artifacts describes the full Lean table. The `classes` object contains
