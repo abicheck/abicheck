@@ -229,7 +229,7 @@ def _public(folder: Path) -> dict[str, list[str]]:
     table = subprocess.check_output(
         ["nm", "-D", "--defined-only", "-P", folder / "libpilot.so"],
         text=True,
-        timeout=10,
+        timeout=30,
     )
     exports = [line.split()[0] for line in table.splitlines() if line.split()[1] == "T"]
     declarations = (folder / "api.h").read_text().splitlines()
