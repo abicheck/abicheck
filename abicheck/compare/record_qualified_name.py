@@ -33,9 +33,9 @@ record the evidence does not single out.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
-__all__ = ["qualify_record_name"]
+__all__ = ["qualify_record_name", "record_name_qualifier"]
 
 
 def qualify_record_name(name: str, records: Iterable[object]) -> str:
@@ -56,3 +56,11 @@ def qualify_record_name(name: str, records: Iterable[object]) -> str:
     if len(spellings) == 1:
         return next(iter(spellings))
     return name
+
+
+def record_name_qualifier(records: Iterable[object]) -> Callable[[str], str]:
+    """:func:`qualify_record_name` over one reading of *records*."""
+    by_name: dict[object, list[object]] = {}
+    for rec in records:
+        by_name.setdefault(getattr(rec, "name", None), []).append(rec)
+    return lambda name: qualify_record_name(name, by_name.get(name, ()))

@@ -50,6 +50,7 @@ import sys
 import threading
 import traceback
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any, TypeVar
 
 from ..errors import SnapshotError
@@ -275,6 +276,18 @@ _PEAK_PER_AST_BYTE = 9.0
 _SIDE_FLOOR_BYTES = 256 << 20
 #: The part of the available memory two concurrent sides may plan for.
 _COMMITTABLE = 0.85
+
+
+def read_separate_headers(old: Sequence[Path], new: Sequence[Path]) -> bool:
+    """Whether the two sides name header inputs, and no file is under both.
+
+    Compared as the AST key spells them, resolved: a side that waits holds its
+    parse lock, so a shared parse would leave each side waiting for the other.
+    """
+    sides = [{p.resolve() for p in side} for side in (old, new)]
+    return all(sides) and not any(
+        a.is_relative_to(b) or b.is_relative_to(a) for a in sides[0] for b in sides[1]
+    )
 
 
 def _after_first_side(

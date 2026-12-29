@@ -779,9 +779,9 @@ def load_cached_ast(
         AST_DISK_CACHE.record(hit=False)
         return None
     AST_DISK_CACHE.record(hit=True)
-    size = cache_path.stat().st_size
-    mark_ast_intake("ast.intake:start", size, backend=backend, source="cache")
     try:
+        size = cache_path.stat().st_size
+        mark_ast_intake("ast.intake:start", size, backend=backend, source="cache")
         text = cache_path.read_text(encoding="utf-8")
         with gc_paused():  # a tree has no cycles: storage.acyclic_json
             root = json.loads(text)

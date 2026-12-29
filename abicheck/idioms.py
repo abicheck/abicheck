@@ -55,7 +55,7 @@ from .policy.public_use_index import (
 )
 from .policy.std_slot_identity import std_spelling
 from .policy.type_spelling import strip_ptr as _strip_ptr
-from .surface_graph import SurfaceGraph
+from .surface_graph import SurfaceGraph, records_by_leaf
 
 
 class Idiom(StrEnum):
@@ -199,12 +199,7 @@ def _resolve_pointee(
     exact = graph.types_by_name.get(pointee)
     if exact is not None and (exact.qualified_name or exact.name) == pointee:
         return exact, False
-    short = pointee.rsplit("::", 1)[-1]
-    matches = [
-        r
-        for r in graph.snapshot.declarations.types
-        if r.name.rsplit("::", 1)[-1] == short
-    ]
+    matches = records_by_leaf(graph.snapshot).get(pointee.rsplit("::", 1)[-1], [])
     qualified_matches = [r for r in matches if (r.qualified_name or r.name) == pointee]
     if len(qualified_matches) == 1:
         return qualified_matches[0], False

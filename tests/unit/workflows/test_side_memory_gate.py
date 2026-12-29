@@ -5,14 +5,17 @@
 
 from __future__ import annotations
 
+import multiprocessing
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
 from abicheck import process_resources
 from abicheck.storage.ast_size_observer import mark_ast_intake, sole_observer
 from abicheck.workflows import side_isolation
+from abicheck.workflows.side_isolation import read_separate_headers
 
 pytestmark = pytest.mark.skipif(
     not sys.platform.startswith("linux"), reason="forks one child per side"
@@ -63,8 +66,46 @@ def test_trees_that_do_not_fit_together_are_built_in_turn(
 def test_otherwise_the_sides_overlap(
     monkeypatch: pytest.MonkeyPatch, size: int, gib: float | None, wait: bool
 ) -> None:
-    first, second = _run(monkeypatch, (size, size), gib, wait)
-    assert second[0] < first[1]
+    monkeypatch.setattr(side_isolation, "isolation_supported", lambda: True)
+    monkeypatch.setattr(process_resources, "available_mem_gib", lambda: gib)
+    second_admitted = multiprocessing.get_context("fork").Event()
+
+    def first() -> bool:
+        mark_ast_intake("ast.intake:start", size, backend="clang")
+        return second_admitted.wait(30)
+
+    def second() -> None:
+        mark_ast_intake("ast.intake:start", size, backend="clang")
+        second_admitted.set()
+
+    seen = side_isolation.run_isolated([first, second], concurrent=True, may_wait=wait)
+    assert seen[0], "the second side was held until the first ended"
+
+
+def test_only_separate_header_sets_may_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every spelling of a shared header keeps the sides from waiting."""
+    monkeypatch.chdir(tmp_path)
+    for name in ("old", "new"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "api.h").write_text("int f(void);\n")
+    (tmp_path / "alias").symlink_to(tmp_path / "old")
+    shared = [
+        Path("old/api.h"),
+        tmp_path / "old/api.h",
+        Path("new/../old/api.h"),
+        Path("alias/api.h"),
+        Path("old"),
+        tmp_path,
+    ]
+    for a in shared:
+        for b in shared:
+            assert not read_separate_headers([a], [Path("new/other.h"), b])
+        if a != tmp_path:
+            assert read_separate_headers([a], [Path("new/api.h")])
+    # A side whose headers come from elsewhere (a manifest) names none here.
+    assert not read_separate_headers([], [Path("new/api.h")])
 
 
 def test_a_first_side_that_dies_does_not_hold_the_second(

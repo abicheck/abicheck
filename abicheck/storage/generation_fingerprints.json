@@ -31,7 +31,7 @@
       "abicheck/extract/cache_input_digest.py": "723472feb038e2b988f0e18e156ff3642bf6a422b1aeca2b0e1d2451b8dbc362",
       "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "757e2b22b95081d287835f488b5bada507a6ad03d682963192b5c394922e2e54",
-      "abicheck/extract/castxml_header_compat.py": "5ee0d0ddec2e896a25da7f1c4a53c96d1f8090539675b2cdc005b9aad93d5e4b",
+      "abicheck/extract/castxml_header_compat.py": "8d2b8a168874d97539b5e1021810eb318b16b556574761f8a9db17985f0a8d10",
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "e710c883d4eeba1a5b4fa662e78225b7683ce7d5277df6133665e3fcd5fb90ea",
       "abicheck/extract/consumer_imports.py": "c50971a1e5790e87a74604e73d6ac102a35b9427d69da985533dbc0cca9082c5",
@@ -62,7 +62,7 @@
       "abicheck/extract/dwarf_declaration_signatures.py": "f6d1d7249b797a30f36f563364302c648aaf2b13657772fbfe00375654d89bec",
       "abicheck/extract/dwarf_definition_view.py": "db6969bb642c2f940bbd09171652a3a96d846f8bea598a6a60c91fe6684c252c",
       "abicheck/extract/dwarf_demangle_ahead.py": "4b3323ae8e490b48e8af82a77c7d6c6383f3ce5deb3f467899e1e4c59d2f29c0",
-      "abicheck/extract/dwarf_die_decoder.py": "55217c8d88da49fb74c38cec59658166ccb067a464e51a2eef0e7be96b94682e",
+      "abicheck/extract/dwarf_die_decoder.py": "c1eaedcbcc425f0cebc0ad6e4d2850d6aacd5dc06ae5f616726ed7f9aa16b29f",
       "abicheck/extract/dwarf_enum_type.py": "5357ca87b1b71ebae16ae6f0d971f4699de64e3f75627b542b014fa5aafcabb9",
       "abicheck/extract/dwarf_export_bindings.py": "ced55de860bed336fce45c206401cd7c0d843d805879d841e4635ff8580b810e",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
@@ -461,7 +461,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "bd280f300bda203c55a19dfc82ee19b94545e56dd25540dde0f222d3555f1843",
+    "fingerprint": "f3abec358b18601d3abe5ad45bd21a7429ac3f8bc9e1ebc0ada65994d377fd32",
     "generation": 150,
     "pending_release": true,
     "reason": "CastXML parses complex.h on glibc and finishes on private classes that befriend each other; the rest is speed and memory"
@@ -483,13 +483,13 @@
       "abicheck/type_reachability.py": "0902d4594566cbf8478d787c6e95651e76be354355d22ca48e7e3e0cdf1ed794",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "5597c7aed6a35f068284c956cbc695db70db9591406c0a5ba4d1aee963be66e9",
+      "abicheck/workflows/compare/resolve.py": "a07b280decc4d6fbc7a2e970e2dae1cdc9185bef20e364203447505802f14dbd",
       "abicheck/workflows/elf_dependency_resolver.py": "424a473307d861f64e09b274f9676bd30f85e0bb3da3b4e0febc12f1bdcb33e4"
     },
-    "fingerprint": "803ef627f141712a0b6cb0214300d3b41c9d46fa5151f04af3296e215bf9466a",
+    "fingerprint": "a135b6d7cc015921a52540f2d09a23055764a0f7fe98ba2731532b31e75bab1b",
     "generation": 10,
     "pending_release": true,
-    "reason": "Rename reconciliation indexes its candidates; the matches are the same"
+    "reason": "Sides wait for each other only when their resolved header sets are disjoint; what is resolved is the same"
   },
   "source": {
     "files": {
