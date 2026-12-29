@@ -23,14 +23,12 @@ from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.linux_calibration import _build
 from abiforge.run.sysv_cxx_elf_versions import _readelf
 from abiforge.run.sysv_cxx_guard_lazy_plt import (
-    _build_fallback,
     _consumer,
     _stage,
     _versioned_late,
 )
 from abiforge.run.sysv_cxx_guard_needed_version import (
     _freeze,
-    _provider,
     observe_needed_loader,
     require_strong_seed_need,
 )
@@ -48,24 +46,28 @@ int main() {
 """
 
 
-def _replacement(folder: Path, shape: Shape) -> dict[str, Any]:
-    if shape == "retained":
-        return _provider(folder, "retained")
+def _replacement(
+    folder: Path, shape: Shape, *, release: bool = False
+) -> dict[str, Any]:
     header = 'extern "C" int guard_seed();\n'
+    value = "return 17;" if release else "int volatile value = 17; return value;"
+    # All providers need a libc version, including the unversioned controls
+    # with no DT_VERDEF. Keep DT_VERSYM present even when guard_seed is absent.
     body = (
-        "[[gnu::used]] static int private_cookie = 17;"
+        "[[gnu::used]] static int private_cookie() { return getpid(); }"
         if shape == "plain-missing"
-        else "int guard_seed() { int volatile value = 17; return value; }"
+        else f"int guard_seed() {{ (void)getpid(); {value} }}"
     )
     flags: tuple[str, ...] = ("-Wl,-soname,libfallback.so",)
-    if shape in ("empty-required", "empty-other"):
-        node = "SEED_1" if shape == "empty-required" else "SEED_2"
+    if shape in ("retained", "empty-required", "empty-other"):
+        node = "SEED_2" if shape == "empty-other" else "SEED_1"
+        exports = " global: guard_seed; " if shape == "retained" else ""
         script = folder.parent / f"{shape}.map"
-        script.write_text(f"{node} {{}};\n", encoding="utf-8")
+        script.write_text(f"{node} {{{exports}}};\n", encoding="utf-8")
         flags += (f"-Wl,--version-script={script}",)
     return _build(
         folder,
-        Source(header, f'#include "api.h"\n{body}\n', is_cxx=True),
+        Source(header, f'#include "api.h"\n#include <unistd.h>\n{body}\n', is_cxx=True),
         extra_flags=flags,
     )
 
@@ -78,6 +80,8 @@ def _audit(folder: Path, shape: Shape) -> dict[str, Any]:
     if ("(VERDEF)" in dynamic) != (shape not in ("plain", "plain-missing")):
         raise ValueError(f"{binary}: unexpected presence of DT_VERDEF")
     versions = _readelf(binary, "--version-info")
+    if "(VERSYM)" not in dynamic or "File: libc.so.6" not in versions:
+        raise ValueError(f"{binary}: expected a libc version requirement")
     expected_nodes = (
         {"SEED_1"}
         if shape in ("retained", "empty-required")
@@ -239,7 +243,7 @@ def replay(
     released, consumer, late = (
         root / name for name in ("release", "consumer", "rescue")
     )
-    released_elf = _build_fallback(released, versioned=True)
+    released_elf = _replacement(released, "retained", release=True)
     consumer_elf = _consumer(consumer, released, versioned=True)
     require_strong_seed_need(consumer_elf)
     rescue_elf = _versioned_late(late, "matching")
