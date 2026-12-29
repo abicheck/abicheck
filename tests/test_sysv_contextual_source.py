@@ -9,6 +9,7 @@ from shutil import which
 
 import pytest
 
+from abiforge.checkers.sysv_contextual import compare_builds
 from abiforge.model import (
     sysv_cxx_exceptions as exception_models,
     sysv_cxx_tls_dlclose as close_models,
@@ -33,7 +34,6 @@ from abiforge.run import (
 )
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.c_contract_evidence import _compile_database
-from abiforge.run.sysv_contextual_checks import compare_builds
 
 pytestmark = [
     pytest.mark.integration,

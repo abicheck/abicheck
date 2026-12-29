@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 from abicheck.buildsource.source_extractors.clang_member_pointer import _ref
 from abicheck.buildsource.source_extractors.clang_variadic_selectors import _operand
-from abiforge.run.sysv_contextual_control import evaluate, local_value
-from abiforge.run.sysv_contextual_guards import Node, children, constant_vars, walk
+from abiforge.checkers.sysv_contextual_control import evaluate, local_value
+from abiforge.checkers.sysv_contextual_guards import Node, children, constant_vars, walk
 
 
 def _body(node: Node) -> list[Node]:

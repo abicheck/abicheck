@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 from abicheck.buildsource.source_extractors.clang_member_pointer import _ref
 from abicheck.buildsource.source_extractors.clang_variadic_selectors import _operand
-from abiforge.run.sysv_contextual_guards import Node, children
+from abiforge.checkers.sysv_contextual_guards import Node, children
 
 
 def evaluate(node: Node, constants: Mapping[str, int]) -> int | None:

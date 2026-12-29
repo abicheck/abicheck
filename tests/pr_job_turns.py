@@ -36,7 +36,20 @@ _FILE = re.compile(
 #: abicheck nor runs a compiler. With what the module that its step names imports.
 _CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
 _DETECTORS = {
-    "linux-coverage-map": {".github/coverage-warm-subprocess.ini"},
+    "linux-coverage-map": {
+        ".github/coverage-warm-subprocess.ini",
+        "abiforge/checkers/sysv_contextual.py",
+        "abiforge/checkers/sysv_contextual_control.py",
+        "abiforge/checkers/sysv_contextual_destructors.py",
+        "abiforge/checkers/sysv_contextual_elf.py",
+        "abiforge/checkers/sysv_contextual_exceptions.py",
+        "abiforge/checkers/sysv_contextual_guards.py",
+        "abiforge/checkers/sysv_contextual_source.py",
+        "abiforge/checkers/sysv_contextual_tls.py",
+        "abiforge/model/sysv_contextual.py",
+        "abiforge/model/sysv_contextual_source_rules.py",
+        "abiforge/run/sysv_contextual_checks.py",
+    },
     "linux-native-witness-coverage": {
         ".github/coverage-subprocess.ini",
         "abicheck/buildsource/source_extractors/clang_variadic.py",

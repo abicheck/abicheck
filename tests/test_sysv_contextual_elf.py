@@ -18,9 +18,9 @@ from abicheck.model.elf_facts import (
     SymbolType,
     VttEntryTarget,
 )
+from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual_elf import elf_contextual_findings
 from abiforge.run.c_abi_l2 import native_glibc_version
-from abiforge.run.sysv_contextual_checks import compare_builds
-from abiforge.run.sysv_contextual_elf import elf_contextual_findings
 
 _GUARD = "_ZGVZ5cachevE5value"
 _STORAGE = "_ZZ5cachevE5value"

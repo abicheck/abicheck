@@ -9,8 +9,8 @@ from collections.abc import Iterator
 from abicheck.buildsource.call_graph import parse_clang_ast_calls
 from abicheck.buildsource.source_extractors.clang_member_pointer import _ref
 from abicheck.model.elf_facts import ElfMetadata, SymbolType
-from abiforge.run.sysv_contextual_control import evaluate, local_value
-from abiforge.run.sysv_contextual_guards import Node, children, constant_vars, walk
+from abiforge.checkers.sysv_contextual_control import evaluate, local_value
+from abiforge.checkers.sysv_contextual_guards import Node, children, constant_vars, walk
 
 _SYMVER = re.compile(r'".symver ([a-zA-Z_]\w*),(_ZTH\w+)@@?([A-Za-z_][\w.]*)"')
 
@@ -119,6 +119,31 @@ def _conditional_call(node: Node) -> tuple[Node, str, tuple[str, ...]]:
     return parts[0], *_call(parts[1])
 
 
+def _callback_copy(prefix: list[Node], callback: str) -> bool:
+    if not prefix:
+        return True
+    if len(prefix) != 2:
+        return False
+    declare, assign = prefix
+    if (
+        declare.get("kind") != "DeclStmt"
+        or len(children(declare)) != 1
+        or assign.get("kind") != "BinaryOperator"
+        or assign.get("opcode") != "="
+        or len(children(assign)) != 2
+    ):
+        return False
+    local = children(declare)[0]
+    lhs, rhs = children(assign)
+    return (
+        local.get("kind") == "VarDecl"
+        and len(children(local)) == 1
+        and _ref(children(local)[0]) == callback
+        and _ref(lhs) == callback
+        and _ref(rhs) == local.get("id")
+    )
+
+
 def _schedule(
     function: Node,
     constants: dict[str, int],
@@ -130,7 +155,7 @@ def _schedule(
     params = tuple(
         n["id"] for n in children(function) if n.get("kind") == "ParmVarDecl"
     )
-    if len(params) != 3:
+    if len(params) != 3 or not _callback_copy(body[:-4], params[1]):
         return None
     left_condition, left, left_args = _conditional_call(body[-3])
     right, right_args = _call(body[-2])
