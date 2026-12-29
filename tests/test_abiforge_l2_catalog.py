@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from shutil import which
 from typing import Any
 
 import pytest
@@ -20,7 +21,7 @@ from abiforge.model.finding import Finding
 from abiforge.model.l2_checklist import Observation, targets
 from abiforge.model.l2_header_trials import TRIALS
 from abiforge.operators import matrix
-from abiforge.run import l2_catalog as runner, l2_header_trials
+from abiforge.run import l2_catalog as runner, l2_destructor_trial, l2_header_trials
 
 CLEAN = Observation("NO_CHANGE", ())
 
@@ -43,7 +44,7 @@ def test_inventory_and_observable_denominator(monkeypatch: pytest.MonkeyPatch) -
         "BREAKING": 101,
         "API_BREAK": 54,
         "COMPATIBLE": 80,
-        "COMPATIBLE_WITH_RISK": 84,
+        "COMPATIBLE_WITH_RISK": 85,
     }
     assert len(model.REGISTRY) == 184
     assert len(TRIALS) == 25
@@ -83,7 +84,7 @@ def test_build_free_plan_validates_all_pairs(
     rows = report["diagnostics"]
     assert report["experiments"] == {}
     assert Counter(r["status"] for r in rows.values()) == {
-        "not-run": 314,
+        "not-run": 315,
         "scope-limit": 5,
     }
     assert not runner.errors(report)
@@ -198,6 +199,7 @@ def test_experiment_errors_survive_and_missing_is_gated(
 
     monkeypatch.setattr(runner, "_operator", broken)
     monkeypatch.setattr(l2_header_trials, "replay", broken)
+    monkeypatch.setattr(l2_destructor_trial, "replay", broken)
     report = runner.audit(tmp_path, "castxml", "sample")
     rows = report["diagnostics"]
     assert {k for k, r in rows.items() if r["status"] == "failed"} == runner.SAMPLE
@@ -215,7 +217,12 @@ def test_extended_gate_keeps_known_gaps_visible(tmp_path: Path, offline: None) -
     report = runner.audit(tmp_path, "clang", "plan")
     report["mode"] = "extended"
     rows = report["diagnostics"]
-    for k in model.REGISTRY.keys() | model.SURFACE.keys() | TRIALS.keys():
+    for k in (
+        model.REGISTRY.keys()
+        | model.SURFACE.keys()
+        | model.BINARY_TRIALS.keys()
+        | TRIALS.keys()
+    ):
         rows[k]["status"] = "matched"
         report["experiments"][rows[k]["case"]] = {}
     rows["STDLIB_IMPLEMENTATION_CHANGED"]["status"] = "unavailable"
@@ -263,3 +270,21 @@ def test_rebuilt_client_and_private_provider(
         "control": trial.old,
     }
     assert "headers.stripped" in facts["build"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("backend", ["clang", "castxml"])
+@pytest.mark.skipif(
+    (platform.system(), platform.machine()) != ("Linux", "x86_64"),
+    reason="Linux x86-64",
+)
+def test_secondary_destructor_calibration(tmp_path: Path, backend: str) -> None:
+    if not which(backend) or not which("g++"):
+        pytest.skip(f"requires GCC and {backend}")
+    positive, control, facts = l2_destructor_trial.replay(tmp_path / "trial", backend)
+    kind = "SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED"
+    assert model.assess(kind, "_ZTV1D", positive, control) == ("matched", "")
+    traces = facts["trace"]
+    assert traces["new"][0] != traces["old"][0]
+    assert traces["new"][1:] == traces["old"][1:]
+    assert traces["control"] == traces["old"]
