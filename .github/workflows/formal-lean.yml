@@ -1659,7 +1659,8 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-coverage-map'))) }}
     name: Linux x86-64 ABI map (${{ matrix.backend }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Leave headroom for the full compiler and native protocol matrices.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
