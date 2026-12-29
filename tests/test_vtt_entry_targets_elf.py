@@ -451,7 +451,7 @@ def test_construction_dispatch_evidence_floors_match_lean(built, tmp_path: Path)
             "stripped_declines": _vtt_declined(l2),
         }
     assert len({json.dumps(k) for k in diagnostic_keys.values()}) == 3
-    (tmp_path / "summary.json").write_text(
+    (tmp_path / "construction-dispatch-summary.json").write_text(
         json.dumps(rows, indent=2) + "\n", encoding="utf-8"
     )
 
@@ -593,7 +593,11 @@ def test_lifetime_dispatch_evidence_floors_match_lean(tmp_path: Path):
             for f in findings
         ]
         assert keys.setdefault(kind, key) == key
-        rows[case] = {"native": [native[old], native[new]], "named_diagnostics": key}
+        rows[case] = {
+            "native": [native[old], native[new]],
+            "named_l0": report["verdict"],
+            "named_diagnostics": key,
+        }
     assert len({json.dumps(key) for key in keys.values()}) == 9
 
     config = tmp_path / "strict.yml"
@@ -626,6 +630,9 @@ def test_lifetime_dispatch_evidence_floors_match_lean(tmp_path: Path):
             assert (code, assurance) == (1, "partial")
             assert any(d["entity"] == VTT for d in _vtt_declined(report))
         rows[case]["stripped_assurance"] = assurance
+        rows[case]["stripped_l2"] = report["verdict"]
+        rows[case]["stripped_strict_exit"] = code
+        rows[case]["stripped_declines"] = _vtt_declined(report)
     (tmp_path / "lifetime-summary.json").write_text(
         json.dumps(rows, indent=2) + "\n", encoding="utf-8"
     )
@@ -793,6 +800,7 @@ def test_nested_vtt_routes_match_lean(tmp_path: Path):
             )
             rows[case] = {
                 "native": [native[old, False], native[new, False]],
+                "named_l0": report["verdict"],
                 "named_diagnostics": diagnostic_text,
             }
     assert len({tuple(key) for key in known_diagnostics.values()}) == 9
@@ -870,6 +878,17 @@ def test_nested_vtt_routes_match_lean(tmp_path: Path):
             "exit": code,
             "declined": declined,
         }
+        rows[case]["local_native"] = [
+            tuple(map(int, _run_client(client, baseline).split(","))),
+            tuple(
+                map(
+                    int,
+                    _run_client(
+                        client, control if profile == base else gcc[profile, True]
+                    ).split(","),
+                )
+            ),
+        ]
     (tmp_path / "nested-summary.json").write_text(
         json.dumps(rows, indent=2) + "\n", encoding="utf-8"
     )

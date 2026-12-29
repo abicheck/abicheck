@@ -252,7 +252,8 @@ def test_secondary_method_vcall_native_replay(tmp_path: Path):
                 {
                     "pair": before + after,
                     "direction": label,
-                    "trace": [int(old_token), int(new_token)],
+                    "trace": [responses[left * 2], responses[right * 2]],
+                    "l2": result["verdict"],
                     "assurance": assurance["status"],
                     "declined": notes,
                 }

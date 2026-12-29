@@ -378,7 +378,8 @@ def test_secondary_destructor_native_replay(tmp_path: Path, virtual: bool):
                 map(int, trace)
             )
         hidden[compiler] = traces
-    (tmp_path / "secondary-destructor-summary.json").write_text(
+    report_name = "virtual-secondary-destructor" if virtual else "secondary-destructor"
+    (tmp_path / f"{report_name}-summary.json").write_text(
         json.dumps({"exports": visibility, "hidden": hidden}, indent=2) + "\n",
         encoding="utf-8",
     )
@@ -521,6 +522,7 @@ def test_secondary_destructor_vcall_native_replay(tmp_path: Path):
                     "profile": before + after,
                     "direction": direction,
                     "trace": measured[left] + measured[right],
+                    "l2": report["verdict"],
                     "assurance": status,
                     "declined": reasons,
                 }

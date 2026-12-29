@@ -459,6 +459,15 @@ initializer entry preserves the old-client trace and rejects source
 recompilation. The padding and empty-subobject matrices record and check
 the actual Clang and CastXML header frontends.
 
+`sysv-cxx-dispatch-evidence-floors.json` links 16 construction and
+destruction dispatch entries to the native campaign. Seven are visible at
+L0 through named VTT targets or exported destructor thunks. Nine require
+an old client for stripped or local VTTs, hidden destructor slots or
+virtual-call adjustments. The stripped construction control includes a
+compatible relink with the same partial assurance as a real changed
+target. The export-removal controls preserve virtual destructor behavior
+while the directly linked loader probe loses the removed thunk.
+
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation
 of a high-bit payload while its register class, size, alignment and
