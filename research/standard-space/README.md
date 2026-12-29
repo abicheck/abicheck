@@ -79,3 +79,33 @@ generated_clients.csv records four old-client checks against abiforge provider r
 | [oneDAL 2025.10.0](followup/onedal/README.md) | Sample polymorphic interfaces and by-value returns, and improve binding for templates and special members before using signature counts to rank the whole product. The 369 exact linker-name joins cover 11.2% of the defined function exports in this DSO. |
 
 The VTT and method-attribution cases are separate checker regressions to guard: one affects the verdict, the other the specificity of a correct verdict. CI selection should track which known faults survive a reduction alongside ABI-obligation coverage.
+
+## Two-build evidence for the declared ABI classes
+
+The [evidence inventory](two-build-evidence.json) records the Linux x86-64
+SysV LP64 results against the [186-class fixture registry](../../formal/fixtures/c_abi_evidence_floor.csv).
+Every comparison starts with the release ELF and replacement ELF. Generated
+native callers are independent controls. The inventory records their fixture
+floor separately from the checker result.
+
+- **ELF sufficient** records an ELF comparison with a native control.
+- **Artifact matrix measured** records each measured minimal profile. A
+  side-specific profile lists the additional inputs for that side. A
+  symmetric profile lists the inputs supplied on both sides and applies to
+  the measured symmetric profiles. A verified debug companion can supply
+  the original symbol table independently of any DWARF.
+- **External context demonstrated** identifies one fact outside the pair of
+  builds. The included traces show different compatibility outcomes for
+  the same provider fingerprints under different contexts.
+- **Build-only result unestablished** records the remaining observation
+  and, where available, the checker diagnostic that narrows the gap.
+
+The minima apply to the named fixtures, toolchains, and measured axes.
+They preserve the designated diagnostic against a compatible control.
+The receipt identifiers and SHA-256 values identify the experimental
+inputs and reports. The checkout contains the contextual traces. Full
+comparison matrices are larger experimental outputs. Re-run the tracked
+[profile reducer](../../abiforge/run/two_build_profiles.py),
+[vector sweep](../../abiforge/run/sysv_cxx_vector_input_profiles.py), and
+[layout sweep](../../abiforge/run/sysv_cxx_layout_input_profiles.py) with the
+corresponding controls to regenerate those profiles.
