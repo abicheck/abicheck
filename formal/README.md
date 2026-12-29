@@ -459,7 +459,7 @@ initializer entry preserves the old-client trace and rejects source
 recompilation. The padding and empty-subobject matrices record and check
 the actual Clang and CastXML header frontends.
 
-`sysv-cxx-dispatch-evidence-floors.json` links 16 construction and
+`sysv-cxx-dispatch-evidence-floors.json` links 32 construction and
 destruction dispatch entries to the native campaign. Seven are visible at
 L0 through named VTT targets or exported destructor thunks. Nine require
 an old client for stripped or local VTTs, hidden destructor slots or
@@ -484,6 +484,14 @@ released caller's result. Two hidden member-pointer values and the GCC
 inherited immovable argument require frozen-client observations. The
 immovable replay records the GCC and Clang provider traces for the same
 released caller, alongside the separate source-level API diagnostic.
+
+`sysv-cxx-vector-evidence-floors.json` checks 24 L2 vector entries against
+Clang's observed carrier placement and preserves the emitted diagnostic
+text. The same frozen executable exercises the compatible provider and
+the safe entry points in the incompatible provider. Compiler placement
+establishes the incompatible call. The audit records partial evidence in
+`compiler_only` when the host cannot execute the selected ISA, and those
+entries remain pending in the native rollup.
 
 `sysv-evidence-progress.json` lists the Lean entries audited by the
 workflow, their source reports and the remaining entries by floor. The

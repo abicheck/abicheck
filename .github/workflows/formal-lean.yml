@@ -61,6 +61,8 @@ on:
       - 'tests/test_sysv_cxx_covariant_vbase.py'
       - 'tests/test_sysv_cxx_secondary_method_vcall.py'
       - 'tests/test_sysv_cxx_vector*.py'
+      - 'tests/test_sysv_cxx_wide_vector.py'
+      - 'tests/test_sysv_cxx_destructors.py'
       - 'tests/test_abiforge_c_contract_evidence.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
       - 'tests/test_abiforge_sysv_aggregate_classification.py'
@@ -1634,7 +1636,7 @@ jobs:
             'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]' \
             tests/test_sysv_cxx_vector_destructor.py \
             tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
-            tests/test_sysv_cxx_vector_target_return.py
+            tests/test_sysv_cxx_vector_target_return.py tests/test_sysv_cxx_wide_vector.py
       - name: Upload native witness coverage to Codecov
         if: ${{ always() && hashFiles('coverage-native-abi.xml') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f  # v7
@@ -1662,7 +1664,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ g++-14 clang binutils
+          packages: gcc g++ g++-14 clang clang-19 binutils
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.13"
@@ -1753,12 +1755,35 @@ jobs:
       - name: Replay lifetime dispatch and exception contracts against the Lean matrices
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "88"
+          ABICHECK_MIN_EXECUTED: "89"
           ABICHECK_WARM_CLI: "1"
         run: |
-          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_sysv_cxx_casts.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py tests/test_abiforge_sysv_flexible_rows.py \
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 tests/test_vtt_entry_targets_elf.py tests/test_sysv_cxx_secondary_destructors.py tests/test_sysv_cxx_secondary_method_vcall.py tests/test_sysv_cxx_covariant_vbase.py tests/test_sysv_cxx_exceptions.py tests/test_sysv_cxx_casts.py tests/test_abiforge_sysv_call_allocation.py tests/test_abiforge_sysv_aggregate_classification.py tests/test_abiforge_sysv_x87_transport.py tests/test_abiforge_sysv_variadic_cursor.py tests/test_abiforge_sysv_vector_stack.py tests/test_sysv_cxx_invisible_call.py tests/test_abiforge_sysv_union_transport.py tests/test_abiforge_sysv_bit_field_transport.py tests/test_abiforge_sysv_flexible_rows.py 'tests/test_sysv_cxx_destructors.py::test_cxx_frozen_destructor_variants_and_ownership[full]' \
             --basetemp "$RUNNER_TEMP/vtt-dispatch" \
-            -k 'test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_frozen_cxx_exception_and_cleanup_replay or test_frozen_cxx_base_catch_replay or test_l2_and_frozen_client_on_cross_casts or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay or test_sysv_flexible_rows_replay or test_sysv_flexible_callbacks_replay' -q
+            -k 'test_cxx_frozen_destructor_variants_and_ownership or test_construction_dispatch_evidence_floors_match_lean or test_lifetime_dispatch_evidence_floors_match_lean or test_nested_vtt_routes_match_lean or test_stripped_local_vtt_uses_verified_debuglink or test_stripped_local_vtt_uses_resolved_build_id or test_secondary_destructor or test_secondary_method_vcall or test_covariant_vbase or test_frozen_cxx_exception_matrix or test_frozen_cxx_exception_and_cleanup_replay or test_frozen_cxx_base_catch_replay or test_l2_and_frozen_client_on_cross_casts or test_sysv_call_allocation_replay or test_sysv_aggregate_classification_replay or test_sysv_aggregate_return_replay or test_sysv_x87_transport_replay or test_sysv_variadic_cursor_replay or test_sysv_vector_stack_replay or test_sysv_cxx_invisible_call_replay or test_sysv_union_transport_replay or test_sysv_bit_field_transport_replay or test_sysv_overaligned_record_stack_replay or test_sysv_aligned_hidden_result_replay or test_sysv_flexible_rows_replay or test_sysv_flexible_callbacks_replay' -q
+      - name: Audit C++ vector calling conventions
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "11"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-vector-evidence" \
+            tests/test_sysv_cxx_wide_vector.py tests/test_sysv_cxx_vector_destructor.py \
+            tests/test_sysv_cxx_vector_prefix.py tests/test_sysv_cxx_vector_sret.py \
+            tests/test_sysv_cxx_vector_target_return.py \
+            'tests/test_sysv_cxx_vector512.py::test_sysv_cxx_vector512_l2_and_frozen_client[compact]'
+          python -m abiforge.run.sysv_cxx_vector_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-vector-evidence" "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-vector-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-vector-evidence-floors.json
+            ${{ runner.temp }}/cxx-vector-evidence/**/*-summary.json
+          if-no-files-found: error
       - name: Audit SysV transport, dispatch and RTTI evidence floors
         if: matrix.backend == 'clang'
         run: |
@@ -1772,7 +1797,8 @@ jobs:
             "$RUNNER_TEMP/sysv-evidence-progress.json" "$RUNNER_TEMP/evidence-floors.json" \
             "$RUNNER_TEMP/sysv-transport-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json" \
             "$RUNNER_TEMP/sysv-elf-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json" \
-            "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json"
+            "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json" \
+            "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
@@ -1788,6 +1814,7 @@ jobs:
             ${{ runner.temp }}/vtt-dispatch/**/summary.json
             ${{ runner.temp }}/vtt-dispatch/**/construction-dispatch-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/lifetime-summary.json
+            ${{ runner.temp }}/vtt-dispatch/**/primary-destructor-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/nested-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/nested-rethrow-summary.json
             ${{ runner.temp }}/vtt-dispatch/**/exception-retention-summary.json

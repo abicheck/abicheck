@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -104,3 +105,7 @@ def test_sysv_cxx_vector_prefix_l2_and_frozen_clients(tmp_path: Path) -> None:
             }
         else:
             assert field_findings == {("type_field_removed", "Prefix")}
+
+    (tmp_path / "sysv-cxx-vector-prefix-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

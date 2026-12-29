@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -103,3 +104,7 @@ def test_sysv_cxx_vector_sret_l2_and_frozen_clients(tmp_path: Path) -> None:
             assert arguments[0]["symbol"] == "measure"
             assert f"parameter {slot} " in arguments[0]["description"]
         assert (slot == "14") == (vector_changed == "true")
+
+    (tmp_path / "sysv-cxx-vector-sret-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

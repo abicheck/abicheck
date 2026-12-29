@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -116,3 +117,7 @@ def test_sysv_cxx_vector_target_return_l2_and_frozen_clients(tmp_path: Path) -> 
                         f"{arg['old_value']} to {arg['new_value']}"
                     )
             assert not by_symbol
+
+    (tmp_path / "sysv-cxx-vector-target-return-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -98,3 +99,7 @@ def test_sysv_cxx_vector_destructor_l2_and_frozen_clients(tmp_path: Path) -> Non
             if trait == "0"
             else [("measure", *(direction if trait == "1" else direction[::-1]))]
         )
+
+    (tmp_path / "sysv-cxx-vector-destructor-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

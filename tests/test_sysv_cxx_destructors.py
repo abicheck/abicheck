@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from itertools import product
 from pathlib import Path
 from shutil import which
@@ -74,3 +75,7 @@ def test_cxx_frozen_destructor_variants_and_ownership(
             )
             assert record["l0"] == "UNCONFIRMED"
             assert record["l2"] == record["l4_l5"] == "NO_CHANGE"
+    if audit:
+        (tmp_path / "primary-destructor-summary.json").write_text(
+            json.dumps(result, indent=2) + "\n", encoding="utf-8"
+        )

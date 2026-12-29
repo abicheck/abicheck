@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -106,3 +107,8 @@ def test_sysv_cxx_vector512_l2_and_frozen_client(tmp_path: Path, compact: bool) 
             s for s, a, b in zip(SYMBOLS, before, after, strict=True) if a != b
         }
         assert bool(symbols) == (changed == "true")
+
+    if compact:
+        (tmp_path / "sysv-cxx-vector512-summary.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -144,3 +145,7 @@ def test_sysv_cxx_wide_vector_l2_and_frozen_clients(tmp_path: Path) -> None:
         assert row["native"] == (
             tuple(map(int, native)) if report["native_executed"] else None
         )
+
+    (tmp_path / "sysv-cxx-wide-vector-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

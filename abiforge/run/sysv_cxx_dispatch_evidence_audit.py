@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.model import (
+    sysv_cxx_covariant_vbase as covariant,
+    sysv_cxx_destructors as primary,
     sysv_cxx_method_vcall as method,
     sysv_cxx_secondary_destructors as destructors,
     sysv_cxx_vtt_dispatch as construction,
@@ -163,6 +165,106 @@ def _vcall(rows: dict[str, Any], pair_key: str) -> dict[str, Any]:
     return report
 
 
+def _covariant_pair(
+    control: dict[str, Any], change: dict[str, Any], table: str, changed_result: int
+) -> dict[str, Any]:
+    if (
+        (control["assurance"], change["assurance"]) != ("complete", "partial")
+        or control["declined"]
+        or set(change["declined"]) != {table}
+        or control["trace"] != [101, 1, 101, 1]
+        or change["trace"] != [101, 1, changed_result, 1]
+    ):
+        raise ValueError(f"{table}: unexpected covariant call or L2 assurance")
+    return {"control": control, "replacement": change}
+
+
+def _covariant_evidence(receipts: Path) -> dict[str, Any]:
+    suites = {
+        title: _load(receipts, f"local-covariant-{title}")
+        for title in (
+            "receiver",
+            "result",
+            "result-rtti",
+            "base-rtti",
+            "both-rtti",
+            "leaf-rtti",
+            "local-leaf-name",
+            "si-rtti",
+            "vmi-rtti",
+            "table-rtti",
+        )
+    }
+    named = _load(receipts, "covariant-vbase")
+    result: dict[str, Any] = {}
+    for name, replacement, table, value in (
+        (covariant.WITNESS, "01", "_ZTV6Result", 202),
+        (covariant.RECEIVER_WITNESS, "10", "_ZTV7Factory", 301),
+    ):
+        result[name] = {}
+        for compiler in ("g++", "clang++"):
+            rows = {tuple(row["pair"]): row for row in named[compiler]["basis"]}
+            result[name][compiler] = _covariant_pair(
+                rows["00", "00"], rows["00", replacement], table, value
+            )
+
+    for name, variants in (
+        (covariant.LOCAL_RECEIVER_WITNESS, ("receiver",)),
+        (covariant.LOCAL_RESULT_WITNESS, ("result",)),
+        (covariant.LOCAL_RESULT_RTTI_WITNESS, ("result-rtti",)),
+        (covariant.LOCAL_BASE_RTTI_WITNESS, ("base-rtti", "both-rtti")),
+        (covariant.LOCAL_LEAF_RTTI_WITNESS, ("leaf-rtti", "local-leaf-name")),
+        (covariant.LOCAL_NONLEAF_RTTI_WITNESS, ("si-rtti", "vmi-rtti")),
+        (covariant.LOCAL_TABLE_RTTI_WITNESS, ("table-rtti",)),
+    ):
+        table, value = (
+            ("_ZTV7Factory", 301) if variants == ("receiver",) else ("_ZTV6Result", 202)
+        )
+        result[name] = {}
+        for variant in variants:
+            result[name][variant] = {}
+            for compiler in ("g++", "clang++"):
+                local_rows = {
+                    row["pair"]: row for row in suites[variant][compiler]["basis"]
+                }
+                result[name][variant][compiler] = _covariant_pair(
+                    local_rows["00"],
+                    local_rows["01"],
+                    table,
+                    value,
+                )
+
+    for name, variant, key, reason in (
+        (
+            covariant.UNANCHORED_RESULT_WITNESS,
+            "table-rtti",
+            "unanchored_result",
+            "result primary vtable could not be matched",
+        ),
+        (
+            covariant.UNNAMED_THUNK_WITNESS,
+            "result",
+            "unnamed_thunk",
+            "has no matched covariant thunk",
+        ),
+    ):
+        result[name] = {}
+        for compiler in ("g++", "clang++"):
+            control, change = suites[variant][compiler][key]
+            if (
+                (control["mode"], change["mode"]) != ("same", "changed")
+                or control["trace"] != [101, 1, 101, 1]
+                or change["trace"] != [101, 1, 202, 1]
+                or control["reason"] != change["reason"]
+                or reason not in change["reason"]
+            ):
+                raise ValueError(
+                    f"{name}: expected the same refusal and different native outcomes"
+                )
+            result[name][compiler] = {"control": control, "replacement": change}
+    return result
+
+
 def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
     floors = read_inventory(inventory)
     result = {}
@@ -257,6 +359,70 @@ def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
         "frozen-client",
         _vcall(_load(receipts, "secondary-method-vcall"), "pair"),
     )
+    rows = _load(receipts, "primary-destructor")
+    stable = rows["visibility"]["7"]
+    for slot, (name, symbol) in enumerate(
+        zip(primary.EXPORT_WITNESSES, primary.SYMBOLS, strict=True)
+    ):
+        new = rows["visibility"][str(7 ^ (1 << slot))]
+        expected_codes = [0, 0, 0]
+        expected_codes[slot] = 127
+        removed = {
+            item["symbol"]
+            for item in new["diagnostics"]
+            if item["kind"] == "func_removed_elf_only"
+        }
+        if (
+            stable["l0"] != "UNCONFIRMED"
+            or stable["diagnostics"]
+            or stable["linked_clients"] != [0, 0, 0]
+            or new["l0"] != "BREAKING"
+            or new["linked_clients"] != expected_codes
+            or new["virtual_lifetime"] != stable["virtual_lifetime"]
+            or removed != {symbol}
+        ):
+            raise ValueError(f"{name}: expected an isolated destructor export failure")
+        add(name, "L0", {"symbol": symbol, "control": stable, "replacement": new})
+
+    control = "cleanup-immediate"
+    stable = rows["hidden"][control]
+    for slot, (name, edit) in enumerate(
+        zip(
+            primary.HIDDEN_WITNESSES,
+            ("omitted-immediate", "cleanup-deferred"),
+            strict=True,
+        )
+    ):
+        new = rows["hidden"][edit]
+        changed = [
+            i
+            for i, (old_trace, new_trace) in enumerate(
+                zip(stable["compact"], new["compact"], strict=True)
+            )
+            if old_trace != new_trace
+        ]
+        if (
+            changed != [slot]
+            or rows["hidden_pairs"][f"{control}:{control}"]
+            or not rows["hidden_pairs"][f"{control}:{edit}"]
+            or any(
+                (row["l0"], row["l2"], row["l4_l5"])
+                != ("UNCONFIRMED", "NO_CHANGE", "NO_CHANGE")
+                for row in (stable, new)
+            )
+        ):
+            raise ValueError(f"{name}: expected an isolated frozen-client trace change")
+        add(
+            name,
+            "frozen-client",
+            {
+                "client_sha256": rows["client_sha256"],
+                "control": stable,
+                "replacement": new,
+            },
+        )
+    for name, evidence in _covariant_evidence(receipts).items():
+        add(name, "frozen-client", evidence)
     return {"inventory_classes": len(floors), "classes": result}
 
 
