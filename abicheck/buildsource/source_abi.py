@@ -36,6 +36,13 @@ from typing import Any
 
 from ..model.graph_identity import closure_location_free_identity
 from .model import LayerConfidence
+from .source_abi_payload import (
+    _as_bool,
+    _confidence,
+    _edge_list,
+    _string_dict,
+    _string_maps,
+)
 
 #: Source-ABI schema version, independent of the pack/build/snapshot versions
 #: (ADR-030 D8 cache key; ADR-028 D8 versioning). Bumped on any breaking change
@@ -159,57 +166,6 @@ def default_fact_set(
         "compiler_family": compiler_family,
         "compiler_version": compiler_version,
     }
-
-
-def _confidence(raw: Any) -> LayerConfidence:
-    try:
-        return LayerConfidence(raw if raw is not None else "unknown")
-    except ValueError:
-        return LayerConfidence.UNKNOWN
-
-
-def _as_bool(raw: Any, default: bool) -> bool:
-    """Forward-compat boolean parse: a hand-edited pack may carry the string
-    ``"false"``, which ``bool(...)`` would misread as True (evidence/CLAUDE.md
-    "never abort/misload a hand-edited pack")."""
-    if raw is None:
-        return default
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, (int, float)):
-        return bool(raw)
-    if isinstance(raw, str):
-        token = raw.strip().lower()
-        if token in ("true", "1", "yes", "on"):
-            return True
-        if token in ("false", "0", "no", "off", ""):
-            return False
-    return default
-
-
-def _string_dict(raw: Any) -> dict[str, str]:
-    if not isinstance(raw, dict):
-        return {}
-    return {str(k): str(v) for k, v in raw.items()}
-
-
-def _variadic_cases(raw: Any) -> dict[str, dict[str, str]]:
-    return (
-        {str(k): _string_dict(v) for k, v in raw.items() if isinstance(v, dict)}
-        if isinstance(raw, dict)
-        else {}
-    )
-
-
-def _edge_list(raw: Any) -> list[dict[str, Any]]:
-    """Defensive parse for a ``source_edges`` field (CodeRabbit review):
-    ``list(None)`` raises and ``list("...")`` yields character entries, so a
-    malformed/forward-versioned persisted value must not abort loading or
-    poison the graph with junk entries -- only well-formed dict rows survive.
-    """
-    if not isinstance(raw, list):
-        return []
-    return [dict(edge) for edge in raw if isinstance(edge, dict)]
 
 
 @dataclass
@@ -506,7 +462,7 @@ class SourceAbiTu:
                 else {}
             ),
             **(
-                {"variadic_cases": _variadic_cases(self.variadic_cases)}
+                {"variadic_cases": _string_maps(self.variadic_cases)}
                 if self.variadic_cases
                 else {}
             ),
@@ -549,9 +505,9 @@ class SourceAbiTu:
             constexpr_values=_ents("constexpr_values"),
             source_edges=_edge_list(d.get("source_edges")),
             variadic_reads=_string_dict(d.get("variadic_reads")),
-            variadic_cases=_variadic_cases(d.get("variadic_cases")),
-            parameter_effects=_variadic_cases(d.get("parameter_effects")),
-            scalar_histories=_variadic_cases(d.get("scalar_histories")),
+            variadic_cases=_string_maps(d.get("variadic_cases")),
+            parameter_effects=_string_maps(d.get("parameter_effects")),
+            scalar_histories=_string_maps(d.get("scalar_histories")),
             diagnostics=list(d.get("diagnostics", [])),
             read_files=read_files,
             non_public_members=[str(m) for m in npm] if isinstance(npm, list) else [],
@@ -722,7 +678,7 @@ class SourceAbiSurface:
                 else {}
             ),
             **(
-                {"variadic_cases": _variadic_cases(self.variadic_cases)}
+                {"variadic_cases": _string_maps(self.variadic_cases)}
                 if self.variadic_cases
                 else {}
             ),
@@ -817,9 +773,9 @@ class SourceAbiSurface:
             reachable_inline_bodies=_ents("inline_bodies"),
             source_edges=_edge_list(d.get("source_edges")),
             variadic_reads=_string_dict(d.get("variadic_reads")),
-            variadic_cases=_variadic_cases(d.get("variadic_cases")),
-            parameter_effects=_variadic_cases(d.get("parameter_effects")),
-            scalar_histories=_variadic_cases(d.get("scalar_histories")),
+            variadic_cases=_string_maps(d.get("variadic_cases")),
+            parameter_effects=_string_maps(d.get("parameter_effects")),
+            scalar_histories=_string_maps(d.get("scalar_histories")),
             mappings=mappings,
             odr_conflicts=list(d.get("odr_conflicts", [])),
             identity_collisions=_edge_list(d.get("identity_collisions")),
