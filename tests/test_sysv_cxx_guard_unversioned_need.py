@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -81,3 +82,7 @@ def test_sysv_cxx_guard_unversioned_need_frozen_clients(
     assert "SEED_1' not found" in report["startup"]["empty-other"]["loader_diagnostic"]
     assert report["providers"]["plain"]["L2"]["verdict"] == "BREAKING"
     assert report["providers"]["empty-required"]["L2"]["verdict"] == "NO_CHANGE"
+
+    (tmp_path / f"guard-unversioned-need-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

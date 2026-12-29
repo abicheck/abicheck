@@ -460,13 +460,14 @@ recompilation. The padding and empty-subobject matrices record and check
 the actual Clang and CastXML header frontends.
 
 `sysv-cxx-dispatch-evidence-floors.json` links 32 construction and
-destruction dispatch entries to the native campaign. Seven are visible at
-L0 through named VTT targets or exported destructor thunks. Nine require
-an old client for stripped or local VTTs, hidden destructor slots or
-virtual-call adjustments. The stripped construction control includes a
-compatible relink with the same partial assurance as a real changed
-target. The export-removal controls preserve virtual destructor behavior
-while the directly linked loader probe loses the removed thunk.
+destruction dispatch entries to the native campaign. Ten are visible at
+L0 through named VTT targets, exported destructors or exported thunks.
+Twenty-two require an old client for stripped or local VTTs, hidden
+destruction policies or virtual-call and covariant adjustments. The
+stripped construction control includes a compatible relink with the same
+partial assurance as a real changed target. The export-removal controls
+preserve virtual destructor behavior while the directly linked loader
+probe loses the removed thunk.
 
 `sysv-cxx-rtti-evidence-floors.json` checks 18 cast and exception
 entries. Exported RTTI signals two classes at L0. Nine declared
@@ -493,10 +494,18 @@ establishes the incompatible call. The audit records partial evidence in
 `compiler_only` when the host cannot execute the selected ISA, and those
 entries remain pending in the native rollup.
 
+`sysv-cxx-guard-evidence-floors.json` checks 24 local-static entries with
+GCC and Clang. Five have L0 ELF evidence. Nineteen record what the
+released clients see across initialization policies, load scopes,
+preemption, version requirements and post-close lookup.
+
 `sysv-evidence-progress.json` lists the Lean entries audited by the
 workflow, their source reports and the remaining entries by floor. The
 workflow rejects duplicate classes, inventory drift and floor mismatches.
-The counts measure native audit coverage of the declared inventory.
+Every inventory entry must have a receipt. Entries with only compiler
+observations appear under `compiler_only_reports` and remain pending
+until a capable runner replays their clients. The verified count
+measures native audit coverage of the declared inventory.
 
 The [named signed bit-field model](lean/AbiLean/SysvSignedBitFields.lean)
 certifies a separate L2 obligation. Signedness changes the interpretation

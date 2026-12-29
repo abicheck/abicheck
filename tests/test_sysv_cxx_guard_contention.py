@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -65,3 +66,7 @@ def test_sysv_cxx_guard_contention_frozen_client(tmp_path: Path, compiler: str) 
         assert wait[level]["verdict"] == verdict
         assert wait[level] == bypass[level]
     assert wait["L0"]["diagnostics"] == wait["L2"]["diagnostics"] == []
+
+    (tmp_path / f"guard-contention-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

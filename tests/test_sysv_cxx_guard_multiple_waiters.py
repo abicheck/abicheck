@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -74,3 +75,7 @@ def test_sysv_cxx_guard_multiple_waiters_frozen_client(
         assert retry[level]["verdict"] == verdict
         assert retry[level] == seal[level]
     assert retry["L0"]["diagnostics"] == retry["L2"]["diagnostics"] == []
+
+    (tmp_path / f"guard-multiple-waiters-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

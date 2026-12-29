@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -66,3 +67,7 @@ def test_sysv_cxx_guard_reentry_frozen_client(tmp_path: Path, compiler: str) -> 
         assert per_slot[level]["verdict"] == verdict
         assert per_slot[level] == shared[level]
     assert per_slot["L0"]["diagnostics"] == per_slot["L2"]["diagnostics"] == []
+
+    (tmp_path / f"guard-reentry-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

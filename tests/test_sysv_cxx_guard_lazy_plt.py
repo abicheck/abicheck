@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -59,3 +60,7 @@ def test_sysv_cxx_guard_lazy_plt_frozen_client(tmp_path: Path, compiler: str) ->
     }
     assert rows["exposed-global-lazy-cold"]["trace"][1:5] == (0, 0, 0, 2)
     assert rows["exposed-global-lazy-warm"]["trace"][1:5] == (0, 1, 1, 1)
+
+    (tmp_path / f"guard-lazy-plt-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

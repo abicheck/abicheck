@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -76,3 +77,7 @@ def test_sysv_cxx_guard_third_scope_frozen_client(
             assert {
                 c["symbol"] for c in provider[level]["diagnostics"] if c["kind"] == kind
             } == expected
+
+    (tmp_path / f"guard-third-scope-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -42,7 +43,8 @@ def test_sysv_cxx_unique_static_matches_lean() -> None:
 def test_sysv_cxx_unique_static_native(tmp_path: Path, client_compiler: str) -> None:
     if not which(client_compiler):
         pytest.skip(f"requires {client_compiler}")
-    rows = replay(tmp_path / "unique", client_compiler=client_compiler)["rows"]
+    report = replay(tmp_path / "unique", client_compiler=client_compiler)
+    rows = report["rows"]
     assert len(rows) == 8
     for name, broken, left_lost, right_lost, *trace in _table():
         row = rows[name]
@@ -54,3 +56,7 @@ def test_sysv_cxx_unique_static_native(tmp_path: Path, client_compiler: str) -> 
     separate = rows["weak-unique-separate"]
     assert same["L0"] == separate["L0"]
     assert not same["compatible"] and separate["compatible"]
+
+    (tmp_path / f"unique-static-{client_compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

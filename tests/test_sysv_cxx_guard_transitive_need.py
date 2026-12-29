@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -82,4 +83,8 @@ def test_sysv_cxx_guard_transitive_need_frozen_clients(
     assert (
         "undefined symbol: aux_seed, version AUX_1"
         in rows["needs-only/hole/lazy"]["loader_diagnostic"]
+    )
+
+    (tmp_path / f"guard-transitive-need-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )

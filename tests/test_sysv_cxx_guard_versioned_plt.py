@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -85,3 +86,7 @@ def test_sysv_cxx_guard_versioned_plt_frozen_client(
     dual = rows["dual-global-lazy-cold"]
     assert wrong["trace"][-4:] == (17, 73, -1, 73)
     assert dual["trace"][-4:] == (41, 73, 41, 73)
+
+    (tmp_path / f"guard-versioned-plt-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

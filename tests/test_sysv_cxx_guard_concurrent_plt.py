@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -73,3 +74,7 @@ def test_sysv_cxx_guard_concurrent_plt_frozen_client(
     assert dual["late_default"] == 73
     for name in ("wrong", "matching", "dual"):
         assert report["providers"][name]["L2"]["verdict"] == "COMPATIBLE_WITH_RISK"
+
+    (tmp_path / f"guard-concurrent-plt-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

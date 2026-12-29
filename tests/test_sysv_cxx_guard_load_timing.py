@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -87,3 +88,7 @@ def test_sysv_cxx_guard_load_timing_frozen_client(
         == rows["hidden-global-late-left-first"]["trace"]
     )
     assert rows["exposed-global-between-left-first"]["trace"][-4:] == (0, 0, 2, 2)
+
+    (tmp_path / f"guard-load-timing-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

@@ -63,6 +63,8 @@ on:
       - 'tests/test_sysv_cxx_vector*.py'
       - 'tests/test_sysv_cxx_wide_vector.py'
       - 'tests/test_sysv_cxx_destructors.py'
+      - 'tests/test_sysv_cxx_guard_*.py'
+      - 'tests/test_sysv_cxx_unique_*.py'
       - 'tests/test_abiforge_c_contract_evidence.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
       - 'tests/test_abiforge_sysv_aggregate_classification.py'
@@ -1784,6 +1786,25 @@ jobs:
             ${{ runner.temp }}/sysv-cxx-vector-evidence-floors.json
             ${{ runner.temp }}/cxx-vector-evidence/**/*-summary.json
           if-no-files-found: error
+      - name: Audit C++ local-static guards and loader contracts
+        if: matrix.backend == 'clang'
+        env:
+          ABICHECK_MIN_EXECUTED: "57"
+          ABICHECK_WARM_CLI: "1"
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m pytest -n 4 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-guard-evidence" \
+            tests/test_sysv_cxx_guard_*.py tests/test_sysv_cxx_unique_{static,retention}.py
+          python -m abiforge.run.sysv_cxx_guard_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
+            "$RUNNER_TEMP/cxx-guard-evidence" "$RUNNER_TEMP/sysv-cxx-guard-evidence-floors.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ !cancelled() && matrix.backend == 'clang' }}
+        with:
+          name: linux-cxx-guard-evidence-floors
+          path: |
+            ${{ runner.temp }}/sysv-cxx-guard-evidence-floors.json
+            ${{ runner.temp }}/cxx-guard-evidence/**/*-summary.json
+          if-no-files-found: error
       - name: Audit SysV transport, dispatch and RTTI evidence floors
         if: matrix.backend == 'clang'
         run: |
@@ -1793,12 +1814,12 @@ jobs:
             "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json"
           python -m abiforge.run.sysv_cxx_rtti_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
             "$RUNNER_TEMP/vtt-dispatch" "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json"
-          python -m abiforge.run.sysv_evidence_progress formal/fixtures/c_abi_evidence_floor.csv \
+          python -m abiforge.run.sysv_evidence_progress --require-accounted formal/fixtures/c_abi_evidence_floor.csv \
             "$RUNNER_TEMP/sysv-evidence-progress.json" "$RUNNER_TEMP/evidence-floors.json" \
             "$RUNNER_TEMP/sysv-transport-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-dispatch-evidence-floors.json" \
             "$RUNNER_TEMP/sysv-elf-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-layout-evidence-floors.json" \
             "$RUNNER_TEMP/sysv-cxx-rtti-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-call-evidence-floors.json" \
-            "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json"
+            "$RUNNER_TEMP/sysv-cxx-vector-evidence-floors.json" "$RUNNER_TEMP/sysv-cxx-guard-evidence-floors.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

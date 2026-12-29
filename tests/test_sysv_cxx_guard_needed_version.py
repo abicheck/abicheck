@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -83,3 +84,7 @@ def test_sysv_cxx_guard_needed_version_frozen_client(
     assert rows["hole-lazy-after"]["trace"] == (1, 0, 41, 2, 0)
     assert rows["removed-lazy-before"]["process_status"] == 5
     assert "SEED_1' not found" in rows["removed-lazy-before"]["loader_diagnostic"]
+
+    (tmp_path / f"guard-needed-version-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

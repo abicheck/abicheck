@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -73,3 +74,7 @@ def test_sysv_cxx_guard_weak_scope_frozen_client(tmp_path: Path, compiler: str) 
         assert {(c["symbol"], c["description"]) for c in kept} == {
             (c["symbol"], c["description"]) for c in filtered
         }
+
+    (tmp_path / f"guard-weak-scope-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )

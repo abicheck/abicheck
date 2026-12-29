@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -69,4 +70,8 @@ def test_sysv_cxx_guard_sharing_frozen_client(tmp_path: Path, compiler: str) -> 
         "Removed exported symbol not declared in any public header; only a consumer "
         "that bound it outside the public headers (dlsym(), a private or hand-written "
         "prototype) is affected: " + GUARD
+    )
+
+    (tmp_path / f"guard-sharing-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )

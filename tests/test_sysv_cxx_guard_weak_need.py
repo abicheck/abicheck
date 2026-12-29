@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from shutil import which
 
@@ -91,3 +92,7 @@ def test_sysv_cxx_guard_weak_need_frozen_clients(tmp_path: Path, compiler: str) 
         assert "symbol_version_node_removed" in {
             d["kind"] for d in report["providers"]["removed"][level]["diagnostics"]
         }
+
+    (tmp_path / f"guard-weak-need-{compiler}-summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
