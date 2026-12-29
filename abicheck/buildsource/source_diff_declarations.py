@@ -4,12 +4,20 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from .fact_set import FactCompatibility
 from .source_abi import EVIDENCE_TIER_L4, SourceAbiSurface, SourceEntity
-from .source_abi_payload import TLS_FIRST_CALL
+from .source_abi_payload import (
+    EXCEPTION_CALLBACK_SCHEDULE,
+    TLS_CALLBACK_SCHEDULE,
+    TLS_FIRST_CALL,
+)
+
+if TYPE_CHECKING:
+    from ..model import AbiSnapshot
 
 
 def source_location(entity: SourceEntity) -> str:
@@ -139,7 +147,10 @@ def diff_variadic_reads(
 
 
 def diff_parameter_effects(
-    old: SourceAbiSurface, new: SourceAbiSurface, compat: FactCompatibility
+    old: SourceAbiSurface,
+    new: SourceAbiSurface,
+    compat: FactCompatibility,
+    gnu_tls: bool = False,
 ) -> list[Change]:
     if not compat.structured_facts_comparable or not (
         old.parameter_effects and new.parameter_effects
@@ -149,6 +160,43 @@ def diff_parameter_effects(
     for symbol, after in _retained_exports(old, new):
         before_cases = old.parameter_effects.get(symbol, {})
         after_cases = new.parameter_effects.get(symbol, {})
+        old_schedule = before_cases.get(TLS_CALLBACK_SCHEDULE)
+        new_schedule = after_cases.get(TLS_CALLBACK_SCHEDULE)
+        if gnu_tls and old_schedule and new_schedule and old_schedule != new_schedule:
+            changes.append(
+                Change(
+                    kind=ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
+                    symbol=symbol,
+                    field_name="thread callback schedule",
+                    description=(
+                        f"Callbacks registered by {symbol!r} changed from {old_schedule!r} "
+                        f"to {new_schedule!r} on glibc, for a callback that returns "
+                        "without reentering the library."
+                    ),
+                    old_value=old_schedule,
+                    new_value=new_schedule,
+                    source_location=source_location(after),
+                )
+            )
+        before_throw, after_throw = (
+            cases.get(EXCEPTION_CALLBACK_SCHEDULE)
+            for cases in (before_cases, after_cases)
+        )
+        if before_throw and after_throw and before_throw != after_throw:
+            changes.append(
+                Change(
+                    kind=ChangeKind.SOURCE_PARAMETER_EFFECT_CHANGED,
+                    symbol=symbol,
+                    field_name="exception cleanup schedule",
+                    description=(
+                        f"The exception escaping {symbol!r} and its cleanup callbacks changed "
+                        f"from {before_throw!r} to {after_throw!r} for a nonthrowing callback."
+                    ),
+                    old_value=before_throw,
+                    new_value=after_throw,
+                    source_location=source_location(after),
+                )
+            )
         if "" not in before_cases or "" not in after_cases:
             continue
         # Each summary admits at most one selector parameter. Comparing
@@ -176,6 +224,30 @@ def diff_parameter_effects(
                 )
             )
     return changes
+
+
+def gnu_tls_registration(snapshot: AbiSnapshot | None) -> bool:
+    """A glibc GNU C++ thread-exit ABI anchor from the actual ELF operand."""
+    elf = snapshot.elf if snapshot is not None else None
+    return bool(
+        elf is not None
+        and elf.machine == "EM_X86_64"
+        and elf.elf_class == 64
+        and elf.has_tls_symbols
+        and any(
+            item.name == "__cxa_thread_atexit"
+            and item.version.startswith("CXXABI_")
+            and item.version_soname == "libstdc++.so.6"
+            for item in elf.imports
+        )
+        and (
+            "ld-linux-x86-64.so.2" in elf.needed
+            or any(
+                tag.startswith("GLIBC_")
+                for tag in elf.versions_required.get("libc.so.6", ())
+            )
+        )
+    )
 
 
 def diff_scalar_histories(

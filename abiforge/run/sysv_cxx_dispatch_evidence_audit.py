@@ -122,12 +122,18 @@ def _hidden_slot(rows: dict[str, Any], edit: str, slot: int) -> dict[str, Any]:
     report = {}
     for compiler in ("g++", "clang++"):
         control, changed = (rows[compiler][case] for case in ("00", edit))
-        if any(
-            case["l2"] != "NO_CHANGE" or case["assurance"] != "partial"
-            for case in (control, changed)
+        if (
+            control["l2"] != "NO_CHANGE"
+            or control["assurance"] != "partial"
+            or control["findings"]
+            or changed["l2"] != "COMPATIBLE_WITH_RISK"
+            or changed["assurance"] != "complete"
+            or changed["declined"]
+            or [row["kind"] for row in changed["findings"]]
+            != ["secondary_destructor_entry_effect_changed"]
         ):
             raise ValueError(
-                f"{compiler}/{edit}: L2 unexpectedly distinguished the slot pair"
+                f"{compiler}/{edit}: unexpected destructor entry-effect evidence"
             )
         offsets = [
             i
@@ -136,7 +142,7 @@ def _hidden_slot(rows: dict[str, Any], edit: str, slot: int) -> dict[str, Any]:
             )
             if before != after
         ]
-        if offsets != [slot] or not changed["declined"]:
+        if offsets != [slot]:
             raise ValueError(
                 f"{compiler}/{edit}: frozen client did not isolate destructor slot {slot}"
             )

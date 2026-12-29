@@ -289,6 +289,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "rtti_local_vtable_sizes",
                 "rdi_load32_offsets",
                 "secondary_destructor_slots",
+                "secondary_destructor_prefixes",
                 "secondary_destructor_vcalls",
                 "secondary_method_vcalls",
                 "secondary_covariant_vcalls",
@@ -340,6 +341,8 @@ def _default_of(f: dataclasses.Field[Any]) -> Any:
 
 
 def _nondefault_value(cls: type, fname: str) -> Any:
+    if fname == "secondary_destructor_prefixes":
+        return {"_ZTV5Synth": {"48": "5:trace"}}
     if fname == "sysv_entry_carriers":
         return {"synth-a": "xmm0"}
     if fname == "vector_places":

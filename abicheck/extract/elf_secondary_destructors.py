@@ -15,7 +15,7 @@ from elftools.elf.constants import SH_FLAGS
 from elftools.elf.sections import SymbolTableSection
 
 from ..model.covariant_vbase import covariant_receiver_lookup, covariant_vbase_lookup
-from ..model.elf_facts import ElfMetadata
+from ..model.elf_facts import BENIGN_OSABI, ElfMetadata
 from ..model.secondary_destructors import (
     MethodVcall,
     MethodVcalls,
@@ -26,6 +26,7 @@ from ..model.secondary_destructors import (
     virtual_lookup_offset,
 )
 from .elf_bulk_entries import symbols_of
+from .elf_destructor_prefix import DestructorPrefix
 from .elf_verified_vcall import read_verified_virtual_thunks, targets_complete_owner
 from .elf_vtt_entries import _backed, _companion_sections, _slot_relocations
 from .parse_failures import export_read_failed
@@ -40,6 +41,7 @@ SecondaryFacts = tuple[
     MethodVcalls,
     dict[str, dict[str, int]],
     dict[str, dict[str, int]],
+    dict[str, dict[str, str]],
 ]
 
 
@@ -55,9 +57,11 @@ def attach_secondary_vtables(
             meta.secondary_covariant_vcalls,
             verified_tops,
             verified_results,
+            destructor_prefixes,
         ) = facts
         meta.secondary_verified_vcall_tops = verified_tops or None
         meta.secondary_verified_covariant_results = verified_results or None
+        meta.secondary_destructor_prefixes = destructor_prefixes or None
 
 
 def _read_secondary_vtables(
@@ -72,7 +76,7 @@ def _read_secondary_vtables(
     methods = exported_virtual_methods(exports)
     exported_tables = {name for name in exports if name.startswith("_ZTV")}
     if not exported_tables:
-        return {}, {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}, {}
     try:
         return _read(elf, meta, exports, exported_tables, pairs, methods, companion)
     except Exception as exc:  # noqa: BLE001 - optional evidence
@@ -118,7 +122,7 @@ def _read(
         {reference: size for reference, (_, size) in local_methods.items() if size > 0},
     )
     if not pairs and not methods and not local_methods:
-        return {}, {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}, {}
     spans: dict[str, tuple[int, int, int] | None] = {}
     wanted = exported_tables if methods or local_methods else pairs
     for sym in symbols_of(dynsym):
@@ -146,7 +150,7 @@ def _read(
         for offset in range(0, size, _WORD)
     }
     if not slots:
-        return {}, {}, {}, {}, {}, {}
+        return {}, {}, {}, {}, {}, {}, {}
     relocs = _slot_relocations(elf, slots)
     if relocs is None:
         return None
@@ -170,6 +174,14 @@ def _read(
     covariant_vcalls: MethodVcalls = {}
     verified_tops: dict[str, dict[str, int]] = {}
     verified_results: dict[str, dict[str, int]] = {}
+    destructor_prefixes: dict[str, dict[str, str]] = {}
+    allow_prefixes = (
+        not meta.has_textrel
+        and not meta.is_pie
+        and elf.header.e_type == "ET_DYN"
+        and meta.osabi in BENIGN_OSABI
+    )
+    prefix_reader: DestructorPrefix | None = None
     for table, vtable_span in spans.items():
         if vtable_span is None:
             continue
@@ -270,6 +282,44 @@ def _read(
         if groups:
             result[table] = groups
         for adjustment, (address_point, complete_name, deleting_name) in groups.items():
+            for slot, target in (
+                (address_point, complete_name),
+                (address_point + _WORD, deleting_name),
+            ):
+                if not allow_prefixes:
+                    break
+                lookup = None
+                if target and target.endswith(("D1Ev", "D0Ev")):
+                    lookup = virtual_lookup_offset(target[:-4] + "D1Ev", address_point)
+                if (
+                    target is not None
+                    and (None, target) in verified_thunks
+                    and targets_complete_owner(target, table)
+                    and (
+                        target.startswith("_ZTh")
+                        or (
+                            lookup is not None
+                            and start + lookup not in relocs
+                            and int.from_bytes(
+                                raw[lookup : lookup + _WORD], "little", signed=True
+                            )
+                            == -int(adjustment)
+                        )
+                    )
+                ):
+                    destructor_prefixes.setdefault(table, {})[str(slot)] = "plain"
+                    continue
+                relocation = relocs.get(start + slot)
+                if relocation is None or relocation[0] != "addr":
+                    continue
+                if prefix_reader is None:
+                    prefix_reader = DestructorPrefix(elf, dynsym)
+                prefix = prefix_reader.read(relocation[1])
+                if prefix is not None:
+                    getter, digit = prefix
+                    destructor_prefixes.setdefault(table, {})[str(slot)] = (
+                        f"{digit}:{getter}"
+                    )
             if (
                 complete_name is None
                 or (complete_name, deleting_name) not in table_pairs
@@ -293,6 +343,7 @@ def _read(
         covariant_vcalls,
         verified_tops,
         verified_results,
+        destructor_prefixes,
     )
 
 

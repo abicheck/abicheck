@@ -60,4 +60,10 @@ def test_sysv_cxx_tls_reentrant_frozen_client(tmp_path: Path, compiler: str) -> 
         assert row["trace"] == rows[rep]["trace"]
         for level in ("L0", "L2", "L4+L5"):
             assert row[level] == rows[rep][level]
-            assert row[level]["diagnostics"] == []
+            findings = row[level]["diagnostics"]
+            if level == "L4+L5" and broken == "true":
+                assert [item["kind"] for item in findings] == [
+                    "source_parameter_effect_changed"
+                ]
+            else:
+                assert findings == []

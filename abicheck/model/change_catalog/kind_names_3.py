@@ -230,6 +230,11 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
     ),
     ("SYMBOL_BINDING_LOST_UNIQUE", "symbol_binding_lost_unique", "→ RISK"),
     (
+        "SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED",
+        "secondary_destructor_entry_effect_changed",
+        None,
+    ),
+    (
         "VTABLE_THUNK_OFFSET_CHANGED",
         "vtable_thunk_offset_changed",
         "── G23 Phase B1 — Itanium multi-inheritance vtable machinery (L0) ─────── -- Recovered from .dynsym thunk / VTT symbol names + sizes, no DWARF/headers. -- These catch multi-inheritance / virtual-base breaks that the primary-vtable -- _ZTV size diff (VTABLE_SLOT_COUNT_CHANGED) cannot see — e.g. a base reorder -- that shifts this-adjustment thunk offsets without changing the slot count. -- this-adjustment baked into old vtables now wrong → BREAKING",

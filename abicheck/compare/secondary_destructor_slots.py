@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..model.change import Change
+from ..model.change_catalog.kinds import ChangeKind
 from ..model.decline_category import DeclineCategory
 from ..model.secondary_destructors import (
     SlotPair,
@@ -16,7 +18,6 @@ from .declined_comparisons import record_declined
 from .verified_vcall import mismatched_virtual_receiver
 
 if TYPE_CHECKING:
-    from ..model.change import Change
     from ..model.elf_facts import ElfMetadata
 
 SECONDARY_DESTRUCTOR_DECLINE = "Secondary destructor "
@@ -27,6 +28,45 @@ def _anchored(row: SlotPair | None, common: ThunkPairs, adjustment: str) -> bool
         return False
     pair = (row[1], row[2])
     return pair in common and common[pair] in (None, adjustment)
+
+
+def _prefix_change(
+    old: ElfMetadata, new: ElfMetadata, table: str, kind: str, offset: int
+) -> Change | None:
+    left, right = (
+        (meta.secondary_destructor_prefixes or {}).get(table, {}).get(str(offset))
+        for meta in (old, new)
+    )
+    if left is None or right is None or left == right:
+        return None
+    previous_digit, _, previous_getter = left.partition(":")
+    current_digit, _, current_getter = right.partition(":")
+    getter = previous_getter or current_getter
+    if (
+        previous_getter and current_getter and previous_getter != current_getter
+    ) or not getter:
+        return None
+    if not all(getter in meta.symbol_map for meta in (old, new)):
+        return None
+
+    def describe(digit: str) -> str:
+        return (
+            "receiver adjustment only" if digit == "plain" else f"10 × state + {digit}"
+        )
+
+    before, after = describe(previous_digit), describe(current_digit)
+    return Change(
+        kind=ChangeKind.SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED,
+        symbol=table,
+        field_name=f"{kind} slot at byte offset {offset}",
+        description=(
+            f"Secondary destructor {kind} at byte offset {offset} in {table} "
+            f"changed its entry effect on state read by {getter} from "
+            f"{before!r} to {after!r}."
+        ),
+        old_value=before,
+        new_value=after,
+    )
 
 
 def check_secondary_destructor_slots(
@@ -69,7 +109,10 @@ def check_secondary_destructor_slots(
             for kind, offset, old_target, new_target in zip(
                 ("D1", "D0"), (left[0], left[0] + 8), left[1:], right[1:], strict=True
             ):
-                if old_target != new_target:
+                prefix = _prefix_change(old, new, table, kind, offset)
+                if prefix is not None:
+                    changes.append(prefix)
+                elif old_target != new_target:
                     record_declined(
                         table,
                         f"{SECONDARY_DESTRUCTOR_DECLINE}{kind} slot at byte offset "

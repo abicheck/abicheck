@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (510 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (511 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -2931,6 +2931,14 @@ The sanitizer set changed between builds (-fsanitize=). Sanitizers instrument co
 - **Consumer:** Consumers should check how they use it.
 - **Evidence needed:** L3, + build context (compile DB / flags)
 
+### secondary_destructor_entry_effect_changed
+
+A retained secondary C++ destructor route gained or lost an entry update to state read by a retained exported function. Callers observing that state may see a different value after destruction.
+
+- **Maintainer:** Verify whether the caller depends on state reported after destruction through this secondary base.
+- **Consumer:** Consumers should check how they use it.
+- **Evidence needed:** L0, binary only (exported symbols / linker metadata)
+
 ### soname_changed
 
 SONAME changed. Already-compiled consumers record the old SONAME in DT_NEEDED and can fail to load unless the old SONAME remains available. The exported ABI surface may still be compatible, but deployment action is required.
@@ -2974,7 +2982,7 @@ A retained C++ function returns a pointer to a different data member or member f
 
 ### source_parameter_effect_changed
 
-A retained C function changed its direct calls involving a parameter. Ownership, write length or callback counts may differ for existing callers.
+A retained C or C++ function changed a proven parameter effect. Ownership, write length, callback traces, or exception cleanup may differ for existing callers.
 
 - **Maintainer:** Check callers that rely on parameter ownership, write lengths or callback counts.
 - **Consumer:** Consumers should check how they use it.

@@ -58,6 +58,9 @@ from .dwarf_utils import (
 from .extract import dwarf_subtree_index as _dsi, dwarf_vector_passing as _dvp
 from .extract.dwarf_records import is_static_data_member
 from .extract.dwarf_refs import absolute_ref, die_at
+from .extract.dwarf_sysv_entry_carrier import (
+    diff_calling_conventions as _diff_calling_conventions,
+)
 from .extract.dwarf_type_alignment import (
     _NATURAL_ALIGN,
     _aggregate_has_unaligned_member,
@@ -79,7 +82,6 @@ from .extract.dwarf_value_abi_trait import (
 )
 from .model.dwarf_calling_conventions import (
     CC_NAMES as _CC_NAMES,
-    named_convention as _named_convention,
 )
 
 # Fact dataclasses live in the model package (ADR-061 Phase 5): this module
@@ -716,56 +718,6 @@ def _parse_producer(producer: str) -> ToolchainInfo:
 # ---------------------------------------------------------------------------
 # Diff (called from checker.py _diff_advanced_dwarf)
 # ---------------------------------------------------------------------------
-
-
-def _diff_calling_conventions(
-    old_meta: AdvancedDwarfMetadata,
-    new_meta: AdvancedDwarfMetadata,
-) -> tuple[list[tuple[str, str, str, str | None, str | None]], set[str]]:
-    """Diff explicit DW_AT_calling_convention. Returns (results, already_reported_cc)."""
-    results: list[tuple[str, str, str, str | None, str | None]] = []
-    old_cc_keys = set(old_meta.calling_conventions)
-    new_cc_keys = set(new_meta.calling_conventions)
-    for fname in sorted(old_cc_keys & new_cc_keys):
-        old_cc = _named_convention(old_meta.calling_conventions[fname])
-        new_cc = _named_convention(new_meta.calling_conventions[fname])
-        if old_cc != new_cc:
-            results.append(
-                (
-                    "calling_convention_changed",
-                    fname,
-                    f"Calling convention changed: {fname} ({old_cc} → {new_cc})",
-                    old_cc,
-                    new_cc,
-                )
-            )
-    for fname in sorted(
-        old_meta.sysv_entry_carriers.keys() & new_meta.sysv_entry_carriers.keys()
-    ):
-        if _named_convention(
-            old_meta.calling_conventions.get(fname, "normal")
-        ) != _named_convention(new_meta.calling_conventions.get(fname, "normal")):
-            continue
-        old_register = old_meta.sysv_entry_carriers[fname]
-        new_register = new_meta.sysv_entry_carriers[fname]
-        if old_register != new_register:
-            results.append(
-                (
-                    "calling_convention_changed",
-                    fname,
-                    f"First by-value aggregate at the entry of {fname} changed register "
-                    f"from %{old_register} to %{new_register}.",
-                    old_register,
-                    new_register,
-                )
-            )
-    already_reported_cc = {
-        fname
-        for fname in (old_cc_keys & new_cc_keys)
-        if _named_convention(old_meta.calling_conventions[fname])
-        != _named_convention(new_meta.calling_conventions[fname])
-    }
-    return results, already_reported_cc
 
 
 #: Architectures whose by-value aggregate-return rules match the SysV AMD64

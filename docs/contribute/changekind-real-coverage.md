@@ -15,14 +15,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **510**
-- Kinds with at least one real source: **510**
+- Total kinds: **511**
+- Kinds with at least one real source: **511**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 439
+- Kinds per source: catalog 162, field_shapes 11, integration 440
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 199 | 0 |
+| L0 | 200 | 0 |
 | L1 | 102 | 0 |
 | L2 | 149 | 0 |
 | L3 | 22 | 0 |
@@ -152,6 +152,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `runtime_symbol_provider_changed` | RISK | 0 | 0 | 1 |
 | `runtime_weak_resolution_changed` | RISK | 0 | 0 | 1 |
 | `sanitizer_runtime_required` | BREAKING | 0 | 0 | 5 |
+| `secondary_destructor_entry_effect_changed` | RISK | 0 | 0 | 1 |
 | `soname_bump_recommended` | COMPATIBLE | 0 | 0 | 5 |
 | `soname_bump_unnecessary` | COMPATIBLE | 0 | 0 | 2 |
 | `soname_changed` | RISK | 1 | 0 | 1 |
@@ -543,7 +544,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `source_binary_provenance_mismatch` | RISK | 0 | 0 | 1 |
 | `source_fact_coverage_incomplete` | RISK | 0 | 0 | 4 |
 | `source_member_pointer_target_changed` | RISK | 0 | 0 | 1 |
-| `source_parameter_effect_changed` | RISK | 0 | 0 | 1 |
+| `source_parameter_effect_changed` | RISK | 0 | 0 | 3 |
 | `source_scalar_history_return_changed` | RISK | 0 | 0 | 2 |
 | `source_surface_dso_mismatch` | RISK | 0 | 0 | 1 |
 | `source_variadic_read_type_changed` | RISK | 0 | 0 | 1 |

@@ -88,6 +88,7 @@ from .clang_inline_asm import inline_asm_relation
 from .clang_literals import constexpr_literal_relations
 from .clang_macros import macros_from_preprocessor
 from .clang_member_pointer import collect_member_pointer_targets
+from .clang_nested_rethrow import collect_nested_rethrows
 from .clang_node_predicates import (
     _SCOPE_NODE_KINDS,
     _child_access,
@@ -151,6 +152,7 @@ from .clang_public_roots import (  # noqa: F401
 from .clang_scalar_history import collect_scalar_histories
 from .clang_source_edges import build_source_edges
 from .clang_tls_first_return import collect_tls_first_returns
+from .clang_tls_teardown import collect_tls_teardown
 from .clang_typedefs import emit_typedef as _emit_typedef
 from .clang_variadic import collect_variadic_protocols
 from .concept_constraints import emit_concept as _emit_concept
@@ -179,49 +181,16 @@ from .launcher_env import effective_directory
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
 #: 0.40 records bounded C++ pointer-to-member selections.
-CLANG_EXTRACTOR_VERSION = "0.41"
+CLANG_EXTRACTOR_VERSION = "0.42"
 
 
 @memoized(maxsize=8, witness=path_witness)
 def _clang_compiler_family(clang_bin: str) -> str:
-    """The ``compiler_family`` label for *clang_bin* (ADR-038 C.8 fact_set).
+    """Return the provenance label for the LLVM driver's compiler family.
 
-    Defaults to ``"clang"`` for an ordinary vanilla/Apple/Debian Clang, but
-    reports ``"intel-llvm"`` for Intel's oneAPI DPC++/C++ Compiler fork.
-    Primarily resolved the same way ``actions/collect-facts/run.sh``'s
-    ``_is_intel_llvm_compiler`` does: probing for the ``__INTEL_LLVM_COMPILER``
-    predefined macro (``clang_bin -dM -E -x c++ -``), a vendor-scoped signal
-    that recognizes the fork regardless of how the binary is named/invoked
-    (a conventional ``clang``/``clang++`` symlink or a custom-named toolchain
-    wrapper included) -- unlike a name-based check, which cannot. Cached per
-    binary path (``model.execution_cache.memoized``, re-probed when the executable changes; mirroring :func:`_clang_compiler_
-    version`'s identical cost shape at the same per-TU call site, so this
-    costs one extra subprocess call per unique *clang_bin* for a whole scan,
-    not one per TU). Falls back to :func:`abicheck.dumper_clang.
-    is_intel_sycl_driver`'s name-based recognition (icx/icpx/dpcpp/dpcpp-cl)
-    only if the macro probe itself fails to run at all (compiler not found,
-    times out, or rejects ``-dM -E``) -- a real, if weaker, signal is still
-    better than silently defaulting to "clang" (Codex review: an earlier
-    revision used the name check as primary and never attempted the macro
-    probe, missing Intel's fork whenever it's invoked through a
-    conventionally-named symlink or wrapper).
-
-    Without this, ``default_fact_set``'s ``compiler_family`` default of
-    ``"clang"`` silently collapsed every Intel oneAPI wrapper-collected
-    fact_set to the same generic label a vanilla Clang run would carry --
-    confirmed on a real ``abicheck-cc icpx`` wrapper pack (source_facts
-    recorded ``"compiler_family": "clang", "compiler_version": "22.1.0"``,
-    with no trace that the frontend was actually a downstream fork). This
-    silence mattered concretely for two reasons: (1) two source_facts.jsonl
-    files collected under a vanilla-clang wrapper and an icpx wrapper looked
-    fact-set-identical to ``check_fact_set_compatibility``'s rule 2
-    (``compiler_family_mismatch`` — a real signal per this codebase's own
-    ADR-038 C.8 design, silently unavailable for the one fork most likely to
-    have real, documented frontend-behavior differences, per contrib/
-    abicheck-clang-plugin/README.md's Intel oneAPI section); and (2) a
-    release build without DWARF debug info had no other producer-identity
-    signal at all to recover it from (DWARF's own ``DW_AT_producer`` string
-    is a separate, independent identity source that isn't always present).
+    Probe the Intel compiler's predefined macro with an empty translation unit.
+    The cache is keyed by executable identity, so replacements are re-probed.
+    Fall back to the driver name when the probe cannot complete.
     """
     try:
         r = run_bounded(
@@ -310,6 +279,9 @@ def source_abi_from_clang_ast(
     if ctx.is_cxx and not sycl_device and not diagnostics:
         tu.member_pointer_targets = collect_member_pointer_targets(ast_root)
         tu.scalar_histories = collect_tls_first_returns(ast_root)
+        tu.parameter_effects = collect_tls_teardown(ast_root) | collect_nested_rethrows(
+            ast_root
+        )
     # Record every file that contributed a node, so the per-TU cache (D8)
     # invalidates on an edit to any transitively included header — not just the
     # configured public roots (Codex review #339, P1). Resolve to absolute paths

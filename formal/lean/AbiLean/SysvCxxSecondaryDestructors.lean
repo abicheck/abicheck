@@ -138,6 +138,17 @@ theorem changed_target_insufficient : ¬ Exact changedTarget changedTrace := by
   intro h
   cases h.same_label .equivalent .alternate rfl
 
+/-- The leading accumulator update in the modeled replacement route. -/
+def entryEffect (slot : Slot) : Replacement → Option Nat
+  | .alternate => some (if slot == .complete then 5 else 6)
+  | _ => none
+
+theorem entry_effect_distinguishes (slot : Slot) :
+    Exact (entryEffect slot) changedTrace := by
+  refine ⟨Option.isSome, ?_⟩
+  intro replacement
+  cases slot <;> cases replacement <;> rfl
+
 theorem enumeration (e : Edit) : e ∈ edits :=
   AbiLean.SysvCxxVttLifetime.enumeration e
 

@@ -187,8 +187,19 @@ def _hidden_matrix(
             raise ValueError(f"{name}/{compiler}: unexpected old-client outcomes")
         participants = set((*control.split(":"), *broken.split(":")))
         static = {side: report["comparisons"][side] for side in sorted(participants)}
-        if any(case != _STATIC for case in static.values()):
-            raise ValueError(f"{name}/{compiler}: unexpected static evidence")
+        for side, case in static.items():
+            rethrow_break = name == "nested-rethrow" and side == broken.split(":")[1]
+            expected = (
+                {**_STATIC, "l4_l5": "COMPATIBLE_WITH_RISK"}
+                if rethrow_break
+                else _STATIC
+            )
+            if {level: case[level] for level in _STATIC} != expected or [
+                finding["kind"] for finding in case.get("source_diagnostics", [])
+            ] != (["source_parameter_effect_changed"] if rethrow_break else []):
+                raise ValueError(
+                    f"{name}/{compiler}: unexpected static evidence for {side}"
+                )
         result[compiler] = {**_pair(pairs, control, broken), "comparisons": static}
     return result
 

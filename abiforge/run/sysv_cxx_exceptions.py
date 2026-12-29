@@ -398,6 +398,7 @@ def _replay_exception_matrix(
     client_flags: tuple[str, ...] = (),
     export_map: str | None = None,
     link_provider: bool = True,
+    compare_rethrow: bool = False,
 ) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir()
@@ -455,15 +456,48 @@ def _replay_exception_matrix(
             language="c++",
             operands=(old, candidate),
         )
-        for report in (header, source):
-            if report["verdict"] != "NO_CHANGE" or report["changes"]:
-                raise ValueError(
-                    f"{candidate}: unexpected findings {report['changes']}"
+        if header["verdict"] != "NO_CHANGE" or header["changes"]:
+            raise ValueError(
+                f"{candidate}: unexpected header findings {header['changes']}"
+            )
+        expected_changes = []
+        if compare_rethrow and result != released_observation:
+
+            def cleanup(observation: tuple[int, int]) -> str:
+                payload, phase = observation
+                inner = "normal" if phase == 1 else "unwind"
+                return f"Failure.code()={payload}; cleanup=[1/{inner}, 2/unwind]"
+
+            expected_changes = [
+                (
+                    "source_parameter_effect_changed",
+                    "entry",
+                    "exception cleanup schedule",
+                    cleanup(released_observation),
+                    cleanup(result),
                 )
+            ]
+        if (
+            source["verdict"]
+            != ("COMPATIBLE_WITH_RISK" if expected_changes else "NO_CHANGE")
+            or [
+                (
+                    item["kind"],
+                    item["symbol"],
+                    item["field_name"],
+                    item["old_value"],
+                    item["new_value"],
+                )
+                for item in source["changes"]
+            ]
+            != expected_changes
+        ):
+            raise ValueError(f"{candidate}: unexpected findings {source['changes']}")
         comparisons[name] = {
             "l0": binary["verdict"],
             "l2": header["verdict"],
             "l4_l5": source["verdict"],
+            **({"source_diagnostics": source["changes"]} if compare_rethrow else {}),
         }
 
     if sha256(client.read_bytes()).hexdigest() != digest:
@@ -497,6 +531,7 @@ def replay_nested_rethrow(root: Path, compiler: str = "g++") -> dict[str, Any]:
             )
             for v in RETHROWS
         ),
+        compare_rethrow=True,
     )
 
 

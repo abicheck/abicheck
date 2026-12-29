@@ -71,8 +71,8 @@ SOURCE_ENTRIES_3: list[ChangeKindMeta] = [
     _E(
         "source_parameter_effect_changed",
         _R,
-        impact="A retained C function changed its direct calls involving a parameter. "
-        "Ownership, write length or callback counts may differ for existing callers.",
+        impact="A retained C or C++ function changed a proven parameter effect. "
+        "Ownership, write length, callback traces, or exception cleanup may differ for existing callers.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,

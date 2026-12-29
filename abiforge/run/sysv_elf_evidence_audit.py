@@ -366,6 +366,27 @@ def _observe(report: dict[str, Any], witness: Witness) -> dict[str, Any]:
                 raise ValueError(
                     f"{witness.name}: missing first per-thread return diagnostic"
                 )
+        if witness.suite == "reentrant":
+            compared_levels = ("L0", "L2")
+            source = two["L4+L5"]
+            if (
+                one["L4+L5"]["diagnostics"]
+                or source["verdict"] != "COMPATIBLE_WITH_RISK"
+                or [
+                    (f["kind"], f["symbol"], f["field_name"])
+                    for f in source["diagnostics"]
+                ]
+                != [
+                    (
+                        "source_parameter_effect_changed",
+                        "prepare",
+                        "thread callback schedule",
+                    )
+                ]
+            ):
+                raise ValueError(
+                    f"{witness.name}: missing thread callback schedule diagnostic"
+                )
         for level in compared_levels:
             if _static_signature(one, level) != _static_signature(two, level):
                 raise ValueError(f"{witness.name}: the static {level} evidence differs")

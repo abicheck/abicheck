@@ -642,6 +642,17 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF_MACHO,),
     ),
     _E(
+        "secondary_destructor_entry_effect_changed",
+        _R,
+        impact="A retained secondary C++ destructor route gained or lost an entry update "
+        "to state read by a retained exported function. Callers observing that state "
+        "may see a different value after destruction.",
+        entity=_ENT.TYPE,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
         "vtable_thunk_offset_changed",
         _B,
         impact="A virtual-override thunk's this-pointer adjustment offset changed "

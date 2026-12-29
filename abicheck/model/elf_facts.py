@@ -324,6 +324,11 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Secondary slot -> verified entry effect: plain adjustment thunk or digit:accessor.
+    secondary_destructor_prefixes: dict[str, dict[str, str]] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # Exported vtable -> byte offset of vcall word (decimal) -> signed adjustment.
     secondary_destructor_vcalls: dict[str, dict[str, int]] | None = field(
         default=None, kw_only=True, metadata={"wire": False}

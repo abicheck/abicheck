@@ -442,6 +442,7 @@ class ChangeKind(StrEnum):
     ELF_OSABI_CHANGED = 'elf_osabi_changed'
     SYMBOL_BINDING_BECAME_UNIQUE = 'symbol_binding_became_unique'
     SYMBOL_BINDING_LOST_UNIQUE = 'symbol_binding_lost_unique'
+    SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED = 'secondary_destructor_entry_effect_changed'
     VTABLE_THUNK_OFFSET_CHANGED = 'vtable_thunk_offset_changed'
     VTABLE_THUNK_SET_CHANGED = 'vtable_thunk_set_changed'
     VTT_SLOT_COUNT_CHANGED = 'vtt_slot_count_changed'

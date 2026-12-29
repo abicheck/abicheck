@@ -15,6 +15,8 @@ from elftools.dwarf.locationlists import (  # type: ignore[import-untyped]
 )
 
 from ..dwarf_utils import attr_bool, attr_int, attr_str, resolve_die_ref
+from ..model.dwarf_calling_conventions import named_convention as _named_convention
+from ..model.dwarf_facts import AdvancedDwarfMetadata
 from .dwarf_export_bindings import C_LANGUAGES, default_export_names
 from .dwarf_type_alignment import _decode_member_location, _unwrap_qualifiers
 
@@ -153,3 +155,53 @@ class SysvEntryCarriers:
             if carriers.setdefault(name, register) != register:
                 carriers.pop(name)
                 self._ambiguous.add(name)
+
+
+def diff_calling_conventions(
+    old_meta: AdvancedDwarfMetadata,
+    new_meta: AdvancedDwarfMetadata,
+) -> tuple[list[tuple[str, str, str, str | None, str | None]], set[str]]:
+    """Diff explicit DW_AT_calling_convention. Returns (results, already_reported_cc)."""
+    results: list[tuple[str, str, str, str | None, str | None]] = []
+    old_cc_keys = set(old_meta.calling_conventions)
+    new_cc_keys = set(new_meta.calling_conventions)
+    for fname in sorted(old_cc_keys & new_cc_keys):
+        old_cc = _named_convention(old_meta.calling_conventions[fname])
+        new_cc = _named_convention(new_meta.calling_conventions[fname])
+        if old_cc != new_cc:
+            results.append(
+                (
+                    "calling_convention_changed",
+                    fname,
+                    f"Calling convention changed: {fname} ({old_cc} → {new_cc})",
+                    old_cc,
+                    new_cc,
+                )
+            )
+    for fname in sorted(
+        old_meta.sysv_entry_carriers.keys() & new_meta.sysv_entry_carriers.keys()
+    ):
+        if _named_convention(
+            old_meta.calling_conventions.get(fname, "normal")
+        ) != _named_convention(new_meta.calling_conventions.get(fname, "normal")):
+            continue
+        old_register = old_meta.sysv_entry_carriers[fname]
+        new_register = new_meta.sysv_entry_carriers[fname]
+        if old_register != new_register:
+            results.append(
+                (
+                    "calling_convention_changed",
+                    fname,
+                    f"First by-value aggregate at the entry of {fname} changed register "
+                    f"from %{old_register} to %{new_register}.",
+                    old_register,
+                    new_register,
+                )
+            )
+    already_reported_cc = {
+        fname
+        for fname in (old_cc_keys & new_cc_keys)
+        if _named_convention(old_meta.calling_conventions[fname])
+        != _named_convention(new_meta.calling_conventions[fname])
+    }
+    return results, already_reported_cc

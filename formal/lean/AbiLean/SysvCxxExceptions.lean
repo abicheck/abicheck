@@ -208,6 +208,16 @@ theorem distinguishes : Exact (observe schedule) broken := by
   intro ⟨⟨r, u⟩, ⟨r', u'⟩⟩
   cases r <;> cases u <;> cases r' <;> cases u' <;> rfl
 
+/-- Source replay identifies the escaping payload and the inner guard's phase. -/
+def sourceObservation (v : Variant) : Nat × Nat :=
+  (value .payload v, value .innerPhase v)
+
+theorem source_pair_distinguishes :
+    Exact (fun e : Edit => (sourceObservation e.1, sourceObservation e.2)) broken := by
+  refine ⟨fun (old, new) => old != new, ?_⟩
+  rintro ⟨⟨r, u⟩, ⟨r', u'⟩⟩
+  cases r <;> cases u <;> cases r' <;> cases u' <;> rfl
+
 /-- The exposed function and type declarations are identical in all variants. -/
 theorem public_view_insufficient : ¬ Exact (fun _ : Edit => ()) broken := by
   intro h

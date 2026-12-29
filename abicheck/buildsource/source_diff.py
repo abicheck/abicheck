@@ -267,15 +267,12 @@ def _revision_mismatch_coverage(old: SourceAbiSurface, new: SourceAbiSurface) ->
 
 
 def diff_source_abi(
-    old: SourceAbiSurface, new: SourceAbiSurface, declared: Declared = ({}, {})
+    old: SourceAbiSurface,
+    new: SourceAbiSurface,
+    declared: Declared = ({}, {}),
+    gnu_tls: bool = False,
 ) -> list[Change]:
-    """Return source-replay findings for the old→new source-surface transition.
-
-    *declared* names what the header tier saw declared in the headers of each side.
-
-    The result is an ordinary list of :class:`Change` objects ready to fold into
-    a ``DiffResult`` and run through the existing verdict/policy pipeline.
-    """
+    """Compare source surfaces using each side's header declarations and runtime evidence."""
     compat = check_fact_compatibility(
         surface_fact_set(old),
         surface_fact_set(new),
@@ -295,7 +292,7 @@ def diff_source_abi(
     changes.extend(_diff_concepts(old, new, _loc))
     changes.extend(_diff_declarations(old, new))
     changes.extend(diff_variadic_reads(old, new, compat))
-    changes.extend(diff_parameter_effects(old, new, compat))
+    changes.extend(diff_parameter_effects(old, new, compat, gnu_tls))
     changes.extend(diff_scalar_histories(old, new, compat))
     changes.extend(diff_member_pointer_targets(old, new, compat))
     changes.extend(_diff_inline_bodies(old, new, compat))

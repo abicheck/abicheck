@@ -85,6 +85,11 @@ ROWS: tuple[GuidanceRow, ...] = (
         ),
     ),
     (
+        Do.CHECK_USAGE,
+        "Verify whether the caller depends on state reported after destruction through this secondary base.",
+        ("secondary_destructor_entry_effect_changed",),
+    ),
+    (
         Do.REBUILD,
         "Keep released adjustment thunk names exported for clients that link to them. "
         "Replay virtual calls through the affected secondary base to check dispatch.",

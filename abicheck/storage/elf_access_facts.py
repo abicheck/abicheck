@@ -24,6 +24,7 @@ __all__ = [
     "ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS",
     "ELF_SECONDARY_COVARIANT_VCALLS",
     "ELF_SECONDARY_DESTRUCTOR_SLOTS",
+    "ELF_SECONDARY_DESTRUCTOR_PREFIXES",
     "ELF_SECONDARY_DESTRUCTOR_VCALLS",
     "ELF_SECONDARY_METHOD_VCALLS",
     "ELF_SECONDARY_VERIFIED_VCALL_TOPS",
@@ -166,6 +167,39 @@ def _aligned_byte_key(offset: object) -> bool:
         and str(int(offset)) == offset
         and int(offset) % 8 == 0
     )
+
+
+def _secondary_destructor_prefix_codec(value: Any) -> Any:
+    if not isinstance(value, dict) or not all(
+        isinstance(table, str)
+        and table.startswith("_ZTV")
+        and isinstance(slots, dict)
+        and all(
+            _aligned_byte_key(offset)
+            and isinstance(effect, str)
+            and (
+                effect == "plain"
+                or (len(effect) >= 3 and effect[0] in "0123456789" and effect[1] == ":")
+            )
+            for offset, effect in slots.items()
+        )
+        for table, slots in value.items()
+    ):
+        raise ValueError("expected aligned destructor slots and verified entry effects")
+    return value
+
+
+ELF_SECONDARY_DESTRUCTOR_PREFIXES: ExtensionFact[dict[str, dict[str, str]]] = (
+    ExtensionFact(
+        name="abicheck.elf_secondary_destructor_prefixes",
+        section="binary",
+        semantics=ReaderSemantics.OPTIONAL,
+        absent_reads_as="entry effects of secondary destructor slots were not verified",
+        owner="ADR-062",
+        encode=_secondary_destructor_prefix_codec,
+        decode=_secondary_destructor_prefix_codec,
+    )
+)
 
 
 def _secondary_vcalls_codec(value: Any) -> Any:
@@ -374,6 +408,7 @@ _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("rtti_local_vtable_sizes", ELF_RTTI_LOCAL_VTABLE_SIZES),
     ("rdi_load32_offsets", ELF_RDI_LOAD32_OFFSETS),
     ("secondary_destructor_slots", ELF_SECONDARY_DESTRUCTOR_SLOTS),
+    ("secondary_destructor_prefixes", ELF_SECONDARY_DESTRUCTOR_PREFIXES),
     ("secondary_destructor_vcalls", ELF_SECONDARY_DESTRUCTOR_VCALLS),
     ("secondary_method_vcalls", ELF_SECONDARY_METHOD_VCALLS),
     ("secondary_covariant_vcalls", ELF_SECONDARY_COVARIANT_VCALLS),

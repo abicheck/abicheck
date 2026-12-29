@@ -21,7 +21,9 @@ _VOLATILE_COVERAGE_KEYS = frozenset(
 )
 
 
+EXCEPTION_CALLBACK_SCHEDULE = "exception:cleanup-schedule"
 TLS_FIRST_CALL = "thread:first"
+TLS_CALLBACK_SCHEDULE = "thread:callback-schedule"
 
 
 def normalize_source_abi_payload(payload: dict[str, Any]) -> dict[str, Any]:

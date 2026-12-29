@@ -58,6 +58,7 @@ def encode_platform_enums(d: dict[str, Any]) -> None:
         d["elf"].pop("rdi_load32_offsets", None)
         d["elf"].pop("vtt_entries", None)
         d["elf"].pop("secondary_destructor_slots", None)
+        d["elf"].pop("secondary_destructor_prefixes", None)
         d["elf"].pop("secondary_destructor_vcalls", None)
         d["elf"].pop("secondary_method_vcalls", None)
         d["elf"].pop("secondary_verified_vcall_tops", None)

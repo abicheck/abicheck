@@ -16,6 +16,7 @@ import pytest
 from abicheck.checker import compare
 from abicheck.elf_metadata import parse_elf_metadata
 from abicheck.model import AbiSnapshot
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.elf_facts import ElfMetadata, ElfSymbol, SymbolType
 from abicheck.model.secondary_destructors import SlotPair
 from abicheck.serialization import load_snapshot
@@ -392,52 +393,90 @@ def test_secondary_destructor_native_replay(tmp_path: Path, virtual: bool):
             assert _exports(candidate / "libpilot.so") == symbols
             measured = observe_frozen_client(client, candidate)
             assert measured == destructors.trace(profile, virtual=virtual)
+            positive = profile != base
             report = compare_stripped_cxx(
-                anchor, candidate, candidate, headers=True, expected=1, config=strict
+                anchor,
+                candidate,
+                candidate,
+                headers=True,
+                expected=0 if positive else 1,
+                config=strict,
             )
-            assert report["verdict"] == "NO_CHANGE" and not report["changes"]
             assurance = report["analysis_assurance"]
-            assert assurance["status"] == "partial"
-            assert any(
-                "Secondary destructor slot compatibility" in n
-                for n in assurance["notes"]
-            )
             reasons = next(d for d in report["detectors"] if d["name"] == "elf_layout")[
                 "declined"
             ]
-            changed = (True, True) if profile == base else profile
-            assert len(reasons) == sum(changed)
-            for row, (kind, offset, target) in zip(
-                reasons,
-                (
-                    v
-                    for v, bit in zip(
-                        (("D1", complete_offset, 0), ("D0", complete_offset + 8, 1)),
-                        changed,
-                        strict=True,
-                    )
-                    if bit
-                ),
-                strict=True,
-            ):
-                assert row["entity"] == "_ZTV1D"
-                assert (
-                    f"Secondary destructor {kind} slot at byte offset {offset}"
-                    in row["reason"]
+            assert report["verdict"] == (
+                "COMPATIBLE_WITH_RISK" if positive else "NO_CHANGE"
+            )
+            assert assurance["status"] == ("complete" if positive else "partial")
+            assert len(reasons) == (0 if positive else 2)
+            expected = [
+                {
+                    "kind": "secondary_destructor_entry_effect_changed",
+                    "symbol": "_ZTV1D",
+                    "field_name": f"{kind} slot at byte offset {offset}",
+                    "description": f"Secondary destructor {kind} at byte offset {offset} in _ZTV1D "
+                    "changed its entry effect on state read by trace from "
+                    f"'receiver adjustment only' to '10 × state + {digit}'.",
+                    "old_value": "receiver adjustment only",
+                    "new_value": f"10 × state + {digit}",
+                }
+                for enabled, (kind, offset, digit) in zip(
+                    profile,
+                    (("D1", complete_offset, 5), ("D0", complete_offset + 8, 6)),
+                    strict=True,
                 )
-                expected = (
-                    "(unresolved)"
-                    if profile[1]
-                    else destructors.EQUIVALENTS[target]
-                    if profile == base
-                    else destructors.ALTERNATES[target]
-                )
-                assert f"to {expected}" in row["reason"]
+                if enabled
+            ]
+            elf_only = candidate / "elf-only"
+            elf_only.mkdir()
+            # Remove the static table and companion pointer while preserving
+            # executable and data sections consumed by the detector.
+            _run(
+                "objcopy",
+                "--strip-all",
+                "--remove-section=.gnu_debuglink",
+                candidate / "libpilot.so",
+                elf_only / "libpilot.so",
+            )
+            baseline = compare_stripped_cxx(
+                anchor,
+                elf_only,
+                candidate,
+                headers=False,
+                expected=1,
+                unconfirmed_kinds=("secondary_destructor_entry_effect_changed",)
+                if positive
+                else (),
+            )
+            fields = (
+                "kind",
+                "symbol",
+                "field_name",
+                "description",
+                "old_value",
+                "new_value",
+            )
+            for compared in (report, baseline):
+                findings = [
+                    {key: change[key] for key in fields}
+                    for change in compared["changes"]
+                ]
+                assert findings == expected
+                if positive:
+                    assert {finding["kind"] for finding in findings} == {
+                        ChangeKind.SECONDARY_DESTRUCTOR_ENTRY_EFFECT_CHANGED
+                    }
+            if not positive:
+                assert all("equivalent" in reason["reason"] for reason in reasons)
             traces[label] = {
                 "native": measured,
                 "l2": report["verdict"],
                 "assurance": assurance["status"],
                 "declined": reasons,
+                "findings": expected,
+                "l0": baseline["verdict"],
             }
         for old_id, new_id, _, _, *trace in _rows("_virtual" if virtual else ""):
             assert traces[old_id]["native"] + traces[new_id]["native"] == tuple(

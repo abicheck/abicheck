@@ -179,7 +179,7 @@
     },
     {
       "path": "abicheck/buildsource/source_extractors/clang.py",
-      "baseline_lines": 1022,
+      "baseline_lines": 999,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -553,7 +553,7 @@
     },
     {
       "path": "abicheck/dwarf_advanced.py",
-      "baseline_lines": 895,
+      "baseline_lines": 867,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

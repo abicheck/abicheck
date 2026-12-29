@@ -205,10 +205,16 @@ def test_frozen_cxx_exception_matrix(
     }
     assert compatible == {name for name, same, *_ in plan if same == "true"}
     assert len(compatible) == len(variants)
-    assert result["comparisons"] == dict.fromkeys(
-        (variant.name for variant in variants),
-        {"l0": "UNCONFIRMED", "l2": "NO_CHANGE", "l4_l5": "NO_CHANGE"},
-    )
+    for variant in variants:
+        comparison = result["comparisons"][variant.name]
+        assert (comparison["l0"], comparison["l2"]) == ("UNCONFIRMED", "NO_CHANGE")
+        revised = matrix == "rethrows" and variant.name != "original-during"
+        assert comparison["l4_l5"] == (
+            "COMPATIBLE_WITH_RISK" if revised else "NO_CHANGE"
+        )
+        assert [
+            finding["kind"] for finding in comparison.get("source_diagnostics", [])
+        ] == (["source_parameter_effect_changed"] if revised else [])
     receipt = "nested-rethrow" if matrix == "rethrows" else "exception-retention"
     (tmp_path / f"{receipt}-summary.json").write_text(
         json.dumps(result, indent=2) + "\n"

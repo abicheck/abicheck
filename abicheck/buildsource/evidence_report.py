@@ -593,8 +593,6 @@ def diff_embedded_build_source(
         apply_evidence_policy(_asym, "build_context", policy_file)
         changes.extend(_asym)
 
-    # L4 source ABI replay diff (ADR-030 D6): both packs carry a source surface.
-    # Per ADR-028 D3 its findings are never sole authority for a BREAKING verdict.
     old_surface = old_pack.source_abi if old_pack else None
     new_surface = new_pack.source_abi if new_pack else None
     _src: list[Change] = []
@@ -602,17 +600,19 @@ def diff_embedded_build_source(
         from ..compare.macro_hidden_names import declared_names
         from ..compare.sycl_source_diff import diff_sycl_device_source
         from .source_diff import diff_source_abi
+        from .source_diff_declarations import gnu_tls_registration
 
         _names = declared_names(old_snapshot), declared_names(new_snapshot)
-        _src = diff_source_abi(old_surface, new_surface, _names)
+        runtime = gnu_tls_registration(old_snapshot) and gnu_tls_registration(
+            new_snapshot
+        )
+        _src = diff_source_abi(old_surface, new_surface, _names, runtime)
         source_changes = _src + diff_sycl_device_source(old_surface, new_surface)
         tag_evidence_category(source_changes, "source_only")
         apply_evidence_policy(source_changes, "source_only", policy_file)
         changes.extend(source_changes)
 
-    # L5 source graph diff (ADR-031 D6): both packs must carry a graph summary.
-    # Per ADR-028 D3 / ADR-031 D6 these are ordinary RISK findings folded into
-    # the verdict pipeline — they explain and prioritize, never sole authority.
+    # L5 source graph risk findings require two graph summaries.
     # ADR-063 Phase 10: prefer the canonical `AbiSnapshot.surface_graph` when
     # *_pack is the snapshot's own embedded pack (unchanged identity with
     # `build_source.source_graph` per the Phase 3 assembly step), falling

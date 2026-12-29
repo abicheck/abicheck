@@ -45,15 +45,26 @@ def orderChanged (p : Profile) : Bool := pendingAfterParent p == [1, 3]
 
 def broken (p : Profile) : Bool := events p != events released
 
-theorem static_reports_miss_child :
+theorem unchanged_declarations_miss_child :
     ¬ Exact (fun _ : Profile => ()) lostChild := by
   intro h
   cases h.same_label released (false, false) rfl
 
-theorem static_reports_miss_order :
+theorem unchanged_declarations_miss_order :
     ¬ Exact (fun _ : Profile => ()) orderChanged := by
   intro h
   cases h.same_label released (true, true) rfl
+
+/-- The source replay splits events between initialization and thread exit. -/
+def buildCallbackSchedule (p : Profile) : List Nat × List Nat :=
+  let beginning := if p.2 then [5] else []
+  (beginning, (events p).drop beginning.length)
+
+theorem build_callback_schedule_determines_break :
+    Exact buildCallbackSchedule broken := by
+  refine ⟨fun observation => observation != buildCallbackSchedule released, ?_⟩
+  intro ⟨s, w⟩
+  cases s <;> cases w <;> decide
 
 inductive Probe
   | childRan | initializedBeforeExit

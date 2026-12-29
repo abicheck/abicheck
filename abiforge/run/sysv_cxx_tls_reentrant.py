@@ -175,23 +175,67 @@ def _observe(client: Path, directory: Path, profile: Profile) -> tuple[int, ...]
     return result
 
 
-def _levels(old: Path, new: Path) -> dict[str, Any]:
+def _levels(old: Path, new: Path, profile: Profile) -> dict[str, Any]:
     l0 = compare_stripped_cxx(old, new, new, headers=False, expected=1)
     l2 = compare_stripped_cxx(old, new, new, headers=True, expected=0)
     source = _compare(
         new, "clang", "libpilot.so", source=True, language="c++", operands=(old, new)
     )
+    compatible = profile.events == RELEASED.events
     levels = {}
     for name, report, verdict in (
         ("L0", l0, "UNCONFIRMED"),
         ("L2", l2, "NO_CHANGE"),
-        ("L4+L5", source, "NO_CHANGE"),
+        ("L4+L5", source, "NO_CHANGE" if compatible else "COMPATIBLE_WITH_RISK"),
     ):
-        if report["verdict"] != verdict or report["changes"]:
+        findings = report["changes"]
+        expected = []
+        if name == "L4+L5" and not compatible:
+            initial = [profile.events[0]] if profile.warm else []
+            exit_ = list(profile.events[len(initial) :])
+            expected = [
+                (
+                    "source_parameter_effect_changed",
+                    "prepare",
+                    "thread callback schedule",
+                    f"initialize=[]; thread exit={list(RELEASED.events)}",
+                    f"initialize={initial}; thread exit={exit_}",
+                )
+            ]
+        if (
+            report["verdict"] != verdict
+            or [
+                (
+                    d["kind"],
+                    d["symbol"],
+                    d["field_name"],
+                    d["old_value"],
+                    d["new_value"],
+                )
+                for d in findings
+            ]
+            != expected
+        ):
             raise ValueError(
                 f"{new}/{name}: unexpected {report['verdict']}, {report['changes']}"
             )
-        levels[name] = {"verdict": verdict, "diagnostics": report["changes"]}
+        levels[name] = {
+            "verdict": verdict,
+            "diagnostics": [
+                {
+                    key: finding[key]
+                    for key in (
+                        "kind",
+                        "symbol",
+                        "field_name",
+                        "description",
+                        "old_value",
+                        "new_value",
+                    )
+                }
+                for finding in findings
+            ],
+        }
     return levels
 
 
@@ -219,7 +263,7 @@ def replay(root: Path, *, compiler: str, compact: bool = False) -> dict[str, Any
             "events": profile.events,
             "trace": trace,
             "compatible": trace == reference,
-            **_levels(old, new),
+            **_levels(old, new, profile),
         }
     for profile in PROFILES:
         if profile.name in rows and any(

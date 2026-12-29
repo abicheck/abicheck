@@ -15,6 +15,7 @@ from .elf_bulk_entries import symbols_of
 from .elf_rdi_load import _ENDBR64, _executable_ranges
 
 _THUNK = re.compile(r"_ZTv0_n([0-9]{1,9})_(N.+)")
+_FIXED_THUNK = re.compile(r"_ZThn([0-9]{1,9})_(N.+)")
 _COVARIANT_THUNK = re.compile(r"_ZTcv0_n([0-9]{1,9})_v0_n[0-9]{1,9}_(N.+)")
 _RESULT_FRAME = bytes.fromhex("55 48 89 e5 48 83 ec 10 48 89 7d f8")
 _FORWARD_THIS = bytes.fromhex("48 8b 45 f8 48 89 c7 e8")
@@ -41,7 +42,11 @@ _METHOD = re.compile(r"([1-9][0-9]{0,3})([A-Za-z_][A-Za-z0-9_]*)E.*")
 
 
 def _lookup(thunk: str) -> tuple[int, str] | None:
-    match = _THUNK.fullmatch(thunk) or _COVARIANT_THUNK.fullmatch(thunk)
+    match = (
+        _THUNK.fullmatch(thunk)
+        or _COVARIANT_THUNK.fullmatch(thunk)
+        or _FIXED_THUNK.fullmatch(thunk)
+    )
     return (int(match[1]), "_Z" + match[2]) if match else None
 
 
@@ -86,6 +91,29 @@ def _jump_target(code: bytes, start: int, distance: int) -> int | None:
     else:
         return None
     if int.from_bytes(immediate, "little", signed=True) != -distance:
+        return None
+    if len(jump) not in {2, 5} or (jump[0], len(jump)) not in {(0xEB, 2), (0xE9, 5)}:
+        return None
+    return start + len(code) + int.from_bytes(jump[1:], "little", signed=True)
+
+
+def _fixed_jump(code: bytes, start: int, distance: int) -> int | None:
+    body = code.removeprefix(_ENDBR64)
+    if (
+        body.startswith(b"\x48\x83\xef")
+        and len(body) >= 4
+        and body[3] == distance < 128
+    ):
+        jump = body[4:]
+    elif body.startswith(_CLANG_FRAME + b"\x48\x83\xc7") and len(body) >= 16:
+        point = len(_CLANG_FRAME) + 3
+        if (
+            int.from_bytes(body[point : point + 1], "little", signed=True) != -distance
+            or body[point + 1 : point + 2] != b"\x5d"
+        ):
+            return None
+        jump = body[point + 2 :]
+    else:
         return None
     if len(jump) not in {2, 5} or (jump[0], len(jump)) not in {(0xEB, 2), (0xE9, 5)}:
         return None
@@ -278,7 +306,11 @@ def read_verified_virtual_thunks(
         if not any(lo <= destination < hi for lo, hi, _ in ranges):
             continue
         code = _body(elf, start, size, ranges)
-        jump = _jump_target(code, start, distance)
+        jump = (
+            _fixed_jump(_code_at(elf, start, size, ranges), start, distance)
+            if name.startswith("_ZTh") and 0 < size <= 32
+            else _jump_target(code, start, distance)
+        )
         if name.startswith("_ZTc"):
             wrapper = (
                 _result_wrapper_call(elf, jump, ranges)
