@@ -49,7 +49,7 @@ def _aux(folder: Path, shape: Aux, *, release: bool = False) -> dict[str, Any]:
         Source(
             'extern "C" int aux_seed();\n',
             f'#include "api.h"\n#include <unistd.h>\n'
-            f'int aux_seed() {{ (void)getpid(); {body} }}\n',
+            f"int aux_seed() {{ (void)getpid(); {body} }}\n",
             is_cxx=True,
         ),
         extra_flags=flags,
