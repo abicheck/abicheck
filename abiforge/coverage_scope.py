@@ -375,6 +375,13 @@ SCOPE_BUCKETS: tuple[ScopeBucket, ...] = (
         ),
     ),
     ScopeBucket(
+        "cxx_member_pointer_source_evidence",
+        True,
+        "the SysV C++ campaign compares bounded member-pointer selections "
+        "against generated native callers and compatible provider rewrites",
+        names=frozenset({"source_member_pointer_target_changed"}),
+    ),
+    ScopeBucket(
         "sycl_device_source_evidence",
         True,
         "the SPIR64 source replay campaign changes device-only constants and "
