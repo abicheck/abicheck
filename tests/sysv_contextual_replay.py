@@ -181,6 +181,12 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
         "automatic_load_classes": sorted(
             name for name, row in rows.items() if row["automatic_load_routes"]
         ),
+        "automatic_public_classes": sorted(
+            name for name, row in rows.items() if row["automatic_public_routes"]
+        ),
+        "static_load_classes": sorted(
+            name for name, row in rows.items() if row["static_load_routes"]
+        ),
         "results": rows,
     }
 

@@ -56,7 +56,9 @@ def _lazy_slots(path: Path) -> set[str]:
         return names
 
 
-def _parse_binary(path: Path, *, startup_root: bool = False) -> ElfMetadata:
+def _parse_binary(
+    path: Path, *, startup_root: bool = False, runtime_dso: bool = False
+) -> ElfMetadata:
     if not path.is_file():
         raise ValueError(f"{path}: expected a shared library")
     with recording_export_read_failures() as failures:
@@ -66,7 +68,16 @@ def _parse_binary(path: Path, *, startup_root: bool = False) -> ElfMetadata:
     if (
         (elf.machine, elf.elf_class, elf.ei_data) != ("EM_X86_64", 64, "LSB")
         or elf.osabi not in BENIGN_OSABI
-        or (not startup_root and (elf.is_pie or elf.interpreter))
+        or (not startup_root and elf.is_pie)
+        or (
+            not startup_root
+            and elf.interpreter
+            and not (
+                runtime_dso
+                and elf.soname
+                and Path(elf.interpreter).name == "ld-linux-x86-64.so.2"
+            )
+        )
         or (startup_root and Path(elf.interpreter).name != "ld-linux-x86-64.so.2")
     ):
         kind = "glibc executable" if startup_root else "shared library"
@@ -521,6 +532,38 @@ print('loaded')
 """
 
 
+def staged_builds(
+    root: Path, pairs: dict[str, tuple[Path, Path]]
+) -> tuple[dict[str, tuple[Path, ElfMetadata]], dict[str, tuple[Path, ElfMetadata]]]:
+    """Stage each side under its loader-visible names."""
+    builds = []
+    for side in (0, 1):
+        directory = root / str(side)
+        directory.mkdir()
+        artifacts = {}
+        for role, paths in pairs.items():
+            path = paths[side]
+            elf = _parse_binary(path)
+            name = elf.soname or path.name
+            if not name or Path(name).name != name or name in {".", ".."}:
+                raise ValueError(f"{path}: invalid ELF load name")
+            staged = directory / name
+            if staged.exists():
+                raise ValueError(f"duplicate ELF load name {name!r}")
+            copyfile(path, staged)
+            artifacts[role] = (staged, elf)
+        builds.append(artifacts)
+
+    return builds[0], builds[1]
+
+
+def staged_environment(directory: Path) -> dict[str, str]:
+    env = {key: value for key, value in environ.items() if not key.startswith("LD_")}
+    env.update(LC_ALL="C", LD_LIBRARY_PATH=str(directory))
+    env.pop("GLIBC_TUNABLES", None)
+    return env
+
+
 def probe_loads(
     pairs: dict[str, tuple[Path, Path]],
     roles: list[str],
@@ -531,40 +574,17 @@ def probe_loads(
         raise ValueError(f"unknown load roots: {', '.join(sorted(unknown))}")
     witnesses = []
     with TemporaryDirectory(prefix="sysv-load-") as root:
-        builds = []
-        for side in (0, 1):
-            directory = Path(root) / str(side)
-            directory.mkdir()
-            artifacts = {}
-            for role, paths in pairs.items():
-                path = paths[side]
-                elf = _parse_binary(path)
-                name = elf.soname or path.name
-                if not name or Path(name).name != name or name in {".", ".."}:
-                    raise ValueError(f"{path}: invalid ELF load name")
-                staged = directory / name
-                if staged.exists():
-                    raise ValueError(f"duplicate ELF load name {name!r}")
-                copyfile(path, staged)
-                artifacts[role] = (staged, elf)
-            builds.append(artifacts)
+        builds = staged_builds(Path(root), pairs)
 
         for role in dict.fromkeys(roles):
             results = []
             for build in builds:
                 path, _ = build[role]
-                env = {
-                    key: value
-                    for key, value in environ.items()
-                    if not key.startswith("LD_")
-                }
-                env.update(LC_ALL="C", LD_LIBRARY_PATH=str(path.parent))
-                env.pop("GLIBC_TUNABLES", None)
                 try:
                     results.append(
                         run(
                             [sys.executable, "-I", "-S", "-c", _LOAD_PROBE, str(path)],
-                            env=env,
+                            env=staged_environment(path.parent),
                             capture_output=True,
                             text=True,
                             timeout=15,

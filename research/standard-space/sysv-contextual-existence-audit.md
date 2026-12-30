@@ -35,10 +35,26 @@ verdict.
   each staged build. It can establish a failed loader admission for a newly
   needed DSO or a matching versioned resolution failure when the release
   loads under the same setup. Enable it for trusted build artifacts only.
+- `--static-load ROLE` models eager ELF admission before constructors in
+  an explicitly closed scope. Pass the complete released dependency graph,
+  including glibc and the linker, as `--component` or `--load-runtime` pairs.
+  The checker verifies the release's mandatory dependencies, version needs
+  and strong relocated imports. It can prove the missing `DT_NEEDED` case
+  and both direct and transitive unresolved versioned calls. It declines
+  when release closure is incomplete or a replacement definition could
+  satisfy the reference. The result applies to the declared scope.
+- `--probe-public CHECK ROLE` uses `--public-header ROLE OLD_HEADER NEW_HEADER`
+  to compile a fresh caller and runs it against both staged builds. The 11
+  adapters cover nested VTT dispatch, weak versioned guard resolution,
+  exception retention and destruction thread, placement cleanup and virtual
+  deletion, TLS callback and initializer lifecycle, and cross-DSO TLS
+  membership and ordering. Each adapter defines a supported interface and
+  the admitted observations. Other interfaces or observations remain unknown.
+  These probes execute provider code and are opt-in for trusted artifacts.
 - The native replay checks release observations against the supported
   fixture baseline before certifying a breaking route. Its per-class
   `BREAKING` answers cover the fixture pairs and their exercised contexts.
-  General static extraction for the other contextual classes is still open.
+  General static extraction for the remaining runtime scenarios is still open.
 
 ### Original audit baseline
 

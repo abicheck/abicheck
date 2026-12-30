@@ -7,10 +7,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from pathlib import Path
-from subprocess import run
+from subprocess import check_output, run
 from typing import Any
 
 from abiforge.checkers.sysv_contextual import decide_builds, probe_loads
+from abiforge.checkers.sysv_contextual_load import static_load_witnesses
+from abiforge.checkers.sysv_contextual_probes import PUBLIC_PROBES, probe_public_paths
 from abiforge.run.sysv_cxx_reports import compile_frozen_client, observe_frozen_client
 
 
@@ -107,6 +109,7 @@ class Case:
                 f"{self.name}: expected {expected}, observed {observations}"
             )
         load_routes = []
+        static_load_routes = []
         if self.load_root is not None:
             load_routes = [
                 asdict(route)
@@ -119,11 +122,75 @@ class Case:
                 raise ValueError(
                     f"{self.name}: native checker did not establish the load failure"
                 )
+            if static_load_witnesses(pairs, [self.load_root], findings):
+                raise ValueError(
+                    f"{self.name}: static loader accepted an incomplete runtime scope"
+                )
+            runtime = {}
+            for name in (
+                "libc.so.6",
+                "libm.so.6",
+                "libstdc++.so.6",
+                "libgcc_s.so.1",
+                "ld-linux-x86-64.so.2",
+            ):
+                path = Path(
+                    check_output(
+                        ["g++", f"-print-file-name={name}"], text=True, timeout=15
+                    ).strip()
+                )
+                if path.is_file():
+                    runtime[name] = (path, path)
+            static_load_routes = [
+                asdict(route)
+                for route in static_load_witnesses(
+                    pairs,
+                    [self.load_root],
+                    findings,
+                    runtime=runtime,
+                )
+                if route.target is not None
+                and route.target[0] == self.name
+                and route.breaks
+            ]
+            if not static_load_routes:
+                raise ValueError(
+                    f"{self.name}: checker did not prove the ELF admission failure"
+                )
+        public_routes = []
+        if self.name in PUBLIC_PROBES:
+            role = self.source_binary
+            public_header = self.old / "api.h", self.new / "api.h"
+            if self.name == "cxx-local-nested-vtt-routes":
+                role = "libp.so"
+                header = Path(__file__).parent / "data/vtt_nested_routes/api.hpp"
+                public_header = header, header
+            elif self.name == "static-guard-weak-import-with-version-need":
+                role = "libconsumer.so"
+                header = self.old.parents[1] / "weak-need-weak-import/api.h"
+                public_header = header, header
+            elif role in headers:
+                public_header = headers[role]
+            public_routes = [
+                asdict(route)
+                for route in probe_public_paths(
+                    pairs,
+                    {role: public_header},
+                    [(self.name, role)],
+                    findings,
+                )
+            ]
+            if not public_routes or fingerprints() != artifacts:
+                raise ValueError(
+                    f"{self.name}: checker did not establish the public breaking path"
+                )
         return {
             "artifacts": artifacts,
             "evidence": sorted({row.finding.level for row in rows if row.finding}),
             "automatic_outcomes": {row.scenario: row.outcome for row in rows},
             "automatic_load_routes": load_routes,
+            "static_load_routes": static_load_routes,
+            "automatic_public_routes": public_routes,
             "missing_facts": sorted(
                 {fact for row in rows for fact in row.missing_facts}
             ),

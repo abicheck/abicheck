@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
+from abiforge.checkers.sysv_contextual_probes import PROBE_SOURCES
 from abiforge.run import sysv_elf_tls_namespaces as namespaces
 from tests._sysv_contextual_controls import (
     Builds,
@@ -38,7 +39,9 @@ def _probe_case(
         probe = source_probe(
             directory / name,
             header_from or old,
-            (_DATA / f"{source}.cpp").read_text(),
+            (PROBE_SOURCES if (PROBE_SOURCES / f"{source}.cpp").is_file() else _DATA)
+            .joinpath(f"{source}.cpp")
+            .read_text(),
             linked=linked,
             flags=flags,
         )

@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **511**
 - Kinds with at least one real source: **511**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 440
+- Kinds per source: catalog 162, field_shapes 11, integration 441
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -70,12 +70,12 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `elf_class_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_endianness_changed` | BREAKING | 0 | 0 | 1 |
 | `elf_init_fini_changed` | RISK | 0 | 0 | 1 |
-| `elf_machine_changed` | BREAKING | 0 | 0 | 1 |
+| `elf_machine_changed` | BREAKING | 0 | 0 | 2 |
 | `elf_osabi_changed` | RISK | 0 | 0 | 1 |
 | `evidence_required_missing` | API_BREAK | 0 | 0 | 1 |
 | `executable_stack` | COMPATIBLE | 0 | 0 | 1 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
-| `exported_object_alias_changed` | BREAKING | 0 | 0 | 1 |
+| `exported_object_alias_changed` | BREAKING | 0 | 0 | 2 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
 | `fortify_source_weakened` | RISK | 0 | 0 | 1 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
@@ -92,7 +92,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
 | `func_visibility_changed` | BREAKING | 2 | 0 | 6 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
-| `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 4 |
+| `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 5 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
 | `hash_style_removed` | RISK | 0 | 0 | 1 |
 | `ifunc_introduced` | COMPATIBLE | 1 | 0 | 1 |
@@ -118,7 +118,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `macho_reexport_changed` | RISK | 0 | 0 | 1 |
 | `macos_deployment_target_raised` | RISK | 0 | 0 | 1 |
 | `musllinux_glibc_dependency_detected` | BREAKING | 0 | 0 | 1 |
-| `needed_added` | COMPATIBLE | 1 | 0 | 2 |
+| `needed_added` | COMPATIBLE | 1 | 0 | 3 |
 | `needed_order_changed` | RISK | 0 | 0 | 1 |
 | `needed_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `numpy_abi_major_incompatible` | BREAKING | 0 | 0 | 1 |
@@ -197,7 +197,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_leaked_from_dependency_changed` | RISK | 0 | 0 | 1 |
 | `symbol_moved_version_node` | BREAKING | 0 | 0 | 2 |
 | `symbol_renamed_batch` | BREAKING | 0 | 0 | 1 |
-| `symbol_size_changed` | BREAKING | 1 | 0 | 0 |
+| `symbol_size_changed` | BREAKING | 1 | 0 | 1 |
 | `symbol_size_changed_const_object` | BREAKING | 0 | 0 | 1 |
 | `symbol_size_changed_internal` | BREAKING | 0 | 0 | 1 |
 | `symbol_type_changed` | BREAKING | 0 | 0 | 1 |
@@ -321,12 +321,12 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `type_became_opaque` | API_BREAK | 1 | 0 | 5 |
 | `type_field_added` | BREAKING | 2 | 0 | 2 |
 | `type_field_added_compatible` | COMPATIBLE | 1 | 0 | 3 |
-| `type_field_offset_changed` | BREAKING | 6 | 0 | 29 |
+| `type_field_offset_changed` | BREAKING | 6 | 0 | 30 |
 | `type_field_removed` | BREAKING | 0 | 0 | 7 |
 | `type_field_type_changed` | BREAKING | 3 | 0 | 18 |
 | `type_kind_changed` | BREAKING | 1 | 0 | 1 |
 | `type_removed` | API_BREAK | 5 | 1 | 10 |
-| `type_size_changed` | BREAKING | 19 | 1 | 20 |
+| `type_size_changed` | BREAKING | 19 | 1 | 21 |
 | `type_vtable_changed` | BREAKING | 3 | 0 | 7 |
 | `typedef_added` | COMPATIBLE | 3 | 0 | 1 |
 | `typedef_base_changed` | BREAKING | 2 | 0 | 16 |
@@ -353,7 +353,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `aggregate_designator_order_changed` | API_BREAK | 0 | 0 | 1 |
 | `aggregate_initialization_lost` | API_BREAK | 0 | 0 | 2 |
 | `api_depends_on_consumer_env` | RISK | 0 | 0 | 1 |
-| `array_cookie_changed` | BREAKING | 0 | 0 | 1 |
+| `array_cookie_changed` | BREAKING | 0 | 0 | 2 |
 | `base_member_hidden` | API_BREAK | 0 | 0 | 2 |
 | `behavioural_default_changed` | RISK | 0 | 0 | 1 |
 | `class_template_friend_removed` | API_BREAK | 0 | 0 | 2 |

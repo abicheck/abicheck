@@ -20,6 +20,7 @@ from abicheck.model.elf_facts import (
 )
 from abiforge.checkers.sysv_contextual import compare_builds, probe_loads
 from abiforge.checkers.sysv_contextual_elf import elf_contextual_findings
+from abiforge.checkers.sysv_contextual_load import static_load_witnesses
 from abiforge.model.sysv_contextual_scenarios import existential_verdict
 from abiforge.run.c_abi_l2 import native_glibc_version
 
@@ -451,6 +452,10 @@ def test_automatic_version_need_from_paired_shared_libraries(
     findings, verdicts = decide_builds(pairs, [])
     load_witnesses = probe_loads(pairs, ["entry"], findings)
     assert existential_verdict(load_witnesses) == (
+        "BREAKING" if breaking else "UNKNOWN"
+    )
+    static_witnesses = static_load_witnesses(pairs, ["entry"], findings)
+    assert existential_verdict(static_witnesses) == (
         "BREAKING" if breaking else "UNKNOWN"
     )
     if not new_version:

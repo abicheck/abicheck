@@ -36,6 +36,27 @@ theorem existentialBreak_iff [DecidableEq α] (routes : List (α × α × α)) :
   · rintro ⟨expected, old, replacement, member, evidence⟩
     exact ⟨(expected, old, replacement), member, decide_eq_true evidence⟩
 
+/-- Admission checks in a declared closed lookup scope, before initialization. -/
+def admitted (dependencies versions relocations : List Bool) : Bool :=
+  (dependencies ++ versions ++ relocations).all id
+
+theorem rejected_of_missing (dependencies versions relocations : List Bool)
+    (missing : false ∈ dependencies ++ versions ++ relocations) :
+    admitted dependencies versions relocations = false := by
+  cases h : admitted dependencies versions relocations
+  · rfl
+  · have contradiction := (List.all_eq_true.mp h) false missing
+    contradiction
+
+theorem load_regression_in_closed_scope
+    (oldDeps oldVersions oldRelocs newDeps newVersions newRelocs : List Bool)
+    (baseline : admitted oldDeps oldVersions oldRelocs = true)
+    (missing : false ∈ newDeps ++ newVersions ++ newRelocs) :
+    witnessBreaks true (admitted oldDeps oldVersions oldRelocs)
+      (admitted newDeps newVersions newRelocs) = true := by
+  rw [baseline, rejected_of_missing newDeps newVersions newRelocs missing]
+  decide
+
 def completions : List Fact → List (List Fact)
   | [] => [[]]
   | some value :: facts => (completions facts).map (some value :: ·)

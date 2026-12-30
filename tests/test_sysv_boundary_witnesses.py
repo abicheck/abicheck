@@ -170,6 +170,16 @@ def test_dependency_admission_needs_the_deployed_closure(tmp_path: Path) -> None
         ]
         == "UNKNOWN"
     )
+    static = run(
+        [*command[:-2], "--static-load", "public"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    proof = json.loads(static.stdout)
+    assert proof["existential_verdict"] == "BREAKING"
+    assert proof["breaking_routes"][0]["evidence"] == "paired_artifacts"
 
 
 def test_exported_object_alias_splits(tmp_path: Path) -> None:
