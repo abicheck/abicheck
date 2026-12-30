@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -308,6 +309,42 @@ def test_an_endless_chain_costs_a_few_runs_and_one_preprocessing(
         if node.tag == "Struct" and node.get("incomplete") != "1"
     }
     assert {name.replace(" ", "") for name in names} <= complete
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("clang"), reason="needs clang")
+@pytest.mark.parametrize("shared", [True, False])
+def test_a_tree_for_named_classes_does_not_answer_a_search(
+    tmp_path: Path, shared: bool
+) -> None:
+    """Whether the request's table or its cache entry kept that tree, the
+    search completes the class only clang sees and no more of the chain."""
+    from abicheck.extract.headers.clang.backend import clang_header_dump
+    from abicheck.extract.headers.clang.named_specializations import (
+        named_specializations,
+    )
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    header, untouched = tmp_path / "api.h", tmp_path / "other.h"
+    for path in (header, untouched):
+        path.write_text(
+            _CHAIN + "template <class T> struct ClangOnly { T v; };\n"
+            "void only(ClangOnly<int> *);\n"
+        )
+
+    def incomplete(path: Path, known: CompletedNames | None) -> set[str]:
+        root = clang_header_dump([path], [], lang="c++", completed_names=known)[0]
+        return {n.replace(" ", "") for n in named_specializations(root, [path])}
+
+    names = ("::future<int>", "::future<future<int>>", "::Outer<int>", "::Inner<int>")
+    with ast_acquisition_scope() if shared else nullcontext():
+        named = incomplete(header, CompletedNames(names, names))
+        searched = incomplete(header, None)
+        fresh = incomplete(untouched, None)
+    assert "::ClangOnly<int>" in named
+    assert searched == fresh
+    assert "::ClangOnly<int>" not in searched
+    assert "::future<future<future<int>>>" in searched
 
 
 @pytest.mark.integration

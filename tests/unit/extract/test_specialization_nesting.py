@@ -73,6 +73,8 @@ def test_the_spelling_is_as_deep_as_its_type(tree: _Tree, scope: str) -> None:
         ("::A<&X::operator->, A<int>>", 2),
         ("::A<(1 > 2), A<int>>", 2),
         ("::A<(N < 2), A<int>>", 2),
+        ("::P<A<int, C<'('>>, A<long, C<'('>>, A<char, C<'('>>>", 1),
+        ("""::P<A<C<'\\''>>, A<C<'<'>>, A<A<C<'>'>>>>""", 2),
     ],
 )
 def test_other_brackets_do_not_count(spelling: str, depth: int) -> None:

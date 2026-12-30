@@ -22,9 +22,11 @@ from collections import Counter
 
 __all__ = ["nesting_depths", "self_nesting"]
 
-#: A template name with its opening bracket, or one bracket. ``->`` and a
-#: comparison inside parentheses open and close nothing.
-_TOKEN = re.compile(r"([\w:~]+)\s*<(?![<=])|->|[<>()]")
+#: A template name with its opening bracket, or one bracket. ``->``, a
+#: comparison inside parentheses and a quoted literal open and close nothing.
+_TOKEN = re.compile(
+    r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|([\w:~]+)\s*<(?![<=])|->|[<>()]"
+)
 
 
 def nesting_depths(spelling: str) -> dict[str, int]:

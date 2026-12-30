@@ -9,9 +9,14 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, Function, RecordType, Visibility
+from abicheck.model.change import Change
+from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import Fact
 from abicheck.policy.generation_drift_demotion import GENERATION_DRIFT_RULE
-from abicheck.policy.specialization_chain_drift import CHAIN_END_GENERATION
+from abicheck.policy.specialization_chain_drift import (
+    CHAIN_END_GENERATION,
+    demote_specialization_chain_drift,
+)
 from abicheck.serialization import snapshot_from_dict, snapshot_to_dict
 from abicheck.storage.generation_migrations import FACT_GENERATIONS_KEY
 
@@ -20,25 +25,31 @@ def _nested(template: str, depth: int) -> str:
     return "n::" + f"{template}<" * depth + "int" + ">" * depth
 
 
-def _get(owner: str, *, exported: bool) -> Function:
+def _member(owner: str, *, exported: bool) -> Function:
     return Function(
-        name="get",
-        mangled=f"_Z{owner}get",
-        return_type=f"{owner} *",
+        name="~" + owner,
+        mangled=f"~{owner}",
+        return_type="void",
         visibility=Visibility.PUBLIC if exported else Visibility.HIDDEN,
         binary_exported_fact=Fact.present(exported),
     )
 
 
 def _snapshot(
-    generation: int, types: list[str], exported: tuple[str, ...] = ()
+    generation: int,
+    types: list[str],
+    exported: tuple[str, ...] = (),
+    *,
+    from_headers: bool = True,
 ) -> AbiSnapshot:
     document = snapshot_to_dict(
         AbiSnapshot(
             library="libx.so.1",
             version="1",
+            from_headers=from_headers,
+            ast_producer="castxml" if from_headers else None,
             types=[RecordType(name=t, kind="struct", size_bits=64) for t in types],
-            functions=[_get(t, exported=t in exported) for t in types],
+            functions=[_member(t, exported=t in exported) for t in types],
         )
     )
     document[FACT_GENERATIONS_KEY] = {
@@ -57,7 +68,7 @@ def _by_subject(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, set[bool]]:
     """``{removed owner: whether its findings are drift}``."""
     found: dict[str, set[bool]] = {}
     for change in compare(old, new).changes:
-        owner = change.symbol.removeprefix("_Z").removesuffix("get")
+        owner = change.symbol.removeprefix("~")
         found.setdefault(owner, set()).add(
             change.modulation_rule == GENERATION_DRIFT_RULE
         )
@@ -102,7 +113,7 @@ def test_an_exported_member_of_the_chain_is_still_removed() -> None:
     old = _snapshot(_BEFORE, _CHAIN, exported=(deep,))
     result = compare(old, _snapshot(CHAIN_END_GENERATION, _CHAIN[:2]))
     (removed,) = [
-        c for c in result.changes if c.symbol == f"_Z{deep}get" and "func" in c.kind
+        c for c in result.changes if c.symbol == f"~{deep}" and "func" in c.kind
     ]
     assert removed.modulation_rule is None
     assert result.verdict.name == "BREAKING"
@@ -115,3 +126,60 @@ def test_a_chain_both_sides_keep_excuses_nothing() -> None:
         _snapshot(CHAIN_END_GENERATION, [_CHAIN[2]]),
     )
     assert found[_CHAIN[1]] == {False}
+
+
+def test_debug_information_followed_no_chain() -> None:
+    found = _by_subject(
+        _snapshot(_BEFORE, _CHAIN, from_headers=False),
+        _snapshot(CHAIN_END_GENERATION, _CHAIN[:2], from_headers=False),
+    )
+    assert set().union(*found.values()) == {False}
+
+
+def _drift(symbols: list[str], left: list[str], kept: list[str]) -> list[bool]:
+    """Whether the removal of each of *symbols* reads as drift when the older
+    side alone has the classes *left*."""
+    declared = [
+        Function(name=s, mangled=s, return_type="void", visibility=Visibility.HIDDEN)
+        for s in symbols
+    ]
+
+    def side(types: list[str], functions: list[Function]) -> AbiSnapshot:
+        return AbiSnapshot(
+            library="libx.so.1",
+            version="1",
+            from_headers=True,
+            types=[RecordType(name=t, kind="struct") for t in types],
+            functions=functions,
+        )
+
+    changes = [Change(ChangeKind.INLINE_FUNCTION_REMOVED, s, "gone") for s in symbols]
+    demote_specialization_chain_drift(
+        changes, side([*kept, *left], declared), side(kept, []), _BEFORE, _BEFORE + 1
+    )
+    return [c.modulation_rule == GENERATION_DRIFT_RULE for c in changes]
+
+
+def test_a_function_is_judged_by_its_class_not_by_the_types_it_mentions() -> None:
+    names = {
+        # n::v1::future<n::v1::future<n::v1::future<int>>>::get()
+        "_ZN1n2v16futureINS1_INS1_IiEEEEE3getEv": True,
+        # n::v1::future<n::v1::future<int>>::get()
+        "_ZN1n2v16futureINS1_IiEEE3getEv": False,
+        # n::v1::make(n::v1::future<n::v1::future<n::v1::future<int>>>)
+        "_ZN1n2v14makeENS0_6futureINS1_INS1_IiEEEEE": False,
+        "__abicheck_ctor__n::future<n::future<n::future<int>>>(int)": True,
+        "__abicheck_ctor__n::Plain(n::future<n::future<n::future<int>>>)": False,
+    }
+    assert _drift(list(names), _CHAIN[2:], _CHAIN[:2]) == list(names.values())
+
+
+def test_a_helper_instantiated_for_a_class_of_the_chain_left_with_it() -> None:
+    base = "~n::base<n::future<n::future<int>>>"
+    helper = "n::base<int>"
+    assert _drift([base], _CHAIN[2:], [*_CHAIN[:2], helper]) == [True]
+    # The template itself is gone: nobody can name any instantiation of it.
+    assert _drift([base], [*_CHAIN[2:], helper], _CHAIN[:2]) == [False]
+    # Its argument belongs to no class of the chain.
+    other = "~n::base<n::vector<n::vector<int>>>"
+    assert _drift([other], _CHAIN[2:], [*_CHAIN[:2], helper]) == [False]

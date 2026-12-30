@@ -297,34 +297,41 @@ def clang_header_dump(
         # A warm disk hit is an acquisition too, so it is read on the
         # `_coordinated=True` re-entry below, never ahead of this call --
         # `run_ast_acquisition`'s own docstring has the rule.
-        acquired = run_ast_acquisition_offering_entry(
-            "clang",
-            key,
-            _entry_path,
-            lambda: clang_header_dump(
-                headers,
-                extra_includes,
-                compiler,
-                gcc_path=gcc_path,
-                gcc_prefix=gcc_prefix,
-                gcc_options=gcc_options,
-                gcc_option_tokens=gcc_option_tokens,
-                sysroot=sysroot,
-                nostdinc=nostdinc,
-                lang=lang,
-                extra_hash_dirs=extra_hash_dirs,
-                frontend_context=frontend_context,
-                memoize=memoize,
-                pruning_header_roots=pruning_header_roots,
-                exported_symbols=exported_symbols,
-                resolved_lang_mode=resolved_lang_mode,
-                completed_names=completed_names,
-                _coordinated=True,
-                _expected_acquisition_key=key,
-                run_ast=run_ast,
-            ),
-            cache_dep_manifest.witnessed,
-        )
+        # A tree kept for a caller that named its classes may leave others
+        # incomplete: one that names none then acquires its own.
+        for slot in (key, f"{key}:searched"):
+            acquired = run_ast_acquisition_offering_entry(
+                "clang",
+                slot,
+                _entry_path,
+                lambda: clang_header_dump(
+                    headers,
+                    extra_includes,
+                    compiler,
+                    gcc_path=gcc_path,
+                    gcc_prefix=gcc_prefix,
+                    gcc_options=gcc_options,
+                    gcc_option_tokens=gcc_option_tokens,
+                    sysroot=sysroot,
+                    nostdinc=nostdinc,
+                    lang=lang,
+                    extra_hash_dirs=extra_hash_dirs,
+                    frontend_context=frontend_context,
+                    memoize=memoize,
+                    pruning_header_roots=pruning_header_roots,
+                    exported_symbols=exported_symbols,
+                    resolved_lang_mode=resolved_lang_mode,
+                    completed_names=completed_names,
+                    _coordinated=True,
+                    _expected_acquisition_key=key,
+                    run_ast=run_ast,
+                ),
+                cache_dep_manifest.witnessed,
+            )
+            if completed_names is not None or not uncompleted_names(
+                acquired[0], headers, _entry_path(acquired)
+            ):
+                break
         if _surface_key_out is not None:
             _surface_key_out.append(_entry_path(acquired).stem)
         return acquired

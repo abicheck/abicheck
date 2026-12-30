@@ -204,12 +204,13 @@ def uncompleted_names(
         return ()
     if known is not None and asked.issuperset(known.complete):
         return ()
-    names = named_specializations(root, headers)
+    # A parse that was asked for names shows the end of their chains as well.
+    names = followed_names(named_specializations(root, headers), first_parse=not asked)
     if names:
         evict_with_derived(entry)
     else:
         mark.unlink(missing_ok=True)
-    return names
+    return tuple(names)
 
 
 @dataclass
