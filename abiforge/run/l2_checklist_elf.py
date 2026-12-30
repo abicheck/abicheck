@@ -21,6 +21,13 @@ class Provider:
 
 
 def _provider(edit: str, changed: bool) -> Provider:
+    if edit == "return-state":
+        flag = "std" if changed else "cld"
+        return Provider(
+            "int api(void);",
+            f'__asm__(".text\\n.globl api\\n.type api,@function\\napi:\\n'
+            f'xor %eax,%eax\\n{flag}\\nret\\n.size api,.-api");',
+        )
     if edit in ("x32", "i386"):
         # Real GNU multilib linker emulations, without a foreign libc or CRT.
         flag = "-mx32" if edit == "x32" else "-m32"
@@ -64,6 +71,36 @@ def _read(*args: str) -> str:
 def _observe(edit: str, so: Path) -> str:
     path = str(so)
     release_sections(_read("readelf", "-SW", path))
+    if edit == "return-state":
+        probe = so.parent / "probe.S"
+        probe.write_text(
+            """.text
+.globl main
+.type main,@function
+main:
+    sub $8,%rsp
+    call api@PLT
+    pushfq
+    pop %rax
+    cld
+    shr $10,%eax
+    and $1,%eax
+    add $8,%rsp
+    ret
+.section .note.GNU-stack,"",@progbits
+""",
+            encoding="utf-8",
+        )
+        exe = so.parent / "probe"
+        subprocess.run(
+            ["gcc", str(probe), str(so), "-Wl,-rpath,$ORIGIN", "-o", str(exe)],
+            check=True,
+            timeout=30,
+        )
+        code = subprocess.run([str(exe)], check=False, timeout=15).returncode
+        if code not in (0, 1):
+            raise ValueError(f"unexpected machine-state probe exit {code}")
+        return "DF set" if code else "DF clear"
     if edit in ("x32", "i386"):
         data = so.read_bytes()[:20]
         if data[:4] != b"\x7fELF" or data[5] != 1:
@@ -104,6 +141,7 @@ _EXPECTED = {
     "precision": ("_Z4halfe", "_Z4halfg"),
     "asan": ("absent", "libasan"),
     "unlisted": ("api storage unseen", "api"),
+    "return-state": ("DF clear", "DF set"),
 }
 
 
