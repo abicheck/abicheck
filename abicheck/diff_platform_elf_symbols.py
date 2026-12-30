@@ -52,6 +52,7 @@ from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.elf_facts import SymbolBinding, SymbolType
 from .model.identity import EntityId
+from .model.sysv_return_state import STATE_NAMES
 from .name_classification import is_stdlib_local_name_symbol
 
 # Module-level constant: ELF visibility values that form the default<->protected pair (case51).
@@ -269,6 +270,20 @@ def _diff_elf_symbol_metadata(
     for sym_name, s_old, s_new in pair_elf_aliases(old_elf, new_elf):
         changes.extend(_diff_elf_symbol_pair(old, new, sym_name, s_old, s_new))
     changes.extend(exported_storage_alias_changes(old_elf, new_elf))
+    old_states = old_elf.sysv_return_states or {}
+    for name, violations in (new_elf.sysv_return_states or {}).items():
+        if violations and old_states.get(name) == 0:
+            affected = ", ".join(
+                label for bit, label in STATE_NAMES.items() if violations & bit
+            )
+            changes.append(
+                make_change(
+                    ChangeKind.SYSV_RETURN_STATE_VIOLATED,
+                    symbol=name,
+                    old="ABI state preserved",
+                    new=affected,
+                )
+            )
 
     # A COMMON alias is risky unless some old alias of the same bare name was
     # already COMMON; checking every alias keeps a non-last one from hiding.

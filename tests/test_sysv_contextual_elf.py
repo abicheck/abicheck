@@ -18,8 +18,10 @@ from abicheck.model.elf_facts import (
     SymbolType,
     VttEntryTarget,
 )
-from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual import compare_builds, probe_loads
 from abiforge.checkers.sysv_contextual_elf import elf_contextual_findings
+from abiforge.checkers.sysv_contextual_load import static_load_witnesses
+from abiforge.model.sysv_contextual_scenarios import existential_verdict
 from abiforge.run.c_abi_l2 import native_glibc_version
 
 _GUARD = "_ZGVZ5cachevE5value"
@@ -263,3 +265,218 @@ def test_rejects_missing_elf(tmp_path: Path) -> None:
     file = tmp_path / "absent.so"
     with pytest.raises(ValueError, match="expected a shared library"):
         compare_builds({"provider": (file, file)})
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not native_glibc_version() or which("gcc") is None,
+    reason="requires native GCC on glibc x86-64",
+)
+def test_automatic_startup_version_need_from_paired_executables(tmp_path: Path) -> None:
+    import json
+    import sys
+
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    old, new, link = (tmp_path / name for name in ("old", "new", "link"))
+    provider = tmp_path / "provider.c"
+    provider.write_text("int seed(void) { return 7; }\n")
+    program = tmp_path / "program.c"
+    program.write_text("extern int seed(void); int main(void) { return seed(); }\n")
+    for directory, script in (
+        (old, ""),
+        (new, "V2 {};"),
+        (link, "V1 { global: seed; };"),
+    ):
+        directory.mkdir()
+        flags = []
+        if script:
+            versions = directory / "versions.map"
+            versions.write_text(script)
+            flags.append(f"-Wl,--version-script={versions}")
+        run(
+            [
+                "gcc",
+                "-shared",
+                "-fPIC",
+                str(provider),
+                "-Wl,-soname,libpilot.so",
+                *flags,
+                "-o",
+                str(directory / "libpilot.so"),
+            ],
+            check=True,
+            timeout=30,
+        )
+    for directory in (old, new):
+        run(
+            [
+                "gcc",
+                str(program),
+                f"-L{link}",
+                "-lpilot",
+                "-o",
+                str(directory / "program"),
+            ],
+            check=True,
+            timeout=30,
+        )
+    pair = (old / "libpilot.so", new / "libpilot.so")
+    roots = {"program": (old / "program", new / "program")}
+    _, verdicts = decide_builds({"provider": pair}, [], startup_roots=roots)
+    rows = {
+        row.scenario: row
+        for row in verdicts
+        if row.target[0] == "static-guard-unversioned-needed-fallback"
+    }
+    assert rows["unspecified"].outcome == "unknown"
+    startup = rows["compared startup closure: program"]
+    assert startup.outcome == "breaking"
+    assert (
+        "DT_VERNEED"
+        in startup.facts["loaded_dependent_requires_missing_version"].source
+    )
+    result = run(
+        [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--auto",
+            "--component",
+            "provider",
+            *map(str, pair),
+            "--startup-root",
+            "program",
+            *map(str, roots["program"]),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert {
+        row["scenario"]: row["outcome"]
+        for row in json.loads(result.stdout)["scenario_verdicts"]
+    } == {"unspecified": "unknown", "compared startup closure: program": "breaking"}
+    _, ambiguous = decide_builds(
+        {"provider": pair, "also_provider": pair}, [], startup_roots=roots
+    )
+    assert all(row.outcome == "unknown" for row in ambiguous)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not native_glibc_version() or which("gcc") is None,
+    reason="requires native GCC on glibc x86-64",
+)
+@pytest.mark.parametrize(
+    ("old_version", "new_version", "breaking"),
+    [("V1", "V2", True), ("V0", "V2", False), ("V1", "", False)],
+    ids=["removed-version", "already-missing", "unversioned-fallback"],
+)
+def test_automatic_version_need_from_paired_shared_libraries(
+    tmp_path: Path, old_version: str, new_version: str, breaking: bool
+) -> None:
+    import os
+    import sys
+
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    def library(directory: Path, name: str, source: str, *flags: str) -> Path:
+        code, output = directory / f"{name}.c", directory / f"lib{name}.so"
+        code.write_text(source)
+        run(
+            [
+                "gcc",
+                "-shared",
+                "-fPIC",
+                str(code),
+                f"-Wl,-soname,{output.name}",
+                *flags,
+                "-o",
+                str(output),
+            ],
+            check=True,
+            timeout=30,
+        )
+        return output
+
+    old, new, link = (tmp_path / name for name in ("old", "new", "link"))
+    for directory, version in ((old, old_version), (new, new_version), (link, "V1")):
+        directory.mkdir()
+        flags = []
+        if version:
+            script = directory / "versions.map"
+            script.write_text(f"{version} {{ global: seed; local: *; }};\n")
+            flags.append(f"-Wl,--version-script={script}")
+        library(directory, "pilot", "int seed(void) { return 7; }", *flags)
+    for directory in (old, new):
+        library(
+            directory,
+            "bridge",
+            "extern int seed(void); int bridge(void) { return seed(); }",
+            f"-L{link}",
+            "-lpilot",
+        )
+        library(
+            directory,
+            "entry",
+            "extern int bridge(void); int entry(void) { return bridge(); }",
+            f"-L{directory}",
+            "-lbridge",
+        )
+        result = run(
+            [
+                sys.executable,
+                "-c",
+                "import ctypes, os; "
+                "libc = ctypes.CDLL(None); libc.dlopen.restype = ctypes.c_void_p; "
+                "libc.dlerror.restype = ctypes.c_char_p; "
+                "assert libc.dlopen(b'libentry.so', os.RTLD_LAZY), libc.dlerror()",
+            ],
+            env=os.environ | {"LD_LIBRARY_PATH": str(directory)},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        version = old_version if directory == old else new_version
+        if version and version != "V1":
+            assert result.returncode != 0 and "version `V1' not found" in result.stderr
+        else:
+            assert result.returncode == 0, result.stderr
+
+    pairs = {
+        role: (old / f"lib{role}.so", new / f"lib{role}.so")
+        for role in ("pilot", "bridge", "entry")
+    }
+    findings, verdicts = decide_builds(pairs, [])
+    load_witnesses = probe_loads(pairs, ["entry"], findings)
+    assert existential_verdict(load_witnesses) == (
+        "BREAKING" if breaking else "UNKNOWN"
+    )
+    static_witnesses = static_load_witnesses(pairs, ["entry"], findings)
+    assert existential_verdict(static_witnesses) == (
+        "BREAKING" if breaking else "UNKNOWN"
+    )
+    if not new_version:
+        # glibc permits unversioned fallback when the DSO has no DT_VERDEF.
+        assert all(
+            row.check != "static-guard-unversioned-needed-fallback" for row in findings
+        )
+    load = {row.scenario: row for row in verdicts if row.outcome == "breaking"}
+    expected = {"compared DSO load closure: bridge", "compared DSO load closure: entry"}
+    assert load.keys() == (expected if breaking else set())
+    for row in load.values():
+        assert row.target == (
+            "static-guard-unversioned-needed-fallback",
+            "pilot",
+            "seed@V1",
+        )
+        fact = row.facts["loaded_dependent_requires_missing_version"]
+        assert (
+            fact.value
+            and "loaded role bridge" in fact.source
+            and "DT_VERNEED" in fact.source
+        )
+    _, ambiguous = decide_builds(pairs | {"other": pairs["pilot"]}, [])
+    assert all(row.outcome != "breaking" for row in ambiguous)

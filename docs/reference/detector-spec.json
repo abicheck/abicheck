@@ -1,6 +1,6 @@
 {
   "description": "Formal detector specification matrix (generated).",
-  "count": 511,
+  "count": 512,
   "detectors": [
     {
       "kind": "abi_equivalent_type_changed",
@@ -3744,6 +3744,15 @@
       "severity": "warning",
       "min_evidence": "L0",
       "doc_slug": "symbolic_binding_mode_changed",
+      "examples": ""
+    },
+    {
+      "kind": "sysv_return_state_violated",
+      "category": "breaking",
+      "default_verdict": "BREAKING",
+      "severity": "error",
+      "min_evidence": "L0",
+      "doc_slug": "sysv_return_state_violated",
       "examples": ""
     },
     {

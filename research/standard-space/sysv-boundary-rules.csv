@@ -1,0 +1,41 @@
+rule,slot,representative,scope
+L1,representation,scalar-storage-representation,Scalar object representation
+L2,address,c-declaration,Field offset
+L3,representation,sysv-packed-bit-field-transport,Bit-field layout observed through call transport
+L4,address,overlapping-member-padding-address,Overlapping members
+A1,address,nested-base-tail-padding,Nested base layout
+A2,address,sysv-flexible-array-row-stride,Trailing rows
+A3,address,c-declaration,Indexed member offset
+A4,extent,enclosing-tail-rounding-stride,Tail rounding changes stride with fixed member offsets
+C1,argument,sysv-named-call-allocation-composition,Named argument allocation
+C2,result,sysv-aggregate-return-composition,Aggregate result
+C3,stack,sysv-overaligned-record-stack-composition,Over-aligned stack argument
+C4,varargs,sysv-variadic-cursor-composition,Variadic cursor
+H1,address,base-offsets,Base placement
+H2,address,base-tail-padding-address,Tail padding
+H3,adjustment,virtual-base-offsets,Virtual-base offset
+H4,adjustment,indirect-virtual-base-relocation,Indirect virtual-base conversion
+V1,virtualSlot,virtual-slots,Slot order
+V2,adjustment,secondary-complete-destructor-thunk-export,Secondary receiver thunk
+V3,adjustment,adjusted-covariant-return,Return adjustment
+V4,constructionTable,cxx-named-vtt-construction-dispatch,Construction-time target
+M1,name,cxx-abi-tag-linkage-name,ABI-tagged C++ name
+M2,name,cxx-inline-namespace-linkage-name,Inline namespace name
+M3,representation,stored-member-pointer-offsets,Stored data-member pointer
+M4,memberPointer,hidden-function-member-pointer,Virtual member-function pointer
+R1,lifetime,hidden-placement-cleanup,Placement destructor route
+R2,argument,cxx-sysv-invisible-call-composition,Invisible reference
+R3,arrayCookie,array-cookie-user-pointer,Pointer past the array cookie
+R4,guard,hidden-static-guard-exception-retry,Failed initialization and retry
+E1,rtti,cross-dso-rtti-identity,Typeinfo address coalescing across DSOs
+E2,rtti,hidden-dynamic-cast,Runtime cross-cast
+E3,unwind,declared-base-catch,Base catch
+E4,unwind,hidden-unwind-cleanup,Cleanup while unwinding
+S1,name,elf-required-export-removed,Required definition disappears
+S2,version,cxx-elf-alias-retirement,Versioned alias disappears
+S3,dependency,dependency-dso-unavailable,Mandatory DT_NEEDED DSO
+S4,bindingIdentity,mixed-static-guard-load-scope,Guard binding under loader scope
+D1,extent,elf-exported-object-extent,Dynamic symbol size
+D2,tlsAddress,elf-tls-storage-kind,TLS versus ordinary storage
+D3,versionAdmission,static-guard-needed-version-node-gate,Local GNU version requirement gate
+D4,representation,glibcxx-string-capacity,Old capacity under libstdc++ dual ABI

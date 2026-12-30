@@ -207,6 +207,7 @@ PROVENANCE_UNVERIFIED = frozenset(
         "elf_init_fini_changed",
         "elf_machine_changed",
         "elf_osabi_changed",
+        "sysv_return_state_violated",
         "enum_became_scoped",
         "enum_deprecated_added",
         "enum_deprecated_removed",

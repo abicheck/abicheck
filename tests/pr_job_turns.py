@@ -28,13 +28,19 @@ from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 _JOB = re.compile(r"^  ([\w-]+):\n((?:(?:    .*|\s*|  #.*)\n)+)", re.M)
-_MODULE = re.compile(r"-m ((?:abiforge|formal)(?:\.\w+)+)")
+_MODULE = re.compile(r"-m ((?:abiforge|formal|tests)(?:\.\w+)+)")
 _FILE = re.compile(
     r"(?<![\w/$}])((?:tests|scripts|research|formal)/[\w/.-]+\.(?:py|sh))"
 )
 #: Compiles and evaluates the models under ``formal/``; it neither installs
 #: abicheck nor runs a compiler. With what the module that its step names imports.
-_CLOSED = {"lean-and-tla": {"abiforge/model/c_protocols.py"}}
+_CLOSED = {
+    "lean-and-tla": {
+        "abiforge/model/c_protocols.py",
+        "abiforge/model/sysv_contextual_contracts.py",
+        "tests/_sysv_contextual_facts.py",
+    },
+}
 _DETECTORS = {
     "linux-coverage-map": {
         "abiforge/checkers/sysv_contextual.py",
@@ -46,8 +52,15 @@ _DETECTORS = {
         "abiforge/checkers/sysv_contextual_source.py",
         "abiforge/checkers/sysv_contextual_tls.py",
         "abiforge/model/sysv_contextual.py",
+        "abiforge/model/sysv_contextual_contracts.py",
+        "abiforge/model/sysv_contextual_scenarios.py",
         "abiforge/model/sysv_contextual_source_rules.py",
         "abiforge/run/sysv_contextual_checks.py",
+        "abiforge/run/sysv_cxx_tls_hook_versions.py",
+        "tests/_sysv_contextual_controls.py",
+        "tests/_sysv_contextual_facts.py",
+        "tests/_sysv_contextual_lifetime.py",
+        "tests/_sysv_contextual_loader.py",
     },
     "linux-native-witness-coverage": {
         ".github/coverage-subprocess.ini",
@@ -64,7 +77,7 @@ _DETECTORS = {
 }
 _SHARED = re.compile(
     r"formal/(?!.*\.md$)|research/standard-space/|\.github/actions/|action/install-castxml\.sh$"
-    r"|pyproject\.toml$|tests/pr_job_turns\.py$"
+    r"|pyproject\.toml$|tests/pr_job_turns\.py$|tests/data/sysv_contextual/"
 )
 
 

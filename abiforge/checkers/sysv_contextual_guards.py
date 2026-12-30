@@ -108,6 +108,125 @@ def _seal_in_catch(node: Node, constants: dict[str, int]) -> int | None:
     )
 
 
+def _parts(node: Node, *kinds: str) -> tuple[Node, ...]:
+    parts = children(node)
+    if len(parts) == len(kinds) and all(
+        not kind or part.get("kind") == kind
+        for part, kind in zip(parts, kinds, strict=True)
+    ):
+        return tuple(parts)
+    return tuple({} for _ in kinds)
+
+
+def _type(node: Node) -> str:
+    types = node.get("type", {})
+    return str(types.get("desugaredQualType", types.get("qualType", "")))
+
+
+def _minus_one_return(node: Node) -> bool:
+    if node.get("kind") != "ReturnStmt":
+        return False
+    (minus,) = _parts(node, "UnaryOperator")
+    (one,) = _parts(minus, "IntegerLiteral")
+    return minus.get("opcode") == "-" and one.get("value") == "1"
+
+
+def _catch_all(node: Node) -> Node:
+    param, body = _parts(node, "", "CompoundStmt")
+    return (
+        body
+        if node.get("kind") == "CXXCatchStmt"
+        and param.get("id", "0x0") == "0x0"
+        and "kind" not in param
+        else {}
+    )
+
+
+def retry_policies(
+    nodes: list[Node], exports: dict[str, Node], imports: set[str]
+) -> dict[str, bool]:
+    """Prove return of the guarded value after a single failing callback.
+
+    The accepted function contains one static int, immediately initialized
+    by a lambda invoking the callback. Its catch-all admits only sealing
+    with -1 or rethrowing, and the outer catch-all returns -1.
+    """
+    if (
+        not {"__cxa_guard_acquire", "__cxa_guard_abort", "__cxa_guard_release"}
+        <= imports
+        or {"dlsym", "dlvsym"} & imports
+    ):
+        return {}
+    constants = constant_vars(nodes)
+    results = {}
+    for name, function in exports.items():
+        signature_and_body = [
+            part
+            for part in children(function)
+            if not part.get("kind", "").endswith("Attr")
+        ]
+        arg, body = _parts({"inner": signature_and_body}, "ParmVarDecl", "CompoundStmt")
+        if _type(arg) != "int (*)()" or not _type(function).startswith("int ("):
+            continue
+        (outer,) = _parts(body, "CXXTryStmt")
+        outer_body, outer_catch = _parts(outer, "CompoundStmt", "CXXCatchStmt")
+        (fallback,) = _parts(_catch_all(outer_catch), "ReturnStmt")
+        statements = children(outer_body)
+        if len(statements) not in (2, 3) or not _minus_one_return(fallback):
+            continue
+        (guarded,) = _parts(statements[0], "VarDecl")
+        (cleanup,) = _parts(guarded, "ExprWithCleanups")
+        (invoke,) = _parts(cleanup, "CXXOperatorCallExpr")
+        callee, receiver = _parts(invoke, "ImplicitCastExpr", "ImplicitCastExpr")
+        (temporary,) = _parts(receiver, "MaterializeTemporaryExpr")
+        (closure,) = _parts(temporary, "LambdaExpr")
+        record, capture, closure_body = _parts(
+            closure, "CXXRecordDecl", "DeclRefExpr", "CompoundStmt"
+        )
+        if (
+            statements[0].get("kind") != "DeclStmt"
+            or guarded.get("storageClass") != "static"
+            or _type(guarded) != "const int"
+            or _ref(capture) != arg.get("id")
+            or not any(
+                method.get("kind") == "CXXMethodDecl"
+                and method.get("id") == _ref(callee)
+                for method in children(record)
+            )
+        ):
+            continue
+        returned_id = guarded["id"]
+        if len(statements) == 3:
+            (copy,) = _parts(statements[1], "VarDecl")
+            (value,) = _parts(copy, "ImplicitCastExpr")
+            if (
+                statements[1].get("kind") != "DeclStmt"
+                or _type(copy) != "volatile int"
+                or _ref(value) != returned_id
+            ):
+                continue
+            returned_id = copy["id"]
+        (returned,) = _parts(statements[-1], "ImplicitCastExpr")
+        if statements[-1].get("kind") != "ReturnStmt" or _ref(returned) != returned_id:
+            continue
+        (inner,) = _parts(closure_body, "CXXTryStmt")
+        inner_body, inner_catch = _parts(inner, "CompoundStmt", "CXXCatchStmt")
+        (ret,) = _parts(inner_body, "ReturnStmt")
+        (call,) = _parts(ret, "CallExpr")
+        (callback,) = _parts(call, "ImplicitCastExpr")
+        if _ref(callback) != arg.get("id"):
+            continue
+        branch, rethrow = _parts(_catch_all(inner_catch), "IfStmt", "CXXThrowExpr")
+        condition, seal = _parts(branch, "ImplicitCastExpr", "ReturnStmt")
+        if (
+            not children(rethrow)
+            and _minus_one_return(seal)
+            and _ref(condition) in constants
+        ):
+            results[name] = bool(constants[_ref(condition)])
+    return results
+
+
 def _measure_guards(
     function: Node,
     constants: dict[str, int],

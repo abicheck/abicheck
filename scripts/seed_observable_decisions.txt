@@ -221,6 +221,7 @@ elf_class_changed                B:ELF
 elf_endianness_changed           B:ELF
 elf_init_fini_changed            B:ELF
 elf_machine_changed              B:ELF
+sysv_return_state_violated       B:ELF
 elf_osabi_changed                B:ELF
 executable_stack                 B:ELF
 executable_stack_removed         B:ELF

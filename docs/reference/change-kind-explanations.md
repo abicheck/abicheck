@@ -2,7 +2,7 @@
 
 # What each change means and what to do
 
-One section per `ChangeKind` (511 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
+One section per `ChangeKind` (512 in total), grouped by default verdict: why the change matters, what the library's maintainer can do, what a consumer has to do, and the least evidence that shows it. Reports use the same texts. When a run's evidence lowers the grade of a finding, the report states the reason instead of the text below.
 
 For verdicts see [Verdicts](../learn/verdicts.md), for evidence levels [Evidence & Detectability](../learn/evidence-and-detectability.md).
 
@@ -905,6 +905,14 @@ A version node (e.g. LIBFOO_1.0) was entirely removed from the version script. A
 - **Consumer:** Consumers must rebuild against the new version.
 - **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 - **Examples:** [case139](examples/case139_symbol_version_node_removed.md) ([safe redesign](examples/case139_symbol_version_node_removed.md#safe-redesign)), [case183](examples/case183_internal_version_node_churn.md) ([safe redesign](examples/case183_internal_version_node_churn.md#safe-redesign)), [case65](examples/case65_symbol_version_removed.md) ([safe redesign](examples/case65_symbol_version_removed.md#safe-redesign))
+
+### sysv_return_state_violated
+
+A previously preserved AMD64 SysV register, stack position or control flag is changed when the function returns. An existing caller can resume with invalid machine state.
+
+- **Maintainer:** Restore the SysV-preserved machine state on return from the exported function.
+- **Consumer:** Consumers that use it must change their source; rebuilding alone is not enough.
+- **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
 ### template_param_type_changed
 
