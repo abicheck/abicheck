@@ -131,6 +131,7 @@ jobs:
     needs: build-fixture
     uses: ./.github/workflows/publish-baseline.yml
     permissions:
+      actions: read
       contents: write
     with:
       build-output-artifact-prefix: 'publish-e2e-build-'
@@ -143,6 +144,7 @@ jobs:
     needs: [build-fixture, publish-1]
     uses: ./.github/workflows/publish-baseline.yml
     permissions:
+      actions: read
       contents: write
     with:
       build-output-artifact-prefix: 'publish-e2e-build-'

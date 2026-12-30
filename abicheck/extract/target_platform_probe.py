@@ -87,26 +87,42 @@ def recorded_target_platform(
         macros = frozenset(
             _probe_target_macros(cc, tuple(probe_args), cxx).splitlines()
         )
-        sysv = {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"}
-        if sysv <= macros:
-            platform["sysv_plain_char_encoding"] = (
-                "unsigned" if "#define __CHAR_UNSIGNED__ 1" in macros else "signed"
-            )
-            encoding = None if cxx else sysv_long_double_from_macros(macros)
-            if encoding is not None:
-                for size in ("8", "16"):
-                    if f"#define __SIZEOF_LONG_DOUBLE__ {size}" in macros:
-                        platform["sysv_long_double_encoding"] = encoding.value
-                        platform["sysv_long_double_bytes"] = size
-                        break
-        vector_width = (
-            _clang_sysv_vector_width(macros) if not cxx or producer == "clang" else None
-        )
-        if vector_width:
-            platform["clang_sysv_vector_register_bytes"] = str(vector_width)
-            if has_vector_selection(probe_args):
-                platform[CLANG_VECTOR_TARGET_FLAGS] = "explicit"
+        platform.update(_sysv_scalar_encodings(macros, cxx))
+        platform.update(_clang_vector_metadata(macros, probe_args, producer, cxx))
     return platform
+
+
+def _clang_vector_metadata(
+    macros: frozenset[str], args: list[str], producer: str, cxx: bool
+) -> dict[str, str]:
+    if cxx and producer != "clang":
+        return {}
+    width = _clang_sysv_vector_width(macros)
+    if not width:
+        return {}
+    metadata = {"clang_sysv_vector_register_bytes": str(width)}
+    if has_vector_selection(args):
+        metadata[CLANG_VECTOR_TARGET_FLAGS] = "explicit"
+    return metadata
+
+
+def _sysv_scalar_encodings(macros: frozenset[str], cxx: bool) -> dict[str, str]:
+    sysv = {"#define __linux__ 1", "#define __x86_64__ 1", "#define __LP64__ 1"}
+    if not sysv <= macros:
+        return {}
+    encodings = {
+        "sysv_plain_char_encoding": (
+            "unsigned" if "#define __CHAR_UNSIGNED__ 1" in macros else "signed"
+        )
+    }
+    encoding = None if cxx else sysv_long_double_from_macros(macros)
+    if encoding is not None:
+        for size in ("8", "16"):
+            if f"#define __SIZEOF_LONG_DOUBLE__ {size}" in macros:
+                encodings["sysv_long_double_encoding"] = encoding.value
+                encodings["sysv_long_double_bytes"] = size
+                break
+    return encodings
 
 
 def _option_file_contents(args: tuple[str, ...]) -> tuple[tuple[str, str], ...]:

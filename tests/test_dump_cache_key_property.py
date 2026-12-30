@@ -26,6 +26,9 @@ from abicheck.dump_manifest import parse_manifest
 from abicheck.workflows.dump.cache import api
 from abicheck.workflows.dump.cache.api import DumpCacheRequest
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 #: Fields the key deliberately ignores for a cacheable request, each with the
 #: reason. Every other field needs a generator in :func:`_alternatives`.
 _EXEMPT: dict[str, str] = {

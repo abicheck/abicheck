@@ -30,6 +30,9 @@ from abicheck.model import AbiSnapshot
 from abicheck.workflows.dump.cache.api import cached_run_dump
 from tests._abicheck_subprocess import abicheck_command
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 linux = pytest.mark.skipif(sys.platform != "linux", reason="needs /proc")
 
 _VIRTUAL = ("/proc/", "/sys/", "/dev/")

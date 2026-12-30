@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Container, Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -422,10 +423,9 @@ def qualifiers_in_scope(
 
 def _object_parameter(decl: Any, CU: Any) -> Any | None:
     if "DW_AT_object_pointer" in decl.attributes:
-        try:
+        # Broken references still allow the artificial-parameter fallback.
+        with suppress(Exception):
             return resolve_die_ref(decl, "DW_AT_object_pointer", CU)
-        except Exception:  # noqa: BLE001
-            pass
     for child in decl.iter_children():
         if child.tag == "DW_TAG_formal_parameter":
             return child if attr_bool(child, "DW_AT_artificial") else None

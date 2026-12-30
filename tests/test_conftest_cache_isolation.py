@@ -51,6 +51,9 @@ import pytest
 from abicheck.storage import header_ast_cache as dumper_cache
 from abicheck.workflows.dump.cache import store as dump_cache_store
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 # Every assertion below about `0o077`, `0o755` or the sticky bit is a POSIX
 # mode claim. Windows has no such bits -- `stat().st_mode` reports a constant
 # `0o777` for any directory there -- so these tests cannot hold on the Windows

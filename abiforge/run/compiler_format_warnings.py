@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +19,13 @@ from abiforge.run.compiler_multilib import (
     prepare_fixture,
     shared_flags,
 )
-from abiforge.run.compiler_observation_schedules import measure_schedule
+from abiforge.run.compiler_observation_schedules import schedule_main
 from abiforge.run.compiler_option_interactions import dynamic_symbols, native_gcc
-from abiforge.run.compiler_warning_fixtures import WARNING_FIXTURE_FLAGS
+from abiforge.run.compiler_warning_fixtures import (
+    WARNING_FIXTURE_FLAGS,
+    freeze_c11_client,
+    measure_warning_profiles,
+)
 from abiforge.run.single_factors import run
 
 # The declarations and calls are compile-only witnesses. The provider and
@@ -255,32 +257,7 @@ def _controls(work: Path, cc: str) -> tuple[Path, dict[str, Any]]:
     reordered, _ = _provider(work, cc, enabled, work / "reordered", [], swapped=True)
     if baseline.read_bytes() != same.read_bytes():
         raise ValueError("format warnings changed the equal-layout provider bytes")
-    client = work / "client"
-    frozen = run(
-        [
-            cc,
-            "-m64",
-            "-O2",
-            "-x",
-            "c",
-            "-std=c11",
-            "client.c",
-            "-x",
-            "none",
-            baseline,
-            "-Wl,-z,now",
-            "-Wl,--build-id=none",
-            "-o",
-            client,
-        ],
-        work,
-    )
-    if (
-        frozen.stdout
-        or frozen.stderr
-        or not _EXPORTS <= dynamic_symbols(client, "--undefined-only").keys()
-    ):
-        raise ValueError(f"unexpected frozen client build {frozen}")
+    client = freeze_c11_client(work, cc, baseline, _EXPORTS)
     refused = {}
     for option in LEVEL_OPTIONS:
         result = run(
@@ -318,7 +295,7 @@ def replay(
     artifacts_only: bool = False,
     sample: tuple[Profile, ...] | None = None,
 ) -> dict[str, Any]:
-    cc, compiler, target = native_gcc(cc)
+    toolchain = native_gcc(cc)
     if reference is None and artifacts_only:
         raise ValueError(
             "an artifact schedule requires complete format-warning reference evidence"
@@ -330,14 +307,12 @@ def replay(
     provider.write_text(provider.read_text() + _FORMATTER)
     (work / "format.c").write_text(_PROBE)
     (work / "client.c").write_text(_CLIENT)
-    client, controls = _controls(work, cc)
-    comparisons: dict[tuple[str, str], dict[str, Any]] = {}
-    return measure_schedule(
+    return measure_warning_profiles(
+        work,
+        toolchain,
         PROFILES,
-        lambda profile: _observe(work, cc, client, profile, comparisons),
-        compiler=compiler,
-        target=target,
-        controls=controls,
+        _controls,
+        _observe,
         reference=reference,
         artifacts_only=artifacts_only,
         sample=sample,
@@ -345,28 +320,7 @@ def replay(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--cc", default="g++")
-    parser.add_argument(
-        "--reference",
-        type=Path,
-        help="rebuild representatives from this complete report",
-    )
-    parser.add_argument(
-        "--artifacts",
-        action="store_true",
-        help="preserve artifact and outcome observations",
-    )
-    args = parser.parse_args()
-    if args.artifacts and args.reference is None:
-        parser.error("--artifacts requires --reference")
-    reference = json.loads(args.reference.read_text()) if args.reference else None
-    with tempfile.TemporaryDirectory() as tmp:
-        report = replay(
-            Path(tmp), args.cc, reference=reference, artifacts_only=args.artifacts
-        )
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    schedule_main(__doc__, replay)
 
 
 if __name__ == "__main__":

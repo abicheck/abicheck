@@ -54,6 +54,9 @@ from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
 from abicheck.model.macho_facts import MachoExport, MachoMetadata
 from abicheck.model.pe_facts import PeExport, PeMetadata
 
+#: Looks into the stored entries, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _DEFAULTS = {
     "x86_64-pc-windows-msvc": ("x86_64", "msvc"),
     "x86_64-w64-windows-gnu": ("x86_64", "gnu"),

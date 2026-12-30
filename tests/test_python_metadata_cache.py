@@ -25,6 +25,7 @@ from abicheck.cli import main
 from abicheck.workflows.dump.cache import store
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(
         sys.platform != "linux" or shutil.which("gcc") is None,

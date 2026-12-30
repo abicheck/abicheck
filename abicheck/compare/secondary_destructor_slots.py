@@ -72,6 +72,28 @@ def _prefix_change(
     )
 
 
+def _compare_entry_effects(
+    old: ElfMetadata, new: ElfMetadata, table: str, left: SlotPair, right: SlotPair
+) -> list[Change]:
+    changes: list[Change] = []
+    for kind, offset, old_target, new_target in zip(
+        ("D1", "D0"), (left[0], left[0] + 8), left[1:], right[1:], strict=True
+    ):
+        prefix = _prefix_change(old, new, table, kind, offset)
+        if prefix is not None:
+            changes.append(prefix)
+        elif old_target != new_target:
+            record_declined(
+                table,
+                f"{SECONDARY_DESTRUCTOR_DECLINE}{kind} slot at byte offset "
+                f"{offset} points from {old_target or '(unresolved)'} to "
+                f"{new_target or '(unresolved)'}; replay the affected "
+                "destruction route with a released client",
+                category=DeclineCategory.SECONDARY_DESTRUCTOR,
+            )
+    return changes
+
+
 def check_secondary_destructor_slots(
     old: ElfMetadata, new: ElfMetadata, tables: set[str]
 ) -> list[Change]:
@@ -109,21 +131,7 @@ def check_secondary_destructor_slots(
                     category=DeclineCategory.SECONDARY_DESTRUCTOR,
                 )
                 continue
-            for kind, offset, old_target, new_target in zip(
-                ("D1", "D0"), (left[0], left[0] + 8), left[1:], right[1:], strict=True
-            ):
-                prefix = _prefix_change(old, new, table, kind, offset)
-                if prefix is not None:
-                    changes.append(prefix)
-                elif old_target != new_target:
-                    record_declined(
-                        table,
-                        f"{SECONDARY_DESTRUCTOR_DECLINE}{kind} slot at byte offset "
-                        f"{offset} points from {old_target or '(unresolved)'} to "
-                        f"{new_target or '(unresolved)'}; replay the affected "
-                        "destruction route with a released client",
-                        category=DeclineCategory.SECONDARY_DESTRUCTOR,
-                    )
+            changes.extend(_compare_entry_effects(old, new, table, left, right))
 
             if left != right or left[1] is None:
                 continue

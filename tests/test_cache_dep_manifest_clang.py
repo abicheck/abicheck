@@ -35,6 +35,7 @@ from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import header_ast_cache
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(shutil.which("clang") is None, reason="needs clang"),
 ]

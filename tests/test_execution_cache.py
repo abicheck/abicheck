@@ -49,6 +49,9 @@ from abicheck.model.execution_cache_scoped import (
     SharedScopedCache,
 )
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.fixture
 def ref_mode(monkeypatch: pytest.MonkeyPatch):

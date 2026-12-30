@@ -574,7 +574,7 @@ class TestSpool:
                 capture_output=True,
                 check=True,
             )
-            handle = pickle.loads(done.stdout)
+            handle = pickle.loads(done.stdout)  # nosec B301
             own = spool.put_snapshot(
                 AbiSnapshot(
                     library="liba.so",

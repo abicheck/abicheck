@@ -20,6 +20,7 @@ from abicheck.workflows.dump.cache.api import cached_run_dump
 from abicheck.workflows.dump.native import run_dump
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler"),
 ]

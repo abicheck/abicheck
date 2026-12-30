@@ -28,7 +28,11 @@ from ....extract import cache_dep_manifest, progress
 from ....extract.cache_dep_manifest import DepManifest
 from ....model.execution_cache_scoped import DiskCache
 from ....storage.cache_integrity import DEPS_SUFFIX
-from ....storage.persistent_cache import persistent_cache_enabled, run_cache_base
+from ....storage.persistent_cache import (
+    cache_outlives_process,
+    run_cache_base,
+    shared_cache_dir,
+)
 from . import declaring_headers
 from .background_store import run_store, wait_for_pending_stores
 
@@ -45,9 +49,9 @@ MAX_BYTES: int = 4 * 1024**3
 
 def _get_cache_dir() -> Path:
     """Return the cache directory, deferring Path.home() to call time."""
-    temporary = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
-    if temporary:
-        return Path(temporary)
+    shared = shared_cache_dir()
+    if shared is not None:
+        return shared
     run_base = run_cache_base()
     xdg = os.environ.get("XDG_CACHE_HOME", "")
     if run_base is not None:
@@ -88,9 +92,7 @@ def _write_enabled() -> bool:
     ~37% peak RSS."""
     from ....extract.env_flags import env_flag
 
-    # A directory shared by the processes of one run is not a persistent cache.
-    kept = persistent_cache_enabled() or "ABICHECK_TEMPORARY_SNAPSHOT_DIR" in os.environ
-    return kept and env_flag("ABICHECK_SNAPSHOT_CACHE_WRITE")
+    return cache_outlives_process() and env_flag("ABICHECK_SNAPSHOT_CACHE_WRITE")
 
 
 def _lookup_key(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | None:
@@ -101,8 +103,8 @@ def _lookup_key(key: str, binary_path: Path, subdir: str = "") -> AbiSnapshot | 
     entry so a cache warmed by an older abicheck is not thrown away wholesale
     on upgrade. A corrupt/truncated compressed entry is a cache miss, same as
     any other read problem here -- never a caller-visible failure."""
-    if not key:
-        return None
+    if not key or (_CACHE_DIR is None and not cache_outlives_process()):
+        return None  # nothing is stored, so make no directory to look in
     from ... import memory_trace
 
     wait_for_pending_stores()  # an entry still being written in a child

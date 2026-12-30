@@ -22,6 +22,9 @@ from abicheck.extract.header_order_witness import canonical_header_order
 from abicheck.header_utils import iter_directory_headers
 from tests._abicheck_subprocess import abicheck_command, abicheck_env
 
+#: Looks into the stored entries, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _STEMS = ("foo", "foo-x", "foo_x", "foo.x", "a", "a0", "z")
 
 

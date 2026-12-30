@@ -67,12 +67,13 @@ def process_scratch_dir() -> Path:
         if fcntl is not None:
             fcntl.flock(fd, fcntl.LOCK_EX)
         _STATE[root] = (path, fd)
-        atexit.register(_release, os.getpid(), path)
+        atexit.register(_release, os.getpid(), path, fd)
         return path
 
 
-def _release(owner: int, path: Path) -> None:
+def _release(owner: int, path: Path, fd: int) -> None:
     if os.getpid() == owner:
+        os.close(fd)  # Windows deletes no file that is open
         shutil.rmtree(path, ignore_errors=True)
 
 

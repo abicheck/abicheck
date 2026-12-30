@@ -1,8 +1,9 @@
 """Recheck the C++17 enum representation/promotion boundary on Linux x86-64 LP64."""
+
 import argparse
 import itertools
-import os
 import json
+import os
 import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor

@@ -31,6 +31,7 @@ from typing import Any, TypeVar
 from .. import deadline, process_resources
 from ..extract.progress import track
 from ..process_resources import BudgetedExecutor
+from ..storage.scratch_dir import process_scratch_dir
 
 _log = logging.getLogger("abicheck.buildsource.source_replay")
 _L4_PROGRESS = "L4 source replay (translation units)"
@@ -201,6 +202,8 @@ def _extract_cache_misses(
             # detached clang/castxml process group untracked and orphaned
             # (Codex review, PR #591, round 3).
             executor_kwargs["initializer"] = deadline.install_sigterm_cleanup
+            # A forked worker shares this directory; its own would outlive it.
+            process_scratch_dir()
         try:
             with executor_cls(**executor_kwargs) as pool:
                 done = pool.map(pool_worker, miss_units)

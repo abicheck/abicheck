@@ -18,6 +18,7 @@ import gc
 import json
 import tracemalloc
 import warnings
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -220,13 +221,11 @@ def _corpus() -> list[Path]:
     for path in sorted(_FIXTURES.rglob("*.json*")):
         if path.suffix not in (".json", ".gz"):
             continue
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                load_snapshot(path)
-        except Exception:  # not a snapshot (reports, manifests, ...)
-            continue
-        paths.append(path)
+        # The fixture tree also contains reports and manifests.
+        with suppress(Exception), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            load_snapshot(path)
+            paths.append(path)
     return paths
 
 

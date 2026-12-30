@@ -31,6 +31,9 @@ import pytest
 
 from abicheck.workflows.dump.cache import key as dump_cache_key
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 #: Fixed mtime (nanoseconds) applied to every hashed fixture file.
 _FIXED_MTIME_NS = 1_700_000_000_000_000_000
 

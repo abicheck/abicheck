@@ -67,6 +67,9 @@ from abicheck.model.source_graph_coverage import (
     HEADER_DECLARATIONS_PASS,
 )
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 PUBLIC_HEADER = "/proj/include/pub.h"
 PRIVATE_HEADER = "/proj/include/detail/impl.h"
 

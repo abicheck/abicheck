@@ -16,6 +16,9 @@ import pytest
 
 from abicheck.extract import cache_digest_store, cache_input_digest as cid
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _OLD = 1_000_000_000  # ns since epoch: far outside the racy window
 
 

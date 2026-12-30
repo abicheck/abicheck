@@ -15,6 +15,7 @@ from .record_return_convention import return_convention
 from .vector_registers import (
     _aggregate_return_transport,
     _comparable_register_profiles,
+    _legalized_vector_arguments,
     _place_registers,
     _RegisterProfile,
     _RegisterUse,
@@ -501,13 +502,7 @@ def _wide_argument_transport_change(
     )
 
 
-def _cpp_local_vector_arguments(
-    snapshot: AbiSnapshot, fn: Function, profile: _RegisterProfile
-) -> tuple[str, ...] | None:
-    # Clang classifies the wrapper with the translation unit's features,
-    # then legalizes the direct vector using the function's own features.
-    if fn.return_pointer_depth or profile.result is None:
-        return None
+def _trailing_cpp_vector_widths(snapshot: AbiSnapshot, fn: Function) -> tuple[int, ...]:
     widths = []
     for param in reversed(fn.params[-2:]):
         record = _record(snapshot, param.type)
@@ -517,9 +512,12 @@ def _cpp_local_vector_arguments(
             widths.append(32)
         else:
             break
-    if not widths:
-        return None
-    vector_widths = tuple(reversed(widths))
+    return tuple(reversed(widths))
+
+
+def _supported_cpp_vector_prefix(
+    snapshot: AbiSnapshot, fn: Function, vector_widths: tuple[int, ...]
+) -> bool:
     vector_count = len(vector_widths)
     vector_bytes = max(vector_widths)
     prefix = fn.params[:-vector_count]
@@ -527,7 +525,7 @@ def _cpp_local_vector_arguments(
     if vector_bytes == 64 and vector_count == 2:
         supported = {0, 4, 6, 7, 8} if vector_widths == (64, 64) else {0, 6, 7, 8}
         if count not in supported:
-            return None
+            return False
     hidden_result = fn.return_type != "int"
     mixed_counts = {13, 14}
     if hidden_result:
@@ -539,24 +537,37 @@ def _cpp_local_vector_arguments(
             or count not in mixed_counts
             or _cpp_argument_integer_slots(snapshot, fn) != 5
         ):
-            return None
+            return False
     integers, doubles = 0, count
     if count in mixed_counts:
         # The integer scalars are followed by seven doubles and a mixed record.
         if vector_count != 1 or _cpp_prefix_register_use(
             snapshot, prefix[-1]
         ) != _RegisterUse(integer=1, sse=1):
-            return None
+            return False
         integers, doubles = count - 8, 7
         prefix = prefix[:-1]
     elif count not in (range(9) if vector_bytes == 64 else (0, 6, 7, 8)):
-        return None
+        return False
     scalars = [("unsigned long", _RegisterUse(integer=1))] * integers + [
         ("double", _RegisterUse(sse=1))
     ] * doubles
-    if any(
+    return not any(
         param.type != spelling or _cpp_prefix_register_use(snapshot, param) != use
         for param, (spelling, use) in zip(prefix, scalars, strict=True)
+    )
+
+
+def _cpp_local_vector_arguments(
+    snapshot: AbiSnapshot, fn: Function, profile: _RegisterProfile
+) -> tuple[str, ...] | None:
+    # Clang classifies the wrapper with the translation unit's features,
+    # then legalizes the direct vector using the function's own features.
+    if fn.return_pointer_depth or profile.result is None:
+        return None
+    vector_widths = _trailing_cpp_vector_widths(snapshot, fn)
+    if not vector_widths or not _supported_cpp_vector_prefix(
+        snapshot, fn, vector_widths
     ):
         return None
     placed = _cpp_wide_float_argument(
@@ -567,48 +578,7 @@ def _cpp_local_vector_arguments(
     )
     if placed is None:
         return None
-    used_sse = sum(
-        use.sse for use, in_registers in placed[:-vector_count] if in_registers
-    )
-    # A direct IR vector can occupy multiple machine registers.
-    # A byval argument never consumes a machine vector register.
-    transports = []
-    for vector_bytes, (_, direct) in zip(
-        vector_widths, placed[-vector_count:], strict=True
-    ):
-        if not direct:
-            transports.append("stack")
-        elif used_sse == 8:
-            transports.append("stack in split vector slots")
-        elif vector_bytes == 64:
-            pieces = 64 // profile.result
-            registers = min(pieces, 8 - used_sse)
-            if registers == pieces:
-                transport = {
-                    16: "four 128-bit vector registers",
-                    32: "pair of 256-bit vector registers",
-                    64: "512-bit vector register",
-                }[profile.result]
-            elif profile.result == 32:
-                transport = "256-bit vector register and stack"
-            else:
-                transport = {
-                    1: "128-bit vector register and stack",
-                    2: "two 128-bit vector registers and stack",
-                    3: "three 128-bit vector registers and stack",
-                }[registers]
-            transports.append(transport)
-            used_sse += registers
-        elif profile.result >= 32:
-            transports.append("256-bit vector register")
-            used_sse += 1
-        elif used_sse == 7:
-            transports.append("128-bit vector register and stack")
-            used_sse += 1
-        else:
-            transports.append("pair of 128-bit vector registers")
-            used_sse += 2
-    return tuple(transports)
+    return _legalized_vector_arguments(vector_widths, placed, profile.result)
 
 
 def vector_calling_convention_change(

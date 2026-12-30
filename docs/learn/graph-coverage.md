@@ -49,9 +49,9 @@ Two collection strategies commonly produce exactly this shape:
   snapshot's declarations came from castxml. Without a usable clang the
   graph is simply not attached — the dump still succeeds, with the L5
   header graph absent rather than empty.
-  A warm run skips that cost through the header-graph projection sidecar
-  stored next to the clang AST cache entry; a *cold* castxml run pays the
-  full clang parse. Budget memory for it the way you would for a
+  A repeated run skips that cost only with `ABICHECK_PERSISTENT_CACHE=1`, which
+  keeps the header-graph projection next to the clang AST; by default every
+  castxml run pays the full clang parse. Budget memory for it the way you would for a
   clang-frontend run: the document is compacted and ASCII-escaped when
   cached, but the first parse still reads clang's full output.
 - **A collector-upgrade** (old snapshot dumped header-only, new snapshot

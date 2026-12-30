@@ -20,7 +20,7 @@ for client in "${clients[@]}"; do
     flags=()
     if [[ $client == array ]]; then
         flags=(-DWITH_ONEDAL -DONEDAL_DATA_PARALLEL "-I$DAL_ROOT/include" "-L$DAL_ROOT/lib"
-               -Wl,--no-as-needed -l:libonedal_dpc.so.3 -l:libonedal_parameters_dpc.so.3
+               "-Wl,--no-as-needed" -l:libonedal_dpc.so.3 -l:libonedal_parameters_dpc.so.3
                -l:libonedal_core.so.3 -l:libonedal_thread.so.3)
     fi
     "$cxx" -std=c++17 -fsycl "$src/client.cpp" "${flags[@]}" -L"$build/baseline" -lpending -o "$build/$client"

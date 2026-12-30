@@ -32,6 +32,7 @@ from abicheck.workflows.dump import dependency_scope
 from abicheck.workflows.dump.cache import api as cache_api, store as cache_store
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="builds an ELF .so with gcc"),
 ]

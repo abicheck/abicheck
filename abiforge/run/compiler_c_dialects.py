@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import json
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,7 +11,7 @@ from abiforge.model.compiler_inventory import option_inventory
 from abiforge.run.compiler_cxx_dialects import GCC_VERSION
 from abiforge.run.compiler_location_fixture import public_controls
 from abiforge.run.compiler_multilib import LIBRARY, shared_flags
-from abiforge.run.compiler_observation_schedules import measure_schedule
+from abiforge.run.compiler_observation_schedules import measure_schedule, schedule_main
 from abiforge.run.compiler_option_interactions import (
     binary_snapshot,
     check_symbol_linkage,
@@ -299,28 +296,7 @@ def replay(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--cc", default="g++")
-    parser.add_argument(
-        "--reference",
-        type=Path,
-        help="rebuild representatives from this complete report",
-    )
-    parser.add_argument(
-        "--artifacts",
-        action="store_true",
-        help="preserve artifact and outcome observations",
-    )
-    args = parser.parse_args()
-    if args.artifacts and args.reference is None:
-        parser.error("--artifacts requires --reference")
-    reference = json.loads(args.reference.read_text()) if args.reference else None
-    with tempfile.TemporaryDirectory() as tmp:
-        report = replay(
-            Path(tmp), args.cc, reference=reference, artifacts_only=args.artifacts
-        )
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    schedule_main(__doc__, replay)
 
 
 if __name__ == "__main__":
