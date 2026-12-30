@@ -43,7 +43,9 @@ WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 # Retained cost of one spelling beside its text: the ``str`` header, a list
 # slot and its prefix link.
 _BYTES_PER_SPELLING = 72
-_MATCHER_OVERHEAD_BYTES = 1024
+# The same for a distinct leading word: its text and a slot of a sparse set.
+_BYTES_PER_FIRST = 180
+_MATCHER_OVERHEAD_BYTES = 2048
 
 
 class SpellingMatch:
@@ -184,8 +186,10 @@ class SpellingMatcher:
         run_or_odd = f"{WORD_TOKEN_RE.pattern}|{odd}" if odd else WORD_TOKEN_RE.pattern
         self._starts = re.compile(rf"(?<![A-Za-z0-9{BOUNDARY_CHARS}])(?:{run_or_odd})")
         #: Estimated bytes held by keeping this matcher alive.
-        self.retained_bytes = _MATCHER_OVERHEAD_BYTES + sum(
-            len(w) + _BYTES_PER_SPELLING for w in words
+        self.retained_bytes = (
+            _MATCHER_OVERHEAD_BYTES
+            + sum(len(w) + _BYTES_PER_SPELLING for w in words)
+            + sum(len(f) + _BYTES_PER_FIRST for f in self._firsts)
         )
 
     def occurrences(self, text: str) -> list[SpellingMatch]:

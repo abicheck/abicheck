@@ -118,9 +118,11 @@ def _text_bytes(matcher: SpellingMatcher) -> int:
 
 
 def _measured(matcher: SpellingMatcher) -> int:
-    """Bytes of everything the matcher holds, spellings shared or not."""
+    """Bytes of everything the matcher holds, a shared object once."""
     held = [matcher, matcher._words, matcher._prefix_of, matcher._firsts]
-    return sum(map(sys.getsizeof, [*held, *matcher._words, *matcher._firsts]))
+    held += [matcher._starts, matcher._starts.pattern]
+    held += [*matcher._words, *matcher._firsts]
+    return sum(map(sys.getsizeof, {id(o): o for o in held}.values()))
 
 
 def _match(text: str = "T") -> tuple[SpellingMatch, ...]:
@@ -403,15 +405,20 @@ class TestThePatternEstimatorTracksRealPatterns:
     arithmetic, and not a recorded number from one vocabulary.
     """
 
+    @pytest.mark.parametrize(
+        "shape", ["ns{m}::detail::v1::Type{i:06d}", "Owner{i:06d}::T"]
+    )
     @pytest.mark.parametrize("n_spellings", [8, 64, 512, 4096, 16384])
-    def test_the_estimate_is_not_below_measured_retention(self, n_spellings) -> None:
+    def test_the_estimate_is_not_below_measured_retention(
+        self, n_spellings, shape
+    ) -> None:
         """Across three orders of magnitude of vocabulary size."""
         from abicheck.compare.spelling_match_cache import _pattern_bytes
         from abicheck.compare.spelling_pattern import compile_spelling_pattern
 
         # Spellings shaped like the real ones: qualified, varied length.
         spellings = [
-            f"ns{i % 7}::detail::v1::Type{i:06d}" + ("<int>" if i % 3 else "")
+            shape.format(i=i, m=i % 7) + ("<int>" if i % 3 else "")
             for i in range(n_spellings)
         ]
         pattern = compile_spelling_pattern(spellings)

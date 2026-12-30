@@ -188,7 +188,7 @@ def test_a_block_is_written_in_the_form_its_version_names() -> None:
     )
 
 
-@pytest.mark.parametrize("entry", ["0 2", "-1 0", "0 x", "", "0 ²", "9"])
+@pytest.mark.parametrize("entry", ["0", "0 2", "-1 0", "0 x", "", "0 ²", "9"])
 def test_an_edge_naming_no_node_is_refused(entry: str) -> None:
     with pytest.raises(ValueError, match="do not name nodes"):
         type_graph_parts(["a", "b"], (), [entry])

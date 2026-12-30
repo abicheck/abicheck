@@ -262,13 +262,13 @@ def type_graph_parts(
             edges.append(entry)
             continue
         try:
-            source, *targets = (names[_position(text)] for text in entry.split())
+            source, first, *more = (names[_position(text)] for text in entry.split())
         except (IndexError, ValueError) as exc:
             raise ValueError(
                 f"contract_evidence: graph edges {entry!r} do not name nodes "
                 f"of a graph of {len(names)}."
             ) from exc
-        edges.extend((source, target) for target in targets)
+        edges.extend((source, target) for target in (first, *more))
     return nodes, edges
 
 
