@@ -82,6 +82,10 @@ The VTT and method-attribution cases are separate checker regressions to guard: 
 
 ## Two-build evidence for the declared ABI classes
 
+The [SysV boundary model](sysv-boundary.md) traces the catalogue to seven
+ABI operations and 30 observable parts. Its separate audit table includes
+the original fixture minima and new native controls for missing effects.
+
 The [evidence inventory](two-build-evidence.json) records the Linux x86-64
 SysV LP64 results against the [186-class fixture registry](../../formal/fixtures/c_abi_evidence_floor.csv).
 Every comparison starts with the release ELF and replacement ELF. Generated

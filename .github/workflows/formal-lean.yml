@@ -66,6 +66,7 @@ on:
       - 'tests/test_sysv_cxx_destructors.py'
       - 'tests/test_sysv_cxx_guard_*.py'
       - 'tests/test_sysv_contextual_*.py'
+      - 'tests/test_sysv_boundary_witnesses.py'
       - 'tests/_sysv_contextual_*.py'
       - 'tests/sysv_contextual_replay.py'
       - 'tests/data/sysv_contextual/**'
@@ -228,6 +229,16 @@ jobs:
           python3 -m tests.sysv_contextual_replay --lean "$RUNNER_TEMP/SysvContextualChecks.lean"
           cd formal/lean
           lake env lean "$RUNNER_TEMP/SysvContextualChecks.lean"
+
+      - name: Prove the SysV boundary crosswalk and verify the evidence table
+        run: |
+          python3 -m abiforge.run.sysv_boundary_audit > "$RUNNER_TEMP/sysv-boundary-evidence.csv"
+          diff -u research/standard-space/sysv-boundary-evidence.csv "$RUNNER_TEMP/sysv-boundary-evidence.csv"
+          python3 -m abiforge.run.sysv_boundary_audit --lean > "$RUNNER_TEMP/SysvBoundaryChecks.lean"
+          cd formal/lean
+          lake env lean --run SysvBoundaryExport.lean > "$RUNNER_TEMP/sysv_boundary_slots.csv"
+          diff -u ../fixtures/sysv_boundary_slots.csv "$RUNNER_TEMP/sysv_boundary_slots.csv"
+          lake env lean "$RUNNER_TEMP/SysvBoundaryChecks.lean"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean
@@ -1723,10 +1734,10 @@ jobs:
       - name: Verify contextual findings from provider artifacts
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "120"
+          ABICHECK_MIN_EXECUTED: "139"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:
