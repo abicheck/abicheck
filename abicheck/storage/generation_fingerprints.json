@@ -366,7 +366,7 @@
       "abicheck/extract/headers/resolved_slots.py": "c20dbc41e2e07610a17383ebb4ce400d26a0af05139b2f90c0d51b8da56730f2",
       "abicheck/extract/headers/scope_segments.py": "4f548450dd5e64b036652904b1a88cefcd94fa9ea4a392d4211c74a47035dc2a",
       "abicheck/extract/headers/source_identifiers.py": "4f897638d051d17965250cbcdecfb6de2a37adfab10ca397cbf02a8de5190df6",
-      "abicheck/extract/headers/specialization_nesting.py": "7d3b8ce0c1b349361e7cfb6829bbc3b0fbb6459d4645d2ed1fa7b103dde4073c",
+      "abicheck/extract/headers/specialization_nesting.py": "ed9801a834e8a99491c14ca15ea3234499fe09b5d82e51ae2698a3e97a954b37",
       "abicheck/extract/headers/std_reexports.py": "fc9a3aa7123707b327837a06ee3e6ba461f007b734b0a745446ad9e26ac3aac4",
       "abicheck/extract/headers/sysinc.py": "60843f1fff2a3cd7bd5fb656d753ee8f9f53af662ffca0843ab7b3661daeee92",
       "abicheck/extract/headers/template_default_scan.py": "ce339dc8dbb5ad58c29e0b09dbbaa2fb6aed40af50bd015b28849cbf7c02b7d2",
@@ -468,10 +468,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "348e0881e119e494d1057b7061d444b25a62b3c30442099aac2a7ee6020703fe",
+    "fingerprint": "dbacda01fb6ab27dffb38dfba27beab7110faa4d3278103bf217ba180e5543cb",
     "generation": 150,
     "pending_release": true,
-    "reason": "named specializations: a template nested in itself is completed two levels deep instead of to the round limit; clang completes the specializations CastXML has complete"
+    "reason": "named specializations: a template nested in itself is completed two levels deep instead of to the round limit; clang completes the specializations CastXML has complete. Release as generation 151 (policy/specialization_chain_drift.py)"
   },
   "resolver": {
     "files": {

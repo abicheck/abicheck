@@ -28,8 +28,8 @@ from abicheck.extract.headers.specialization_nesting import (
     MAX_SELF_NESTING,
     CompletedNames,
     followed_names,
-    self_nesting,
 )
+from abicheck.model.specialization_nesting import self_nesting
 
 _ASSERTED = re.compile(r"sizeof\((.+)\) > 0")
 

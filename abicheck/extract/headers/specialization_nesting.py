@@ -14,12 +14,12 @@ class gave is followed while no template sits inside its own arguments more than
 
 from __future__ import annotations
 
-import re
-from collections import Counter
 from collections.abc import Iterable
 from typing import NamedTuple
 
-__all__ = ["MAX_SELF_NESTING", "CompletedNames", "followed_names", "self_nesting"]
+from ...model.specialization_nesting import self_nesting
+
+__all__ = ["MAX_SELF_NESTING", "CompletedNames", "followed_names"]
 
 
 class CompletedNames(NamedTuple):
@@ -34,36 +34,6 @@ class CompletedNames(NamedTuple):
 #: ``vector<vector<int>>`` is ordinary; a third level that no header wrote is
 #: the chain above.
 MAX_SELF_NESTING = 2
-
-#: A template name with its opening bracket, or one bracket. ``->`` and a
-#: comparison inside parentheses open and close nothing.
-_TOKEN = re.compile(r"([\w:~]+)\s*<(?![<=])|->|[<>()]")
-
-
-def self_nesting(spelling: str) -> int:
-    """How often one template occurs on a single nesting path of *spelling*.
-
-    Told apart by unqualified name: one spelling can leave out the inline
-    namespace the other writes (``v1::future<future<int>>``)."""
-    path: list[str] = []
-    open_: Counter[str] = Counter()
-    deepest = 0
-    for token in _TOKEN.finditer(spelling):
-        text, name = token[0], token[1]
-        if name or text == "(":
-            path.append(name.rpartition(":")[2] if name else text)
-            open_[path[-1]] += 1
-            if name:
-                deepest = max(deepest, open_[path[-1]])
-        elif text == ")":
-            while path:
-                closed = path.pop()
-                open_[closed] -= 1
-                if closed == "(":
-                    break
-        elif text == ">" and path and path[-1] != "(":
-            open_[path.pop()] -= 1
-    return deepest
 
 
 def followed_names(names: Iterable[str], *, first_parse: bool) -> list[str]:

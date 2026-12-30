@@ -8,3 +8,9 @@
   finding them again one round at a time, and CastXML preprocesses the headers once.
 - Finding `inline` definitions outside a class and naming special members of class
   templates take a fraction of the time on large headers.
+
+### Changed
+
+- A snapshot no longer lists classes three or more levels into such a chain. A
+  baseline an earlier release wrote still does; from the next release on, comparing
+  with it reports them as extractor drift instead of removals.

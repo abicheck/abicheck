@@ -45,6 +45,7 @@ from ..policy.generation_drift_demotion import (
 )
 from ..policy.pe_export_generation_drift import qualify_pe_export_reclassification
 from ..policy.retired_function_drift import demote_retired_function_drift
+from ..policy.specialization_chain_drift import demote_specialization_chain_drift
 from ..storage.generation_migrations import (
     erased_extents_restored_between,
     extractor_generation_of,
@@ -122,6 +123,7 @@ def demote_cross_generation_drift(
         changes, old, new, old_generation, new_generation
     )
     demote_legacy_bit_offset_drift(changes, old, new, old_generation, new_generation)
+    demote_specialization_chain_drift(changes, old, new, old_generation, new_generation)
     changes = demote_pre74_builtin_alignment_drift(
         changes, old, new, old_generation, new_generation
     )
