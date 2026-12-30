@@ -60,8 +60,11 @@ def _run(command: list[str]) -> CompletedProcess[str]:
     return subprocess.run(command, capture_output=True, text=True, timeout=60)
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize("tool", ["clang", "castxml"])
+@pytest.mark.parametrize(
+    "tool",
+    # The marker asks for CastXML and GCC, which the clang cases do not need.
+    ["clang", pytest.param("castxml", marks=pytest.mark.integration)],
+)
 @pytest.mark.parametrize(
     ("text", "parses"),
     [
