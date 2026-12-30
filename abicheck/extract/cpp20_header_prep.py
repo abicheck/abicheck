@@ -98,6 +98,20 @@ def _preprocessed_header_content(
     return _prepare_content(content, for_language_mode_decision)
 
 
+#: Every construct the C++20 scan reports, and every type name that shadows
+#: one, contains one of these spellings.
+_CPP20_SPELLINGS = re.compile(rb"concept|requires|consteval|constinit|auto|std::")
+
+
+def _may_spell_cpp20(text: bytes) -> bool:
+    """Whether *text* can hold anything the C++20 scan looks for.
+
+    Preparing and scanning a C header set line by line takes seconds
+    on oneMKL and finds nothing, and each release member's processes repeat it.
+    """
+    return _CPP20_SPELLINGS.search(text) is not None
+
+
 def _prepare_content(
     content: bytes, for_language_mode_decision: bool
 ) -> tuple[bytes, bytes]:

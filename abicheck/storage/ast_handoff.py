@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import contextvars
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from ..deadline import check as check_deadline
+from .ast_cache_location import ast_cache_store
 from .derived_ast import DerivedAstArtifact
 
 __all__ = ["DEFERRED", "AstHandoff", "ast_handoff_scope", "current_ast_handoff"]
@@ -68,11 +69,20 @@ class AstHandoff:
         self._stored.set()
 
     def hand_over(
-        self, deferred: DerivedAstArtifact, project: Callable[[Path, Any], None]
+        self,
+        deferred: DerivedAstArtifact,
+        project: Callable[[Path, Any], None],
+        keys: Sequence[str] = (),
     ) -> None:
         """Leave the stored document to the join, wait for the dump, and clear
-        *deferred* for the next read. *project* stores a tree's projection."""
+        *deferred* for the next read. *project* stores a tree's projection.
+
+        *keys* names the cache entry the document was stored as, where known.
+        It is not the first one that was looked up when C headers turned out to
+        be C++, which the join knows from CastXML before it asks."""
         self._entry, self._project = deferred.cache_path, project
+        for key in keys:
+            self._entry = ast_cache_store(key, "clang").path(key)
         self.stored()
         self._wait(self._finished)
         deferred.value, deferred.used = None, False

@@ -81,6 +81,7 @@ from dataclasses import dataclass, field, fields as dataclass_fields, replace
 from enum import Enum
 from typing import Any, Generic, TypeVar
 
+from .abi_fundamental import AbiFundamental
 from .availability import FactStatus
 from .slot_state import bound_slot_state
 
@@ -339,9 +340,10 @@ def sync_present_facts(obj: object, *field_names: str) -> None:
         setattr(obj, f"{name}_fact", Fact.present(getattr(obj, name)))
 
 
-_SHAREABLE_VALUE_TYPES = (type(None), bool, tuple)
-#: Bounded only because ``producer`` is an open string; in practice a
-#: handful of backends times six statuses times four values.
+#: ``True`` and the empty value of one of these are immutable constants.
+_SHAREABLE_VALUE_TYPES = (type(None), bool, tuple, str)
+#: Bounded because ``producer``, a diagnostic and a type's ABI are open sets; in
+#: practice a few backends, reasons and fundamental types.
 _FLYWEIGHT_LIMIT = 4096
 _FLYWEIGHT: dict[tuple[object, ...], Fact[Any]] = {}
 #: ``Fact.present(v)`` for ``v`` in ``True``/``False``/``None`` and
@@ -443,19 +445,25 @@ class Fact(Generic[T]):
         (no diagnostics; value ``None``, a ``bool``, or ``()``) are served
         from one table instead of allocated per call. Keyed on the value's
         type as well as the value, since ``False == 0`` and ``True == 1``.
+
+        So are ``present("")``, a valueless fact with its reasons, and the ABI
+        of a fundamental type: oneMKL's 256k parameters have 12 of those.
         """
-        if (
-            not diagnostics
-            and type(value) in _SHAREABLE_VALUE_TYPES
-            and (value is None or value is True or value is False or value == ())
+        kind = type(value)
+        if (value is None or not diagnostics) and (
+            kind is AbiFundamental
+            or (kind in _SHAREABLE_VALUE_TYPES and (value is True or not value))
         ):
-            key = (cls, status, type(value), value, producer)
+            key = (cls, status, kind, value, diagnostics, producer)
             shared = _FLYWEIGHT.get(key)
             if shared is None:
                 if producer is not None:
                     producer = sys.intern(producer)
                 shared = cls(
-                    status=status, value=value, diagnostics=(), producer=producer
+                    status=status,
+                    value=value,
+                    diagnostics=diagnostics,
+                    producer=producer,
                 )
                 if len(_FLYWEIGHT) < _FLYWEIGHT_LIMIT:
                     _FLYWEIGHT[key] = shared

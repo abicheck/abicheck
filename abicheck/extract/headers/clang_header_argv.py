@@ -21,6 +21,7 @@ from ..._compiler_options import (
     split_gcc_options,
 )
 from ...header_utils import drop_include_tokens_duplicating_paths
+from ...model.option_macros import gcc_sized_deallocation
 from ..compiler_driver import needs_sycl_host_only, sycl_host_selector
 from ..openmp_header import with_omp_header
 from ..target_cpu import known_target_cpu
@@ -144,6 +145,8 @@ def render_clang_header_argv(
             cmd += ["-x", "c++"]
         if not explicit_std and context.force_cpp20:
             cmd += ["-std=gnu++20"]
+        if "clang-cl" not in Path(context.cc_bin).name:
+            cmd += gcc_sized_deallocation(cmd)
     if context.dpcpp_multi_context:
         cmd += ["-fsycl", "-v"]
     cmd = known_target_cpu(cmd, context.cc_bin)

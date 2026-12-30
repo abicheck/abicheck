@@ -34,7 +34,7 @@ with ast_acquisition_scope() if release == "1" else nullcontext():
         old_headers=[Path(old_headers)], new_headers=[Path(new_headers)],
         frontend="castxml",
     ).diff
-stored = len(list(backend_cache_dir(_CACHE_BACKEND).glob("*.json")))
+stored = len(list(backend_cache_dir(_CACHE_BACKEND).glob("*.pickle")))
 print(json.dumps([stored, sorted([c.kind.value, c.symbol] for c in result.changes)]))
 """
 

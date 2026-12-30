@@ -58,7 +58,6 @@ from typing import Any
 __all__ = [
     "OMIT",
     "LazyItems",
-    "LazySequence",
     "PreEncoded",
     "iter_json_compact",
     "iter_json_indented",
@@ -97,13 +96,6 @@ class LazyItems:
 
     keys: Sequence[str]
     produce: Callable[[str], Any]
-
-
-@dataclass(frozen=True)
-class LazySequence:
-    """A JSON array whose rows are produced on demand by the compact writer."""
-
-    produce: Callable[[], Iterator[Any]]
 
 
 @dataclass(frozen=True)
@@ -359,14 +351,6 @@ def iter_json_compact(obj: Any, *, depth: int = 2) -> Iterator[str]:
     whole document's. Compact output has no indentation to re-pad, which is
     what keeps this much simpler than :func:`iter_json_indented`.
     """
-    if isinstance(obj, LazySequence):
-        yield "["
-        for index, value in enumerate(obj.produce()):
-            if index:
-                yield ","
-            yield json.dumps(value, separators=_COMPACT_SEPARATORS)
-        yield "]"
-        return
     if isinstance(obj, LazyItems):
         emitted = 0
         for key in list(obj.keys):

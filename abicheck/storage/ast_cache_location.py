@@ -109,17 +109,19 @@ def reference_scratch_scoped(fn: _F) -> _F:
     return wrapper  # type: ignore[return-value]
 
 
-def ast_cache_entry_path(key: str, backend: str = "castxml") -> Path:
-    # One sub-directory per backend, and one parse-store entry (`<key>.json`) per
-    # key in it, so the castxml and clang entries never share a directory.
+def ast_cache_entry_path(
+    key: str, backend: str = "castxml", suffix: str = ".json"
+) -> Path:
+    # One sub-directory per backend, and one entry (`<key>.json` for the parse
+    # store) per key in it, so the castxml and clang entries never share a directory.
     if not AST_DISK_CACHE.enabled():
         AST_DISK_CACHE.record_bypass()
         root = _SCOPE_ROOT.get() or _reference_scratch_root()
         root.mkdir(parents=True, exist_ok=True)
         scratch = Path(tempfile.mkdtemp(prefix=f"{backend}-", dir=root))
-        return scratch / f"{key}.json"
+        return scratch / f"{key}{suffix}"
     cache_dir = backend_cache_dir(backend)
-    ast_cache_budget.note_use(cache_dir, entry := cache_dir / f"{key}.json")
+    ast_cache_budget.note_use(cache_dir, entry := cache_dir / f"{key}{suffix}")
     return entry
 
 

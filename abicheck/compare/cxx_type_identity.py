@@ -187,6 +187,11 @@ class CxxTypeNames(CTypeNames):
             for record in snapshot.declarations.types
             if record.is_template_pattern
         }
+        #: The scope of a declared name, and that scope without its arguments.
+        self._parents: Computed[str, str] = Computed(_parent)
+        self._parent_bases: Computed[str, str] = Computed(
+            lambda key: _template_base(self._parents[key])
+        )
         self._declared: dict[str, list[Declared]] = {}
         for key in self._index.qualified or self._index.bare:
             self._declared.setdefault(_leaf(key), []).append((key, True))
@@ -252,7 +257,7 @@ class CxxTypeNames(CTypeNames):
             if (key == bare or (key.endswith("::" + bare) and bare == name))
             # Only the template itself can name a member of its pattern.
             and (
-                (owner := _parent(key)) not in self._templates
+                (owner := self._parents[key]) not in self._templates
                 or owner == self._scope.owner
             )
         ]
@@ -362,7 +367,7 @@ class CxxTypeNames(CTypeNames):
         slot's own class template, or in the template itself."""
         owner = self._scope.owner or ""
         base = _template_base(owner)
-        return base != owner and _template_base(_parent(key)) == base
+        return base != owner and self._parent_bases[key] == base
 
     def instance(
         self, key: str, arguments: tuple[CType, ...], open_names: tuple[str, ...]

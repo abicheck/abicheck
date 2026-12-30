@@ -30,6 +30,8 @@ from ...extract.compiler_driver import (
 )
 from ...extract.openmp_header import with_omp_header
 from ...extract.target_cpu import known_target_cpu
+from ...model.intel_options import compiler_name, is_llvm_driver
+from ...model.option_macros import gcc_sized_deallocation
 from ..abi_flags import drop_code_loading_options
 from ..build_evidence import CompileUnit
 from ._argv import unredact_home
@@ -173,6 +175,12 @@ def _clang_context_args(
     if needs_sycl_host_only(clang_bin, [*cmd, *extra]):
         extra = [*extra, sycl_host_selector(extra)]
     cmd += extra
+    if (
+        not msvc
+        and invocation.language == "c++"
+        and not is_llvm_driver(compiler_name([invocation.compiler]))
+    ):
+        cmd += gcc_sized_deallocation(cmd)
     cmd = known_target_cpu(cmd, clang_bin)
     cmd = with_omp_header(cmd, clang_bin)
     # Both the AST-dump and the macro (``-E -dD``) argv carry this list, and a

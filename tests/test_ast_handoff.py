@@ -244,6 +244,42 @@ def test_a_dump_that_drops_headers_still_shares_one_tree(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("suffix", [".h", ".hh", ".hpp"])
+@pytest.mark.parametrize("lang", [None, "c++"])
+def test_the_join_builds_the_only_tree_whatever_names_the_language(
+    suffix: str,
+    lang: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A ``.h`` with C++ in it is looked up as C first and stored as C++; the
+    graph then waited for the C document and read the C++ one again (12 s a
+    side on oneDAL)."""
+    if not all(map(shutil.which, ("castxml", "clang++", "g++"))):
+        pytest.skip("needs castxml, clang++ and g++")
+    from abicheck.workflows.dump.native import run_dump
+
+    monkeypatch.setenv("ABICHECK_AST_FRONTEND", "castxml")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB", "0")
+    offered: list[object] = []
+    real = AstHandoff.offer
+
+    def offer(self: AstHandoff, entry: Path, tree: Any) -> None:
+        real(self, entry, tree)
+        offered.append(self._finished.is_set())
+
+    monkeypatch.setattr(AstHandoff, "offer", offer)
+    _, library = _library(tmp_path, "inline")
+    header = tmp_path / f"entry{suffix}"
+    # What only C++ can read sits in an included file, as in ``daal.h``.
+    header.write_text('#include <cstddef>\n#include "api.hpp"\n')
+    snapshot = run_dump(library, "elf", [header], [], "1.0", lang)
+    assert snapshot.declarations.functions
+    assert offered == [True]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("name", sorted(_HEADERS))
 def test_the_dump_does_not_depend_on_the_size_the_graph_streams_from(
     name: str, tmp_path: Path

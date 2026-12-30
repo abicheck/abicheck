@@ -126,6 +126,25 @@ def _cgroup_chain(root: str, rel: str | None) -> list[Path]:
     return chain
 
 
+def _reclaimable_bytes(cgroup: Path) -> int:
+    """File pages *cgroup* is charged for that the kernel drops on demand.
+
+    A scan writes and reads AST documents of several GB, and the kernel keeps
+    them cached until memory is asked for: counted as used, they left 0.8 GiB
+    of a 16 GiB container where 14 GiB could be allocated. The host's own
+    ``MemAvailable`` counts the active and the inactive pages the same way.
+    The ``total_`` rows of v1 include child cgroups, as its usage does.
+    """
+    try:
+        text = (cgroup / "memory.stat").read_text(encoding="ascii")
+    except (OSError, ValueError):
+        return 0
+    rows = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
+    prefix = "total_" if "total_inactive_file" in rows else ""
+    values = (rows.get(f"{prefix}{kind}_file", "0") for kind in ("active", "inactive"))
+    return sum(int(v) for v in values if v.isdecimal())
+
+
 def _cgroup_headroom_gib(
     root: str, rel: str | None, max_name: str, cur_name: str, unlimited: int | None
 ) -> float | None:
@@ -142,6 +161,7 @@ def _cgroup_headroom_gib(
         if limit is None or (unlimited is not None and limit >= unlimited):
             continue
         used = _read_int_file(str(d / cur_name)) or 0
+        used = max(0, used - _reclaimable_bytes(d))
         headroom = max(0.0, (limit - used) / _GIB)
         best = headroom if best is None else min(best, headroom)
     return best
@@ -153,8 +173,8 @@ def cgroup_available_mem_gib() -> float | None:
     Resolves the process's own cgroup (``/proc/self/cgroup``) and walks
     leaf->root for the tightest bounded limit -- cgroup v2
     (``memory.max`` - ``memory.current``) then v1
-    (``memory.limit_in_bytes`` - ``memory.usage_in_bytes``). ``None`` when
-    nothing is bounded (the common bare-metal/host case).
+    (``memory.limit_in_bytes`` - ``memory.usage_in_bytes``), cached file pages
+    the kernel can drop not counted as used. ``None`` when nothing is bounded (the common bare-metal/host case).
     """
     v2_rel, v1_rel = _cgroup_rel_paths()
     headroom = _cgroup_headroom_gib(

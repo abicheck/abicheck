@@ -137,12 +137,8 @@ MAX_RETAINED_CONTEXT_GROUPS = 8
 #: dropping a content-keyed entry that happens to hold the same object
 #: cannot free it while any id-keyed entry still mentions it.
 #:
-#: Bounded rather than flushed. Flushing between members was measured and
-#: rejected: it reparsed (18 legacy model constructions became 28) without
-#: reducing the peak, because the peak is one member's own working set, not
-#: the accumulation. An LRU keeps the shared-header case -- every member
-#: parsing the *same* header set -- at exactly one resident root, while a
-#: fan-out over genuinely distinct header sets stops accumulating.
+#: Bounded rather than flushed: flushing between members reparsed without
+#: reducing the peak, which is one member's own working set.
 MAX_RETAINED_RAW_ENTRIES = 4
 
 
@@ -164,13 +160,9 @@ class AstAcquisitionScope:
     not a slow one. ``retain`` is what makes that impossible, by keeping the
     object alive as long as any key mentioning its id exists.
 
-    That guarantee used to be bought with unbounded growth: every retained
-    root stayed resident for the whole request, so a release fan-out over N
-    distinct header sets held N parsed ASTs at once and never released one,
-    however long ago its last consumer finished. The retention is now
-    *grouped*: an entry created under a group is recorded with it, and a
-    group is released as a unit -- object and derived entries together, under
-    the lock -- so no key mentioning a freed id can ever survive its object.
+    Retention is *grouped*: an entry created under a group is recorded with
+    it, and a group is released as a unit -- object and derived entries
+    together, under the lock -- so no key mentioning a freed id survives it.
     Releasing is otherwise harmless because every entry here is a pure
     cache: a later consumer re-runs the producer and gets an equal result,
     paying time rather than reading something wrong.
@@ -221,17 +213,10 @@ class AstAcquisitionScope:
     ) -> None:
         """Release least-recently-used groups until the bound is met.
 
-        *protect* is the group the caller is in the middle of populating,
-        and it must be exempt. Least-recently-used order alone is not
-        enough: when every older candidate holds an in-flight producer the
-        scan falls through to the newest group -- the caller's own -- and
-        releasing it drops the group while ``run`` goes on to create the
-        entry, leaving a key mentioning a no-longer-retained object's id.
-        That is the same orphan the release policy exists to prevent, and
-        it is *not* hypothetical: an earlier version of this method
-        reasoned that the just-touched group "is the most recent and can
-        never evict itself", which is true only while some older group is
-        releasable. The table-wide invariant test caught it.
+        *protect* is the group the caller is populating, and it is exempt: when
+        every older candidate holds an in-flight producer the scan falls through
+        to the newest group, and releasing that one leaves a key mentioning the
+        id of an object nobody retains.
         """
         while len(self._groups) > bound:
             for token in list(self._groups):
@@ -258,14 +243,8 @@ class AstAcquisitionScope:
         key set that would have identified the orphan went with the group.
 
         So a group holding an *in-flight* entry is not released at all, and
-        this returns ``False``. An in-flight Future cannot be discarded (a
-        waiter is blocked on that exact object and would wait forever for a
-        result nobody will set), and if it is kept then its key mentions
-        this object's id, so the object must be kept too. An earlier
-        version of this method popped the group unconditionally and dropped
-        only the *completed* entries, which is precisely that hazard --
-        caught in review, not by the test that asserted the surviving
-        Future and never noticed the object had stopped being retained.
+        this returns ``False``: a waiter is blocked on that exact Future, and
+        its key mentions this object's id.
         """
         entry = self._groups.get(token)
         if entry is None:
@@ -403,6 +382,19 @@ class AstAcquisitionScope:
             ):
                 del self._entries[lookup]
                 self._ungrouped.pop(lookup, None)
+
+    def release_root(self, root: Any) -> None:
+        """Drop *root*: its group and every settled entry that answers with it."""
+        with self._lock:
+            if id(root) in self._groups and not self._release_group_locked(id(root)):
+                return
+            for lookup, future in list(self._entries.items()):
+                if not future.done() or future.exception() is not None:
+                    continue
+                answer = future.result()
+                if answer is root or (isinstance(answer, tuple) and answer[0] is root):
+                    del self._entries[lookup]
+                    self._ungrouped.pop(lookup, None)
 
     def run(
         self,
@@ -674,6 +666,13 @@ def retain_ast_context_object(value: Any) -> None:
     scope = _ast_acquisition_scope.get()
     if scope is not None:
         scope.retain(value)
+
+
+def release_ast_root(root: Any) -> None:
+    """Let *root* go before the request ends: its last reader is done. One that
+    asks again reads the disk entry."""
+    if (scope := _ast_acquisition_scope.get()) is not None:
+        scope.release_root(root)
 
 
 @contextmanager

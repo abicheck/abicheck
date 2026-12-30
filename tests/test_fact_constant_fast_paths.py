@@ -27,11 +27,13 @@ members with one string value compare equal.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from enum import Enum, StrEnum
 
 import pytest
 
 from abicheck.model import Param, ParamKind
+from abicheck.model.abi_fundamental import AbiFundamental, FundamentalEncoding
 from abicheck.model.availability import FactStatus
 from abicheck.model.fact import Fact
 
@@ -136,3 +138,34 @@ def test_an_unhashable_enum_member_still_works() -> None:
     assert got == _direct(FactStatus.PRESENT, _Unhashable.A)
     assert Fact.present(_Unhashable.A) is got
     assert Fact.present(_Unhashable.B).value is _Unhashable.B
+
+
+_INT = AbiFundamental(FundamentalEncoding.SIGNED, 4, 4)
+
+
+@pytest.mark.parametrize("value", ["", _INT, replace(_INT, size=8, align=8)], ids=repr)
+def test_a_repeated_small_value_is_one_object(value: object) -> None:
+    got = Fact.present(value)
+    assert got == _direct(FactStatus.PRESENT, value)
+    assert type(got.value) is type(value)
+    assert Fact.present(value) is got
+
+
+def test_equal_values_of_different_types_stay_apart() -> None:
+    values = ["", (), 0, False, 0.0, None]
+    for value in values:
+        got = Fact.present(value).value
+        assert type(got) is type(value) and got == value
+
+
+def test_a_valueless_fact_keeps_its_own_diagnostics() -> None:
+    one = Fact.not_collected("no headers")
+    assert one is Fact.not_collected("no headers")
+    assert one.diagnostics == ("no headers",)
+    assert Fact.not_collected("no DWARF").diagnostics == ("no DWARF",)
+    assert Fact.not_collected().diagnostics == ()
+
+
+@pytest.mark.parametrize("value", ["name", ("a",), 7])
+def test_a_value_that_can_be_anything_is_not_kept(value: object) -> None:
+    assert Fact.present(value) is not Fact.present(value)

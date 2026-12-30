@@ -50,6 +50,7 @@ from ...header_surface import (
     attach_observation_source,
     observation_input_key,
 )
+from ...missing_include_probe import run_missing_include_first
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_castxml_command,
@@ -79,6 +80,7 @@ from .document_evidence import (
 )
 from .dumper import _CastxmlParser
 from .policy import evaluate_castxml_version
+from .preprocessed_text import preprocess_command
 from .probe import (
     _castxml_cpp_retry_allowed,
     _validate_castxml_output,
@@ -630,7 +632,10 @@ def _run_castxml_attempt(
 
     try:
         try:
-            result = run(parse_cmd, timeout=120)
+            cheap = preprocess_command(cmd) if outcome_only else None
+            result = run_missing_include_first(
+                parse_cmd, cheap, functools.partial(run, timeout=120)
+            )
         except subprocess.TimeoutExpired as exc:
             stderr_snippet = ""
             if exc.stderr:

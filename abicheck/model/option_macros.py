@@ -33,7 +33,13 @@ from collections.abc import Sequence
 from .intel_options import compiler_name, is_llvm_driver, openmp_option
 from .macro_options import options_only, own_macros
 
-__all__ = ["DEFAULT_MACROS", "OPTION_MACROS", "macro_flag", "option_macros"]
+__all__ = [
+    "DEFAULT_MACROS",
+    "OPTION_MACROS",
+    "gcc_sized_deallocation",
+    "macro_flag",
+    "option_macros",
+]
 
 #: Every macro :func:`option_macros` can answer for.
 OPTION_MACROS = (
@@ -112,6 +118,18 @@ def _sized_deallocation(argv: Sequence[str]) -> str | None:
     if asked is None:
         asked = _BEFORE_CXX14.fullmatch(_standard(argv)) is None
     return "201309L" if asked else None
+
+
+def gcc_sized_deallocation(argv: Sequence[str]) -> list[str]:
+    """What a Clang reading GCC's C++ headers must add to declare what GCC does.
+
+    Before version 19 Clang has no ``operator delete(void*, size_t, align_val_t)``
+    unless asked, so a header that calls it did not parse: 73 of the 78 public
+    headers of Intel SVS.
+    """
+    if any(arg.endswith("sized-deallocation") for arg in argv):
+        return []
+    return ["-fsized-deallocation"] if _sized_deallocation(argv) else []
 
 
 def _gcc_macros(argv: Sequence[str]) -> dict[str, str | None]:

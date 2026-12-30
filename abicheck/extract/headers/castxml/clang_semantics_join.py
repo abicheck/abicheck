@@ -8,6 +8,7 @@ It shares the parsed XML elements without mutating the raw AST cache.
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ from ....model.inline_reach import InlineReach
 from ....model.language_standard import language_standard_year, last_language_standard
 from ....storage.ast_cache_location import ast_cache_store
 from ....storage.ast_handoff import current_ast_handoff
+from ....storage.header_ast_cache import release_ast_root
 from ... import cache_dep_manifest
 from ...declaration_provenance import build_public_set
 from ...dependency_header_roots import dependency_header_predicate
@@ -682,7 +684,15 @@ def join_clang_semantics(
         handoff.offer(
             ast_cache_store(stored_as[0], "clang").path(stored_as[0]), clang_root
         )
-    del clang_root
+        # The graph has its projection, so no reader is left for a tree of up
+        # to several GB, which the request's table would keep to its end. The
+        # scope indexes above point into it and at each other: only the cycle
+        # collector frees them, and it seldom runs on a heap of this size.
+        release_ast_root(clang_root)
+        del clang_root
+        gc.collect()
+    else:
+        del clang_root
     root = restore_deferred_type_spellings(root, deferred_types)
     root = with_declaration_rows(root, links)
     deps = clang_parse.manifest()

@@ -116,3 +116,77 @@ def test_real_gcc_omp_h_parses_and_keeps_declarations(
 
     walk(json.loads(fixed.stdout))
     assert {"omp_alloc", "omp_free", "malloc"} <= names
+
+
+_SIZED = "-fsized-deallocation"
+
+
+@pytest.mark.parametrize(
+    ("cc", "options", "cpp", "expected"),
+    [
+        ("clang", (), True, [_SIZED]),
+        ("clang", ("-std=c++14",), True, [_SIZED]),
+        ("clang", ("-std=gnu++20",), True, [_SIZED]),
+        ("clang", ("-std=c++11",), True, []),
+        ("clang", ("-std=gnu++98",), True, []),
+        ("clang", ("-fno-sized-deallocation",), True, ["-fno-sized-deallocation"]),
+        ("clang", (_SIZED,), True, [_SIZED]),
+        ("clang", (), False, []),
+        ("clang-cl", (), True, []),
+    ],
+)
+def test_l2_declares_the_sized_deallocation_gcc_does(
+    cc: str, options: tuple[str, ...], cpp: bool, expected: list[str]
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    cmd = _build_clang_header_command(
+        cc, "gnu", [], Path("agg.h"), force_cpp=cpp, gcc_option_tokens=options
+    )
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+    assert cmd[-1] == "agg.h"
+
+
+@pytest.mark.parametrize(
+    ("argv", "language", "expected"),
+    [
+        (["g++", "-c", "a.cpp"], "CXX", [_SIZED]),
+        (["g++", "-std=c++11", "-c", "a.cpp"], "CXX", []),
+        # A clang that built the unit answered for itself.
+        (["clang++", "-c", "a.cpp"], "CXX", []),
+        (["gcc", "-c", "a.c"], "C", []),
+    ],
+)
+def test_l4_declares_the_sized_deallocation_the_unit_had(
+    argv: list[str], language: str, expected: list[str]
+) -> None:
+    from abicheck.buildsource.source_extractors.clang_command import (
+        build_clang_command,
+    )
+
+    unit = CompileUnit(id="u", source=argv[-1], argv=argv, language=language)
+    unit.compiler = argv[0]
+    unit.standard = "c++11" if "-std=c++11" in argv else ""
+    cmd = build_clang_command(unit, Path(argv[-1]))
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("clang") is None, reason="clang not installed")
+@pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not installed")
+def test_a_header_gcc_accepts_for_its_sized_delete_parses(tmp_path: Path) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    hdr = tmp_path / "t.hpp"
+    hdr.write_text(
+        "#include <new>\n"
+        "inline void release(void* p, std::size_t n) {\n"
+        "  ::operator delete(p, n, std::align_val_t{64});\n}\n"
+    )
+    gcc = ["g++", "-std=c++17", "-fsyntax-only", "-x", "c++", str(hdr)]
+    assert subprocess.run(gcc, capture_output=True).returncode == 0
+    cmd = _build_clang_header_command(
+        "clang", "gnu", [], hdr, force_cpp=True, gcc_option_tokens=("-std=c++17",)
+    )
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[:2000]

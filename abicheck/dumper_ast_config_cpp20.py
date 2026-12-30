@@ -23,6 +23,7 @@ from typing import Literal
 from .extract.cpp20_header_prep import (
     _JOINED_CHAR_LITERAL_PATTERN,
     _JOINED_STRING_LITERAL_PATTERN,
+    _may_spell_cpp20,
     _prepare_content,
     _preprocessed_header_content as _preprocessed_header_content,
     _strip_literals_crossing_continuations as _strip_literals_crossing_continuations,
@@ -1011,12 +1012,9 @@ def _preprocess_headers(
 ) -> tuple[list[tuple[Path, bytes, bytes | None]], _Cpp20ShadowFlags]:
     """First pass: OR each header's shadow flags across all of them.
 
-    Returns ``(path, raw content, prepared scan content or None)`` per file so
-    the second pass can run against aggregate-wide flags. Only the four flag
-    bits are memoised per file content (``_SHADOW_MEMO``) -- never the
-    prepared text, which for a large header tree is tens of MB -- so a memo
-    hit leaves the scan content ``None`` and the second pass re-prepares it
-    only if its own per-file memo also misses.
+    Returns ``(path, raw content, prepared scan content or None)`` per file:
+    the second pass runs against aggregate-wide flags. Only the four flag
+    bits are memoised, not the prepared text: a hit leaves that ``None``.
     """
     per_file: list[tuple[Path, bytes, bytes | None]] = []
     bits = [False, False, False, False]
@@ -1024,6 +1022,8 @@ def _preprocess_headers(
         try:
             raw = path.read_bytes()
         except OSError:
+            continue
+        if not _may_spell_cpp20(raw):  # nothing to report or to shadow
             continue
         prepared: list[bytes] = []
         file_bits = _SHADOW_MEMO.get_or_compute(
@@ -1142,11 +1142,11 @@ def _scan_header_for_requirements(
         if _is_preprocessor_directive(logical):
             continue
         code = _strip_literals_joined(logical).split(b"//")[0]
-        kind = _requirement_kind(
-            _joined_lookahead(logical_lines, i, code), prev_nonblank_code, shadows
-        )
-        if kind is not None:
-            found.append(Cpp20Requirement(kind, str(path), start_no))
+        if _may_spell_cpp20(code):
+            lookahead = _joined_lookahead(logical_lines, i, code)
+            kind = _requirement_kind(lookahead, prev_nonblank_code, shadows)
+            if kind is not None:
+                found.append(Cpp20Requirement(kind, str(path), start_no))
         if code.strip():
             prev_nonblank_code = code
     return found

@@ -37,10 +37,16 @@ prevent and it is invisible to every other kind of test.
 
 from __future__ import annotations
 
+import gc
+import weakref
+
+import pytest
+
 from abicheck.storage.header_ast_cache import (
     MAX_RETAINED_CONTEXT_GROUPS,
     AstAcquisitionScope,
     ast_acquisition_scope,
+    release_ast_root,
     run_ast_acquisition,
 )
 
@@ -447,3 +453,46 @@ class TestThroughThePublicEntryPoint:
                 )
                 == "r0"
             )
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_a_released_root_is_freed_and_only_that_one(
+    grouped: bool, wrapped: bool
+) -> None:
+    """Oracle: the garbage collector, and the number of times a producer runs."""
+    runs: list[str] = []
+
+    def acquire(name: str):
+        def produce():
+            runs.append(name)
+            root = _Root(name)
+            return (root, None, True) if wrapped else root
+
+        got = run_ast_acquisition("clang", name, produce)
+        return got[0] if wrapped else got
+
+    with ast_acquisition_scope():
+        kept, gone = acquire("kept"), acquire("gone")
+        if grouped:
+            for root in (kept, gone):
+                run_ast_acquisition(
+                    "index", str(id(root)), lambda r=root: r, group=root
+                )
+            del root
+        watch = weakref.ref(gone)
+        release_ast_root(gone)
+        del gone
+        gc.collect()
+        assert watch() is None
+        assert acquire("kept") is kept
+        assert acquire("gone").payload == "gone"
+    assert runs == ["kept", "gone", "gone"]
+
+
+def test_releasing_a_root_the_request_never_held_keeps_the_others() -> None:
+    release_ast_root(_Root("no request at all"))
+    with ast_acquisition_scope():
+        held = run_ast_acquisition("clang", "k", lambda: _Root("held"))
+        release_ast_root(_Root("held"))
+        assert run_ast_acquisition("clang", "k", lambda: _Root("again")) is held

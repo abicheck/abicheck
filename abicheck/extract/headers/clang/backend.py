@@ -79,6 +79,7 @@ from ...header_surface import (
     attach_observation_source,
     observation_input_key,
 )
+from ...missing_include_probe import run_clang_probe
 from ...path_aliases import absolutize_include_roots
 from ..ast_config import (
     _build_clang_header_command,
@@ -444,17 +445,15 @@ def clang_header_dump(
         if _probe_only and "-ast-dump=json" in cmd:  # and its `-Xclang`
             i = cmd.index("-ast-dump=json")
             del cmd[i - 1 : i + 1]
+        parse = partial(
+            run_ast, timeout=clang_ast_timeout(), on_created=_ast_paths.append
+        )
         try:
-            if dpcpp_multi_context and not _probe_only:
-                return run_ast(
-                    cmd,
-                    timeout=clang_ast_timeout(),
-                    on_created=_ast_paths.append,
-                    sycl_context=frontend_context,
-                )
-            return run_ast(
-                cmd, timeout=clang_ast_timeout(), on_created=_ast_paths.append
-            )
+            if _probe_only:
+                return run_clang_probe(cmd, parse)
+            if dpcpp_multi_context:
+                return parse(cmd, sycl_context=frontend_context)
+            return parse(cmd)
         except subprocess.TimeoutExpired as exc:
             raise SnapshotError(
                 f"clang timed out after {exc.timeout:g} seconds parsing the header(s). "

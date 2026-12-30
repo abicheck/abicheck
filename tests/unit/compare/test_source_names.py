@@ -322,6 +322,35 @@ def test_a_template_member_that_moved_or_went_with_its_owner() -> None:
     assert found(snap(old), snap(MARK)) == [("type_removed", "n::Box")]
 
 
+@pytest.mark.parametrize(
+    "bases",
+    [
+        {"Box": ["Box<Ts...>"]},
+        {"Box": ["Mid<T0>"], "Mid": ["Box<Ts...>"]},
+        {"Box": ["Mid<T0>"], "Mid": ["n::Low<T0>"], "Low": ["Mid<Ts...>", "Box<>"]},
+    ],
+)
+@pytest.mark.parametrize("keeper", [None, "Box", "Mid", "Low", "Base"])
+def test_a_base_chain_that_leads_back_to_its_template(
+    bases: dict[str, list[str]], keeper: str | None
+) -> None:
+    """``Pack<T, Ts...> : Pack<Ts...>`` is one template name, so a base chain can
+    be a cycle. The member stays inherited only from a class on that chain."""
+    pattern = {
+        keys.TEMPLATE_CLASS + f"n::{name}": [[*above, "Base<T0>"], []]
+        for name, above in bases.items()
+    }
+    table = {**MARK, **pattern, keys.TEMPLATE_CLASS + "n::Base": [[], []]}
+    member_of = "template-function n::{}::f"
+    kept = {} if keeper is None else {member_of.format(keeper): [sig("int")]}
+    removed = ("inline_function_removed", "n::Box::f")
+    result = found(
+        snap({**table, member_of.format("Box"): [sig("int")]}),
+        snap({**table, **kept, "x": ""}),
+    )
+    assert (removed not in result) == (keeper in {*bases, "Base"})
+
+
 def test_a_template_alias_target() -> None:
     row = "template-alias Ptr"
     assert found(snap({**MARK, row: "T0*"}), snap({**MARK, row: "T0&"})) == [
