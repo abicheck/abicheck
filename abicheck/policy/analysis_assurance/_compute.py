@@ -58,6 +58,92 @@ if TYPE_CHECKING:
     from ...buildsource.pack import BuildSourcePack
 
 
+_VIRTUAL_LAYOUT_NOTES = (
+    (
+        DeclineCategory.SECONDARY_DESTRUCTOR,
+        "Secondary destructor slot compatibility remains unverified. "
+        "Replay the affected destruction route with a released client",
+    ),
+    (
+        DeclineCategory.SECONDARY_METHOD,
+        "Secondary virtual method compatibility remains unverified. "
+        "Replay the affected call with a released client",
+    ),
+    (
+        DeclineCategory.COVARIANT_RESULT,
+        "Covariant virtual-base result compatibility remains unverified. "
+        "Replay the affected call with a released client",
+    ),
+    (
+        DeclineCategory.COVARIANT_RECEIVER,
+        "Covariant receiver compatibility remains unverified. "
+        "Replay the affected call with a released client",
+    ),
+)
+
+
+def _record_virtual_layout_gaps(
+    result: DiffResult,
+    old: AbiSnapshot | None,
+    new: AbiSnapshot,
+    notes: list[str],
+) -> bool:
+    vtt_gap = False
+    virtual_layout_gap = False
+    virtual_layout_categories = {
+        category
+        for detector in result.detector_results
+        if detector.name == "elf_layout"
+        for category in detector.declined_categories
+    }
+    declined_vtts = {
+        name
+        for detector in result.detector_results
+        if detector.name == "elf_vtt_entries"
+        for name, _ in detector.declined
+    }
+    if (
+        old is not None
+        and old is not new
+        and (declined_vtts or virtual_layout_categories)
+    ):
+        old_hash = (
+            result.old_metadata.sha256 if result.old_metadata else old.binary_sha256
+        )
+        new_hash = (
+            result.new_metadata.sha256 if result.new_metadata else new.binary_sha256
+        )
+        different = not old_hash or old_hash != new_hash
+        vtt_gap = different and bool(declined_vtts)
+        virtual_layout_gap = different and bool(virtual_layout_categories)
+        if virtual_layout_gap:
+            notes.extend(
+                note
+                for category, note in _VIRTUAL_LAYOUT_NOTES
+                if category in virtual_layout_categories
+            )
+        if vtt_gap:
+            exported = {
+                symbol.name
+                for elf in (old.elf, new.elf)
+                if elf is not None
+                for symbol in elf.symbols
+                if symbol.name in declined_vtts
+            }
+            if exported:
+                notes.append(
+                    "VTT entry targets remain unverified. Compare binaries retaining "
+                    "the local construction table symbols or replay the affected "
+                    "construction path with a released client"
+                )
+            if declined_vtts - exported:
+                notes.append(
+                    "Local VTT compatibility remains unverified. Replay the affected "
+                    "construction or destruction path with a released client"
+                )
+    return vtt_gap or virtual_layout_gap
+
+
 def compute_analysis_assurance(
     result: DiffResult,
     old: AbiSnapshot | None,
@@ -227,85 +313,7 @@ def compute_analysis_assurance(
     notes.extend(declined_comparison_notes(result.detector_results))
     notes.extend(binary_gate_assurance_notes(result.changes))
 
-    vtt_gap = False
-    virtual_layout_gap = False
-    virtual_layout_categories = {
-        category
-        for detector in result.detector_results
-        if detector.name == "elf_layout"
-        for category in detector.declined_categories
-    }
-    declined_vtts = {
-        name
-        for detector in result.detector_results
-        if detector.name == "elf_vtt_entries"
-        for name, _ in detector.declined
-    }
-    if (
-        old is not None
-        and old is not new
-        and (declined_vtts or virtual_layout_categories)
-    ):
-        old_hash = (
-            result.old_metadata.sha256 if result.old_metadata else old.binary_sha256
-        )
-        new_hash = (
-            result.new_metadata.sha256 if result.new_metadata else new.binary_sha256
-        )
-        different = not old_hash or old_hash != new_hash
-        vtt_gap = different and bool(declined_vtts)
-        virtual_layout_gap = different and bool(virtual_layout_categories)
-        if (
-            virtual_layout_gap
-            and DeclineCategory.SECONDARY_DESTRUCTOR in virtual_layout_categories
-        ):
-            notes.append(
-                "Secondary destructor slot compatibility remains unverified. "
-                "Replay the affected destruction route with a released client"
-            )
-        if (
-            virtual_layout_gap
-            and DeclineCategory.SECONDARY_METHOD in virtual_layout_categories
-        ):
-            notes.append(
-                "Secondary virtual method compatibility remains unverified. "
-                "Replay the affected call with a released client"
-            )
-        if (
-            virtual_layout_gap
-            and DeclineCategory.COVARIANT_RESULT in virtual_layout_categories
-        ):
-            notes.append(
-                "Covariant virtual-base result compatibility remains unverified. "
-                "Replay the affected call with a released client"
-            )
-        if (
-            virtual_layout_gap
-            and DeclineCategory.COVARIANT_RECEIVER in virtual_layout_categories
-        ):
-            notes.append(
-                "Covariant receiver compatibility remains unverified. "
-                "Replay the affected call with a released client"
-            )
-        if vtt_gap:
-            exported = {
-                symbol.name
-                for elf in (old.elf, new.elf)
-                if elf is not None
-                for symbol in elf.symbols
-                if symbol.name in declined_vtts
-            }
-            if exported:
-                notes.append(
-                    "VTT entry targets remain unverified. Compare binaries retaining "
-                    "the local construction table symbols or replay the affected "
-                    "construction path with a released client"
-                )
-            if declined_vtts - exported:
-                notes.append(
-                    "Local VTT compatibility remains unverified. Replay the affected "
-                    "construction or destruction path with a released client"
-                )
+    virtual_layout_gap = _record_virtual_layout_gaps(result, old, new, notes)
 
     if (export_accounting.unaccounted or 0) > 0:
         notes.append(
@@ -352,7 +360,6 @@ def compute_analysis_assurance(
             or target_unresolved
             or is_comparability_bounded(result.comparability_assurance)
             or unobserved_gap
-            or vtt_gap
             or virtual_layout_gap
         ),
         nothing_requested=nothing_requested,

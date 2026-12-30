@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import tempfile
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
 
@@ -129,4 +132,49 @@ def measure_schedule(
         "controls": controls,
         "rows": rows,
         "certificate": certificate,
+    }
+
+
+def schedule_main(
+    description: str | None, replay: Callable[..., dict[str, Any]]
+) -> None:
+    """Run a compiler observation schedule and write its JSON report."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cc", default="g++")
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        help="rebuild representatives from this complete report",
+    )
+    parser.add_argument(
+        "--artifacts",
+        action="store_true",
+        help="preserve artifact and outcome observations",
+    )
+    args = parser.parse_args()
+    if args.artifacts and args.reference is None:
+        parser.error("--artifacts requires --reference")
+    reference = json.loads(args.reference.read_text()) if args.reference else None
+    with tempfile.TemporaryDirectory() as tmp:
+        report = replay(
+            Path(tmp), args.cc, reference=reference, artifacts_only=args.artifacts
+        )
+    args.output.write_text(json.dumps(report, indent=2) + "\n")
+
+
+def observation_row(
+    flags: tuple[str, ...],
+    probe: dict[str, Any],
+    diagnostics: dict[str, Any],
+    artifact: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "flags": list(flags),
+        "observation": {
+            "probe": probe,
+            "provider_diagnostics": diagnostics,
+            **artifact,
+        },
+        "artifact_observation": artifact,
     }

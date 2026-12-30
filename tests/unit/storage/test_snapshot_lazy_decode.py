@@ -204,7 +204,7 @@ def test_lazy_load_matches_eager_load(path: Path) -> None:
 _COPIES: dict[str, Callable[[AbiSnapshot], AbiSnapshot]] = {
     "copy": copy.copy,
     "deepcopy": copy.deepcopy,
-    "pickle": lambda s: pickle.loads(pickle.dumps(s)),
+    "pickle": lambda s: pickle.loads(pickle.dumps(s)),  # nosec B301
     "replace": lambda s: dataclasses.replace(s),
 }
 
@@ -398,7 +398,7 @@ def _run_detector(entry: Any, old: AbiSnapshot, new: AbiSnapshot) -> None:
                 entry.support_fn(old, new)
             entry.fn(old, new)
         except Exception:  # noqa: BLE001 -- only decoding is observed here
-            pass
+            return
 
 
 registry.ensure_loaded()

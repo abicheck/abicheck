@@ -38,15 +38,30 @@ castxml and abicheck on PATH, x86-64 Linux.
 
 from __future__ import annotations
 
-import argparse
 import itertools
 import json
 import re
-import subprocess
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+if __name__ == "__main__" and not __package__:
+    from function_batch import (
+        batch_main,
+        batch_summary,
+        compare_batch,
+        report_verdict,
+        run_command,
+    )
+else:
+    from formal.experiments.function_batch import (
+        batch_main,
+        batch_summary,
+        compare_batch,
+        report_verdict,
+        run_command,
+    )
 
 HERE = Path(__file__).resolve().parent
 EXPORT = HERE.parent / "lean" / "ret_fragment_cases.json"
@@ -221,10 +236,6 @@ SHOW = {
 }
 
 
-def _run(cmd: list[str], **kw) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)  # noqa: S603
-
-
 def _proto(name: str, ret: str, params: list[str]) -> str:
     return f"{ret} {name}({_params(tuple(params))})"
 
@@ -335,7 +346,7 @@ def observed(row: dict, r_line: str | None, a_line: str) -> tuple[bool, bool]:
 def _build(out: Path, cc: str) -> tuple[dict[int, str], dict[int, str]]:
     common = ["-std=c11", "-O0", "-I", str(out)]
     for side in ("old", "new"):
-        _run(
+        run_command(
             [
                 cc,
                 *common,
@@ -349,7 +360,7 @@ def _build(out: Path, cc: str) -> tuple[dict[int, str], dict[int, str]]:
             check=True,
         )
     exe = out / f"main_{cc}"
-    _run(
+    run_command(
         [
             cc,
             "-std=gnu11",
@@ -364,57 +375,15 @@ def _build(out: Path, cc: str) -> tuple[dict[int, str], dict[int, str]]:
         ],
         check=True,
     )
-    lines = _run([str(exe)], check=True).stdout.splitlines()
+    lines = run_command([str(exe)], check=True).stdout.splitlines()
     rs = {int(ln.split()[1]): ln for ln in lines if ln.startswith("R ")}
     as_ = {int(ln.split()[1]): ln for ln in lines if ln.startswith("A ")}
     return rs, as_
 
 
-_SUBJ = re.compile(r"^f(\d+)$")
-
-
-def _compare(out: Path, cc: str) -> dict[int, list[dict]]:
-    rep = out / f"compare_{cc}.json"
-    rep.unlink(missing_ok=True)
-    proc = _run(
-        [
-            "abicheck",
-            "compare",
-            str(out / f"libold_{cc}.so"),
-            str(out / f"libnew_{cc}.so"),
-            "--set",
-            "compile.lang=c",
-            "--header",
-            f"old={out / 'old.h'}",
-            "--header",
-            f"new={out / 'new.h'}",
-            "-o",
-            f"json={rep}",
-        ]
-    )
-    if proc.returncode not in (0, 2, 4) or not rep.exists():
-        sys.stderr.write(proc.stderr)
-        raise SystemExit(f"abicheck compare ({cc}) failed with exit {proc.returncode}")
-    by: dict[int, list[dict]] = {}
-    for ch in json.loads(rep.read_text(encoding="utf-8"))["changes"]:
-        m = _SUBJ.match(ch["symbol"])
-        by.setdefault(int(m.group(1)) if m else -1, []).append(ch)
-    return by
-
-
 def observed_report(changes: list[dict]) -> tuple[list[str], str]:
     """A case's finding kinds and its verdict."""
-    sev = {ch["severity"] for ch in changes}
-    verdict = (
-        "no_change"
-        if not changes
-        else "breaking"
-        if "breaking" in sev
-        else "api_break"
-        if "api_break" in sev
-        else ",".join(sorted(sev))
-    )
-    return sorted(ch["kind"] for ch in changes), verdict
+    return sorted(ch["kind"] for ch in changes), report_verdict(changes)
 
 
 def check_batch(
@@ -427,7 +396,7 @@ def check_batch(
         t0 = time.perf_counter()
         rs, as_ = _build(out, cc)
         t1 = time.perf_counter()
-        by = _compare(out, cc)
+        by = compare_batch(out, cc)
         t2 = time.perf_counter()
         call_bad, abi_bad = [], []
         for r in rows:
@@ -439,46 +408,25 @@ def check_batch(
             want = (sorted(cls["findings"]), cls["verdict"])
             if got_r != want:
                 abi_bad.append((r["id"], got_r, want))
-        res["compilers"][cc] = {
-            "call_agree": len(rows) - len(call_bad),
-            "call_disagree": len(call_bad),
-            "call_compatible": sum(r["call"] for r in rows),
-            "crashed": sum(as_[r["id"]].split()[2] == "1" for r in rows),
-            "sentinel_written": sum(
-                r["id"] in rs and rs[r["id"]].split()[2] == "1" for r in rows
-            ),
-            "abicheck_agree": len(rows) - len(abi_bad),
-            "abicheck_disagree": len(abi_bad),
-            "stray_findings": len(by.get(-1, [])),
-            "call_examples": call_bad[:5],
-            "abicheck_examples": abi_bad[:5],
-            "seconds_build_and_run": round(t1 - t0, 2),
-            "seconds_abicheck": round(t2 - t1, 2),
-        }
+        res["compilers"][cc] = batch_summary(
+            rows,
+            by,
+            call_bad,
+            abi_bad,
+            t1 - t0,
+            t2 - t1,
+            extra_call_counts={
+                "crashed": sum(as_[r["id"]].split()[2] == "1" for r in rows),
+                "sentinel_written": sum(
+                    r["id"] in rs and rs[r["id"]].split()[2] == "1" for r in rows
+                ),
+            },
+        )
     return res
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("out", type=Path)
-    ap.add_argument("--reduced", action="store_true", help="only class representatives")
-    ap.add_argument("--compilers", default="gcc,clang")
-    a = ap.parse_args(argv)
-    data = load_export()
-    rows, classes = data["rows"], data["classes"]
-    if a.reduced:
-        rows = [r for r in rows if r["rep"]]
-    t0 = time.perf_counter()
-    res = check_batch(a.out, rows, classes, tuple(a.compilers.split(",")))
-    res["mode"] = "batch " + ("reduced" if a.reduced else "full")
-    res["wall_seconds"] = round(time.perf_counter() - t0, 2)
-    (a.out / "summary.json").write_text(json.dumps(res, indent=1))
-    print(json.dumps(res, indent=1))
-    failed = any(
-        c["call_disagree"] or c["abicheck_disagree"] or c["stray_findings"]
-        for c in res["compilers"].values()
-    )
-    return 1 if failed else 0
+    return batch_main(__doc__ or "", load_export, check_batch, argv)
 
 
 if __name__ == "__main__":

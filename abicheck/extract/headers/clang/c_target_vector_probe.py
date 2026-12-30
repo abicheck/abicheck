@@ -115,6 +115,39 @@ def _register_widths(ir: str, prefix: str) -> dict[str, str]:
     return widths
 
 
+def _probe_literal_widths(
+    source: Path,
+    compiler_args: list[str],
+    attrs: dict[str, str],
+    manifest: cache_dep_manifest.DepManifest,
+    *,
+    cxx: bool,
+) -> dict[str, str]:
+    prefix = f"__abicheck_features_{uuid4().hex}_"
+    helpers = {
+        f"{prefix}{i}": literal for i, literal in enumerate(sorted(set(attrs.values())))
+    }
+    linkage = 'extern "C" ' if cxx else ""
+    source.write_text(
+        "".join(
+            f"{linkage}__attribute__((target({json.dumps(literal)}))) void {fn}(void) {{}}\n"
+            for fn, literal in helpers.items()
+        ),
+        encoding="utf-8",
+    )
+    ir = run_bounded(
+        [*compiler_args, "-S", "-emit-llvm", str(source), "-o", "-"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if ir.returncode or not cache_dep_manifest.verify(manifest):
+        return {}
+    return {
+        helpers[fn]: width for fn, width in _register_widths(ir.stdout, prefix).items()
+    }
+
+
 def record_c_target_vector_widths(
     root: dict[str, Any],
     headers: list[Path],
@@ -157,31 +190,9 @@ def record_c_target_vector_widths(
                 }
             if not attrs:
                 return
-            prefix = f"__abicheck_features_{uuid4().hex}_"
-            helpers = {
-                f"{prefix}{i}": literal
-                for i, literal in enumerate(sorted(set(attrs.values())))
-            }
-            linkage = 'extern "C" ' if cxx else ""
-            source.write_text(
-                "".join(
-                    f"{linkage}__attribute__((target({json.dumps(literal)}))) void {fn}(void) {{}}\n"
-                    for fn, literal in helpers.items()
-                ),
-                encoding="utf-8",
+            resolved = _probe_literal_widths(
+                source, argv[: -len(tail)], attrs, manifest, cxx=cxx
             )
-            ir = run_bounded(
-                [*argv[: -len(tail)], "-S", "-emit-llvm", str(source), "-o", "-"],
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if ir.returncode or not cache_dep_manifest.verify(manifest):
-                return
-            resolved = {
-                helpers[fn]: width
-                for fn, width in _register_widths(ir.stdout, prefix).items()
-            }
             for name, literal in attrs.items():
                 if literal in resolved:
                     for mangled in symbols[name]:

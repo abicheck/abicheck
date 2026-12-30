@@ -1157,9 +1157,9 @@ class TestJunitScopeProjection:
     def test_warn_accepted_unsupported_member_is_skipped_not_errored(
         self, tmp_path: Path
     ) -> None:
-        import xml.etree.ElementTree as ET
+        from defusedxml.ElementTree import fromstring
 
-        root = ET.fromstring(self._junit(tmp_path, policy="warn"))
+        root = fromstring(self._junit(tmp_path, policy="warn"))
         assert root.get("errors") == "0"
         scope = next(
             s
@@ -1173,9 +1173,9 @@ class TestJunitScopeProjection:
     def test_block_errors_the_unsupported_member_and_the_scope_case(
         self, tmp_path: Path
     ) -> None:
-        import xml.etree.ElementTree as ET
+        from defusedxml.ElementTree import fromstring
 
-        root = ET.fromstring(self._junit(tmp_path, policy="block"))
+        root = fromstring(self._junit(tmp_path, policy="block"))
         scope = next(
             s
             for s in root.iter("testsuite")
@@ -1188,7 +1188,7 @@ class TestJunitScopeProjection:
         assert root.get("errors") == "1"
 
     def test_zero_pair_release_errors_under_every_policy(self, tmp_path: Path) -> None:
-        import xml.etree.ElementTree as ET
+        from defusedxml.ElementTree import fromstring
 
         old, new = tmp_path / "old", tmp_path / "new"
         _write(old, "liba.json", _snap("liba.so"))
@@ -1211,7 +1211,7 @@ class TestJunitScopeProjection:
                     str(cfg),
                 ],
             )
-            root = ET.fromstring(result.stdout)
+            root = fromstring(result.stdout)
             assert int(root.get("errors") or 0) >= 1, policy
             assert any(
                 c.get("name") == "no_comparison_completed"

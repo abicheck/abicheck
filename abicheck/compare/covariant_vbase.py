@@ -83,6 +83,24 @@ def _public_virtual_bases(record: RecordType | None) -> set[str]:
     }
 
 
+def _virtual_methods_by_signature(
+    snapshot: AbiSnapshot, needed: set[str]
+) -> dict[str, dict[str, list[tuple[str, str]]]]:
+    methods: dict[str, dict[str, list[tuple[str, str]]]] = {}
+    for name, function in exported_functions_by_mangled(snapshot).items():
+        if not function.is_virtual or function.return_pointer_depth != 1:
+            continue
+        owner = owner_class_of(function)
+        if owner is None or owner not in needed:
+            continue
+        result = _declared_result_type(snapshot, name)
+        leading, scope, signature = (demangle(name) or "").partition(owner + "::")
+        if result is None or leading or not scope:
+            continue
+        methods.setdefault(owner, {}).setdefault(signature, []).append((name, result))
+    return methods
+
+
 def _header_covariances(
     snapshot: AbiSnapshot, receivers: set[str]
 ) -> dict[str, set[tuple[str, str, str]]]:
@@ -96,19 +114,7 @@ def _header_covariances(
         return {}
     needed.update(owner for owner, bases in receiver_bases.items() if bases)
 
-    methods: dict[str, dict[str, list[tuple[str, str]]]] = {}
-    for name, function in exported_functions_by_mangled(snapshot).items():
-        if not function.is_virtual or function.return_pointer_depth != 1:
-            continue
-        owner = owner_class_of(function)
-        if owner is None or owner not in needed:
-            continue
-        result = _declared_result_type(snapshot, name)
-        leading, scope, signature = (demangle(name) or "").partition(owner + "::")
-        if result is None or leading or not scope:
-            continue
-        methods.setdefault(owner, {}).setdefault(signature, []).append((name, result))
-
+    methods = _virtual_methods_by_signature(snapshot, needed)
     candidates: dict[str, set[tuple[str, str, str]]] = {}
     for owner, bases in receiver_bases.items():
         for signature, overrides in methods.get(owner, {}).items():

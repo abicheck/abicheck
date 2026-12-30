@@ -25,12 +25,12 @@ import copy
 import importlib
 import inspect
 import json
-import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from datetime import date, timedelta
 from unittest import mock
 
 import pytest
+from defusedxml.ElementTree import fromstring
 
 from abicheck.checker import Change, ChangeKind, DiffResult, LibraryMetadata, Verdict
 from abicheck.frontends.render import render_envelope, render_output
@@ -226,7 +226,7 @@ class TestJunitReusesSharedDocument:
 
     @staticmethod
     def _audit_properties(xml_text: str) -> dict[str, str]:
-        root = ET.fromstring(xml_text)
+        root = fromstring(xml_text)
         testsuite = root.find("testsuite")
         assert testsuite is not None
         props = testsuite.find("properties")
@@ -266,9 +266,7 @@ class TestJunitReusesSharedDocument:
         assert with_doc == without_doc
 
     def test_junit_format_builds_the_shared_document_exactly_once(self) -> None:
-        suite = ET.fromstring(
-            _render_built_once("junit", _result([_BREAKING, _ADDITION]))
-        )
+        suite = fromstring(_render_built_once("junit", _result([_BREAKING, _ADDITION])))
         assert (suite.get("tests"), suite.get("failures")) == ("2", "1")
         assert [tc.get("name") for tc in suite.iter("testcase")] == [
             "_Z3foov",
@@ -282,7 +280,7 @@ class TestJunitReusesSharedDocument:
         rendered = _render_built_once(
             "junit", _result([_BREAKING, _ADDITION]), report_mode="root-cause"
         )
-        suite = ET.fromstring(rendered)
+        suite = fromstring(rendered)
         assert (suite.get("tests"), suite.get("failures")) == ("2", "1")
 
 
@@ -1573,7 +1571,7 @@ class TestSarifAndJunitDecisionBoundary:
             xml = to_junit_xml(result, envelope=envelope)
 
         spy.assert_not_called()
-        suite = ET.fromstring(xml)
+        suite = fromstring(xml)
         assert (suite.get("tests"), suite.get("failures")) == ("2", "1")
 
     def test_sarif_and_junit_reuse_helper_is_the_single_disposition_audit_source(

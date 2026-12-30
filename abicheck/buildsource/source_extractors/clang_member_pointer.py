@@ -68,6 +68,32 @@ def _return_target(stmt: Node, members: dict[str, str]) -> str:
     return member + path if member else ""
 
 
+def _local_selector(
+    declaration: Node, selectors: dict[str, str]
+) -> tuple[str, str] | None:
+    local = _single_child(declaration)
+    if (
+        local.get("kind") != "VarDecl"
+        or not local.get("id")
+        or local.get("storageClass")
+    ):
+        return None
+    if local.get("type", {}).get("qualType") not in {
+        "unsigned int",
+        "const unsigned int",
+        "volatile unsigned int",
+    }:
+        return None
+    init = _single_child(local)
+    if (
+        init.get("castKind") != "LValueToRValue"
+        or init.get("kind") != "ImplicitCastExpr"
+    ):
+        return None
+    value = selectors.get(_ref(_single_child(init)))
+    return (local["id"], value) if value is not None else None
+
+
 def _function_target(
     function: Node, selectors: dict[str, str], members: dict[str, str]
 ) -> str:
@@ -80,30 +106,11 @@ def _function_target(
     statements = body.get("inner", [])
     if len(statements) < 3 or statements[0].get("kind") != "DeclStmt":
         return ""
-    local = _single_child(statements[0])
-    if (
-        local.get("kind") != "VarDecl"
-        or not local.get("id")
-        or local.get("storageClass")
-    ):
+    selector = _local_selector(statements[0], selectors)
+    if selector is None:
         return ""
-    if local.get("type", {}).get("qualType") not in {
-        "unsigned int",
-        "const unsigned int",
-        "volatile unsigned int",
-    }:
-        return ""
-    init = _single_child(local)
-    if (
-        init.get("castKind") != "LValueToRValue"
-        or init.get("kind") != "ImplicitCastExpr"
-    ):
-        return ""
-    value = selectors.get(_ref(_single_child(init)))
-    if value is None:
-        return ""
+    local_id, value = selector
     selected = ""
-    local_id = local["id"]
     for stmt in statements[1:-1]:
         inside = stmt.get("inner", [])
         if stmt.get("kind") != "IfStmt" or len(inside) != 2:
