@@ -157,6 +157,66 @@ theorem compare_by_operation (old new : Boundary Input Output)
       rw [← same]
       exact ih _ _
 
+/-- A profile partitions complete contact contexts, including their histories.
+    Its representative map must preserve the observation in each build. -/
+structure ContactPartition (Input : Type) (Key : Type) where
+  keys : List Key
+  classify : List (Request Input × Output) → Request Input → Key
+  representative : Key → List (Request Input × Output) × Request Input
+  exhaustive : ∀ history request, classify history request ∈ keys
+
+theorem compare_by_representative {Key : Type}
+    (partition : ContactPartition (Output := Output) Input Key)
+    (old new : Boundary Input Output)
+    (preserves : ∀ (provider : Boundary Input Output), provider = old ∨ provider = new →
+      ∀ history request,
+        let representative := partition.representative (partition.classify history request)
+        provider history request = provider representative.1 representative.2)
+    (agree : ∀ key ∈ partition.keys,
+      let representative := partition.representative key
+      old representative.1 representative.2 = new representative.1 representative.2)
+    (history : List (Request Input × Output)) (fuel : Nat)
+    (consumer : Consumer Input Output Result) :
+    run old history fuel consumer = run new history fuel consumer := by
+  apply compare_by_operation old new _ history fuel consumer
+  intro _ _ previous request _
+  exact (preserves old (.inl rfl) previous request).trans
+    ((agree _ (partition.exhaustive previous request)).trans
+      (preserves new (.inr rfl) previous request).symm)
+
+/-- A deterministic execution behind the observed ABI boundary. A refinement
+    must match the reply and preserve the relation after updating concrete
+    state and appending the contact to the observation history. -/
+def runMachine {State : Type}
+    (step : State → Request Input → State × Output) (state : State) :
+    Nat → Consumer Input Output Result → Option Result
+  | _, .done result => some result
+  | 0, .next _ _ => none
+  | fuel + 1, .next request resume =>
+    let (nextState, answer) := step state request
+    runMachine step nextState fuel (resume answer)
+
+theorem runMachine_refines {State : Type}
+    (step : State → Request Input → State × Output)
+    (provider : Boundary Input Output)
+    (related : State → List (Request Input × Output) → Prop)
+    (soundStep : ∀ state history, related state history → ∀ request,
+      (step state request).2 = provider history request ∧
+      related (step state request).1 ((request, provider history request) :: history))
+    (state : State) (history : List (Request Input × Output))
+    (initial : related state history) (fuel : Nat)
+    (consumer : Consumer Input Output Result) :
+    runMachine step state fuel consumer = run provider history fuel consumer := by
+  induction fuel generalizing state history consumer with
+  | zero => cases consumer <;> rfl
+  | succ fuel ih =>
+    cases consumer with
+    | done _ => rfl
+    | next request resume =>
+      obtain ⟨answer, preserved⟩ := soundStep state history initial request
+      simp only [runMachine, run, answer]
+      exact ih _ _ preserved _
+
 /-- In the model any one slot can differ while every other slot agrees.
     This is a separation result for the model, not a claim about which
     individual changes a native compiler can generate in isolation. -/

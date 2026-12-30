@@ -26,12 +26,61 @@ class PublicProbe:
     opens_dsos: bool = False
 
 
+_GUARD_ACQUIRE = "-Wl,--export-dynamic-symbol=__cxa_guard_acquire"
+_GUARD_THREADS = (
+    "-pthread",
+    "-ldl",
+    _GUARD_ACQUIRE,
+    "-Wl,--export-dynamic-symbol=__cxa_guard_abort",
+)
+
 PUBLIC_PROBES = {
+    "hidden-static-guard-concurrent-publication": PublicProbe(
+        "guard-contention",
+        "hold the initializer open while another caller enters the guard",
+        "73 73 73 1 0 0",
+        "73 -1 73 1 -1 1",
+        ("overlap",),
+        _GUARD_THREADS,
+    ),
+    "hidden-static-guard-abort-with-waiter": PublicProbe(
+        "guard-contention",
+        "throw on the first initialization with a caller waiting",
+        "-1 73 73 2 1 0 1",
+        "-1 -1 -1 1 0 0 0",
+        ("throws",),
+        _GUARD_THREADS,
+    ),
+    "hidden-static-guard-repeated-abort-with-waiters": PublicProbe(
+        "guard-contention",
+        "fail initialization twice with two waiting callers before retry",
+        "-1 -1 1 73 1 73 3 2 2",
+        "-1 -1 0 -1 0 -1 1 0 2",
+        ("2-failures",),
+        _GUARD_THREADS,
+    ),
+    "hidden-static-guard-cross-slot-reentry": PublicProbe(
+        "guard-reentry",
+        "reenter through the other slot during initialization",
+        "0 1 100 71 100 71 1 1 1 1",
+        "0 1 100 -1 100 71 1 0 1 0",
+        ("peer", "0"),
+        ("-ldl", _GUARD_ACQUIRE),
+    ),
     "cxx-local-nested-vtt-routes": PublicProbe(
         "vtt", "construct M as a base of D", "20 30 40", "10 30 40"
     ),
     "static-guard-weak-import-with-version-need": PublicProbe(
         "weak-guard", "initialize without a rescue definition", "17", "91"
+    ),
+    "template-static-gnu-unique-lookup-retention": PublicProbe(
+        "unique-retention",
+        "look up the exported static before the last close and then reopen",
+        "17 1 43",
+        "17 0 17",
+        ("lookup",),
+        ("-ldl",),
+        opens_dsos=True,
     ),
     "hidden-exception-retention": PublicProbe(
         "exception-retention",
@@ -46,6 +95,40 @@ PUBLIC_PROBES = {
         "1 1",
         "2 3",
         flags=("-pthread",),
+    ),
+    "hidden-exception-provider-unload": PublicProbe(
+        "exception-unload",
+        "close the final loader handle while holding a public exception",
+        "1 1",
+        "0 0",
+        flags=("-ldl",),
+        opens_dsos=True,
+    ),
+    "hidden-tls-pending-dlclose": PublicProbe(
+        "tls-pending-close",
+        "drop the last loader handle while the worker is alive",
+        "1 0 0 1 0 0",
+        "0 0 0 0 0 0",
+        flags=("-pthread", "-ldl"),
+        opens_dsos=True,
+    ),
+    "hidden-tls-dlmopen-close-and-reload": PublicProbe(
+        "tls-namespace-close",
+        "close, join and reload in a separate glibc namespace",
+        "0 0 1 0 0 1 0 1 1 0",
+        "0 0 0 2 2 0 2 0 0 2",
+        ("new", "ordinary-open"),
+        ("-pthread", "-ldl"),
+        opens_dsos=True,
+    ),
+    "hidden-tls-two-worker-close-and-reload": PublicProbe(
+        "tls-two-workers",
+        "exit the first worker before reloading, with no second callback",
+        "0 1 1 1 1 1 1 1 1 0 0",
+        "0 1 1 1 1 0 1 0 1 0 0",
+        ("first-first", "null"),
+        ("-pthread", "-ldl"),
+        opens_dsos=True,
     ),
     "hidden-placement-cleanup": PublicProbe(
         "destruction-route",

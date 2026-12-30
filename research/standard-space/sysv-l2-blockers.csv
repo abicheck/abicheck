@@ -1,0 +1,39 @@
+class,missing_observation
+hidden-nested-rethrow,Exception identity and the phase that issues the rethrow on each execution path.
+hidden-data-member-pointer,The hidden data member-pointer payload and the subobject to which the implementation applies it.
+hidden-function-member-pointer,The hidden member-function target and receiver adjustment selected by the implementation.
+cxx-wide-vector-target-argument,Effective instruction-set features of the defining translation unit for argument placement.
+cxx-wide-vector-target-return,Effective instruction-set features of the defining translation unit for result placement.
+cxx-wide-vector-sse-pressure,Effective vector feature set when the leading SSE arguments consume registers.
+cxx-wide-vector-mixed-bank-rollback,Effective vector feature set when mixed GP and SSE assignment rolls back to memory.
+cxx-wide-vector-prefix-reclassification,Effective vector feature set when a changed prefix changes the available register banks.
+cxx-wide-vector-sret-mixed-bank-rollback,Effective vector feature set with a hidden result pointer consuming a GP register.
+cxx-wide-vector-local-target-argument,Effective vector features after applying the local target attribute to the translation-unit defaults.
+cxx-wide-vector-local-target-last-xmm-pair,Effective vector features for the last available pair of XMM argument registers.
+cxx-wide-vector-local-target-mixed-rollback,Effective vector features governing rollback of a mixed-bank prefix under the local target.
+cxx-wide-vector-local-target-partial-stack,Effective vector features governing the local target argument split between a register and the stack.
+cxx-wide-vector-local-target-return,Effective vector features governing register or indirect result placement under the local target.
+cxx-wide-vector-local-target-sret-rollback,Effective vector features with both a local target override and hidden result-pointer pressure.
+cxx-wide-vector-local-target-two-arguments,Effective vector features and register consumption of the first vector before placing the second.
+cxx-vector512-local-target-argument,Effective AVX-512 features after applying local overrides for argument placement.
+cxx-vector512-local-target-mixed-rollback,Effective AVX-512 features for the mixed-bank rollback under a local target override.
+cxx-vector512-local-target-return,Effective AVX-512 features of the defining function for result placement.
+cxx-vector512-local-target-sret-rollback,Effective AVX-512 features with a local override and GP pressure from the hidden result pointer.
+cxx-vector512-local-target-two-arguments,Effective AVX-512 features for two sequential argument placements under a local target override.
+cxx-vector512-mixed-width-arguments,Effective AVX and AVX-512 features for both argument widths in the same signature.
+cxx-vector512-tu-argument,Actual translation-unit target features for the unannotated function's arguments.
+cxx-vector512-tu-return,Actual translation-unit target features for the unannotated function's result.
+cxx-vector512-local-target-xmm-pressure,Effective AVX-512 features under XMM prefix pressure.
+cxx-vector512-local-target-ymm-pressure,Effective AVX-512 features under YMM prefix pressure.
+hidden-tls-initial-value,The hidden TLS initializer and the first-call return path.
+hidden-reentrant-tls-destructor-registration,The reentrant teardown path that registers another TLS destructor.
+hidden-reentrant-tls-destructor-order,The ordered callbacks produced by reentrant TLS destructor registration.
+copy,Which copied variadic cursor is consumed and at which position.
+cross-tu,The variadic cursor path through a separately compiled callee.
+indirect,The resolved indirect call target and its variadic cursor consumption.
+format-selector,The reachable selector branches and their inferred format contracts.
+format-string,The implementation-selected format literal and resulting argument types.
+ownership,The implementation's ownership transfer and release path.
+capacity,The implementation-side buffer requirement tied to its size argument.
+callback,The callback invocation path and its argument or registration conditions.
+lifecycle,The implementation-side lifecycle transition and timing of invalidation.

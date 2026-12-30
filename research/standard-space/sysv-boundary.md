@@ -38,6 +38,15 @@ defect at an untested argument of one slot for any finite set of test
 arguments. Bounding tests requires further constraints on providers and
 the faults under consideration.
 
+Lean now gives a sufficient condition for a finite generator. Partition
+the complete contact contexts, including histories, into an enumerated set
+of keys and choose one representative per key. For each build, prove that
+every context has the same observation as its representative. If the two
+builds agree at those representatives, all finite consumer results agree.
+The machine simulation theorem gives the other proof obligation: each
+concrete step must produce the projected reply and preserve the relation
+between the resulting machine state and the extended history.
+
 The proof takes the ABI projection as input. A proof covering every
 valid C/C++ program would also need a refinement from compiler and
 loader execution to this projection, including handwritten assembly,
@@ -65,6 +74,18 @@ alternative. It can list several levels across subcases. A verified
 symbol-table companion is L0 evidence for symbol facts. A full DWARF
 companion contributes L1. The `native_fixture_floor` is a historical
 witness label. It does not replace the measured checker minimum.
+
+The [L2 blocker ledger](sysv-l2-blockers.csv) records the observation
+missing at L2 for the remaining 38 artifact-diagnostic fixtures. The
+23 vector rows use paired headers and effective target settings from the
+build records. A target attribute in a header can override the build
+defaults for some features while leaving others, including the vector
+width, to those defaults. The other 15 rows use the paired source
+bodies and their build context for path-sensitive facts. Each ledger row
+links back to its measured profile and receipt in the JSON audit. These
+floors apply to the current diagnostic and the profiles measured for
+each fixture. A new binary or source extractor can establish a different
+floor by reproducing both the full diagnostic and the preserving control.
 
 For the 38 contextual fixtures, the indicated L0, L4 or L4+L5 level
 locates the condition. The `external_fact` column records the extra
@@ -106,6 +127,7 @@ operations within a slot can still require new fixtures.
 python -m abiforge.run.sysv_boundary_audit > /tmp/sysv-boundary-evidence.csv
 diff -u research/standard-space/sysv-boundary-evidence.csv /tmp/sysv-boundary-evidence.csv
 python -m abiforge.run.sysv_boundary_audit --lean > /tmp/SysvBoundaryChecks.lean
+python -m abiforge.run.sysv_boundary_audit --l2-blockers > /tmp/sysv-l2-blockers.json
 (cd formal/lean && lake build && lake env lean /tmp/SysvBoundaryChecks.lean)
 python -m pytest -q tests/test_sysv_boundary_witnesses.py
 ```
@@ -113,8 +135,11 @@ python -m pytest -q tests/test_sysv_boundary_witnesses.py
 The [P0 rule crosswalk](sysv-boundary-rules.csv) places all 40 local
 specification obligations under the same boundary operations and links
 each to a representative. Its representatives illustrate the precise
-effect named in the last column. The crosswalk leaves exhaustive
-subcase and interaction coverage open across the 40 obligations.
+effect named in the last column. The Lean export checks that the 12 initial
+interaction edges name distinct pairs of local rules and each has a
+composed campaign in the native registry. The remaining certification
+work is proving representation invariance for each finite campaign and
+establishing the native-to-model refinement for its concrete steps.
 
 Formal CI checks the crosswalk and the generated table. The Linux ABI map
 runs the new witnesses against binaries and headers built for the test.
