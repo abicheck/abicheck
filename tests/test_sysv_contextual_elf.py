@@ -427,7 +427,10 @@ def test_automatic_version_need_from_paired_shared_libraries(
             [
                 sys.executable,
                 "-c",
-                'import ctypes; assert ctypes.CDLL("libentry.so").entry() == 7',
+                "import ctypes, os; "
+                "libc = ctypes.CDLL(None); libc.dlopen.restype = ctypes.c_void_p; "
+                "libc.dlerror.restype = ctypes.c_char_p; "
+                "assert libc.dlopen(b'libentry.so', os.RTLD_LAZY), libc.dlerror()",
             ],
             env=os.environ | {"LD_LIBRARY_PATH": str(directory)},
             capture_output=True,

@@ -1,0 +1,76 @@
+/- SPDX-License-Identifier: Apache-2.0 -/
+import Std
+
+namespace AbiLean.SysvContextual
+
+abbrev Fact := Option Bool
+abbrev Clause := List (Nat × Bool)
+
+inductive Verdict where
+  | breaking | compatible | unknown
+  deriving DecidableEq, BEq
+
+def proves (facts : List Fact) (clause : Clause) : Bool :=
+  clause.all fun (index, value) => facts[index]?.join == some value
+
+def verdict (breaking compatible : List Clause) (facts : List Fact) : Verdict :=
+  if breaking.any (proves facts) then .breaking
+  else if compatible.any (proves facts) then .compatible
+  else .unknown
+
+def completions : List Fact → List (List Fact)
+  | [] => [[]]
+  | some value :: facts => (completions facts).map (some value :: ·)
+  | none :: facts => (completions facts).flatMap fun tail =>
+      [some false :: tail, some true :: tail]
+
+def Extends (prior full : List Fact) : Prop :=
+  ∀ (index : Nat) (value : Bool),
+    prior[index]?.join = some value → full[index]?.join = some value
+
+theorem provedClausePersists (clause : Clause) {prior full : List Fact}
+    (extension : Extends prior full) (known : proves prior clause = true) :
+    proves full clause = true := by
+  unfold proves at *
+  rw [List.all_eq_true] at known ⊢
+  intro term member
+  have fact := known term member
+  simp only [beq_iff_eq] at fact ⊢
+  exact extension term.1 term.2 fact
+
+theorem provedRulePersists (clauses : List Clause) {prior full : List Fact}
+    (extension : Extends prior full) (known : clauses.any (proves prior) = true) :
+    clauses.any (proves full) = true := by
+  rw [List.any_eq_true] at known ⊢
+  obtain ⟨clause, member, value⟩ := known
+  exact ⟨clause, member, provedClausePersists clause extension value⟩
+
+/-- Adding evidence cannot reverse a proved verdict when the full rules agree. -/
+theorem verdictPersists (breaking compatible : List Clause) {prior full : List Fact}
+    (extension : Extends prior full)
+    (disjoint : (breaking.any (proves full) && compatible.any (proves full)) = false)
+    (known : verdict breaking compatible prior ≠ .unknown) :
+    verdict breaking compatible prior = verdict breaking compatible full := by
+  by_cases breaks : breaking.any (proves prior) = true
+  · simp [verdict, breaks, provedRulePersists breaking extension breaks]
+  by_cases safe : compatible.any (proves prior) = true
+  · have fullSafe := provedRulePersists compatible extension safe
+    rw [fullSafe, Bool.and_true] at disjoint
+    simp only [verdict, breaks, safe, fullSafe, disjoint, Bool.false_eq_true,
+      if_false, if_true]
+  · exact False.elim (known (by simp [verdict, breaks, safe]))
+
+def conflictFree (breaking compatible : List Clause) (n : Nat) : Bool :=
+  (completions (List.replicate n none)).all fun full =>
+    !(breaking.any (proves full) && compatible.any (proves full))
+
+/-- Identical available input cannot decide two opposite native outcomes. -/
+theorem contextIsNecessary {Artifacts : Type} (decideFromBuilds : Artifacts → Bool)
+    (oldContext newContext : Artifacts) (same : oldContext = newContext) :
+    ¬ (decideFromBuilds oldContext = false ∧ decideFromBuilds newContext = true) := by
+  rw [same]
+  intro ⟨safe, broken⟩
+  rw [safe] at broken
+  contradiction
+
+end AbiLean.SysvContextual

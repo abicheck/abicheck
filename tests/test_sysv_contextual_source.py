@@ -368,10 +368,14 @@ def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("protected", (True, False))
+@pytest.mark.parametrize("cross_tu", (True, False))
 def test_automatic_verdict_for_a_closed_public_cast_path(
     tmp_path: Path,
     protected: bool,
+    cross_tu: bool,
 ) -> None:
+    from subprocess import run
+
     from abiforge.checkers.sysv_contextual import decide_builds
 
     before, after = tmp_path / "before", tmp_path / "after"
@@ -383,13 +387,31 @@ def test_automatic_verdict_for_a_closed_public_cast_path(
                 'extern "C" Root* entry();',
                 'extern "C" __attribute__((visibility("protected"))) Root* entry();',
             )
-        body = (
-            fixture.implementation
-            + """
+        wrapper = """
 extern "C" Right* as_right() { return dynamic_cast<Right*>(entry()); }
 """
-        )
-        _build(directory, Source(header, body, is_cxx=True))
+        if cross_tu:
+            directory.mkdir()
+            (directory / "api.h").write_text(header)
+            (directory / "pilot.cpp").write_text(fixture.implementation)
+            (directory / "wrapper.cpp").write_text('#include "api.h"\n' + wrapper)
+            flags = ["g++", "-std=c++17", "-shared", "-fPIC"]
+            run(
+                [*flags, "pilot.cpp", "wrapper.cpp", "-o", "libpilot.so"],
+                cwd=directory,
+                check=True,
+                timeout=30,
+            )
+            _compile_database(
+                directory,
+                "pilot.cpp",
+                [*flags, "pilot.cpp"],
+                extra_sources=("wrapper.cpp",),
+            )
+        else:
+            _build(
+                directory, Source(header, fixture.implementation + wrapper, is_cxx=True)
+            )
     _, rows = decide_builds(
         {"library": (before / "libpilot.so", after / "libpilot.so")},
         [],

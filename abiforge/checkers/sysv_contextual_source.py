@@ -154,7 +154,6 @@ def _closed_cast_routes(
     ast: Node,
     nodes: list[Node],
     exports: dict[str, Node],
-    casts: dict[str, _CastTargets],
     elf: ElfMetadata,
 ) -> frozenset[tuple[str, str, str]]:
     names = {
@@ -174,10 +173,10 @@ def _closed_cast_routes(
         call = _only(cast, "CallExpr")
         ref = _only(_only(call, "ImplicitCastExpr"), "DeclRefExpr")
         factory = names.get(ref.get("referencedDecl", {}).get("id"), "")
-        if factory not in casts or cast.get("castKind") != "Dynamic":
+        if cast.get("castKind") != "Dynamic" or factory not in elf.symbol_aliases:
             continue
         target = _type(cast).removesuffix(" *")
-        if _type(cast) != f"{target} *" or target not in casts[factory].access:
+        if _type(cast) != f"{target} *":
             continue
         aliases = elf.symbol_aliases[factory]
         if (
@@ -212,7 +211,7 @@ def _unit_facts(ast: Node, elf: ElfMetadata) -> SourceFacts:
         exception_paths(nodes, exports, imports)
         | tls_paths(ast, nodes, exports, elf)
         | destructor_paths(nodes, exports, elf),
-        _closed_cast_routes(ast, nodes, exports, casts, elf),
+        _closed_cast_routes(ast, nodes, exports, elf),
         frozenset(exports),
     )
 
@@ -252,14 +251,18 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
         duplicate_exports.update(definitions & projection.defined_exports)
         definitions.update(projection.defined_exports)
         routes.update(projection.cast_routes)
+    casts = {key: val for key, val in casts.items() if key not in ambiguous}
     return SourceFacts(
-        {key: val for key, val in casts.items() if key not in ambiguous},
+        casts,
         {key: val for key, val in flags.items() if key not in conflicting_flags},
         {key: val for key, val in paths.items() if key not in conflicting_paths},
         frozenset(
-            row
-            for row in routes
-            if row[0] not in duplicate_exports and row[1] not in duplicate_exports
+            (wrapper, factory, target)
+            for wrapper, factory, target in routes
+            if wrapper not in duplicate_exports
+            and factory not in duplicate_exports
+            and factory in casts
+            and target in casts[factory].access
         ),
         frozenset(definitions),
     )

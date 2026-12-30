@@ -66,6 +66,9 @@ on:
       - 'tests/test_sysv_cxx_destructors.py'
       - 'tests/test_sysv_cxx_guard_*.py'
       - 'tests/test_sysv_contextual_*.py'
+      - 'tests/_sysv_contextual_*.py'
+      - 'tests/sysv_contextual_replay.py'
+      - 'tests/data/sysv_contextual/**'
       - 'tests/test_sysv_cxx_unique_*.py'
       - 'tests/test_abiforge_c_contract_evidence.py'
       - 'tests/test_abiforge_sysv_call_allocation.py'
@@ -219,6 +222,12 @@ jobs:
         run: |
           set -euo pipefail
           lake build
+
+      - name: Prove the 38 contextual verdict rules
+        run: |
+          python3 -m tests.sysv_contextual_replay --lean "$RUNNER_TEMP/SysvContextualChecks.lean"
+          cd formal/lean
+          lake env lean "$RUNNER_TEMP/SysvContextualChecks.lean"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean
@@ -1714,7 +1723,7 @@ jobs:
       - name: Verify contextual findings from provider artifacts
         if: matrix.backend == 'clang'
         env:
-          ABICHECK_MIN_EXECUTED: "118"
+          ABICHECK_MIN_EXECUTED: "120"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
           python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py
@@ -1817,6 +1826,21 @@ jobs:
             tests/test_sysv_cxx_guard_*.py tests/test_sysv_cxx_unique_{static,retention}.py
           python -m abiforge.run.sysv_cxx_guard_evidence_audit formal/fixtures/c_abi_evidence_floor.csv \
             "$RUNNER_TEMP/cxx-guard-evidence" "$RUNNER_TEMP/sysv-cxx-guard-evidence-floors.json"
+      - name: Replay both native contexts for every contextual ABI class
+        if: matrix.backend == 'clang'
+        run: |
+          export PATH="/usr/lib/llvm-19/bin:$PATH"
+          python -m tests.sysv_contextual_replay \
+            --root "$RUNNER_TEMP/cxx-guard-evidence" \
+            --root "$RUNNER_TEMP/elf-evidence" \
+            --root "$RUNNER_TEMP/vtt-dispatch" \
+            --output "$RUNNER_TEMP/sysv-contextual-controls.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: ${{ success() && matrix.backend == 'clang' }}
+        with:
+          name: linux-sysv-contextual-controls
+          path: ${{ runner.temp }}/sysv-contextual-controls.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

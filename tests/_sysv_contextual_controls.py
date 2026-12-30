@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run two contexts against an unchanged pair of freshly built SysV fixtures."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import asdict, dataclass, replace
+from hashlib import sha256
+from pathlib import Path
+from subprocess import run
+from typing import Any
+
+from abiforge.checkers.sysv_contextual import decide_builds
+from abiforge.run.sysv_cxx_reports import compile_frozen_client, observe_frozen_client
+
+
+@dataclass(frozen=True)
+class Control:
+    name: str
+    old: object
+    new: object
+
+
+@dataclass(frozen=True)
+class Case:
+    name: str
+    old: Path
+    new: Path
+    run_controls: Callable[[], Iterable[Control]]
+    source_roots: tuple[Path, Path] | None = None
+    source_binary: str = "libpilot.so"
+
+    def verify(self, expected: dict[str, bool]) -> dict[str, Any]:
+        pairs = {
+            left.name: (left, self.new / left.name)
+            for left in sorted(self.old.glob("*.so"))
+            if (self.new / left.name).is_file()
+        }
+        if not pairs:
+            raise ValueError(f"{self.name}: no matched provider artifacts")
+        if self.source_roots is None:
+            source_pairs = {
+                role: (
+                    left.parent / "compile_commands.json",
+                    right.parent / "compile_commands.json",
+                )
+                for role, (left, right) in pairs.items()
+                if left.name == "libpilot.so"
+                and all(
+                    path.parent.joinpath("compile_commands.json").is_file()
+                    for path in (left, right)
+                )
+            }
+        else:
+            left, right = self.source_roots
+            source_pairs = {
+                self.source_binary: (
+                    left / "compile_commands.json",
+                    right / "compile_commands.json",
+                )
+            }
+
+        def fingerprints() -> dict[str, tuple[str, str]]:
+            return {
+                role: (
+                    sha256(left.read_bytes()).hexdigest(),
+                    sha256(right.read_bytes()).hexdigest(),
+                )
+                for role, (left, right) in pairs.items()
+            }
+
+        artifacts = fingerprints()
+        _, verdicts = decide_builds(pairs, [], source_pairs=source_pairs)
+        rows = [row for row in verdicts if row.target[0] == self.name]
+        if not rows:
+            raise ValueError(
+                f"{self.name}: the two-build checker did not find the class"
+            )
+        if any(
+            row.scenario == "unspecified" and row.outcome != "unknown" for row in rows
+        ):
+            raise ValueError(
+                f"{self.name}: unconditional verdict on a context-dependent pair"
+            )
+        observations = {}
+        for control in self.run_controls():
+            if control.name in observations or fingerprints() != artifacts:
+                raise ValueError(
+                    f"{self.name}: repeated context or changed provider artifacts"
+                )
+            observations[control.name] = {
+                "old": control.old,
+                "new": control.new,
+                "compatible": control.old == control.new,
+            }
+        actual = {key: row["compatible"] for key, row in observations.items()}
+        if actual != expected or set(actual.values()) != {False, True}:
+            raise ValueError(
+                f"{self.name}: expected {expected}, observed {observations}"
+            )
+        return {
+            "artifacts": artifacts,
+            "evidence": sorted({row.finding.level for row in rows if row.finding}),
+            "automatic_outcomes": {row.scenario: row.outcome for row in rows},
+            "missing_facts": sorted(
+                {fact for row in rows for fact in row.missing_facts}
+            ),
+            "controls": observations,
+            "verdicts": [asdict(row) for row in rows],
+        }
+
+
+def native_case(
+    name: str,
+    old: Path,
+    new: Path,
+    observe: Callable[[Path, Any], object],
+    contexts: Iterable[tuple[str, object, object]],
+    *,
+    source_roots: tuple[Path, Path] | None = None,
+    source_binary: str = "libpilot.so",
+) -> Case:
+    def controls() -> Iterable[Control]:
+        for label, before, after in contexts:
+            yield Control(label, observe(old, before), observe(new, after))
+
+    return Case(name, old, new, controls, source_roots, source_binary)
+
+
+def profiled(
+    name: str,
+    root: Path,
+    old: str,
+    new: str,
+    profiles: Iterable[Any],
+    observe: Callable[[Path, Path, Any], Any],
+    labels: tuple[str, ...],
+    *,
+    baseline: dict[str, Any] | None = None,
+    projection: Callable[[Any], Any] = lambda trace: trace,
+    probe: str = "frozen",
+    source_roots: tuple[Path, Path] | None = None,
+    source_binary: str = "libpilot.so",
+) -> Case:
+    lookup = {profile.name: profile for profile in profiles}
+    contexts = [
+        (label, replace(lookup[label], **(baseline or {})), lookup[label])
+        for label in labels
+    ]
+    return native_case(
+        name,
+        root / old,
+        root / new,
+        lambda folder, profile: projection(observe(root / probe, folder, profile)),
+        contexts,
+        source_roots=source_roots,
+        source_binary=source_binary,
+    )
+
+
+def source_probe(
+    directory: Path,
+    old: Path,
+    source: str,
+    *,
+    linked: bool = True,
+    flags: tuple[str, ...] = (),
+) -> Path:
+    directory.mkdir()
+    # The probe is generated afresh. The loader finds the chosen build at run time.
+    (directory / "api.h").symlink_to(old / "api.h")
+    if linked:
+        (directory / "libpilot.so").symlink_to(old / "libpilot.so")
+    return compile_frozen_client(
+        directory, "probe", source, extra_flags=flags, link_provider=linked
+    )
+
+
+def run_probe(probe: Path, folder: Path, args: tuple[str, ...]) -> tuple[int, ...]:
+    return observe_frozen_client(probe, folder, *args)
+
+
+def run_process(probe: Path, folder: Path, args: tuple[str, ...]) -> str:
+    return run(
+        [probe, *args],
+        cwd=folder,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    ).stdout
+
+
+class Builds:
+    def __init__(self, roots: list[Path]) -> None:
+        self.roots = roots
+
+    def locate(
+        self, marker: str, subdir: str = "", *, choose_first: bool = False
+    ) -> Path:
+        markers = sorted(p for root in self.roots for p in root.rglob(marker))
+        if not markers or (len(markers) != 1 and not choose_first):
+            raise ValueError(
+                f"{marker}: expected one native replay, found {len(markers)}"
+            )
+        return (markers[0].parent / subdir).resolve()

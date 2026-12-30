@@ -148,6 +148,7 @@ import AbiLean.SysvCxxEmptyMembers
 import AbiLean.SysvCxxMixedBases
 import AbiLean.SysvCxxNestedPadding
 import AbiLean.SysvCxxUniqueStatic
+import AbiLean.SysvContextual
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention

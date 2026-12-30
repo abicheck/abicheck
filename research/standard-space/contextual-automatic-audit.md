@@ -30,8 +30,36 @@ DSO load closure. Loading the supplied entry DSO confirmed the break through
 an indirect dependency. The controls include an already failing baseline, a
 replacement eligible for unversioned fallback, and an ambiguous provider.
 A public cross-cast wrapper yields a breaking verdict for that entry point
-using L4 and L5 when its factory cannot be interposed. The original 38 pairs
+using L4 and L5 when its factory cannot be interposed. The factory and the
+wrapper may be compiled in separate translation units. The original 38 pairs
 still yield the measured results above.
+
+The Linux ABI map replays 77 native controls for the 38 classes after building
+the guard, ELF and dispatch fixtures from source. The `linux-sysv-contextual-controls`
+artifact contains the provider hashes, the actual traces, the facts exercised
+by each control, and the checker diagnostics. Each class must produce both a
+compatible and a breaking control while the paired providers stay fixed. The
+probes are built in the same job from checked-in sources. The checker receives
+the two provider builds and their compile databases where applicable.
+
+Use the three fixture output directories from the Linux ABI map to repeat the
+coverage audit locally.
+
+```sh
+python -m tests.sysv_contextual_replay \
+  --root "$RUNNER_TEMP/cxx-guard-evidence" \
+  --root "$RUNNER_TEMP/elf-evidence" \
+  --root "$RUNNER_TEMP/vtt-dispatch" \
+  --output "$RUNNER_TEMP/sysv-contextual-controls.json"
+```
+
+The Lean job generates obligations from the production rules and the native
+control facts. It checks that the breaking and compatible clauses are disjoint
+for every complete assignment, that an empty assignment stays unknown, and
+that the rules agree with every control. A generic theorem proves that a verdict
+survives adding facts when the complete rules agree. The two native controls
+establish the limit of what an input restricted to the fixed provider pair can
+decide about the actual deployment.
 
 The inventory contains native observations under alternative external
 contexts for these exact scenarios. The remaining facts in each row
