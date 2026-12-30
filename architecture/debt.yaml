@@ -784,7 +784,7 @@
     },
     {
       "path": "tests/unit/report/test_build_report_document.py",
-      "baseline_lines": 1610,
+      "baseline_lines": 1608,
       "target": "report",
       "rule": "no_growth",
       "disposition": "migrate",

@@ -66,7 +66,7 @@ def _lifetime(
     """Expected list references for one balanced start or copy/read sequence."""
     starts: dict[str, int] = {parameter: -1} if parameter else {}
     ends: dict[str, int] = {}
-    copies: dict[str, str] = {}
+    copied_to = ""
     refs: Counter[str] = Counter({list_id: 1})
     for index, call in calls:
         args = call.get("inner", [])
@@ -78,27 +78,72 @@ def _lifetime(
             return Counter()
         if name == "__builtin_va_start" and not parameter and not starts:
             starts[target] = index
-        elif name == "__builtin_va_copy" and len(args) == 3 and not copies:
+        elif name == "__builtin_va_copy" and len(args) == 3 and not copied_to:
             source = _direct_ref(args[2]).get("id")
             if not source or source not in starts or source in ends or target in starts:
                 return Counter()
             starts[target] = index
-            copies[target] = source
+            copied_to = target
             refs[source] += 1
         elif name == "__builtin_va_end" and target in starts and target not in ends:
             ends[target] = index
         else:
             return Counter()
         refs[target] += 1
-    if starts.keys() - {parameter} != ends.keys() or list_id not in starts:
+    if copied_to and list_id != copied_to:
         return Counter()
-    if copies and list_id not in copies:
-        return Counter()
-    if not starts[list_id] < read_index or (
-        list_id in ends and not read_index < ends[list_id]
+    return (
+        refs
+        if _balanced_read(starts, ends, list_id, parameter, read_index)
+        else Counter()
+    )
+
+
+def _balanced_read(
+    starts: dict[str, int],
+    ends: dict[str, int],
+    list_id: str,
+    parameter: str,
+    read_index: int,
+) -> bool:
+    return (
+        starts.keys() - {parameter} == ends.keys()
+        and list_id in starts
+        and starts[list_id] < read_index
+        and (list_id not in ends or read_index < ends[list_id])
+    )
+
+
+def _references_match(
+    stmts: list[Node], read: Node, permitted_calls: set[int], expected: Counter[str]
+) -> bool:
+    pending = list(stmts)
+    list_refs: Counter[str] = Counter()
+    while pending:
+        node = pending.pop()
+        kind = node.get("kind")
+        if kind == "VAArgExpr" and node is not read:
+            return False
+        if kind == "CallExpr" and id(node) not in permitted_calls:
+            return False
+        ref = _direct_ref(node).get("id") if kind == "DeclRefExpr" else None
+        if ref and ref in expected:
+            list_refs[ref] += 1
+        pending.extend(node.get("inner", []))
+    return list_refs == expected
+
+
+def _record_reader_pointer(
+    decl: Node, init: Node, helpers: dict[str, str], pointers: dict[str, str]
+) -> None:
+    target = _direct_ref(init)
+    spelling = helpers.get(target.get("name", ""), "")
+    if (
+        target.get("kind") == "FunctionDecl"
+        and spelling
+        and "(*const)" in decl.get("type", {}).get("qualType", "")
     ):
-        return Counter()
-    return refs
+        pointers[decl.get("id", "")] = spelling
 
 
 def _single_read(
@@ -118,14 +163,7 @@ def _single_read(
                 if not reads and decl.get("kind") == "VarDecl":
                     locals_before_read.add(decl.get("id"))
                 for init in decl.get("inner", []):
-                    target = _direct_ref(init)
-                    spelling = helpers.get(target.get("name", ""), "")
-                    if (
-                        target.get("kind") == "FunctionDecl"
-                        and spelling
-                        and "(*const)" in decl.get("type", {}).get("qualType", "")
-                    ):
-                        pointers[decl.get("id", "")] = spelling
+                    _record_reader_pointer(decl, init, helpers, pointers)
                     list_id, ty = _read_expression(init, helpers, pointers)
                     if list_id and ty:
                         reads.append((index, init, list_id, ty))
@@ -146,20 +184,7 @@ def _single_read(
         return ""
     permitted_calls = {id(read), *(id(call) for _, call in calls)}
 
-    pending = list(stmts)
-    list_refs: Counter[str] = Counter()
-    while pending:
-        node = pending.pop()
-        kind = node.get("kind")
-        if kind == "VAArgExpr" and node is not read:
-            return ""
-        if kind == "CallExpr" and id(node) not in permitted_calls:
-            return ""
-        ref = _direct_ref(node).get("id") if kind == "DeclRefExpr" else None
-        if ref and ref in expected:
-            list_refs[ref] += 1
-        pending.extend(node.get("inner", []))
-    return ty if list_refs == expected else ""
+    return ty if _references_match(stmts, read, permitted_calls, expected) else ""
 
 
 def _parameters(node: Node) -> list[str]:

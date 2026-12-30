@@ -152,6 +152,24 @@ class _Catch:
         token = _literal(args[1])
         return token if token is not None and 0 <= int(token) < 32768 else None
 
+    def _walk_guard(self, stmt: Node, depth: int) -> bool:
+        parts = stmt.get("inner", [])
+        if len(parts) != 2 or parts[1].get("kind") == "DeclStmt":
+            return False
+        test = _operand(parts[0])
+        operands = test.get("inner", [])
+        if (
+            test.get("kind") != "BinaryOperator"
+            or test.get("opcode") != "&"
+            or len(operands) != 2
+            or _ref(operands[0]) != self.selector
+        ):
+            return False
+        mask = _literal(operands[1])
+        if mask is None or not 0 < int(mask) < 2**32:
+            return False
+        return not self.mode & int(mask) or self.walk([parts[1]], depth=depth + 1)
+
     def walk(self, statements: list[Node], *, depth: int = 0) -> bool:
         if depth > 12 or len(statements) > 16:
             return False
@@ -177,22 +195,7 @@ class _Catch:
                 if self.escaping is None:
                     return False
             elif kind == "IfStmt":
-                parts = stmt.get("inner", [])
-                if len(parts) != 2 or parts[1].get("kind") == "DeclStmt":
-                    return False
-                test = _operand(parts[0])
-                operands = test.get("inner", [])
-                if (
-                    test.get("kind") != "BinaryOperator"
-                    or test.get("opcode") != "&"
-                    or len(operands) != 2
-                    or _ref(operands[0]) != self.selector
-                ):
-                    return False
-                mask = _literal(operands[1])
-                if mask is None or not 0 < int(mask) < 2**32:
-                    return False
-                if self.mode & int(mask) and not self.walk([parts[1]], depth=depth + 1):
+                if not self._walk_guard(stmt, depth):
                     return False
             else:
                 return False

@@ -143,7 +143,9 @@ class Release:
     inline_namespaces: set[str] = field(default_factory=set)
 
     def copy(self) -> Release:
-        return pickle.loads(pickle.dumps(self))  # type: ignore[no-any-return]
+        # This hot path deserializes only the bytes it creates in this call.
+        data = pickle.dumps(self)
+        return pickle.loads(data)  # type: ignore[no-any-return]  # nosec B301
 
     def function(self, ident: str) -> Function:
         for f in self.functions:

@@ -315,8 +315,8 @@ def _encode_template_defaults(
 
 def _with_semantics(
     root: Element,
-    noexcept: dict[str, bool] | None,
     mention_files: frozenset[str],
+    noexcept: dict[str, bool] | None,
     concepts: list[tuple[str, str, str]] | None,
     template_defaults: list[TemplateDefaultEntry] | None,
     variable_alignment: dict[str, int] | None,
@@ -555,8 +555,8 @@ def join_clang_semantics(
         templates: list[TemplateDefaultEntry] | None = [] if cxx else None
         return _with_semantics(
             root,
-            None,
             mention_files,
+            None,
             None,
             templates,
             None,
@@ -572,56 +572,7 @@ def join_clang_semantics(
         assert isinstance(payload, dict)
         root = restore_deferred_type_spellings(root, payload.get("deferred_types"))
         root = with_declaration_rows(root, payload.get("declaration_rows"))
-        (
-            noexcept,
-            concepts,
-            template_defaults,
-            alignment,
-            traits,
-            cached_constexpr,
-            cached_arities,
-            pack_values,
-            enum_using,
-            orders,
-            deleted,
-            lambdas,
-            literal_values,
-            deduced_returns,
-            alias_evidence,
-            callback_noexcept,
-            guides,
-            base_members,
-            grants,
-            conditional_explicit,
-            inline_reach,
-            source_names,
-        ) = cached
-        return _with_semantics(
-            root,
-            noexcept,
-            mention_files,
-            concepts,
-            template_defaults,
-            alignment,
-            traits,
-            cached_constexpr,
-            cached_arities,
-            pack_values,
-            enum_using,
-            orders,
-            deleted,
-            lambdas,
-            literal_values,
-            deduced_returns,
-            alias_evidence,
-            callback_noexcept,
-            guides,
-            base_members,
-            grants,
-            conditional_explicit,
-            inline_reach,
-            source_names,
-        )
+        return _with_semantics(root, mention_files, *cached)
     # The header graph's clang may be parsing these headers right now.
     handoff = current_ast_handoff()
     stored_as: list[str] = []
@@ -657,7 +608,7 @@ def join_clang_semantics(
             exc,
         )
         cache_dep_manifest.note_uncacheable()
-        return _with_semantics(root, None, mention_files, None, None, None)
+        return _with_semantics(root, mention_files, None, None, None, None)
     constexpr: dict[str, bool] = {}
     noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
     concepts = concept_constraint_entries(clang_root)
@@ -770,8 +721,8 @@ def join_clang_semantics(
         )
     return _with_semantics(
         root,
-        noexcept,
         mention_files,
+        noexcept,
         concepts,
         template_defaults,
         alignment,

@@ -502,6 +502,62 @@ def _base_access_only_widened(old: AbiSnapshot, new: AbiSnapshot, key: str) -> b
     )
 
 
+def _diff_rtti_inheritance(
+    old: AbiSnapshot, new: AbiSnapshot, pointer_size: int, skip_runtime: bool
+) -> list[Change]:
+    changes: list[Change] = []
+    old_ti = _sized_rtti(old, "_ZTI", skip_runtime=skip_runtime)
+    new_ti = _sized_rtti(new, "_ZTI", skip_runtime=skip_runtime)
+    for key in sorted(old_ti.keys() & new_ti.keys()):
+        o_size, n_size = old_ti[key], new_ti[key]
+        sym = "_ZTI" + key
+        if old.elf and new.elf:
+            before = (old.elf.rtti_access or {}).get(sym, {})
+            after = (new.elf.rtti_access or {}).get(sym, {})
+            for base in sorted(before.keys() & after.keys()):
+                if before[base] and not after[base]:
+                    changes.append(
+                        make_change(
+                            ChangeKind.RTTI_INHERITANCE_CHANGED,
+                            symbol=sym,
+                            name=_class_name(sym),
+                            description=f"RTTI for {_class_name(sym)} marks its direct base {_class_name(base)} nonpublic. Existing cross-casts and base exception handlers can stop matching.",
+                            old="public",
+                            new="nonpublic",
+                            confidence=Confidence.HIGH,
+                        )
+                    )
+        if o_size == n_size or _span_uncorroborated(old, new, "_ZTI" + key):
+            continue
+        sym = "_ZTI" + key
+        cls = _class_name(sym)
+        o_shape = _inheritance_shape(o_size, pointer_size)
+        n_shape = _inheritance_shape(n_size, pointer_size)
+        widened = _base_access_only_widened(old, new, key)
+        changes.append(
+            make_change(
+                ChangeKind.RTTI_INHERITANCE_CHANGED,
+                symbol=sym,
+                name=cls,
+                detail=f"{o_shape} → {n_shape}"
+                + (", the same bases with wider access" if widened else ""),
+                old=str(o_size),
+                new=str(n_size),
+                effective_verdict=Verdict.COMPATIBLE if widened else None,
+                modulation_rule="rtti-base-access-widened" if widened else None,
+                modulation_reason=(
+                    "the descriptor names the same bases at the same offsets, "
+                    "and each public one is still public"
+                )
+                if widened
+                else None,
+                # Inheritance shape inferred from _ZTI symbol size alone.
+                confidence=Confidence.MEDIUM,
+            )
+        )
+    return changes
+
+
 @registry.detector("elf_layout", requires_support=_layout_support)
 def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Binary-only vtable / RTTI layout change detector (no DWARF needed).
@@ -566,56 +622,7 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             )
         )
 
-    # ── RTTI inheritance shape (_ZTI) ────────────────────────────────────────
-    old_ti = _sized_rtti(old, "_ZTI", skip_runtime=skip_runtime)
-    new_ti = _sized_rtti(new, "_ZTI", skip_runtime=skip_runtime)
-    for key in sorted(old_ti.keys() & new_ti.keys()):
-        o_size, n_size = old_ti[key], new_ti[key]
-        sym = "_ZTI" + key
-        if old.elf and new.elf:
-            before = (old.elf.rtti_access or {}).get(sym, {})
-            after = (new.elf.rtti_access or {}).get(sym, {})
-            for base in sorted(before.keys() & after.keys()):
-                if before[base] and not after[base]:
-                    changes.append(
-                        make_change(
-                            ChangeKind.RTTI_INHERITANCE_CHANGED,
-                            symbol=sym,
-                            name=_class_name(sym),
-                            description=f"RTTI for {_class_name(sym)} marks its direct base {_class_name(base)} nonpublic. Existing cross-casts and base exception handlers can stop matching.",
-                            old="public",
-                            new="nonpublic",
-                            confidence=Confidence.HIGH,
-                        )
-                    )
-        if o_size == n_size or _span_uncorroborated(old, new, "_ZTI" + key):
-            continue
-        sym = "_ZTI" + key
-        cls = _class_name(sym)
-        o_shape = _inheritance_shape(o_size, pointer_size)
-        n_shape = _inheritance_shape(n_size, pointer_size)
-        widened = _base_access_only_widened(old, new, key)
-        changes.append(
-            make_change(
-                ChangeKind.RTTI_INHERITANCE_CHANGED,
-                symbol=sym,
-                name=cls,
-                detail=f"{o_shape} → {n_shape}"
-                + (", the same bases with wider access" if widened else ""),
-                old=str(o_size),
-                new=str(n_size),
-                effective_verdict=Verdict.COMPATIBLE if widened else None,
-                modulation_rule="rtti-base-access-widened" if widened else None,
-                modulation_reason=(
-                    "the descriptor names the same bases at the same offsets, "
-                    "and each public one is still public"
-                )
-                if widened
-                else None,
-                # Inheritance shape inferred from _ZTI symbol size alone.
-                confidence=Confidence.MEDIUM,
-            )
-        )
+    changes.extend(_diff_rtti_inheritance(old, new, pointer_size, skip_runtime))
 
     # ── VTT slot count (_ZTT) ────────────────────────────────────────────────
     # The virtual-table-table's size encodes the number of construction

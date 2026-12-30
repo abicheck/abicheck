@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import json
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -18,11 +15,13 @@ from abiforge.model.compiler_array_warnings import (
 )
 from abiforge.run.compiler_location_fixture import public_controls
 from abiforge.run.compiler_multilib import SYMBOL, check_layout, prepare_fixture
-from abiforge.run.compiler_observation_schedules import measure_schedule
-from abiforge.run.compiler_option_interactions import dynamic_symbols, native_gcc
+from abiforge.run.compiler_observation_schedules import schedule_main
+from abiforge.run.compiler_option_interactions import native_gcc
 from abiforge.run.compiler_warning_fixtures import (
     compile_warning_source,
+    freeze_c11_client,
     link_warning_provider,
+    measure_warning_profiles,
 )
 from abiforge.run.single_factors import run
 
@@ -227,32 +226,7 @@ def _controls(work: Path, cc: str) -> tuple[Path, dict[str, Any]]:
         raise ValueError("array warning flags changed the equal-layout provider bytes")
     if not any(row.get("option") == "-Wvla" for row in active["diagnostics"]):
         raise ValueError("the bounded VLA control did not produce a VLA diagnostic")
-    client = work / "client"
-    frozen = run(
-        [
-            cc,
-            "-m64",
-            "-O2",
-            "-x",
-            "c",
-            "-std=c11",
-            "client.c",
-            "-x",
-            "none",
-            baseline,
-            "-Wl,-z,now",
-            "-Wl,--build-id=none",
-            "-o",
-            client,
-        ],
-        work,
-    )
-    if (
-        frozen.stdout
-        or frozen.stderr
-        or not _EXPORTS <= dynamic_symbols(client, "--undefined-only").keys()
-    ):
-        raise ValueError(f"unexpected frozen client build {frozen}")
+    client = freeze_c11_client(work, cc, baseline, _EXPORTS)
 
     rejected = {}
     controls = (
@@ -316,21 +290,19 @@ def replay(
     artifacts_only: bool = False,
     sample: tuple[Profile, ...] | None = None,
 ) -> dict[str, Any]:
-    cc, compiler, target = native_gcc(cc)
+    toolchain = native_gcc(cc)
     work = work.resolve()
     prepare_fixture(work)
     provider = work / "provider.c"
     provider.write_text(provider.read_text() + _ARRAY_PROVIDER)
     (work / "array.c").write_text(_PROBE)
     (work / "client.c").write_text(_CLIENT)
-    client, controls = _controls(work, cc)
-    comparisons: dict[tuple[str, str], dict[str, Any]] = {}
-    return measure_schedule(
+    return measure_warning_profiles(
+        work,
+        toolchain,
         PROFILES,
-        lambda profile: _observe(work, cc, client, profile, comparisons),
-        compiler=compiler,
-        target=target,
-        controls=controls,
+        _controls,
+        _observe,
         reference=reference,
         artifacts_only=artifacts_only,
         sample=sample,
@@ -338,28 +310,7 @@ def replay(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--cc", default="g++")
-    parser.add_argument(
-        "--reference",
-        type=Path,
-        help="rebuild representatives from this complete report",
-    )
-    parser.add_argument(
-        "--artifacts",
-        action="store_true",
-        help="preserve artifact and outcome observations",
-    )
-    args = parser.parse_args()
-    if args.artifacts and args.reference is None:
-        parser.error("--artifacts requires --reference")
-    reference = json.loads(args.reference.read_text()) if args.reference else None
-    with tempfile.TemporaryDirectory() as tmp:
-        report = replay(
-            Path(tmp), args.cc, reference=reference, artifacts_only=args.artifacts
-        )
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    schedule_main(__doc__, replay)
 
 
 if __name__ == "__main__":

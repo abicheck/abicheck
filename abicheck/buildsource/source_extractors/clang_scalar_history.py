@@ -68,6 +68,22 @@ def _condition(node: Node, values: dict[str, _Value]) -> bool:
     return bool(value)
 
 
+def _evaluate_declaration(decl: Node, values: dict[str, _Value]) -> _Value:
+    if decl.get("kind") != "VarDecl" or decl.get("storageClass"):
+        raise _OutsideFragment
+    decl_type = _type(decl)
+    if decl_type not in {"int", "volatile int", "unsigned int", "const unsigned int"}:
+        raise _OutsideFragment
+    (init,) = decl["inner"]
+    value = _evaluate(init, values)
+    unsigned = "unsigned" in decl_type
+    if value is _Special.WRAPPED and not unsigned:
+        raise _OutsideFragment
+    if value is _Special.PAYLOAD and unsigned:
+        raise _OutsideFragment
+    return value
+
+
 @dataclass(frozen=True)
 class _Function:
     selector: str
@@ -83,22 +99,7 @@ class _Function:
                 identifier = decl["id"]
                 if identifier == self.counter:
                     continue
-                if decl.get("kind") != "VarDecl" or decl.get("storageClass"):
-                    raise _OutsideFragment
-                if _type(decl) not in {
-                    "int",
-                    "volatile int",
-                    "unsigned int",
-                    "const unsigned int",
-                }:
-                    raise _OutsideFragment
-                (init,) = decl["inner"]
-                value = _evaluate(init, values)
-                if value is _Special.WRAPPED and "unsigned" not in _type(decl):
-                    raise _OutsideFragment
-                if value is _Special.PAYLOAD and "unsigned" in _type(decl):
-                    raise _OutsideFragment
-                values[identifier] = value
+                values[identifier] = _evaluate_declaration(decl, values)
             return
         if kind == "IfStmt":
             test, statement = children

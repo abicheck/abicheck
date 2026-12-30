@@ -347,6 +347,30 @@ def _single_target(table: _Vtable, slot: int) -> str | None:
     return next(iter(targets)) if len(targets) == 1 else None
 
 
+def _read_destructor_words(
+    table: _Vtable,
+    thunk_pairs: ThunkPairs,
+    proof: _Verification,
+    prefixes: DestructorPrefix | None,
+    output: _TableEvidence,
+) -> None:
+    for delta_name, group in output.destructors.items():
+        point, complete, deleting = group
+        delta = int(delta_name)
+        if prefixes is not None:
+            _destructor_prefixes(table, group, delta, proof, prefixes, output)
+        if complete is None or (complete, deleting) not in thunk_pairs:
+            continue
+        word = virtual_lookup_offset(complete, point)
+        if word is None or (value := table.word(word)) is None:
+            continue
+        if (None, complete) in proof.receiver and targets_complete_owner(
+            complete, table.name
+        ):
+            output.receiver_tops[str(point)] = -delta
+        output.vcalls[str(word)] = value
+
+
 def _scan_table(
     table: _Vtable,
     thunk_pairs: ThunkPairs,
@@ -374,21 +398,7 @@ def _scan_table(
         )
     for adjustment in ambiguous:
         output.destructors.pop(adjustment)
-    for delta_name, group in output.destructors.items():
-        point, complete, deleting = group
-        delta = int(delta_name)
-        if prefixes is not None:
-            _destructor_prefixes(table, group, delta, proof, prefixes, output)
-        if complete is None or (complete, deleting) not in thunk_pairs:
-            continue
-        word = virtual_lookup_offset(complete, point)
-        if word is None or (value := table.word(word)) is None:
-            continue
-        if (None, complete) in proof.receiver and targets_complete_owner(
-            complete, table.name
-        ):
-            output.receiver_tops[str(point)] = -delta
-        output.vcalls[str(word)] = value
+    _read_destructor_words(table, thunk_pairs, proof, prefixes, output)
     return output
 
 

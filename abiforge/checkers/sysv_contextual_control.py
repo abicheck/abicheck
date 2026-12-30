@@ -40,17 +40,23 @@ def evaluate(node: Node, constants: Mapping[str, int]) -> int | None:
     if kind != "BinaryOperator" or len(parts) != 2:
         return None
     op = node.get("opcode")
-    left = evaluate(parts[0], constants)
+    return _evaluate_binary(op, parts[0], parts[1], constants)
+
+
+def _evaluate_binary(
+    op: str | None, left_node: Node, right_node: Node, constants: Mapping[str, int]
+) -> int | None:
+    left = evaluate(left_node, constants)
     if left is None:
         return None
     if (op, bool(left)) in {("&&", False), ("||", True)}:
         return int(bool(left))
-    right = evaluate(parts[1], constants)
+    right = evaluate(right_node, constants)
     if right is None:
         return None
     if op in _OPERATORS:
         return _OPERATORS[op](left, right)
-    if op in {"/", "%"} and right and left >= 0 and right > 0:
+    if op in {"/", "%"} and left >= 0 and right > 0:
         return left // right if op == "/" else left % right
     if op == ">>" and 0 <= right < 32 and left >= 0:
         return left >> right
