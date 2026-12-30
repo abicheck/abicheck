@@ -1621,7 +1621,8 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'linux-native-witness-coverage'))) }}
     name: Linux native ABI witness coverage
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Keep time for the instrumented test tail and the coverage merge.
+    timeout-minutes: 55
     permissions:
       contents: read
       id-token: write
@@ -1644,7 +1645,7 @@ jobs:
           ABICHECK_MIN_EXECUTED: "61"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 4 --dist worksteal -q -m integration -k 'not castxml' -o timeout=1200 \
+          python -m pytest -n 4 --dist worksteal -v -m integration -k 'not castxml' -o timeout=1200 \
             --cov=abicheck --cov-config=.github/coverage-subprocess.ini \
             --cov-report=xml:coverage-native-abi.xml \
             tests/test_abiforge_c_contract_evidence.py tests/test_c_client_contracts.py::test_frozen_c_clients_distinguish_hidden_contracts \
