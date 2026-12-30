@@ -56,6 +56,7 @@ _DETECTORS = {
         "abiforge/model/sysv_contextual_scenarios.py",
         "abiforge/model/sysv_contextual_source_rules.py",
         "abiforge/run/sysv_contextual_checks.py",
+        "abiforge/run/sysv_cxx_tls_hook_versions.py",
         "tests/_sysv_contextual_controls.py",
         "tests/_sysv_contextual_facts.py",
         "tests/_sysv_contextual_lifetime.py",

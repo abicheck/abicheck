@@ -18,6 +18,7 @@ from abiforge.model.sysv_cxx_tls_hook import HOOK
 from abiforge.model.sysv_cxx_tls_hook_versions import PROVIDERS, RELEASED, Provider
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.c_abi_l2_elf_versions import remove_elf_section_table
+from abiforge.run.c_contract_evidence import _compile_database
 from abiforge.run.compiler_option_interactions import dynamic_symbols
 from abiforge.run.linux_calibration import _build
 from abiforge.run.sysv_cxx_elf_versions import _readelf
@@ -95,6 +96,11 @@ extern "C" int tls_destroyed() { return destroyed.load(); }
         Source(_HEADER, implementation, is_cxx=True),
         compiler=compiler,
         extra_flags=(f"-Wl,--version-script={script}",),
+    )
+    _compile_database(
+        folder,
+        "pilot.cpp",
+        [artifact["compiler"], *artifact["flags"], "pilot.cpp", "-o", "libpilot.so"],
     )
     library = folder / "libpilot.so"
     symbols = _readelf(library, "--dyn-syms")

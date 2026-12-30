@@ -279,18 +279,13 @@ def test_alias_only_disables_one_version_of_tls_registration(tmp_path: Path) -> 
         (omitted, False, False),
         (control, True, True),
     ):
-        artifact = hooks._build_provider(
+        hooks._build_provider(
             directory,
             "g++",
             RELEASED_HOOKS,
             lifecycle=True,
             register_legacy=register,
             control=variant,
-        )
-        _compile_database(
-            directory,
-            "pilot.cpp",
-            ["g++", *artifact["flags"], "pilot.cpp", "-o", "libpilot.so"],
         )
     assert _findings(release, omitted) == {"elf-tls-weak-version-need-lifecycle": "L4"}
     assert _findings(release, control) == {}
