@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from subprocess import CompletedProcess
 
@@ -73,6 +74,8 @@ def _run(command: list[str]) -> CompletedProcess[str]:
 )
 def test_a_probe_ends_as_the_parse_does(tmp_path, tool, text, parses) -> None:
     """Oracle: the exit status and the diagnostic of the full command."""
+    if shutil.which(tool) is None:
+        pytest.skip(f"{tool} not installed")
     header = tmp_path / "a.hpp"
     header.write_text(text)
     if tool == "clang":

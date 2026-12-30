@@ -27,6 +27,10 @@ _LINES = [
     "au\\\nto v = 1;",
     "void m(std::integral auto x);",
     "template <std::integral T> void n(T);",
+    "template <std/**/::integral T> void o(T);",
+    "template <std /* a */ :: /* b */ integral T> void p(T);",
+    "template <std\\\n::integral T> void q(T);",
+    "template <st\\\nd::integral T> void r(T);",
     "template <class T,",
     "          class U>",
     "#if 0",
@@ -39,14 +43,21 @@ _LINES = [
 ]
 
 
-@pytest.mark.parametrize("seed", range(150))
-def test_the_prefilter_changes_no_result(tmp_path, monkeypatch, seed):
+def _mixes() -> list[list[list[str]]]:
+    """Each line as a header of its own, then random sets of three headers."""
+    rng = random.Random(0)
+    return [[[line]] for line in _LINES] + [
+        [rng.choices(_LINES, k=rng.randint(1, 9)) for _ in range(3)] for _ in range(150)
+    ]
+
+
+@pytest.mark.parametrize("headers", _mixes())
+def test_the_prefilter_changes_no_result(tmp_path, monkeypatch, headers):
     """Oracle: the same scan reading every file and line."""
-    rng = random.Random(seed)
     paths = []
-    for i in range(3):
+    for i, lines in enumerate(headers):
         path = tmp_path / f"h{i}.hpp"
-        path.write_text("\n".join(rng.choices(_LINES, k=rng.randint(1, 9))) + "\n")
+        path.write_text("\n".join(lines) + "\n")
         paths.append(path)
     for memo in (cpp20._SCAN_MEMO, cpp20._SHADOW_MEMO):
         monkeypatch.setattr(memo, "get_or_compute", lambda _key, run: run())

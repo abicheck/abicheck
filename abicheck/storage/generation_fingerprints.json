@@ -35,7 +35,7 @@
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "e710c883d4eeba1a5b4fa662e78225b7683ce7d5277df6133665e3fcd5fb90ea",
       "abicheck/extract/consumer_imports.py": "c50971a1e5790e87a74604e73d6ac102a35b9427d69da985533dbc0cca9082c5",
-      "abicheck/extract/cpp20_header_prep.py": "b0bf87f5002d8f12bf1f9a847bf461c77b2d8f4d7e53998d129d5f88ca219984",
+      "abicheck/extract/cpp20_header_prep.py": "8f59fa08ae0d863d140ba28606c6b942ee3e542c50163e24599edbb4b185b107",
       "abicheck/extract/ctf_gnu.py": "52d7926c0dc7e53e8293663d9ea113e921402df33095d57122ef26186e823c18",
       "abicheck/extract/ctf_section.py": "c6797ab91dcfdeceba8e2d3ef9497786a91163f92d16ac13d1f54882d4299d2c",
       "abicheck/extract/cxx_digit_separator.py": "04956886d39b50304096a99c11b434fa7f3edd648efb3a3be3cb8b6d12480bfd",
@@ -472,7 +472,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "52d7899f11ddd24e8afce5ee7933df92ba0f3325ca4b0ba5c511f16e4f442543",
+    "fingerprint": "df7195c391c2afcb7399f73998e4d10cadcad84e1a28afdec7440a0cd0f56d9e",
     "generation": 150,
     "pending_release": true,
     "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"

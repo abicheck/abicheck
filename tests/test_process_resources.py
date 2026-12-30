@@ -250,8 +250,45 @@ def test_cached_file_pages_are_not_used_memory(
     # v1 lists the group's own pages next to the totals, which include children.
     own = "inactive_file 7\nactive_file 7\n" if prefix else ""
     (pod / "memory.stat").write_text(
-        f"{own}anon 5\n{prefix}inactive_file {cached * gib - cached}\n"
-        f"{prefix}active_file {cached}\nmalformed\n"
+        f"{own}anon 5\n{prefix}inactive_file {cached * gib // 4}\n"
+        f"{prefix}active_file {cached * gib * 3 // 4}\nmalformed\n"
     )
     expected = min(8.0, 2.0 + cached)
     assert pr.cgroup_available_mem_gib() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("keeps", "available"),
+    [
+        # Nothing protected: all 5 GiB of cache can go.
+        ([], 6.0),
+        ([("0", 6)], 6.0),
+        ([(str(2 * 1024**3), 6)], 4.0),
+        ([(str(5 * 1024**3), 6)], 1.0),
+        # Protection beyond what the child uses keeps no more than that.
+        ([(str(9 * 1024**3), 2)], 4.0),
+        ([("max", 6)], 1.0),
+        ([(str(1024**3), 3), (str(2 * 1024**3), 3)], 3.0),
+    ],
+)
+def test_cache_a_child_protects_is_used_memory(
+    monkeypatch, tmp_path: Path, keeps: list[tuple[str, int]], available: float
+) -> None:
+    """8 GiB limit, 7 GiB charged, 5 of them cache. The limited group's own
+    ``memory.min`` holds only against its ancestors."""
+    proc = tmp_path / "self_cgroup"
+    proc.write_text("0::/pod\n")
+    monkeypatch.setattr(pr, "_PROC_SELF_CGROUP", str(proc))
+    monkeypatch.setattr(pr, "_CGROUP_V2_ROOT", str(tmp_path / "v2"))
+    monkeypatch.setattr(pr, "_CGROUP_V1_ROOT", str(tmp_path / "v1"))
+    gib = 1024**3
+    pod = tmp_path / "v2" / "pod"
+    _write_cg(pod, "memory.max", "memory.current", 8 * gib, 7 * gib)
+    (pod / "memory.min").write_text("max\n")
+    (pod / "memory.stat").write_text(f"inactive_file {5 * gib}\nactive_file 0\n")
+    for number, (keep, used) in enumerate(keeps):
+        child = pod / f"c{number}"
+        child.mkdir()
+        (child / "memory.min").write_text(f"{keep}\n")
+        (child / "memory.current").write_text(f"{used * gib}\n")
+    assert pr.cgroup_available_mem_gib() == pytest.approx(available)

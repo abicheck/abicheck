@@ -99,8 +99,9 @@ def _preprocessed_header_content(
 
 
 #: Every construct the C++20 scan reports, and every type name that shadows
-#: one, contains one of these spellings.
-_CPP20_SPELLINGS = re.compile(rb"concept|requires|consteval|constinit|auto|std::")
+#: one, contains one of these spellings. ``std`` alone, since a comment may stand
+#: between it and its ``::``.
+_CPP20_SPELLINGS = re.compile(rb"concept|requires|consteval|constinit|auto|\bstd\b")
 
 
 def _may_spell_cpp20(text: bytes) -> bool:

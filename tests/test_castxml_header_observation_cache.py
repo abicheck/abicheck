@@ -20,6 +20,7 @@ from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
 from abicheck.model import Function
 from abicheck.model.declaration_headers import declaring_header
+from abicheck.model.frozen_mapping import FrozenMapping
 from abicheck.model.header_observation import HeaderAstFields
 from abicheck.model.header_surface_inputs import ExportTable
 from abicheck.model.inline_reach import InlineReach
@@ -147,6 +148,13 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
     assert second.functions[0].params[0].name == "value"
 
 
+def _malformed_ir(occurrences: object) -> SemanticIR:
+    """An IR as damaged bytes restore it, past ``__post_init__``."""
+    ir = SemanticIR()
+    object.__setattr__(ir, "occurrences", occurrences)
+    return ir
+
+
 @pytest.mark.parametrize(
     ("field", "invalid"),
     [
@@ -154,6 +162,9 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
         ("functions", (None,)),
         ("function_export_lookups", (None, None)),
         ("semantic_ir", {}),
+        ("semantic_ir", _malformed_ir(None)),
+        ("semantic_ir", _malformed_ir({})),
+        ("semantic_ir", _malformed_ir(FrozenMapping({"key": None}))),
         ("cxx_inline_reach", []),
         ("cxx_inline_reach", "lib::f"),
         # a value of the right type whose own fields are malformed

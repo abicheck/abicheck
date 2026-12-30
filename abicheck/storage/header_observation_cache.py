@@ -13,11 +13,13 @@ from typing import Any
 
 from ..model.declarations import Function, Variable
 from ..model.entities import EnumType, RecordType
+from ..model.frozen_mapping import FrozenMapping
 from ..model.header_observation import HeaderAstFields
 from ..model.header_spelling import SpellingChoice
 from ..model.header_surface_inputs import ExportLookup
 from ..model.inline_reach import InlineReach
-from ..model.semantic_ir import SemanticIR
+from ..model.occurrence import OccurrenceId
+from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from .acyclic_json import gc_paused
 from .ast_cache_location import AST_DISK_CACHE, ast_cache_entry_path
 from .atomic_file import atomic_write
@@ -77,6 +79,12 @@ def _decode_observation(payload: bytes) -> HeaderAstFields:
         raise TypeError("not a header observation")
     if not isinstance(fields.semantic_ir, SemanticIR):
         raise TypeError("malformed semantic IR")
+    occurrences = fields.semantic_ir.occurrences
+    if not isinstance(occurrences, FrozenMapping) or not all(
+        isinstance(key, OccurrenceId) and isinstance(entity, CanonicalEntity)
+        for key, entity in occurrences.items()
+    ):
+        raise TypeError("malformed semantic IR occurrences")
     for name, record_type in _DECLARATION_TYPES.items():
         declarations = getattr(fields, name)
         if not isinstance(declarations, tuple) or not all(

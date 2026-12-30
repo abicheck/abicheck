@@ -125,9 +125,9 @@ def gcc_sized_deallocation(argv: Sequence[str]) -> list[str]:
 
     Before version 19 Clang has no ``operator delete(void*, size_t, align_val_t)``
     unless asked, so a header that calls it did not parse: 73 of the 78 public
-    headers of Intel SVS.
+    headers of Intel SVS. A response file may hold an option that decides it.
     """
-    if any(arg.endswith("sized-deallocation") for arg in argv):
+    if any(arg.startswith("@") or arg.endswith("sized-deallocation") for arg in argv):
         return []
     return ["-fsized-deallocation"] if _sized_deallocation(argv) else []
 

@@ -131,6 +131,8 @@ _SIZED = "-fsized-deallocation"
         ("clang", ("-std=gnu++98",), True, []),
         ("clang", ("-fno-sized-deallocation",), True, ["-fno-sized-deallocation"]),
         ("clang", (_SIZED,), True, [_SIZED]),
+        # What a response file holds is unknown, so it is not overridden.
+        ("clang", ("-std=c++17", "@flags.rsp"), True, []),
         ("clang", (), False, []),
         ("clang-cl", (), True, []),
     ],
