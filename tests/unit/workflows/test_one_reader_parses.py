@@ -55,8 +55,11 @@ def _library(root: Path, parameter: str) -> tuple[Path, Path]:
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(sys.platform != "linux", reason="the sides fork on Linux only")
-def test_a_pair_stores_no_observation_that_nobody_reads(tmp_path: Path) -> None:
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixture")
+@pytest.mark.parametrize("forked", ["1", "0"])
+def test_a_pair_stores_no_observation_that_nobody_reads(
+    tmp_path: Path, forked: str
+) -> None:
     if shutil.which("g++") is None or shutil.which("castxml") is None:
         pytest.skip("needs g++ and castxml")
     old, old_include = _library(tmp_path / "old", "int")
@@ -67,6 +70,7 @@ def test_a_pair_stores_no_observation_that_nobody_reads(tmp_path: Path) -> None:
     ) -> tuple[int, list[list[str]]]:
         env = {k: v for k, v in os.environ.items() if not k.startswith("ABICHECK_")}
         env["XDG_CACHE_HOME"] = str(tmp_path / "cache")
+        env["ABICHECK_SIDE_PROCESSES"] = forked
         env[PERSISTENT_CACHE_ENV] = "1" if keep else "0"
         done = subprocess.run(
             [sys.executable, "-c", _COMPARE]

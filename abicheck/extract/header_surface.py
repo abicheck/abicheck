@@ -181,7 +181,9 @@ def parse_header_ast_fields(
         )
     # A release can amortize publication across its members. A standalone
     # dump can consume that cache and already has a whole-snapshot cache.
-    surface = _observe(parser, producer=producer, publish=shared)
+    surface = _observe(
+        parser, producer=producer, publish=shared and later_reader_possible()
+    )
     if shared:
         return bind(surface, source.exports, shared_ir=True)
     # Outside an acquisition scope the observation is freshly built or
