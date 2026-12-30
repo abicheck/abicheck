@@ -47,6 +47,13 @@ The machine simulation theorem gives the other proof obligation: each
 concrete step must produce the projected reply and preserve the relation
 between the resulting machine state and the extended history.
 
+For evidence selection, `diagnostic_factors_iff` characterizes an exact
+checker at a given level. Any two build pairs with identical observations
+at that level must have identical diagnostics, including the text.
+Finding a pair that violates this criterion rules out that observation
+profile. Measured minima record what the current extractor and tests
+observe.
+
 The proof takes the ABI projection as input. A proof covering every
 valid C/C++ program would also need a refinement from compiler and
 loader execution to this projection, including handwritten assembly,
@@ -89,8 +96,11 @@ floor by reproducing both the full diagnostic and the preserving control.
 
 For the 38 contextual fixtures, the indicated L0, L4 or L4+L5 level
 locates the condition. The `external_fact` column records the extra
-deployment observation needed to decide it. The same two builds can
-be compatible or breaking across these contexts.
+deployment observation needed to predict the result in a specific
+environment. The checker establishes a breaking route on all 38 fixture
+pairs using paired artifacts and the applicable static check or fresh
+probe. The fallback case requires a dependent DSO carrying the strong
+version requirement.
 
 The [existence audit](sysv-contextual-existence-audit.md) gives a breaking
 scenario for each of the 42 conditional rows, including the four added
@@ -120,6 +130,39 @@ straight-line bodies for uniquely named unversioned strong exports. Calls,
 jumps, unknown opcodes, untracked memory and incomplete evidence leave the
 return state unknown. The minimum is L0 for every supported pair. Additional
 operations within a slot can still require new fixtures.
+
+The five modeled return violations give exactly **32 distinct masks**
+including the preserving case. Lean proves that one representative per
+mask suffices and any suite preserving all exact masks must contain at
+least 32 representatives. The generated Lean checks compare the
+representatives with the decoder's results. The native test measures all
+32 combinations and checks the exact diagnostic labels through one
+comparison of two stripped ELF builds. This bound counts observations
+within the decoded return fragment.
+
+For ordinary named arguments from the seven certified classes,
+`tableAllocate_exact` proves that the allocator's 441 normalized
+transition rows reproduce the modeled locations and final register
+and stack state for any finite argument list. The model permits arbitrary
+initial stack offsets and tracks their translation through the call.
+This fragment uses eightbyte-aligned objects and already classified
+arguments. GCC and Clang replays cover the transition rows and check
+representative breaking and preserving L2 reports.
+
+## Completion criterion
+
+| Claim | Required evidence |
+| --- | --- |
+| Contextual corpus | Every registered pair has a preserving control and a checker-established breaking route. CI requires this for all 38 original contextual pairs. |
+| A bounded ABI profile | Pin the compiler, target features, ABI extensions, runtime and supported loader scopes. Prove that each admitted concrete operation projects to a modeled contact, that representatives preserve the observation over all admitted requests and histories, and that the checker reports the specified result at its recorded level. |
+| A combined profile | Apply those proofs to the joint operations and mixed states admitted by the profile. The P0 registry currently links all 12 nominated interactions to campaigns. The campaigns supply observations for the exercised cases. |
+
+The full P0 certification still requires native-to-model refinement and
+representative invariance through call lowering, object layout, dispatch,
+and runtime and loader operations. A green corpus establishes coverage
+of its named cases. An arbitrary application behavior contract may also
+require specifying observable results and admissible inputs before any
+compatibility claim can be made.
 
 ## Reproduce
 

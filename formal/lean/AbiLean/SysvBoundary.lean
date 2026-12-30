@@ -1,4 +1,5 @@
 /- SPDX-License-Identifier: Apache-2.0 -/
+import AbiLean.PackIndexing
 import Std
 import Std.Tactic.BVDecide
 
@@ -184,6 +185,26 @@ theorem compare_by_representative {Key : Type}
     ((agree _ (partition.exhaustive previous request)).trans
       (preserves new (.inr rfl) previous request).symm)
 
+/-- Exact diagnostics can be computed from an evidence level precisely when
+    each fiber of that level has a single diagnostic, including its text. -/
+theorem diagnostic_factors_iff {BuildPair Evidence Diagnostic : Type}
+    (collect : BuildPair → Evidence) (diagnostic : BuildPair → Diagnostic)
+    (default : Diagnostic) :
+    (∃ checker : Evidence → Diagnostic, ∀ pair, checker (collect pair) = diagnostic pair) ↔
+    ∀ a b, collect a = collect b → diagnostic a = diagnostic b := by
+  constructor
+  · rintro ⟨checker, exactResult⟩ a b same
+    rw [← exactResult a, ← exactResult b, same]
+  · intro invariant
+    classical
+    refine ⟨fun evidence => if h : ∃ pair, collect pair = evidence then
+      diagnostic (Classical.choose h) else default, ?_⟩
+    intro pair
+    dsimp only
+    have present : ∃ candidate, collect candidate = collect pair := ⟨pair, rfl⟩
+    rw [dif_pos present]
+    exact invariant _ _ (Classical.choose_spec present)
+
 /-- A deterministic execution behind the observed ABI boundary. A refinement
     must match the reply and preserve the relation after updating concrete
     state and appending the contact to the observation history. -/
@@ -290,6 +311,39 @@ def returnRegression (old replacement : Option Nat) : Bool :=
   match old, replacement with
   | some 0, some mask => mask != 0
   | _, _ => false
+
+theorem returnMask_bound (effect : ReturnEffect) : returnMask effect < 32 := by
+  unfold returnMask
+  split <;> split <;> split <;> split <;> split <;> decide
+
+/-- A representative for each possible set of the five modeled violations. -/
+def returnRepresentative (mask : Fin 32) : ReturnEffect :=
+  { overwritesRBX := mask.val.testBit 0
+    extraStackPop := if mask.val.testBit 1 then 8 else 0
+    mxcsrXor := if mask.val.testBit 2 then 0x2000 else 0
+    x87Xor := if mask.val.testBit 3 then 0x400 else 0
+    directionFlag := mask.val.testBit 4 }
+
+theorem returnRepresentative_exact :
+    ∀ mask : Fin 32, returnMask (returnRepresentative mask) = mask.val := by decide
+
+theorem returnRepresentative_complete (effect : ReturnEffect) :
+    ∃ mask : Fin 32, returnMask (returnRepresentative mask) = returnMask effect :=
+  ⟨⟨returnMask effect, returnMask_bound effect⟩, returnRepresentative_exact _⟩
+
+/-- Retaining exact violation sets requires at least one representative for
+    each mask. This lower bound is on distinct observations, not CLI runs. -/
+theorem returnRepresentatives_minimal (samples : List ReturnEffect)
+    (covers : ∀ effect, returnMask effect ∈ samples.map returnMask) :
+    32 ≤ samples.length := by
+  have bound := PackIndexing.required_length (List.range 32) (samples.map returnMask)
+    (List.nodup_range 32) (by
+      intro key member
+      let mask : Fin 32 := ⟨key, List.mem_range.mp member⟩
+      have present := covers (returnRepresentative mask)
+      rw [returnRepresentative_exact] at present
+      exact present)
+  simpa using bound
 
 example : returnMask {} = 0 := by decide
 example : returnMask { mxcsrXor := 0x20 } = 0 := by decide

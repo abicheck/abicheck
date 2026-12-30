@@ -26,6 +26,7 @@ class PublicProbe:
     flags: tuple[str, ...] = ()
     opens_dsos: bool = False
     changed_dso: str | None = None
+    scope_headers: tuple[tuple[str, str], ...] = ()
 
 
 _GUARD_ACQUIRE = "-Wl,--export-dynamic-symbol=__cxa_guard_acquire"
@@ -36,7 +37,87 @@ _GUARD_THREADS = (
     "-Wl,--export-dynamic-symbol=__cxa_guard_abort",
 )
 
+_PAIR_HEADERS = (("libleft.so", "left.h"), ("libright.so", "right.h"))
+
+
+def _scope_probe(
+    label: str,
+    old: str,
+    replacement: str,
+    schedule: str,
+    *defines: str,
+    changed_dso: str | None = None,
+) -> PublicProbe:
+    return PublicProbe(
+        "paired-scope",
+        label,
+        old,
+        replacement,
+        (schedule,),
+        ("-ldl", *defines),
+        opens_dsos=True,
+        changed_dso=changed_dso,
+        scope_headers=_PAIR_HEADERS,
+    )
+
+
 PUBLIC_PROBES = {
+    "template-static-namespace-sharing": _scope_probe(
+        "read and write both instantiated statics in one namespace",
+        "1 17 17 59 59",
+        "0 17 17 41 59",
+        "shared",
+        "-DCOUNTER",
+    ),
+    "weak-static-guard-load-scope": _scope_probe(
+        "initialize in left-to-right order with the first provider local",
+        "1 17 17 17",
+        "0 17 17 29",
+        "shared",
+        "-DGUARD",
+    ),
+    "mixed-static-guard-load-scope": _scope_probe(
+        "initialize the unique and weak providers in a shared local scope",
+        "1 17 17 17",
+        "0 17 17 29",
+        "shared",
+        "-DGUARD",
+    ),
+    "static-guard-namespace-sharing": _scope_probe(
+        "initialize both providers in the same namespace",
+        "1 17 17 17",
+        "1 17 29 29",
+        "shared",
+        "-DGUARD",
+    ),
+    "static-guard-third-provider-preemption": _scope_probe(
+        "load the global competitor before both guarded providers",
+        "0 17 17 29",
+        "0 17 17 0",
+        "third-first",
+        "-DGUARD",
+        changed_dso="libthird.so",
+    ),
+    "static-guard-late-third-provider-preemption": _scope_probe(
+        "load the global competitor between the two guarded providers",
+        "0 17 17 29",
+        "0 17 17 41",
+        "between",
+        "-DGUARD",
+        changed_dso="libthird.so",
+    ),
+    "elf-tls-dlopen-scope-and-promotion": _scope_probe(
+        "promote the first TLS provider before loading the second",
+        "1 17 17 59 59",
+        "0 17 29 41 59",
+        "promote",
+    ),
+    "elf-tls-dlmopen-namespace-isolation": _scope_probe(
+        "observe both TLS providers through one new namespace",
+        "1 17 17 59 59",
+        "0 17 29 41 59",
+        "namespace",
+    ),
     "hidden-static-guard-concurrent-publication": PublicProbe(
         "guard-contention",
         "hold the initializer open while another caller enters the guard",
@@ -90,6 +171,15 @@ PUBLIC_PROBES = {
         "17 17",
         "41 41",
         flags=("-ldl",),
+        opens_dsos=True,
+        changed_dso="liblate.so",
+    ),
+    "static-guard-concurrent-versioned-plt-retry": PublicProbe(
+        "guard-lazy-retry",
+        "retry the failed lazy initializer while a caller enters the same guard",
+        "1 1 2 1 17 17 17",
+        "1 1 2 1 41 41 41",
+        flags=(*_GUARD_THREADS, "-Wl,--export-dynamic-symbol=fixture_seed_enter"),
         opens_dsos=True,
         changed_dso="liblate.so",
     ),
@@ -214,11 +304,15 @@ def probe_public_paths(
         work = Path(temporary)
         old_build, new_build = staged_builds(work, pairs)
         for index, (check, role) in enumerate(dict.fromkeys(requests)):
-            if check not in PUBLIC_PROBES or role not in pairs or role not in headers:
+            if check not in PUBLIC_PROBES or role not in pairs:
                 raise ValueError(
-                    f"{check}/{role}: expected a supported probe and paired public headers for the root role"
+                    f"{check}/{role}: expected a supported probe and paired ELF role"
                 )
             probe = PUBLIC_PROBES[check]
+            if not probe.scope_headers and role not in headers:
+                raise ValueError(
+                    f"{check}/{role}: expected paired public headers for the root role"
+                )
             before, after = (build[role][0] for build in (old_build, new_build))
             eligible_roles = {role}
             if probe.changed_dso is not None:
@@ -249,16 +343,33 @@ def probe_public_paths(
             }
             if len(matches) != 1 or before.name != after.name:
                 continue
-            left_header, right_header = headers[role]
-            # Require the same declaration surface. Supporting changed headers
-            # needs an independent check of the caller's replacement ABI.
-            header = left_header.read_bytes()
-            if header != right_header.read_bytes():
+            # Require the same declaration surface for every invoked interface.
+            load_roles = {
+                path.name: name
+                for name, (path, _) in old_build.items()
+                if path.name == new_build[name][0].name
+            }
+            header_roles = (
+                {filename: load_roles.get(dso) for dso, filename in probe.scope_headers}
+                if probe.scope_headers
+                else {"api.h": role}
+            )
+            declarations = {}
+            for filename, interface in header_roles.items():
+                if interface is None or interface not in headers:
+                    break
+                left_header, right_header = headers[interface]
+                header = left_header.read_bytes()
+                if header != right_header.read_bytes():
+                    break
+                declarations[filename] = header
+            if declarations.keys() != header_roles.keys():
                 continue
             source = (PROBE_SOURCES / f"{probe.source}.cpp").read_text(encoding="utf-8")
             directory = work / f"probe-{index}"
             directory.mkdir()
-            (directory / "api.h").write_bytes(header)
+            for filename, header in declarations.items():
+                (directory / filename).write_bytes(header)
             unit = directory / "probe.cpp"
             unit.write_text(source, encoding="utf-8")
             executable = directory / "probe"

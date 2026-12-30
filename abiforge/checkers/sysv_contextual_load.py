@@ -246,6 +246,23 @@ def static_load_witnesses(
             )
             if not active:
                 continue
+            required = (provider.soname, version)
+            if (
+                finding.check == "static-guard-unversioned-needed-fallback"
+                and provider.versions_defined
+                and version not in provider.versions_defined
+                and any(
+                    required in image.elf.strong_version_needs
+                    and required in old_scope[role].elf.strong_version_needs
+                    for role, image in new_scope.items()
+                    if role in old_scope
+                )
+            ):
+                # glibc checks the named provider's version table before
+                # looking up relocations. Another definition cannot rescue
+                # a missing strong version node at this point.
+                outcomes.add((finding.check, finding.component, finding.subject))
+                continue
             # An alternate exact or unversioned definition might rescue lookup.
             if any(
                 alias.version in {"", version}

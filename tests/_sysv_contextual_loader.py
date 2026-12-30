@@ -271,7 +271,15 @@ def _unversioned(root: Path, directory: Path) -> Case:
                 values.append((result["process_status"], result["trace"]))
             yield Control(label, *values)
 
-    return Case("static-guard-unversioned-needed-fallback", old, new, controls)
+    dependent = root / "consumer/libpilot.so"
+    return Case(
+        "static-guard-unversioned-needed-fallback",
+        old,
+        new,
+        controls,
+        load_root="consumer",
+        load_inputs={"consumer": (dependent, dependent)},
+    )
 
 
 def _transitive(root: Path) -> Case:

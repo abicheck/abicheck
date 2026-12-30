@@ -421,6 +421,108 @@ def test_sysv_machine_state_on_return(tmp_path: Path, case: str) -> None:
         )
 
 
+def test_sysv_return_state_compositions(tmp_path: Path) -> None:
+    """Compare all modeled violation sets with independently observed CPU state."""
+    classes = tuple(_STATE_CASES)
+    symbols = [f"entry_{key}" for key in range(32)]
+
+    def provider(root: str, masks: list[int]) -> Path:
+        functions = []
+        for name, mask in zip(symbols, masks, strict=True):
+            effects = [
+                _STATE_CASES[case][0]
+                for bit, case in enumerate(classes)
+                if bit != 1 and mask & (1 << bit)
+            ]
+            effects.append("ret $8" if mask & 2 else "ret")
+            body = "\n".join(effects)
+            functions.append(_assembly(name, f"{body}\n.space 64-(.-{name}),0x90"))
+        return _dso(tmp_path / root, "\n".join(functions), "-s", suffix=".S")
+
+    old = provider("released", [0] * 32)
+    new = provider("replacement", list(range(32)))
+    observer = tmp_path / "observe.S"
+    observer.write_text(
+        _assembly(
+            "observe",
+            """
+            push %r12
+            push %rbx
+            sub $24, %rsp
+            mov %rsp, %r12
+            mov $71, %ebx
+            stmxcsr (%rsp)
+            fnstcw 8(%rsp)
+            cld
+            call *%rdi
+            xor %eax, %eax
+            cmp %r12, %rsp
+            setne %al
+            shl $1, %eax
+            mov %r12, %rsp
+            xor %edx, %edx
+            cmp $71, %rbx
+            setne %dl
+            or %edx, %eax
+            stmxcsr 4(%rsp)
+            mov (%rsp), %ecx
+            xor 4(%rsp), %ecx
+            test $0xffc0, %ecx
+            setne %dl
+            lea (%rax,%rdx,4), %eax
+            fnstcw 10(%rsp)
+            mov 8(%rsp), %cx
+            cmp 10(%rsp), %cx
+            setne %dl
+            lea (%rax,%rdx,8), %eax
+            pushfq
+            pop %rcx
+            cld
+            test $1024, %ecx
+            setne %dl
+            shl $4, %edx
+            or %edx, %eax
+            ldmxcsr (%rsp)
+            fldcw 8(%rsp)
+            add $24, %rsp
+            pop %rbx
+            pop %r12
+            ret
+            """,
+        ),
+        encoding="utf-8",
+    )
+    declarations = "\n".join(f"void {name}(void);" for name in symbols)
+    calls = "\n".join(f'printf("%u\\n", observe({name}));' for name in symbols)
+    probe = _build(
+        tmp_path / "probe",
+        f"#include <stdio.h>\nunsigned observe(void (*)(void));\n{declarations}\n"
+        f"int main(void) {{\n{calls}\nreturn 0;\n}}",
+        str(observer),
+        f"-L{old.parent}",
+        "-lpilot",
+        "-Wl,-z,now",
+    )
+    for library, expected in ((old, [0] * 32), (new, list(range(32)))):
+        observed = _run(probe, library)
+        assert observed.returncode == 0, observed.stderr
+        assert [int(line) for line in observed.stdout.splitlines()] == expected
+    report = _compare(tmp_path, old, new, "--depth", "binary")
+    assert report["verdict"] == "BREAKING"
+    assert set(report["evidence_tiers"]) == {"elf"}
+    assert {
+        change["symbol"]: change["new_value"]
+        for change in report["changes"]
+        if change["kind"] == "sysv_return_state_violated"
+    } == {
+        name: ", ".join(
+            _STATE_NAMES[case] for bit, case in enumerate(classes) if key & (1 << bit)
+        )
+        for key, name in enumerate(symbols)
+        if key
+    }
+
+
 def test_sysv_return_state_unknown_and_saved_snapshots(tmp_path: Path) -> None:
     pairs = {
         name: _dso(tmp_path / name, _assembly("entry", body), "-s", suffix=".S")

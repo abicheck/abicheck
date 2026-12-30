@@ -299,6 +299,19 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
                 f"example : returnRegression (some 0) (some {mask}) = true := by decide",
             )
         )
+    # Compose independently described instruction effects. RET is emitted last
+    # because any subsequent instructions would be unreachable.
+    fragments = [bytes.fromhex(code) for code, _ in machine_cases.values()]
+    for key in range(32):
+        code = b"".join(
+            fragments[bit][:-1] for bit in (0, 2, 3, 4) if key & (1 << bit)
+        ) + (fragments[1] if key & 2 else b"\xc3")
+        decoded = return_state_mask(code)
+        if decoded != key:
+            raise ValueError(f"return representative {key}: decoder reported {decoded}")
+        machine_proofs.append(
+            f"example : returnMask (returnRepresentative ⟨{key}, by decide⟩) = {decoded} := by decide"
+        )
     return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor

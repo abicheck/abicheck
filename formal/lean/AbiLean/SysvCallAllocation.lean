@@ -247,6 +247,52 @@ theorem normalize_transition (s : State) (arg : Arg) (member : arg ∈ args) (h 
   refine ⟨transition_complete s.origin arg member h rfl, ?_⟩
   simpa only [restored] using step_shift s.origin s.stack arg
 
+def transitionTable : List ((State × Arg) × (List Slot × State)) :=
+  transitions.map fun key => (key, step key.1 key.2)
+
+theorem transitionTable_count : transitionTable.length = 441 := by
+  simp [transitionTable, transition_count]
+
+def tableStep (s : State) (arg : Arg) : Option (List Slot × State) :=
+  (transitionTable.find? fun row => decide (row.1 = (s.origin, arg))).map
+    fun (_, slots, next) => (slots.map (Slot.shift s.stack), next.shift s.stack)
+
+theorem tableStep_exact (s : State) (arg : Arg) (member : arg ∈ args) (h : legal s) :
+    tableStep s arg = some (step s arg) := by
+  obtain ⟨keyPresent, result⟩ := normalize_transition s arg member h
+  have found : transitions.find? (fun key => decide (key = (s.origin, arg))) =
+      some (s.origin, arg) := by
+    cases eq : transitions.find? (fun key => decide (key = (s.origin, arg))) with
+    | none => exact False.elim (List.find?_eq_none.mp eq _ keyPresent (by simp))
+    | some key =>
+      have selected := List.find?_some (p := fun entry => decide (entry = (s.origin, arg))) eq
+      exact congrArg some (of_decide_eq_true selected)
+  unfold tableStep transitionTable
+  simp only [List.find?_map, Function.comp_def, found]
+  exact congrArg some result.symm
+
+def tableAllocate (s : State) : List Arg → Option (List (List Slot) × State)
+  | [] => some ([], s)
+  | arg :: rest => do
+    let (used, next) ← tableStep s arg
+    let (tail, final) ← tableAllocate next rest
+    return (used :: tail, final)
+
+/-- The finite transition table covers whole calls, including unbounded
+    spill counts, for the admitted named argument classes. -/
+theorem tableAllocate_exact (s : State) (input : List Arg)
+    (bounded : legal s) (admitted : ∀ arg ∈ input, arg ∈ args) :
+    tableAllocate s input = some (allocate s input) := by
+  induction input generalizing s with
+  | nil => rfl
+  | cons arg rest ih =>
+    have present := admitted arg (by simp)
+    have restAdmitted : ∀ next ∈ rest, next ∈ args := by
+      intro next member
+      exact admitted next (by simp [member])
+    simp [tableAllocate, allocate, tableStep_exact s arg present bounded,
+      ih (step s arg).2 (step_legal s arg bounded) restAdmitted]
+
 def label : Arg → String
   | .int => "i"
   | .fp => "s"
