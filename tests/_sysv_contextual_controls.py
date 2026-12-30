@@ -10,7 +10,7 @@ from pathlib import Path
 from subprocess import run
 from typing import Any
 
-from abiforge.checkers.sysv_contextual import decide_builds
+from abiforge.checkers.sysv_contextual import decide_builds, probe_loads
 from abiforge.run.sysv_cxx_reports import compile_frozen_client, observe_frozen_client
 
 
@@ -29,6 +29,7 @@ class Case:
     run_controls: Callable[[], Iterable[Control]]
     source_roots: tuple[Path, Path] | None = None
     source_binary: str = "libpilot.so"
+    load_root: str | None = None
 
     def verify(self, expected: dict[str, bool]) -> dict[str, Any]:
         pairs = {
@@ -70,7 +71,14 @@ class Case:
             }
 
         artifacts = fingerprints()
-        _, verdicts = decide_builds(pairs, [], source_pairs=source_pairs)
+        headers = {
+            role: (left.with_name("api.h"), right.with_name("api.h"))
+            for role, (left, right) in source_pairs.items()
+            if all(path.with_name("api.h").is_file() for path in (left, right))
+        }
+        findings, verdicts = decide_builds(
+            pairs, [], source_pairs=source_pairs, public_headers=headers
+        )
         rows = [row for row in verdicts if row.target[0] == self.name]
         if not rows:
             raise ValueError(
@@ -98,10 +106,24 @@ class Case:
             raise ValueError(
                 f"{self.name}: expected {expected}, observed {observations}"
             )
+        load_routes = []
+        if self.load_root is not None:
+            load_routes = [
+                asdict(route)
+                for route in probe_loads(pairs, [self.load_root], findings)
+                if route.target is not None
+                and route.target[0] == self.name
+                and route.breaks
+            ]
+            if not load_routes or fingerprints() != artifacts:
+                raise ValueError(
+                    f"{self.name}: native checker did not establish the load failure"
+                )
         return {
             "artifacts": artifacts,
             "evidence": sorted({row.finding.level for row in rows if row.finding}),
             "automatic_outcomes": {row.scenario: row.outcome for row in rows},
+            "automatic_load_routes": load_routes,
             "missing_facts": sorted(
                 {fact for row in rows for fact in row.missing_facts}
             ),
@@ -119,12 +141,13 @@ def native_case(
     *,
     source_roots: tuple[Path, Path] | None = None,
     source_binary: str = "libpilot.so",
+    load_root: str | None = None,
 ) -> Case:
     def controls() -> Iterable[Control]:
         for label, before, after in contexts:
             yield Control(label, observe(old, before), observe(new, after))
 
-    return Case(name, old, new, controls, source_roots, source_binary)
+    return Case(name, old, new, controls, source_roots, source_binary, load_root)
 
 
 def profiled(
@@ -141,6 +164,7 @@ def profiled(
     probe: str = "frozen",
     source_roots: tuple[Path, Path] | None = None,
     source_binary: str = "libpilot.so",
+    load_root: str | None = None,
 ) -> Case:
     lookup = {profile.name: profile for profile in profiles}
     contexts = [
@@ -155,6 +179,7 @@ def profiled(
         contexts,
         source_roots=source_roots,
         source_binary=source_binary,
+        load_root=load_root,
     )
 
 

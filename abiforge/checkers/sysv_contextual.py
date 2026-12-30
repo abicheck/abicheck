@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 from collections import Counter, deque
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from os import environ
 from pathlib import Path
 from shutil import copyfile
@@ -85,6 +85,16 @@ def compare_builds(
     return findings
 
 
+@dataclass
+class _PublicRoutes:
+    casts: dict[str, frozenset[tuple[str, str, str]]] = field(default_factory=dict)
+    wrappers: dict[str, frozenset[tuple[str, str, str]]] = field(default_factory=dict)
+    sealed_retries: dict[str, set[str]] = field(default_factory=dict)
+    exception_paths: dict[str, set[tuple[str, str, str, str]]] = field(
+        default_factory=dict
+    )
+
+
 def _compare(
     pairs: dict[str, tuple[Path, Path]],
     source_pairs: dict[str, tuple[Path, Path]] | None,
@@ -94,8 +104,7 @@ def _compare(
     list[ConditionalFinding],
     dict[str, ElfMetadata],
     dict[str, ElfMetadata],
-    dict[str, frozenset[tuple[str, str, str]]],
-    dict[str, frozenset[tuple[str, str, str]]],
+    _PublicRoutes,
 ]:
     old, new = {}, {}
     for component, (left, right) in pairs.items():
@@ -105,8 +114,7 @@ def _compare(
         for role, (left, right) in pairs.items()
     }
     findings = list(elf_contextual_findings(old, new, lazy))
-    source_routes = {}
-    header_routes = {}
+    routes = _PublicRoutes()
     headers = public_headers or {}
     if invalid := headers.keys() - (source_pairs or {}).keys():
         raise ValueError(
@@ -123,9 +131,27 @@ def _compare(
         before = collect_source(old_db, old[component], clang, header=left_header)
         after = collect_source(new_db, new[component], clang, header=right_header)
         findings.extend(source_contextual_findings(component, before, after))
-        source_routes[component] = before.cast_routes & after.cast_routes
-        header_routes[component] = before.header_casts & after.header_casts
-    return sorted(set(findings)), old, new, source_routes, header_routes
+        routes.wrappers[component] = before.cast_routes & after.cast_routes
+        routes.casts[component] = before.header_casts & after.header_casts
+        routes.sealed_retries[component] = {
+            name
+            for name, sealed in before.header_retry
+            if not sealed and (name, True) in after.header_retry
+        }
+        types = before.public_throwables & after.public_throwables
+        routes.exception_paths[component] = {
+            (
+                name,
+                category,
+                before.header_exceptions[name, category],
+                after.header_exceptions[name, category],
+            )
+            for name, category in before.header_exceptions.keys()
+            & after.header_exceptions.keys()
+            if before.header_exceptions.get((name, "exception-type")) in types
+            and after.header_exceptions.get((name, "exception-type")) in types
+        }
+    return sorted(set(findings)), old, new, routes
 
 
 def _missing_strong_need(
@@ -327,9 +353,7 @@ def decide_builds(
     startup_roots: dict[str, tuple[Path, Path]] | None = None,
     public_headers: dict[str, tuple[Path, Path]] | None = None,
 ) -> tuple[list[ConditionalFinding], list[Verdict]]:
-    findings, old, build, routes, header_routes = _compare(
-        pairs, source_pairs, clang, public_headers
-    )
+    findings, old, build, routes = _compare(pairs, source_pairs, clang, public_headers)
     verdicts = []
     covered: set[ConditionalFinding] = set()
     for scenario in scenarios:
@@ -371,7 +395,7 @@ def decide_builds(
             )
         if finding.check == "hidden-dynamic-cast":
             for factory, root, target in sorted(
-                header_routes.get(finding.component, ())
+                routes.casts.get(finding.component, ())
             ):
                 if (
                     factory == finding.subject
@@ -395,7 +419,9 @@ def decide_builds(
                         },
                     )
                     verdicts.append(replace(result, reachable_from_builds=True))
-            for wrapper, factory, target in sorted(routes.get(finding.component, ())):
+            for wrapper, factory, target in sorted(
+                routes.wrappers.get(finding.component, ())
+            ):
                 if (factory, inaccessible_cast(target)) == (
                     finding.subject,
                     finding.new,
@@ -422,6 +448,61 @@ def decide_builds(
                             reachable_from_builds=True,
                         )
                     )
+        if (
+            finding.check == "hidden-static-guard-exception-retry"
+            and finding.subject in routes.sealed_retries.get(finding.component, set())
+        ):
+            scenario = Scenario(
+                f"{finding.subject}: call twice with an initializer that throws once, then returns 73",
+                finding.check,
+                finding.component,
+                finding.subject,
+                {},
+            )
+            result = evaluate_scenario(
+                finding,
+                scenario,
+                {
+                    "initializer_throws": Fact(
+                        True,
+                        "the paired public interface accepts a throwing C++ callback",
+                    ),
+                    "guard_retried": Fact(
+                        True,
+                        "paired L4 paths: the second call returns 73 after an Itanium guard abort in the release and -1 after guard publication in the replacement",
+                    ),
+                },
+            )
+            verdicts.append(replace(result, reachable_from_builds=True))
+        if finding.check in {"hidden-exception-selection", "hidden-unwind-cleanup"}:
+            exception_type = finding.check == "hidden-exception-selection"
+            category = "exception-type" if exception_type else "exception-cleanup-phase"
+            key = (finding.subject, category, finding.old, finding.new)
+            if key in routes.exception_paths.get(finding.component, set()):
+                if exception_type:
+                    name = f"{finding.subject}: catch const {finding.old}& with a no-op callback"
+                    source = "paired public unrelated exception types, ELF RTTI, and closed L4 throw paths"
+                    facts = {
+                        "old_exception_accepted": Fact(True, source),
+                        "new_exception_accepted": Fact(False, source),
+                    }
+                else:
+                    name = f"{finding.subject}: observe std::uncaught_exceptions() in the cleanup callback"
+                    facts = {
+                        "requires_callback_during_unwind": Fact(
+                            True,
+                            "paired L4 paths through a public callback and an automatic cleanup record",
+                        )
+                    }
+                scenario = Scenario(
+                    name, finding.check, finding.component, finding.subject, {}
+                )
+                verdicts.append(
+                    replace(
+                        evaluate_scenario(finding, scenario, facts),
+                        reachable_from_builds=True,
+                    )
+                )
     verdicts.extend(_load_verdicts(findings, old, build, startup_roots or {}))
     return findings, verdicts
 
@@ -509,12 +590,12 @@ def probe_loads(
             new_needed = set(new_elf.needed)
             # Accept a loader diagnostic only for a cause identified in the build pair.
             missing = {
-                name
+                ("dependency-dso-unavailable", role, name)
                 for name in new_needed - old_needed
                 if right.stderr.startswith(f"{name}: cannot open shared object file:")
             }
             unresolved = {
-                finding.subject
+                (finding.check, finding.component, finding.subject)
                 for finding in findings
                 if finding.component in new_closure
                 and finding.check
@@ -530,15 +611,15 @@ def probe_loads(
                     or f"version `{symbol_version[2]}' not found" in right.stderr
                 )
             }
-            if missing or unresolved:
-                observation = ", ".join(sorted(missing | unresolved))
+            for target in sorted(missing | unresolved):
                 witnesses.append(
                     Reachability(
                         f"dlopen({role}, RTLD_NOW | RTLD_LOCAL)",
                         "native_control",
                         "loaded",
                         "loaded",
-                        f"load rejected: {observation}",
+                        f"load rejected: {target[2]}",
+                        target,
                     )
                 )
     return witnesses

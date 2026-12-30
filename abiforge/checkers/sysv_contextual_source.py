@@ -21,7 +21,7 @@ from abicheck.buildsource.source_extractors.clang_command import (
 from abicheck.model.elf_facts import ElfMetadata, SymbolBinding, SymbolType
 from abiforge.checkers.sysv_contextual_destructors import destructor_paths
 from abiforge.checkers.sysv_contextual_exceptions import exception_paths
-from abiforge.checkers.sysv_contextual_guards import provider_flags
+from abiforge.checkers.sysv_contextual_guards import provider_flags, retry_policies
 from abiforge.checkers.sysv_contextual_tls import tls_paths
 from abiforge.model.sysv_contextual import ConditionalFinding, observation
 from abiforge.model.sysv_contextual_source_rules import SOURCE_CONDITIONS
@@ -159,6 +159,10 @@ class SourceFacts:
     cast_routes: frozenset[tuple[str, str, str]]
     defined_exports: frozenset[str]
     header_casts: frozenset[tuple[str, str, str]]
+    header_retry: frozenset[tuple[str, bool]]
+    header_exceptions: dict[tuple[str, str], str]
+    public_throwables: frozenset[str]
+    source_function_refs: frozenset[str]
 
 
 def _single_unversioned_export(elf: ElfMetadata, name: str, kind: SymbolType) -> bool:
@@ -171,13 +175,8 @@ def _single_unversioned_export(elf: ElfMetadata, name: str, kind: SymbolType) ->
     )
 
 
-def _header_casts(
-    ast: Node, cwd: str, header: Path, elf: ElfMetadata, casts: dict[str, _CastTargets]
-) -> frozenset[tuple[str, str, str]]:
-    """Find direct calls/cross-casts supported by an explicitly public header."""
+def _header_declarations(ast: Node, cwd: str, header: Path) -> Iterator[Node]:
     file = None
-    types = set()
-    factories = set()
     for node in _children(ast):
         loc = node.get("loc", {})
         # Clang elides the repeated filename in adjacent spelling locations.
@@ -185,6 +184,16 @@ def _header_casts(
             file = (Path(cwd) / name).resolve()
         if file != header or "includedFrom" not in loc or "offset" not in loc:
             continue
+        yield node
+
+
+def _header_casts(
+    declarations: list[Node], elf: ElfMetadata, casts: dict[str, _CastTargets]
+) -> frozenset[tuple[str, str, str]]:
+    """Find direct calls/cross-casts supported by an explicitly public header."""
+    types = set()
+    factories = set()
+    for node in declarations:
         if node.get("kind") == "CXXRecordDecl" and node.get("completeDefinition"):
             name = node.get("name", "")
             if fullmatch(
@@ -212,6 +221,86 @@ def _header_casts(
         if casts[name].implicit_initialization and casts[name].root in types
         for target in casts[name].access.keys() & types - {casts[name].root}
     )
+
+
+def _header_retries(
+    declarations: list[Node], elf: ElfMetadata, policies: dict[str, bool]
+) -> frozenset[tuple[str, bool]]:
+    results = set()
+    for node in declarations:
+        if node.get("kind") != "LinkageSpecDecl" or node.get("language") != "C":
+            continue
+        for decl in _children(node):
+            name = decl.get("mangledName", "")
+            args = [
+                part for part in _children(decl) if part.get("kind") == "ParmVarDecl"
+            ]
+            if (
+                name in policies
+                and decl.get("name") == name
+                and not _body(decl)
+                and _type(decl).startswith("int (")
+                and "noexcept" not in _type(decl)
+                and len(args) == 1
+                and _type(args[0]) == "int (*)()"
+                and _single_unversioned_export(elf, name, SymbolType.FUNC)
+            ):
+                results.add((name, policies[name]))
+    return frozenset(results)
+
+
+def _header_exceptions(
+    declarations: list[Node],
+    elf: ElfMetadata,
+    nodes: list[Node],
+    exports: dict[str, Node],
+    imports: set[str],
+) -> tuple[dict[tuple[str, str], str], frozenset[str]]:
+    callbacks = {}
+    throwables = set()
+    for node in declarations:
+        name = node.get("name", "")
+        if (
+            node.get("kind") == "CXXRecordDecl"
+            and node.get("completeDefinition")
+            and fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+            and not node.get("bases")
+            and node.get("definitionData", {}).get("dtor", {}).get("trivial")
+            and not any(
+                part.get("kind") == "FieldDecl"
+                or (
+                    part.get("kind") == "CXXConstructorDecl"
+                    and not part.get("isImplicit")
+                )
+                for part in _children(node)
+            )
+            and _single_unversioned_export(
+                elf, f"_ZTI{len(name)}{name}", SymbolType.OBJECT
+            )
+        ):
+            throwables.add(name)
+        if node.get("kind") != "LinkageSpecDecl" or node.get("language") != "C":
+            continue
+        for decl in _children(node):
+            symbol = decl.get("mangledName", "")
+            args = [
+                part for part in _children(decl) if part.get("kind") == "ParmVarDecl"
+            ]
+            if (
+                symbol in exports
+                and decl.get("name") == symbol
+                and not _body(decl)
+                and _type(decl).startswith("void (")
+                and "noexcept" not in _type(decl)
+                and len(args) == 1
+                and _type(args[0]) == "void (*)(int)"
+                and _single_unversioned_export(elf, symbol, SymbolType.FUNC)
+            ):
+                callbacks[symbol] = exports[symbol]
+    types = frozenset(throwables)
+    return exception_paths(
+        nodes, callbacks, imports, throwables=types
+    ) if callbacks and types else {}, types
 
 
 def _closed_cast_routes(
@@ -272,6 +361,12 @@ def _unit_facts(
         for export, node in exports.items()
         if (targets := _factory_targets(node, nodes)) is not None
     }
+    declarations = (
+        list(_header_declarations(ast, cwd, header)) if header is not None else []
+    )
+    exceptions, throwables = _header_exceptions(
+        declarations, elf, nodes, exports, imports
+    )
     return SourceFacts(
         casts,
         provider_flags(nodes, exports, imports),
@@ -280,7 +375,19 @@ def _unit_facts(
         | destructor_paths(nodes, exports, elf),
         _closed_cast_routes(ast, nodes, exports, elf),
         frozenset(exports),
-        _header_casts(ast, cwd, header, elf, casts)
+        _header_casts(declarations, elf, casts),
+        _header_retries(declarations, elf, retry_policies(nodes, exports, imports))
+        if declarations
+        else frozenset(),
+        exceptions,
+        throwables,
+        frozenset(
+            str(ref["name"])
+            for node in nodes
+            if node.get("kind") == "DeclRefExpr"
+            and (ref := node.get("referencedDecl", {})).get("kind") == "FunctionDecl"
+            and "name" in ref
+        )
         if header is not None
         else frozenset(),
     )
@@ -302,6 +409,10 @@ def collect_source(
     conflicting_paths: set[tuple[str, str]] = set()
     routes: set[tuple[str, str, str]] = set()
     header_routes: set[tuple[str, str, str]] = set()
+    retries: set[tuple[str, bool]] = set()
+    exceptions: dict[tuple[str, str], str] = {}
+    throwables: set[str] = set()
+    function_refs: set[str] = set()
     definitions: set[str] = set()
     duplicate_exports: set[str] = set()
     for unit in units:
@@ -325,6 +436,10 @@ def collect_source(
         definitions.update(projection.defined_exports)
         routes.update(projection.cast_routes)
         header_routes.update(projection.header_casts)
+        retries.update(projection.header_retry)
+        exceptions.update(projection.header_exceptions)
+        throwables.update(projection.public_throwables)
+        function_refs.update(projection.source_function_refs)
     casts = {key: val for key, val in casts.items() if key not in ambiguous}
     return SourceFacts(
         casts,
@@ -343,6 +458,18 @@ def collect_source(
         frozenset(
             route for route in header_routes if route[0] not in duplicate_exports
         ),
+        frozenset(
+            route
+            for route in retries
+            if route[0] not in duplicate_exports and route[0] not in function_refs
+        ),
+        {
+            key: value
+            for key, value in exceptions.items()
+            if key[0] not in duplicate_exports
+        },
+        frozenset(throwables),
+        frozenset(function_refs),
     )
 
 

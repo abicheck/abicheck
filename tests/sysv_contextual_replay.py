@@ -178,6 +178,9 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
             for name, row in rows.items()
             if set(row["automatic_outcomes"].values()) - {"unknown"}
         ),
+        "automatic_load_classes": sorted(
+            name for name, row in rows.items() if row["automatic_load_routes"]
+        ),
         "results": rows,
     }
 

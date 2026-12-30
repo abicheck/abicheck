@@ -27,6 +27,10 @@ verdict.
   direct public C++ cross-cast from paired headers, compile databases and
   exported RTTI, without a wrapper or a supplied client. This proof accepts
   the supported direct-leaf, default-initialized factory shape.
+  The same input also proves the supported single-slot guard retry route
+  when the public initializer can throw and both guarded return paths close.
+  For public exceptions with closed throw and RAII paths, it can prove a
+  type-selective catch changes or a cleanup callback runs before unwinding.
 - `--probe-load ROLE` executes a fresh `dlopen` with eager resolution in
   each staged build. It can establish a failed loader admission for a newly
   needed DSO or a matching versioned resolution failure when the release

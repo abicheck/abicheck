@@ -9,7 +9,7 @@ from shutil import which
 
 import pytest
 
-from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual import compare_builds, decide_builds
 from abiforge.model import (
     sysv_cxx_exceptions as exception_models,
     sysv_cxx_tls_dlclose as close_models,
@@ -17,6 +17,7 @@ from abiforge.model import (
     sysv_cxx_tls_teardown_order as order_models,
 )
 from abiforge.model.calibration import Source
+from abiforge.model.sysv_contextual_scenarios import artifact_witnesses
 from abiforge.model.sysv_cxx_casts import HIDDEN
 from abiforge.model.sysv_cxx_tls_hook_versions import RELEASED as RELEASED_HOOKS
 from abiforge.run import (
@@ -47,6 +48,25 @@ pytestmark = [
 
 def _build(path: Path, source: Source) -> None:
     exceptions._build_source_provider(path, source)
+
+
+def _automatic_proofs(left: Path, right: Path) -> set[str]:
+    _, verdicts = decide_builds(
+        {"provider": (left / "libpilot.so", right / "libpilot.so")},
+        [],
+        source_pairs={
+            "provider": (
+                left / "compile_commands.json",
+                right / "compile_commands.json",
+            )
+        },
+        public_headers={"provider": (left / "api.h", right / "api.h")},
+    )
+    return {
+        route.target[0]
+        for route in artifact_witnesses(verdicts)
+        if route.target is not None
+    }
 
 
 def _findings(left: Path, right: Path, *, l4: bool = True) -> dict[str, str]:
@@ -155,6 +175,9 @@ def test_source_contracts(
     assert _findings(left, right).get(key) == "L4"
     assert key not in _findings(left, right, l4=False)
     assert key not in _findings(left, compatible)
+    if key in {"hidden-exception-selection", "hidden-unwind-cleanup"}:
+        assert _automatic_proofs(left, right) == {key}
+        assert not _automatic_proofs(left, compatible)
 
 
 def _guard_builder(case: str) -> Callable[[Path, bool, bool], object]:
@@ -197,6 +220,27 @@ def test_static_guard_conditions(tmp_path: Path, case: str, checks: set[str]) ->
     build(compatible, False, False)
     assert checks <= _findings(left, right).keys()
     assert not checks & _findings(left, compatible).keys()
+
+    assert _automatic_proofs(left, right) == (
+        {"hidden-static-guard-exception-retry"} if case in {"retry", "abort"} else set()
+    )
+    assert not _automatic_proofs(left, compatible)
+    if case == "retry":
+        warmed = tmp_path / "warmed"
+        _build(
+            warmed,
+            Source(
+                retry._HEADER,
+                (right / "pilot.cpp").read_text()
+                + """
+static int ready() { return 73; }
+static int warmed = cached(ready);
+""",
+                is_cxx=True,
+            ),
+        )
+        assert "hidden-static-guard-exception-retry" in _findings(left, warmed)
+        assert not _automatic_proofs(left, warmed)
 
 
 def test_tls_lifecycle_conditions(tmp_path: Path) -> None:

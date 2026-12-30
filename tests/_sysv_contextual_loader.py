@@ -212,6 +212,7 @@ def guards(builds: Builds, directory: Path) -> Iterator[Case]:
         ("hole-lazy-after", "hole-lazy-none"),
         baseline={"shape": "retained"},
         projection=lambda result: (result["process_status"], result["trace"]),
+        load_root="libconsumer.so",
     )
     yield _unversioned(find("unversioned-need", "unversioned-need"), directory)
     yield _transitive(find("transitive-need", "transitive-need"))
@@ -300,4 +301,5 @@ def _transitive(root: Path) -> Case:
             ("global-AUX_1-definition-preloaded", True, True),
             ("no-global-definition", False, False),
         ),
+        load_root="libconsumer.so",
     )
