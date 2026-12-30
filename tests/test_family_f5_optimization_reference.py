@@ -920,6 +920,7 @@ def test_catalog_reference_mode_from_the_environment_matches_default(
         pytest.skip(f"{case} has no v1/v2 source pair")
     args = (str(v1), str(v2))
     base = {k: v for k, v in os.environ.items() if not k.startswith("ABICHECK_")}
+    base["ABICHECK_PERSISTENT_CACHE"] = "1"
     warm_root = tmp_path / "cache-warm"
     default = _cli_report(args, {**base, "XDG_CACHE_HOME": str(warm_root)})
     warm = _cli_report(args, {**base, "XDG_CACHE_HOME": str(warm_root)})

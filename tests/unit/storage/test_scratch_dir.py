@@ -116,17 +116,20 @@ paths = _extract_cache_misses(where, ["a", "b", "c"], 2, use_process_pool=True)
 }
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="abicheck forks on Linux only")
 @pytest.mark.parametrize("pool", _POOLS)
 def test_forked_workers_share_the_directory_of_their_parent(
     pool: str, tmp_path: Path
 ) -> None:
     """Without it each parses the same headers again and leaves its files."""
     script = f"""
+import os
 from abicheck.storage.scratch_dir import process_scratch_dir
 def where(_key):
-    return str(process_scratch_dir())
+    return os.getpid(), str(process_scratch_dir())
 {_POOLS[pool]}
-print(len(paths), *{{*paths, str(process_scratch_dir())}})
+assert all(pid != os.getpid() for pid, _ in paths), paths
+print(len(paths), *{{*(path for _, path in paths), str(process_scratch_dir())}})
 """
     done = subprocess.run(
         [sys.executable, "-c", script],
