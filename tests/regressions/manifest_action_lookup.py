@@ -27,6 +27,24 @@ ACTION_LOOKUP_BUG_CLASSES: tuple[BugClass, ...] = (
         },
     ),
     BugClass(
+        id="action.stacked_pr_base_is_a_temporary_merge_commit",
+        invariant=(
+            "At every level of a stack, the base is the commit of the stack's "
+            "target branch that the whole stack is merged onto. It is never "
+            "the merge commit of the pull request below, whatever the target "
+            "branch gained since, and a failed lookup is lookup_failed."
+        ),
+        fixed_by=(2473,),
+        seed_tests=("tests/test_action_stacked_base.py",),
+        public_surfaces=("github-action",),
+        axes={
+            "stack-level": ("1", "2", "3", "5"),
+            "target-branch": ("unchanged", "moved", "lower-pr-landed"),
+            "action": ("fetch-base-artifact", "fetch-main-snapshot"),
+            "lookup": ("ok", "compare-failed", "commits-failed", "no-base"),
+        },
+    ),
+    BugClass(
         id="action.other_commit_artifact_read_as_untrusted_base",
         invariant=(
             "A same-named artifact whose producer run built a different "

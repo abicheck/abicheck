@@ -125,6 +125,15 @@ deprecation-window note would need to reach.
   `delta_notes()` on both paths. The declared paths are the project's claim;
   abicheck does not verify them. Owner:
   `abicheck/frontends/action/main_snapshot_ancestor.py`.
+- **2026-12-30 (base commit of a stacked pull request).** GitHub builds the
+  merge commit of a stacked pull request on the merge commit of the one below
+  it, which is on no branch and has no build. For a pull request above the
+  bottom of its stack, the base is therefore the first first-parent ancestor
+  of the merge commit that is on the stack's target branch, read from the
+  GitHub API. The comparison covers the pull request and those below it. A
+  failed lookup is `lookup_failed`; a chain that never reaches the branch is
+  `base_unknown`. Owner: `select_stacked_base` in
+  `abicheck/frontends/action/main_snapshot.py`.
 
 ---
 

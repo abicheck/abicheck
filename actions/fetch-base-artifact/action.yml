@@ -4,7 +4,8 @@ description: >-
   branch's own build uploaded for the exact commit a pull request is measured
   against, so the ABI check compares against that build instead of a
   separately published snapshot. The base commit is chosen by the same exact
-  rule as fetch-main-snapshot (first parent of the PR merge commit; the
+  rule as fetch-main-snapshot (first parent of the PR merge commit, or for
+  a stacked PR the commit its whole stack is merged onto; the
   unique merge-base in head mode; base_sha for merge_group), and the artifact
   is accepted only when it carries the configured name and was uploaded by
   the configured workflow, in this repository, on the base branch or its merge
@@ -132,6 +133,8 @@ runs:
         REPO: ${{ github.repository }}
         EVENT_NAME: ${{ github.event_name }}
         MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        PULL_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref }}
         INPUT_WORKFLOW: ${{ inputs.workflow }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
         INPUT_MODE: ${{ inputs.mode }}

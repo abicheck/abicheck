@@ -11,6 +11,8 @@ set -euo pipefail
 
 _fail() { echo "::error::$*"; exit 1; }
 CLI=(python -m abicheck.frontends.action.cli)
+# shellcheck source=action/stack-chain.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../action/stack-chain.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 BRANCH="${INPUT_BRANCH:-main}"
@@ -36,11 +38,14 @@ if [[ -n "$EXPLICIT_BASE" ]]; then
 elif [[ "$MODE" == auto ]]; then
   if [[ "${EVENT_NAME:-}" == merge_group ]]; then MODE=merge-group; else MODE=merge-commit; fi
 fi
-PARENTS="" MERGE_BASES=""
+PARENTS="" MERGE_BASES="" CHAIN=""
 case "$MODE" in
   merge-commit)
     PARENTS=$(git rev-list --parents -n1 HEAD 2>/dev/null | cut -d' ' -f2- || true)
     for p in $PARENTS; do git cat-file -e "$p^{commit}" 2>/dev/null || PARENTS=""; done
+    if [[ "$PARENTS" == *" "* ]] && is_stacked; then
+      CHAIN=$(stack_chain "${PARENTS%% *}" "$STACK_BASE_REF" | tr '\n' ' ')
+    fi
     ;;
   head)
     REF="origin/$BRANCH"
@@ -64,6 +69,7 @@ explicit=()
 [[ "$MODE" != explicit ]] || explicit=(--base-sha "$EXPLICIT_BASE")
 "${CLI[@]}" select-base --mode "$MODE" --head-parents "$PARENTS" \
   --merge-bases "$MERGE_BASES" --merge-group-base "${MERGE_GROUP_BASE:-}" \
+  --stack-chain "$CHAIN" --stack-base "${STACK_BASE_REF:-}" \
   ${explicit[@]+"${explicit[@]}"} --branch "$BRANCH" --github-output "$WORK/base.out" \
   2>"$WORK/select.err" || rc=$?
 cat "$WORK/select.err" >&2

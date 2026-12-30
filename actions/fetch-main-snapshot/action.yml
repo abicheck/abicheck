@@ -2,7 +2,8 @@ name: 'abicheck fetch-main-snapshot'
 description: >-
   Find the default-branch snapshot a pull request's delta is measured
   against. The base commit is chosen by an exact rule (first parent of the PR
-  merge commit by default; the unique merge-base in head mode; base_sha for
+  merge commit by default, or for a stacked PR the commit its whole stack is
+  merged onto; the unique merge-base in head mode; base_sha for
   merge_group), the snapshot is the `actions/main-snapshot` artifact for that
   exact commit uploaded by the configured workflow on the default branch, and
   every way it can be unavailable is a named `outcome` -- never a substitute
@@ -139,6 +140,8 @@ runs:
         REPO: ${{ github.repository }}
         EVENT_NAME: ${{ github.event_name }}
         MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        PULL_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref }}
         PR_BASE_REF: ${{ github.base_ref }}
         INPUT_WORKFLOW: ${{ inputs.workflow }}
         INPUT_STORAGE: ${{ inputs.storage }}

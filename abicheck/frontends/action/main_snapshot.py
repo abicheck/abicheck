@@ -62,6 +62,7 @@ __all__ = [
     "outcome_message",
     "resolve_snapshot",
     "select_base_commit",
+    "select_stacked_base",
     "snapshot_artifact_name",
 ]
 
@@ -194,7 +195,7 @@ def snapshot_artifact_name(sha: str, profile: str = "") -> str:
 class BaseSelection:
     outcome: DeltaOutcome
     sha: str = ""
-    #: ``merge-commit`` | ``head`` | ``merge-group`` -- what rule chose it.
+    #: ``merge-commit`` | ``stack`` | ``head`` | ``merge-group`` -- what rule chose it.
     rule: str = ""
     message: str = ""
 
@@ -257,6 +258,47 @@ def select_base_commit(
         )
     raise ValueError(
         f"unknown base mode {mode!r}; expected merge-commit, head or merge-group"
+    )
+
+
+#: Compare-API statuses (``<branch>...<commit>``) of a commit on the branch.
+_ON_BRANCH = frozenset({"identical", "behind"})
+
+
+def select_stacked_base(chain: Sequence[tuple[str, str]], branch: str) -> BaseSelection:
+    """The commit of *branch* that a stacked pull request's build sits on.
+
+    GitHub builds each merge commit in a stack on the merge commit of the
+    pull request below, so the checkout's first parent is a temporary commit
+    on no branch and no workflow run ever names it. The base is the first
+    commit of the first-parent *chain* that is on *branch*, the stack's
+    target. *chain* pairs each commit, nearest first, with its compare-API
+    status against *branch*. The comparison then covers this pull request
+    and those below it.
+
+    A merge-base with the branch tip is not equivalent: once a lower pull
+    request lands, it is that pull request's own commit.
+    """
+    for sha, status in chain:
+        if status in _ON_BRANCH:
+            return BaseSelection(DeltaOutcome.RESOLVED, sha, "stack")
+        if status not in ("ahead", "diverged"):
+            return BaseSelection(
+                DeltaOutcome.LOOKUP_FAILED,
+                rule="stack",
+                message=(
+                    f"looking up the commit of `{branch}` below this stacked pull "
+                    "request failed (GitHub API error, or a token without "
+                    "`contents: read`)"
+                ),
+            )
+    return BaseSelection(
+        DeltaOutcome.BASE_UNKNOWN,
+        rule="stack",
+        message=(
+            f"none of the {len(chain)} first parents of this stacked pull "
+            f"request's merge commit is on `{branch}`"
+        ),
     )
 
 

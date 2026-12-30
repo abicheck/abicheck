@@ -10,6 +10,8 @@ set -euo pipefail
 
 _fail() { echo "::error::$*"; exit 1; }
 CLI=(python -m abicheck.frontends.action.cli)
+# shellcheck source=action/stack-chain.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../action/stack-chain.sh"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 BRANCH="${INPUT_BRANCH:-main}"
@@ -36,12 +38,15 @@ if [[ "$MODE" == auto ]]; then
   if [[ "${EVENT_NAME:-}" == merge_group ]]; then MODE=merge-group; else MODE=merge-commit; fi
 fi
 
-PARENTS="" MERGE_BASES=""
+PARENTS="" MERGE_BASES="" CHAIN=""
 case "$MODE" in
   merge-commit)
     PARENTS=$(git rev-list --parents -n1 HEAD 2>/dev/null | cut -d' ' -f2- || true)
     # A parent listed but absent from a shallow clone is no usable base.
     for p in $PARENTS; do git cat-file -e "$p^{commit}" 2>/dev/null || PARENTS=""; done
+    if [[ "$PARENTS" == *" "* ]] && is_stacked; then
+      CHAIN=$(stack_chain "${PARENTS%% *}" "$STACK_BASE_REF" | tr '\n' ' ')
+    fi
     ;;
   head)
     REF="origin/$BRANCH"
@@ -98,6 +103,7 @@ _finish() {  # outcome is already in $GITHUB_OUTPUT; mirror it to the summary
 rc=0
 "${CLI[@]}" select-base --mode "$MODE" --head-parents "$PARENTS" \
   --merge-bases "$MERGE_BASES" --merge-group-base "${MERGE_GROUP_BASE:-}" \
+  --stack-chain "$CHAIN" --stack-base "${STACK_BASE_REF:-}" \
   --branch "$BRANCH" --github-output "$WORK/base.out" || rc=$?
 cat "$WORK/base.out" >> "$GITHUB_OUTPUT"
 [[ "$rc" == 0 || "$rc" == 3 ]] || _fail "select-base failed with exit $rc."
