@@ -3,7 +3,7 @@
 
 import pytest
 
-from abicheck.extract.elf_sysv_return import return_state
+from abicheck.extract.sysv_return_instructions import return_state
 from abicheck.model.sysv_return_state import ReturnState
 
 

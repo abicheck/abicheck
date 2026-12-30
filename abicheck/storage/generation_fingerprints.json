@@ -118,7 +118,7 @@
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "1469a3949d67631cf9c3f9d5b926532ad0a80c78c5479fe0d50a0aa328a746f1",
-      "abicheck/extract/elf_sysv_return.py": "8801bfece8dfe5ee7b7fdda60ae71188005adc16bb14ec776dca1d28dab0f171",
+      "abicheck/extract/elf_sysv_return.py": "b61cce2645ed2ea85be08736cb61ea1fa75a837fd2925406a9e111b55e3bd1c9",
       "abicheck/extract/elf_verified_vcall.py": "f069c1ce7b81f9db1a25fe94a8886df126719872e3264257506cd3e1da51c661",
       "abicheck/extract/elf_vtt_entries.py": "169274029684a4e32957794058562b46d3faf46a2139ad9d3b24e37a88daaea7",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
@@ -432,6 +432,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
+      "abicheck/extract/sysv_return_instructions.py": "5d3f4cb5326db6c3bbb7bff3d555d59629db33235ee5ffa9f09e067ca477a95f",
       "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_cpu.py": "975324baefca4194275c6d1fc71ebddf87a3e80f241f9e4b12729714d20f0158",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -470,7 +471,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "bca9ef4bafaa393ee961db5a104cd5dcdc196e028f9cf94c62d9496d9488ed9d",
+    "fingerprint": "7fb8baede376f4ae53244fcf5fa4806754301d7360de6ffc6aa3effbe0688b4b",
     "generation": 150,
     "pending_release": true,
     "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences"

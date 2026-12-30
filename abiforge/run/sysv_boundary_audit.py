@@ -211,7 +211,7 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         f"{json.dumps(row['representative'])})"
         for row in rules
     )
-    from abicheck.extract.elf_sysv_return import return_state
+    from abicheck.extract.sysv_return_instructions import return_state
 
     # Independent effect descriptions for the five executed assembly mutations.
     machine_cases = {
