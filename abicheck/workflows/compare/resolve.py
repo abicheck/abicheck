@@ -42,7 +42,8 @@ from ...errors import ValidationError
 from ...extract.env_flags import env_flag
 from ...extract.unparseable_header_memo import unparseable_header_scope
 from ...process_resources import BudgetedExecutor
-from ...storage.header_ast_cache import ast_acquisition_scope
+from ...storage.header_ast_cache import ast_acquisition_active, ast_acquisition_scope
+from ...storage.persistent_cache import one_reader_scope
 from ..artifact.compile_context_gate import (
     SideCompileInput,
     resolved_pair_compile_contexts,
@@ -466,6 +467,8 @@ def _resolve_compare_request_once(
         concurrent and concurrent_children_apply(tuning, old_fmt, new_fmt)
     )
 
+    separate_headers = read_separate_headers(request.old.headers, request.new.headers)
+
     def _in_children(*sides: Callable[[], SideResolution]) -> list[SideResolution]:
         deadline_ts = deadline.current_deadline_ts()
         return run_cold_isolated(
@@ -474,7 +477,7 @@ def _resolve_compare_request_once(
             concurrent=not tuning.isolate_sides,
             # Sides that read one header set wait on each other's parse lock,
             # so neither may also wait for the other to end.
-            may_wait=read_separate_headers(request.old.headers, request.new.headers),
+            may_wait=separate_headers,
         )
 
     def _again(
@@ -488,6 +491,7 @@ def _resolve_compare_request_once(
     # One header-graph bisection memo per request, joined by an enclosing
     # release fan-out's; the side workers below inherit it (copy_context).
     with (
+        one_reader_scope(separate_headers and not ast_acquisition_active()),
         ast_acquisition_scope(),
         header_graph_bisection_scope(),
         unparseable_header_scope(),
