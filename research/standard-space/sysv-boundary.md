@@ -71,6 +71,11 @@ locates the condition. The `external_fact` column records the extra
 deployment observation needed to decide it. The same two builds can
 be compatible or breaking across these contexts.
 
+The [existence audit](sysv-contextual-existence-audit.md) gives a breaking
+scenario for each of the 42 conditional rows, including the four added
+boundary cases. It records which scenarios can be derived statically for
+the chosen context and which have only been established by native replay.
+
 | Added observable change | Smallest demonstrated inputs for the ABI finding or control |
 | --- | --- |
 | Incompatible ELF target, disappearance of a required export, split exported data alias, changed exported extent, ABI-tag or inline namespace linkage | L0 for the findings in these fixtures |
