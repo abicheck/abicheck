@@ -14,7 +14,7 @@
 # limitations under the License.
 
 """Bounded reuse of the two *lexical* results type-spelling matching keeps
-recomputing: the compiled vocabulary alternation, and the match list a
+recomputing: the vocabulary's matcher, and the match list a
 given (vocabulary, text, window) triple produces.
 
 Why this is its own ``compare``-owned leaf module rather than two
@@ -40,7 +40,7 @@ as it would over freshly computed ones.
 
 Results are immutable (a tuple of :class:`SpellingMatch`) holding only
 ``str``/``int``, never a :class:`re.Match` (which retains the whole subject
-string and the compiled pattern) and never a mutable list a caller could
+string and the matcher) and never a mutable list a caller could
 edit in place and so corrupt for the next reader. Keys hold only a
 pattern-identity token, the text, and the window -- never a snapshot,
 declaration, or bound scanner instance.
@@ -63,7 +63,7 @@ one process -- see ``workflows.release_members``). They are therefore
   ``KeyError((token, text, start, end))`` -- observed in a real six-member
   oneDAL release comparison, which reported three members as failed
   extractions on one run and completed cleanly on the next.
-* **Expensive work never runs under a lock.** Regex compilation
+* **Expensive work never runs under a lock.** Building a matcher
   (``_VocabularyCache.get_or_compile``'s ``compile_fn``) and matching
   (``matches_for``'s ``compute``) happen outside it, and publication is
   rechecked afterwards. Two workers that miss on the same key
@@ -95,8 +95,8 @@ other -- so the order is total and no cycle exists.
 Pattern ownership: one accounting owner
 ---------------------------------------
 
-:class:`_PatternRegistry` is the single *accounting* owner of compiled
-patterns. It holds the reference that keeps a pattern reachable from these
+:class:`_PatternRegistry` is the single *accounting* owner of the
+matchers ("patterns" here). It holds the reference that keeps a pattern reachable from these
 caches and charges its bytes **once**, against :data:`MAX_PATTERN_BYTES`,
 however many entries and vocabularies name it. Both caches hold refcounted
 *handles* into it rather than the pattern object, so neither can charge for
@@ -109,8 +109,8 @@ pattern larger than the whole match budget could never have a single entry
 admitted, so every lookup against it recomputed -- while the vocabulary
 cache kept that very pattern alive regardless, so the bypass released
 nothing. On a real oneDAL release comparison four of seven vocabularies
-crossed that line (1.12M, 1.12M, 2.87M and 3.96M pattern characters against
-an 8 MiB match budget at ~9 bytes/char), taking the match cache from 98.99%
+crossed that line (when a pattern was a compiled regular expression of up to
+3.96M characters), taking the match cache from 98.99%
 to 63.6% hits with 411,232 bypasses and tripling matching time from 19.99 s
 to 58.93 s. Reproduced in isolation at that scale: the same 40,000 hot
 lookups cost 0.02 s when admitted and 41.68 s when bypassed.
@@ -127,12 +127,12 @@ and they are outside every byte this module reports.
 
 from __future__ import annotations
 
-import re
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable
 
 from ..model.execution_cache import reference_mode, register_cache
+from .spelling_matcher import SpellingMatch as SpellingMatch, SpellingMatcher
 from .spelling_pattern_registry import (
     MAX_PATTERN_BYTES as MAX_PATTERN_BYTES,
     PATTERN_REGISTRY as PATTERN_REGISTRY,
@@ -162,10 +162,10 @@ MAX_CACHED_RESULT_MATCHES = 512
 MAX_RETAINED_BYTES = 8 * 1024 * 1024
 MAX_ENTRIES = 32_768
 
-# How many distinct vocabularies keep a compiled pattern alive. A run
-# compiles a handful (stdlib / record / typedef vocabularies per side); the
+# How many distinct vocabularies keep a matcher alive. A run
+# builds a handful (stdlib / record / typedef vocabularies per side); the
 # cap exists so a caller that derives a fresh vocabulary per declaration
-# degrades to recompiling rather than retaining every one of them.
+# degrades to rebuilding rather than retaining every one of them.
 MAX_CACHED_VOCABULARIES = 64
 
 
@@ -174,82 +174,6 @@ MAX_CACHED_VOCABULARIES = 64
 # budget's job is to bound growth, not to report exact RSS.
 _BYTES_PER_ENTRY = 224
 _BYTES_PER_MATCH = 96
-
-
-class SpellingMatch:
-    """One matched spelling: its text and its span in the subject string.
-
-    A drop-in read of the :class:`re.Match` API the matcher's callers
-    actually use (``group()``, ``start()``, ``end()``) -- and nothing else,
-    on purpose. Immutable and slotted, so a cached result cannot be mutated
-    by one reader and observed changed by the next, and retains no
-    reference to the subject string or the compiled pattern.
-
-    The immutability is **enforced**, not merely advertised. ``__slots__``
-    alone only bounds *which* attributes exist; it does not stop
-    ``match._text = ...``, and because a cached result tuple is handed to
-    every subsequent reader of the same key, one such assignment silently
-    changes what the next consumer sees. That is the sharing invariant this
-    module's own docstring promises, so it is closed here rather than left
-    to convention.
-    """
-
-    __slots__ = ("_end", "_start", "_text")
-
-    # Bare annotations, not assignments: they declare the slots' types for
-    # mypy (which cannot see through the ``object.__setattr__`` the
-    # read-only ``__setattr__`` below forces ``__init__`` to use) without
-    # creating class attributes that would collide with ``__slots__``.
-    _text: str
-    _start: int
-    _end: int
-
-    def __init__(self, text: str, start: int, end: int) -> None:
-        object.__setattr__(self, "_text", text)
-        object.__setattr__(self, "_start", start)
-        object.__setattr__(self, "_end", end)
-
-    def __setattr__(self, name: str, value: object) -> None:  # noqa: ARG002 -- object.__setattr__ override signature
-        raise AttributeError(
-            f"SpellingMatch is immutable; cannot set {name!r}. "
-            "Results are shared between every reader of a cached key."
-        )
-
-    def __delattr__(self, name: str) -> None:
-        raise AttributeError(
-            f"SpellingMatch is immutable; cannot delete {name!r}. "
-            "Results are shared between every reader of a cached key."
-        )
-
-    def group(self, index: int = 0) -> str:
-        if index != 0:
-            raise IndexError("no such group")
-        return self._text
-
-    def start(self, index: int = 0) -> int:
-        if index != 0:
-            raise IndexError("no such group")
-        return self._start
-
-    def end(self, index: int = 0) -> int:
-        if index != 0:
-            raise IndexError("no such group")
-        return self._end
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, SpellingMatch):
-            return NotImplemented
-        return (self._text, self._start, self._end) == (
-            other._text,
-            other._start,
-            other._end,
-        )
-
-    def __hash__(self) -> int:
-        return hash((self._text, self._start, self._end))
-
-    def __repr__(self) -> str:
-        return f"SpellingMatch({self._text!r}, {self._start}, {self._end})"
 
 
 def _entry_bytes(text: str, matches: tuple[SpellingMatch, ...]) -> int:
@@ -264,7 +188,7 @@ class _MatchCache:
     """LRU over ``(pattern token, text, start, end) -> matches``.
 
     The pattern is identified by a token rather than by its own (very
-    large) pattern text: hashing a 40 KiB alternation on every lookup would
+    large) vocabulary: hashing 40 KiB of it on every lookup would
     hand back a meaningful slice of what the cache saves. A token is only
     ever issued alongside a strong reference to the pattern it names, so an
     ``id()``-derived token can never be recycled onto a different pattern
@@ -307,12 +231,12 @@ class _MatchCache:
         with self._lock:
             return self._generation
 
-    def token_for(self, pattern: re.Pattern[str]) -> int:
+    def token_for(self, pattern: SpellingMatcher) -> int:
         """*pattern*'s cache token -- **without** retaining it.
 
         Deliberately not where the keepalive reference is taken: a lookup
         that misses, and a result too large to retain, would otherwise
-        leave a permanent entry holding a compiled pattern the cache stores
+        leave a permanent entry holding a matcher the cache stores
         nothing for, which is an unbounded leak of exactly the thing this
         module exists to bound. Retention happens in :meth:`put`, beside
         the entry that needs it.
@@ -324,7 +248,7 @@ class _MatchCache:
         """
         return id(pattern)
 
-    def _retain(self, token: int, pattern: re.Pattern[str]) -> None:
+    def _retain(self, token: int, pattern: SpellingMatcher) -> None:
         """Count one more entry naming *token*, referencing it on the first.
 
         The pattern's *bytes* are not added here: they are the registry's,
@@ -377,7 +301,7 @@ class _MatchCache:
         self,
         key: tuple[int, str, int, int],
         matches: tuple[SpellingMatch, ...],
-        pattern: re.Pattern[str],
+        pattern: SpellingMatcher,
         generation: int | None = None,
     ) -> None:
         """Admit *matches* for *key*, retaining *pattern* alongside it.
@@ -502,13 +426,10 @@ class _MatchCache:
 
 
 class _VocabularyCache:
-    """LRU over ``frozenset(spellings) -> compiled pattern | None``.
+    """LRU over ``frozenset(spellings) -> matcher | None``.
 
-    Keyed on the vocabulary rather than on the built pattern text, since
-    building that text (one ``re.escape`` per spelling plus the join) is
-    itself a meaningful share of the cost -- and because two calls with the
-    same vocabulary in a different iteration order must reuse one pattern,
-    not merely compile to one that happens to be equal.
+    Two calls with the same vocabulary in a different iteration order reuse
+    one matcher.
     """
 
     def __init__(
@@ -528,7 +449,7 @@ class _VocabularyCache:
         #: wiring is asserted by a test, so "forgot to wire it" cannot be
         #: silent.
         self._match_cache = match_cache
-        self._entries: OrderedDict[frozenset[str], re.Pattern[str] | None] = (
+        self._entries: OrderedDict[frozenset[str], SpellingMatcher | None] = (
             OrderedDict()
         )
         #: The registry token held for each cached pattern, so eviction
@@ -542,13 +463,13 @@ class _VocabularyCache:
     def get_or_compile(
         self,
         spellings: Collection[str],
-        compile_fn: Callable[[frozenset[str]], re.Pattern[str] | None],
-    ) -> re.Pattern[str] | None:
-        """*spellings*' compiled alternation, compiling it at most once per
+        compile_fn: Callable[[frozenset[str]], SpellingMatcher | None],
+    ) -> SpellingMatcher | None:
+        """*spellings*' matcher, building it at most once per
         publication.
 
-        ``compile_fn`` runs **outside** the lock. Compiling a multi-megabyte
-        alternation is the single most expensive thing this module does, and
+        ``compile_fn`` runs **outside** the lock. Building a large
+        vocabulary is the single most expensive thing this module does, and
         holding a shared lock across it would serialize every release member
         on one worker's compile -- the opposite of what the surrounding
         parallelism is for. The cost is that two workers missing on the same
@@ -599,7 +520,7 @@ class _VocabularyCache:
     def _evict_locked(self) -> list[int]:
         """Bounded two ways, because an entry count is not a byte budget.
 
-        64 vocabularies of 3.96M pattern characters each is gigabytes
+        64 vocabularies of any size can be gigabytes
         reported as a tidy "64", so eviction consults the registry's byte
         budget as well as :data:`MAX_CACHED_VOCABULARIES`. Always leaves at
         least one entry, so a single oversized vocabulary degrades to
@@ -652,7 +573,7 @@ class _VocabularyCache:
         rests on.
 
         Why it must happen at all: the match cache is bounded by its
-        *result* bytes, which are tiny next to a compiled alternation's. A
+        *result* bytes, which are tiny next to a vocabulary's. A
         324-byte result entry keeps a 7 MiB pattern alive, so forty retired
         members pinned 287 MiB behind 13 KB of results -- past the
         registry's 256 MiB budget, which then evicted live vocabularies
@@ -705,27 +626,19 @@ _VOCABULARY_STATS = register_cache(
 
 
 def matches_for(
-    pattern: re.Pattern[str],
+    pattern: SpellingMatcher,
     text: str,
     start: int,
     end: int,
-    compute: Callable[[], Iterable[SpellingMatch | re.Match[str]]],
+    compute: Callable[[], Iterable[SpellingMatch]],
 ) -> tuple[SpellingMatch, ...]:
     """The cached lexical match tuple for ``text[start:end]`` under *pattern*.
 
-    *compute* is called (with no arguments) on a miss and must return an
-    iterable of objects exposing ``group()``/``start()``/``end()``; its
-    result is normalized into immutable :class:`SpellingMatch` objects
-    before being retained, so no :class:`re.Match` ever enters the cache.
+    *compute* is called (with no arguments) on a miss.
     """
     if reference_mode():
         _MATCH_STATS.bypasses += 1
-        return tuple(
-            m
-            if isinstance(m, SpellingMatch)
-            else SpellingMatch(m.group(0), m.start(), m.end())
-            for m in compute()
-        )
+        return tuple(compute())
     token = MATCH_CACHE.token_for(pattern)
     key = (token, text, start, end)
     cached = MATCH_CACHE.get(key)
@@ -734,17 +647,12 @@ def matches_for(
     # Read before computing, published with the result: a ``clear`` that
     # lands while ``compute`` runs must not have this pre-clear result
     # appear in the post-clear cache. *compute* runs outside every lock --
-    # it is the regex work this cache exists to avoid, and serializing it
+    # it is the work this cache exists to avoid, and serializing it
     # would defeat the release fan-out's parallelism entirely.
     generation = MATCH_CACHE.generation
-    normalized = tuple(
-        m
-        if isinstance(m, SpellingMatch)
-        else SpellingMatch(m.group(0), m.start(), m.end())
-        for m in compute()
-    )
-    MATCH_CACHE.put(key, normalized, pattern, generation=generation)
-    return normalized
+    matches = tuple(compute())
+    MATCH_CACHE.put(key, matches, pattern, generation=generation)
+    return matches
 
 
 def clear_caches() -> None:
@@ -758,7 +666,7 @@ def clear_caches() -> None:
     # belt-and-braces for a caller that built its own cache against the
     # shared registry and dropped it -- but wiping shared state to cover
     # someone else's leak is what turns a leak into corruption. The registry
-    # is the *sole* strong-reference owner of every compiled pattern (a
+    # is the *sole* strong-reference owner of every matcher (a
     # match-cache entry stores a token, never the pattern object), and a
     # token is an ``id()``. Drop the registry's reference while any entry
     # still names that token and the pattern becomes collectable, its

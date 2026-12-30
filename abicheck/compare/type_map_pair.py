@@ -31,6 +31,7 @@ from ..model.execution_cache import memoized_property
 from ..model.identity import InlineNamespace, Namespace, Record
 from ..model.unnamed_enums import ENUMERATOR_PREFIX
 from .qualified_name_normalization import strip_inline_abi_namespaces
+from .type_spelling_index import QualifiedSpellings, index_spellings
 
 if TYPE_CHECKING:
     from ..model.identity import EntityId
@@ -148,6 +149,11 @@ class TypeMap(Mapping[str, Q]):
             for name, key in (reexported or {}).items()
             if key in self._primary and name not in self._primary
         }
+
+    @memoized_property
+    def spellings(self) -> QualifiedSpellings:
+        """Every spelling the entries are recorded under, by leaf name."""
+        return index_spellings(self._primary.values())
 
     @memoized_property
     def _by_source_scope(self) -> dict[tuple[object, ...], Q | None]:

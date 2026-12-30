@@ -671,7 +671,7 @@ class TestCompileSpellingPattern:
     def test_nonempty_spellings_compiles_a_pattern(self) -> None:
         pattern = _compile_spelling_pattern(["std::string"])
         assert pattern is not None
-        assert pattern.search("const std::string &")
+        assert pattern.occurrences("const std::string &")
 
 
 class TestDirectlyReferencedStdlibTypesEdgeCases:

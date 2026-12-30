@@ -65,7 +65,6 @@ from __future__ import annotations
 
 import ast
 import pathlib
-import re
 import sys
 from functools import cache
 
@@ -80,6 +79,7 @@ from abicheck.compare.spelling_match_cache import (
     _pattern_bytes,
     _PatternRegistry,
 )
+from abicheck.compare.spelling_matcher import SpellingMatcher
 
 
 def _cache() -> tuple[_MatchCache, _PatternRegistry]:
@@ -94,10 +94,10 @@ def _cache() -> tuple[_MatchCache, _PatternRegistry]:
 
 
 @cache
-def _pattern(n_spellings: int, width: int = 24) -> re.Pattern[str]:
+def _pattern(n_spellings: int, width: int = 24) -> SpellingMatcher:
     """A compiled literal alternation of *n_spellings* distinct spellings.
 
-    Memoized because the 60,000-spelling case is built by both the
+    Memoized because the 120,000-spelling case is built by both the
     parametrized admission sweep and its vacuity guard, and that alternation
     is 1.74M characters costing ~1.4 s to compile -- paid twice on every
     fast unit run for no added coverage.
@@ -105,11 +105,22 @@ def _pattern(n_spellings: int, width: int = 24) -> re.Pattern[str]:
     Sharing the compiled pattern is safe here precisely because of what this
     module tests: ``_cache()`` hands every test its own ``_MatchCache`` and
     ``_PatternRegistry``, so per-test accounting and eviction state stay
-    isolated. The ``re.Pattern`` itself is immutable and carries no
+    isolated. The matcher itself is immutable and carries no
     cache state -- the registry keys on it, it does not key on the registry.
     """
     words = [f"Sym{i:0{width}d}" for i in range(n_spellings)]
-    return re.compile("|".join(re.escape(w) for w in words))
+    return SpellingMatcher(words)
+
+
+def _text_bytes(matcher: SpellingMatcher) -> int:
+    """The characters of the vocabulary *matcher* keeps alive."""
+    return sum(map(len, matcher._words))
+
+
+def _measured(matcher: SpellingMatcher) -> int:
+    """Bytes of everything the matcher holds, spellings shared or not."""
+    held = [matcher, matcher._words, matcher._prefix_of, matcher._firsts]
+    return sum(map(sys.getsizeof, [*held, *matcher._words, *matcher._firsts]))
 
 
 def _match(text: str = "T") -> tuple[SpellingMatch, ...]:
@@ -132,7 +143,7 @@ class TestRetainedBytesCountsRetainedPatterns:
 
         # Oracle: derived from the pattern text now held alive, not from
         # the accounting helper under test.
-        assert after - before >= len(pattern.pattern), (
+        assert after - before >= _text_bytes(pattern), (
             "retained bytes grew by less than the pattern text it now holds"
         )
 
@@ -166,19 +177,21 @@ class TestRetainedBytesCountsRetainedPatterns:
         charged_once = registry.retained_bytes
         cache.put((cache.token_for(pattern), "t", 0, 1), _match(), pattern)
         assert registry.retained_bytes == charged_once
-        assert charged_once >= len(pattern.pattern)
+        assert charged_once >= _text_bytes(pattern)
 
     def test_distinct_patterns_each_join_the_budget(self) -> None:
         cache, registry = _cache()
         patterns = [_pattern(128) for _ in range(6)]
         # Distinct objects with distinct texts, so no token can coincide.
-        patterns = [re.compile(p.pattern + f"|Tail{i}") for i, p in enumerate(patterns)]
+        patterns = [
+            SpellingMatcher([*p._words, f"Tail{i}"]) for i, p in enumerate(patterns)
+        ]
         seen = []
         for i, pattern in enumerate(patterns):
             cache.put((cache.token_for(pattern), f"t{i}", 0, 1), _match(), pattern)
             seen.append(registry.retained_bytes)
         assert seen == sorted(seen), "budget did not grow monotonically"
-        assert seen[-1] >= sum(len(p.pattern) for p in patterns)
+        assert seen[-1] >= sum(_text_bytes(p) for p in patterns)
 
     def test_releasing_the_last_entry_releases_the_pattern_cost(self) -> None:
         cache, registry = _cache()
@@ -224,7 +237,9 @@ class TestRetainedBytesCountsRetainedPatterns:
 
         cache, registry = _cache()
         start = registry.retained_bytes
-        patterns = [re.compile(f"Alpha{i}|Beta{i}|Gamma{i}") for i in range(12)]
+        patterns = [
+            SpellingMatcher([f"Alpha{i}", f"Beta{i}", f"Gamma{i}"]) for i in range(12)
+        ]
         for i, pattern in enumerate(patterns):
             cache.put((cache.token_for(pattern), f"text-{i}", 0, 4), _match(), pattern)
         assert registry.retained_bytes > start
@@ -245,7 +260,7 @@ class TestRetainedBytesCountsRetainedPatterns:
         """Coordinated eviction: the owner and the results go together."""
         cache, registry = _cache()
         pattern = _pattern(64)
-        other = re.compile("Unrelated")
+        other = SpellingMatcher(["Unrelated"])
         for i in range(10):
             cache.put((cache.token_for(pattern), f"t{i}", 0, 1), _match(), pattern)
         cache.put((cache.token_for(other), "keep", 0, 1), _match(), other)
@@ -264,13 +279,12 @@ class TestAdmissionDoesNotDependOnPatternSize:
     pattern as this entry's incremental cost) and not a threshold.
     """
 
-    @pytest.mark.parametrize("n_spellings", [1, 16, 256, 4096, 20_000, 60_000])
+    @pytest.mark.parametrize("n_spellings", [1, 16, 256, 4096, 20_000, 120_000])
     def test_a_hot_lookup_is_reused_at_every_vocabulary_size(self, n_spellings) -> None:
         """The whole point: repeated lookups hit, however big the vocabulary.
 
-        60,000 spellings compiles to a pattern well past the 8 MiB match
-        budget at the calibrated bytes-per-char -- the exact shape that was
-        permanently bypassed. The oracle is the cache's own hit counter
+        120,000 spellings make a matcher well past the 8 MiB match budget --
+        the shape that was once permanently bypassed. The oracle is the cache's own hit counter
         against a known number of repeats, not a byte figure derived from
         the accounting being exercised.
         """
@@ -292,7 +306,7 @@ class TestAdmissionDoesNotDependOnPatternSize:
         buggy implementation. Pins that the largest case really does cross
         the line that used to veto it.
         """
-        pattern = _pattern(60_000)
+        pattern = _pattern(120_000)
         assert _pattern_bytes(pattern) > MAX_RETAINED_BYTES
 
     @pytest.mark.parametrize(
@@ -402,7 +416,7 @@ class TestThePatternEstimatorTracksRealPatterns:
         ]
         pattern = compile_spelling_pattern(spellings)
         assert pattern is not None
-        measured = sys.getsizeof(pattern) + sys.getsizeof(pattern.pattern)
+        measured = _measured(pattern)
         estimate = _pattern_bytes(pattern)
         assert estimate >= measured, (
             f"{n_spellings} spellings: estimate {estimate:,} is BELOW measured "
@@ -412,7 +426,7 @@ class TestThePatternEstimatorTracksRealPatterns:
     def test_the_estimate_is_not_wildly_above_measured_either(self) -> None:
         """Vacuity guard: an absurdly large constant would pass the test above.
 
-        Setting `_PATTERN_BYTES_PER_CHAR` to a million satisfies "not
+        A per-spelling charge of a megabyte satisfies "not
         below measured" for every input while making the budget refuse to
         cache anything, so the lower bound alone does not pin the value.
         """
@@ -422,7 +436,7 @@ class TestThePatternEstimatorTracksRealPatterns:
         spellings = [f"ns::Type{i:06d}" for i in range(4096)]
         pattern = compile_spelling_pattern(spellings)
         assert pattern is not None
-        measured = sys.getsizeof(pattern) + sys.getsizeof(pattern.pattern)
+        measured = _measured(pattern)
         assert _pattern_bytes(pattern) <= measured * 4
 
 
@@ -566,7 +580,8 @@ class TestTokenAccountingHoldsWhereThereIsNoTokenToAccountFor:
                 # so reusing it would give every entry one shared token and
                 # collapse the identity below to "1 == 1".
                 cache.get_or_compile(
-                    {f"real{i}"}, lambda _key, n=i: re.compile(f"real{n}" + "a" * 16)
+                    {f"real{i}"},
+                    lambda _key, n=i: SpellingMatcher([f"real{n}" + "a" * 16]),
                 )
             else:
                 assert cache.get_or_compile({f"none{i}"}, lambda _key: None) is None
@@ -623,10 +638,10 @@ class TestARetiredVocabularyTakesItsMatchResultsWithIt:
     """
 
     @staticmethod
-    def _vocabulary(index: int) -> re.Pattern[str]:
+    def _vocabulary(index: int) -> SpellingMatcher:
         """One member's vocabulary: distinct per member, so each takes its
         own registry token rather than sharing one."""
-        return re.compile("|".join(f"s{index}_{i}_{'x' * 40}" for i in range(50)))
+        return SpellingMatcher([f"s{index}_{i}_{'x' * 40}" for i in range(50)])
 
     @pytest.fixture
     def tight_budget(self, monkeypatch) -> None:

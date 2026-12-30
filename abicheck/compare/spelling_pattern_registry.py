@@ -22,7 +22,7 @@ one module also pushed that file past this repository's production line cap,
 and the cap is a prompt to move responsibility out rather than to trim.
 
 The thing it exists to prevent is a shared cost charged as though each holder
-owned it. A compiled alternation is named by a vocabulary entry, by every
+owned it. A matcher ("pattern" here) is named by a vocabulary entry, by every
 match entry keyed on it, and by the caller that is still matching with it;
 charging its bytes to each independently over-reports retention, and -- worse
 -- comparing that per-holder charge against one cache's own budget turns it
@@ -39,11 +39,17 @@ call each other, so the order is total and no cycle exists. See
 
 from __future__ import annotations
 
-import re
 import threading
 from typing import Literal
 
-__all__ = ["MAX_PATTERN_BYTES", "PATTERN_REGISTRY", "Holder", "_PatternRegistry"]
+from .spelling_matcher import SpellingMatcher
+
+__all__ = [
+    "MAX_PATTERN_BYTES",
+    "PATTERN_REGISTRY",
+    "Holder",
+    "_PatternRegistry",
+]
 
 #: The two kinds of reference a pattern can carry. They are counted
 #: separately -- ``reference_counts()`` reports each, so a leak can be
@@ -52,48 +58,23 @@ __all__ = ["MAX_PATTERN_BYTES", "PATTERN_REGISTRY", "Holder", "_PatternRegistry"
 Holder = Literal["vocabulary", "match"]
 
 # The *pattern owner's* budget, and the one an entry count alone could never
-# express: 64 vocabularies is 64 patterns of any size, and the vocabularies a
-# real oneDAL release comparison compiles run to 3.96M characters each -- so
-# a bare entry cap admits a worst case in the gigabytes while reporting a
-# tidy "64".
+# express: 64 vocabularies is 64 matchers of any size.
 #
-# Sized against the measured workload rather than picked round: that
-# comparison's seven vocabularies total 9.67M pattern characters, ~87 MiB at
-# the calibrated ~9 bytes/char, and recompiling one costs seconds (23.42 s
-# for those seven). 256 MiB holds that working set, and several members'
-# worth of it, while still bounding the per-declaration-vocabulary pathology
-# an entry cap was reaching for. Eviction here is a *cost* decision, never a
-# correctness one -- an evicted pattern is recompiled on the next request,
-# and a caller still holding one keeps using it.
+# Large enough for the working set of several members of a large release (the
+# seven vocabularies of a oneDAL comparison hold ~10M characters), while still
+# bounding a caller that makes a vocabulary per declaration. Eviction is a
+# *cost* decision, never a correctness one -- an evicted matcher is rebuilt on
+# the next request, and a caller still holding one keeps using it.
 MAX_PATTERN_BYTES = 256 * 1024 * 1024
 
-# Retained cost of one compiled pattern, as a multiple of its pattern text's
-# length: the ``str`` itself plus the compiled program.
-#
-# **Calibrated, not guessed.** An initial 6 was reasoned from "the str plus
-# roughly twice the text again"; measured against the six real vocabularies a
-# oneDAL comparison actually compiles, it undercounts by a strikingly stable
-# 1.46-1.51x across patterns spanning 8,657 to 3,336,273 characters. 9 tracks
-# that (~8.8 bytes/char measured). It remains a *lower* bound:
-# ``sys.getsizeof`` on a compiled pattern does not reach the internal
-# allocations of its compiled program, so the real retention is higher still.
-# Erring low is the wrong direction for a budget whose job is to bound
-# growth.
-_PATTERN_BYTES_PER_CHAR = 9
 
-# Fixed per-pattern object overhead on top of the per-char cost. Without it
-# the estimate for a small vocabulary sits within a few bytes of the measured
-# size on 3.13 and below it on 3.11, whose compiled-pattern header is larger.
-_PATTERN_OVERHEAD_BYTES = 256
-
-
-def _pattern_bytes(pattern: re.Pattern[str]) -> int:
+def _pattern_bytes(pattern: SpellingMatcher) -> int:
     """Estimated bytes retained by holding *pattern* alive."""
-    return _PATTERN_OVERHEAD_BYTES + len(pattern.pattern) * _PATTERN_BYTES_PER_CHAR
+    return pattern.retained_bytes
 
 
 class _PatternRegistry:
-    """The one *accounting* owner of compiled patterns.
+    """The one *accounting* owner of matchers.
 
     Holds the single reference that keeps a pattern reachable from these
     caches, and charges its bytes once against :data:`MAX_PATTERN_BYTES`
@@ -123,12 +104,12 @@ class _PatternRegistry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         # token -> (pattern, bytes, vocabulary refs, match refs)
-        self._held: dict[int, tuple[re.Pattern[str], int, int, int]] = {}
+        self._held: dict[int, tuple[SpellingMatcher, int, int, int]] = {}
         self._bytes = 0
         self.registrations = 0
         self.releases = 0
 
-    def acquire(self, pattern: re.Pattern[str], *, holder: Holder) -> int:
+    def acquire(self, pattern: SpellingMatcher, *, holder: Holder) -> int:
         """Take a *holder* (``"vocabulary"`` or ``"match"``) reference on
         *pattern*, registering it on first use, and return its token."""
         token = id(pattern)
@@ -175,7 +156,7 @@ class _PatternRegistry:
         with self._lock:
             return token in self._held
 
-    def pattern_for(self, token: int) -> re.Pattern[str] | None:
+    def pattern_for(self, token: int) -> SpellingMatcher | None:
         with self._lock:
             entry = self._held.get(token)
             return None if entry is None else entry[0]
@@ -192,7 +173,7 @@ class _PatternRegistry:
     # There is deliberately no ``clear()``. One existed, for
     # ``clear_caches()`` to call as belt-and-braces after both caches had
     # already returned their handles -- but this registry is the *sole*
-    # strong-reference owner of every compiled pattern and a token is an
+    # strong-reference owner of every matcher and a token is an
     # ``id()``, so dropping its references while any cache entry still names
     # one makes that pattern collectable, its address reusable, and the cache
     # answers a lookup for one vocabulary with another's matches. Releasing
@@ -201,7 +182,7 @@ class _PatternRegistry:
 
     @property
     def retained_bytes(self) -> int:
-        """Bytes retained in compiled patterns, counted once each."""
+        """Bytes retained in matchers, counted once each."""
         with self._lock:
             return self._bytes
 

@@ -360,7 +360,7 @@ CONTRACT_REASON_CODES: MappingProxyType[str, str] = MappingProxyType(
 # on-disk/wire shape changes in a way older readers cannot parse correctly;
 # unrelated concerns keep their own counters unchanged.
 
-CONTRACT_EVIDENCE_SCHEMA_VERSION: int = 2
+CONTRACT_EVIDENCE_SCHEMA_VERSION: int = 3
 """Version of the persisted, policy-independent ``contract_evidence`` block
 (observed provider records, declarations, manifests, raw type graph).
 
@@ -376,7 +376,11 @@ version 1 as written (``policy.contract_graph_encoding.graph_node_index``/
 ``graph_node_category`` recognize both encodings node by node); it never
 maps a schema-1 key onto an I1 id, since a schema-1 ``decl:over`` stands for
 every unmangled ``over`` at once and nothing persisted says which I1 id each
-would get."""
+would get.
+
+Bumped to 3 when a graph edge became positions in ``nodes`` instead of a pair
+of names (``policy.contract_graph_encoding.type_graph_to_dict``): the names were most of
+a large library's report. Versions 1 and 2 are still read."""
 
 EVALUATION_CONTEXT_SCHEMA_VERSION: int = 4
 """Version of the persisted ``evaluation_context`` block (the resolved

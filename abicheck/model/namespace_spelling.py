@@ -45,6 +45,13 @@ scope parsers for the identical reason.
 
 from __future__ import annotations
 
+import re
+
+#: What the scan reacts to: a scope separator or a template bracket. An
+#: argument list holding no further list is taken whole: it opens and closes
+#: one level, and nothing inside it is at depth zero.
+_SEPARATOR_OR_BRACKET = re.compile("::|<[^<>]*>|[<>]")
+
 
 def namespace_suffix_spellings(identity: str) -> list[str]:
     """Every suffix spelling of *identity* obtainable by dropping some
@@ -76,18 +83,16 @@ def namespace_suffix_spellings(identity: str) -> list[str]:
     no depth-zero ``"::"`` at all (already bare, or only qualified inside
     template arguments).
     """
+    if "::" not in identity:
+        return [identity]
     depth = 0
     splits = [0]
-    i = 0
-    n = len(identity)
-    while i < n:
-        ch = identity[i]
-        if ch == "<":
+    for mark in _SEPARATOR_OR_BRACKET.finditer(identity):
+        token = mark.group()
+        if token == "<":
             depth += 1
-        elif ch == ">":
+        elif token == ">":
             depth = max(0, depth - 1)
-        elif ch == ":" and depth == 0 and i + 1 < n and identity[i + 1] == ":":
-            splits.append(i + 2)
-            i += 1
-        i += 1
+        elif token == "::" and depth == 0:
+            splits.append(mark.end())
     return [identity[s:] for s in splits]

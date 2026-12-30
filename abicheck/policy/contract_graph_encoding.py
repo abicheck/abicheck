@@ -69,8 +69,8 @@ joins it with nothing, so it cannot mis-join either.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from collections.abc import Iterable, Sequence
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ..contract_evidence import TypeGraphSnapshot
@@ -220,3 +220,59 @@ def closure_from_graph(
         seen.add(node)
         stack.extend(adjacency.get(node, empty) - seen)
     return frozenset(seen)
+
+
+def type_graph_to_dict(graph: TypeGraphSnapshot, schema_version: int) -> dict[str, Any]:
+    """The persisted form of *graph* in evidence schema *schema_version*: a block
+    read from an older report is written back in that report's form.
+
+    Schema 3 writes each name once.
+
+    An entry of ``edges`` is one source node's edges, ``"<from> <to> <to>"``,
+    in positions of ``nodes`` followed by ``unlisted_nodes``. One string per
+    source, because the report is indented: a list would put every number on a
+    line of its own. A large library has millions of edges between names over
+    a hundred characters long.
+    """
+    if schema_version < 3:
+        return {
+            "nodes": list(graph.nodes),
+            "edges": [[a, b] for a, b in graph.edges],
+        }
+    nodes, unlisted, runs = graph.indexed()
+    out: dict[str, Any] = {
+        "nodes": nodes,
+        "edges": [" ".join(map(str, run)) for run in runs],
+    }
+    if unlisted:
+        out["unlisted_nodes"] = unlisted
+    return out
+
+
+def type_graph_parts(
+    nodes: Sequence[Any], unlisted: Sequence[Any], entries: Sequence[Any]
+) -> tuple[Sequence[Any], list[Any]]:
+    """``(nodes, edges)`` of a persisted graph; the inverse of
+    :func:`type_graph_to_dict`. An entry that is a pair of names is how
+    evidence schemas 1 and 2 wrote an edge."""
+    names = [*nodes, *unlisted]
+    edges: list[Any] = []
+    for entry in entries:
+        if not isinstance(entry, str):
+            edges.append(entry)
+            continue
+        try:
+            source, *targets = (names[_position(text)] for text in entry.split())
+        except (IndexError, ValueError) as exc:
+            raise ValueError(
+                f"contract_evidence: graph edges {entry!r} do not name nodes "
+                f"of a graph of {len(names)}."
+            ) from exc
+        edges.extend((source, target) for target in targets)
+    return nodes, edges
+
+
+def _position(text: str) -> int:
+    if not (text.isascii() and text.isdigit()):
+        raise ValueError(text)
+    return int(text)

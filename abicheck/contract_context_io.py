@@ -81,6 +81,7 @@ from .contract_relevance_types import (
     SelectorLayer,
 )
 from .model.ownership_rules import OwnershipRules
+from .policy.contract_graph_encoding import type_graph_parts, type_graph_to_dict
 from .policy.severity import SeverityConfig, SeverityLevel
 
 
@@ -709,10 +710,9 @@ def contract_evidence_to_dict(block: ContractEvidenceBlock) -> dict[str, Any]:
                 "record": _record_to_dict(entry.record),
                 "declarations": list(entry.declarations),
                 "manifests": list(entry.manifests),
-                "type_graph": {
-                    "nodes": list(entry.type_graph.nodes),
-                    "edges": [list(edge) for edge in entry.type_graph.edges],
-                },
+                "type_graph": type_graph_to_dict(
+                    entry.type_graph, block.schema_version
+                ),
             }
             for entry in block.providers
         ],
@@ -735,11 +735,11 @@ def contract_evidence_from_dict(d: object) -> ContractEvidenceBlock:
                 ),
                 manifests=tuple(_sequence(entry.get("manifests"), what="manifests")),
                 type_graph=TypeGraphSnapshot(
-                    nodes=tuple(_sequence(graph.get("nodes"), what="graph nodes")),
-                    edges=tuple(
-                        tuple(edge)
-                        for edge in _sequence(graph.get("edges"), what="graph edges")
-                    ),
+                    *type_graph_parts(
+                        _sequence(graph.get("nodes"), what="graph nodes"),
+                        _sequence(graph.get("unlisted_nodes"), what="graph nodes"),
+                        _sequence(graph.get("edges"), what="graph edges"),
+                    )
                 ),
             )
         )

@@ -234,3 +234,12 @@ that depends on consumer code reads `verify_consumer_usage`. Gate on `verdict`,
 keys: `remediation` on a finding and `observed` on a review group.
 `consequence` and `action` on a review group now hold the consequence and the
 advice; the finding's own description moved to `observed`.
+
+**7.18** — the persisted contract type graph
+(`contract_evidence.*.type_graph`) writes each name once
+(`contract_evidence_schema_version` 3). An entry of `edges` was a pair of node
+names; it is now a string of positions, `"<from> <to> <to>"`, into `nodes`
+followed by the optional new `unlisted_nodes` (names an edge uses that are no
+node). **Migration:** a consumer that reads `edges` resolves the positions;
+every other key is unchanged. abicheck still reads reports written with the
+earlier form. GDAL's report went from 1034 MB to 303 MB.

@@ -25,7 +25,6 @@ from collections.abc import Container, Iterable, Mapping, Sequence, Set as Abstr
 from ...compare.spelling_pattern import (
     compile_spelling_pattern,
     spelling_matches,
-    spellings_possible_in,
 )
 from ...model import EnumType, Function, RecordType, Variable
 from ...model.aggregate_spelling import record_type_spellings
@@ -84,9 +83,7 @@ def _typedef_alias_reachability(
         return {}
 
     typedef_keys = set(typedefs)
-    combined_pattern = compile_spelling_pattern(
-        spellings_possible_in(typedef_keys | interesting_keys, typedefs.values())
-    )
+    combined_pattern = compile_spelling_pattern(typedef_keys | interesting_keys)
     if combined_pattern is None:
         return {alias: frozenset() for alias in typedefs}
 
@@ -516,9 +513,7 @@ def _referenced_from_haystack(
     match's alias resolution incorrectly pulled in the typedef's unrelated
     target alongside the correctly-resolved tag.
     """
-    pattern = compile_spelling_pattern(
-        spellings_possible_in(spelling_index, (haystack,))
-    )
+    pattern = compile_spelling_pattern(spelling_index)
     if pattern is None:
         return set()
     matches = spelling_matches(pattern, haystack)

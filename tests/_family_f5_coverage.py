@@ -170,6 +170,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots._written_types": "UNCOVERED: a pure read of the types two frozen snapshots write; no cell carries resolved slot types. Its answers are pinned by tests/test_same_type_evidence.py",
     "abicheck.compare.same_type_slots::memoized_property::ResolvedSlots._versioned": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/test_moved_use_integration.py",
     "abicheck.compare.type_map_pair::memoized_property::TypeMap._by_source_scope": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/unit/compare/test_kept_uses.py",
+    "abicheck.compare.type_map_pair::memoized_property::TypeMap.spellings": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; read only for a vtable slot whose owner is spelled by its leaf. Its answers are pinned by tests/test_large_debug_surface_equivalence.py",
     "abicheck.policy.debug_only_members::memoized_property::_Side._by_word": "UNCOVERED: a pure per-comparison index over frozen snapshot facts; no cell carries the facts it reads. Its answers are pinned by tests/test_debug_info_declarations.py",
     "abicheck.compare.qualified_field_transitions::memoized_property::_Side.headers": F,
     "abicheck.compare.qualified_field_transitions::memoized_property::_Side.resolver": F,

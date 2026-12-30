@@ -41,7 +41,6 @@ nothing.
 
 from __future__ import annotations
 
-import re
 import threading
 from collections import OrderedDict
 
@@ -54,6 +53,7 @@ from abicheck.compare.spelling_match_cache import (
     SpellingMatch,
     matches_for,
 )
+from abicheck.compare.spelling_matcher import SpellingMatcher
 from abicheck.compare.spelling_pattern import (
     _build_spelling_pattern,
     finditer_allow_nested,
@@ -67,7 +67,7 @@ from abicheck.compare.spelling_pattern import (
 _INTERLEAVE_TIMEOUT = 1.0
 
 
-def _pattern(*spellings: str) -> re.Pattern[str]:
+def _pattern(*spellings: str) -> SpellingMatcher:
     """A compiled alternation built *without* the vocabulary cache, so a
     test of one cache never depends on the other's state."""
     built = _build_spelling_pattern(frozenset(spellings))
@@ -75,7 +75,7 @@ def _pattern(*spellings: str) -> re.Pattern[str]:
     return built
 
 
-def _uncached(pattern: re.Pattern[str], text: str) -> tuple[SpellingMatch, ...]:
+def _uncached(pattern: SpellingMatcher, text: str) -> tuple[SpellingMatch, ...]:
     """The oracle: matches computed with no cache in the path at all."""
     return tuple(
         SpellingMatch(m.group(0), m.start(), m.end())
@@ -112,7 +112,7 @@ class _HookedEntries(OrderedDict):  # type: ignore[type-arg]
 
 
 def _fill_to_eviction_pressure(
-    cache: smc._MatchCache, pattern: re.Pattern[str]
+    cache: smc._MatchCache, pattern: SpellingMatcher
 ) -> None:
     """Push *cache* to exactly one entry below its entry cap, so the very
     next admission must evict the least-recently-used entry."""
@@ -277,7 +277,7 @@ class TestForcedVocabularyRace:
         compiles = 0
         compiles_lock = threading.Lock()
 
-        def slow_compile(key: frozenset[str]) -> re.Pattern[str] | None:
+        def slow_compile(key: frozenset[str]) -> SpellingMatcher | None:
             nonlocal compiles
             with compiles_lock:
                 compiles += 1
@@ -286,7 +286,7 @@ class TestForcedVocabularyRace:
             at_compile.wait()
             return _build_spelling_pattern(key)
 
-        results: list[re.Pattern[str] | None] = []
+        results: list[SpellingMatcher | None] = []
         results_lock = threading.Lock()
 
         def worker() -> None:
@@ -313,7 +313,7 @@ class TestForcedVocabularyRace:
         cache = smc._VocabularyCache(smc._PatternRegistry())
         spellings = frozenset({"dense"})
 
-        def boom(_key: frozenset[str]) -> re.Pattern[str] | None:
+        def boom(_key: frozenset[str]) -> SpellingMatcher | None:
             raise RuntimeError("compilation failed")
 
         with pytest.raises(RuntimeError, match="compilation failed"):
@@ -375,7 +375,7 @@ class TestClearLifecycle:
         entered = threading.Event()
         cleared = threading.Event()
 
-        def compile_after_clear(key: frozenset[str]) -> re.Pattern[str] | None:
+        def compile_after_clear(key: frozenset[str]) -> SpellingMatcher | None:
             entered.set()
             # The clear lands strictly between this compile starting and its
             # publication -- forced, not raced for.
@@ -396,7 +396,7 @@ class TestClearLifecycle:
         assert not worker.is_alive()
 
         # The caller got a real, usable pattern ...
-        assert result and isinstance(result[0], re.Pattern)
+        assert result and isinstance(result[0], SpellingMatcher)
         # ... and the post-clear cache did not inherit it.
         assert len(cache) == 0
         # A fresh request after the clear publishes normally, so the cache

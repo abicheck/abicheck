@@ -120,7 +120,6 @@ from .type_reachability_spelling import (
     _typedef_candidate_spellings as _typedef_candidate_spellings,
     _typedef_spelling_targets as _typedef_spelling_targets,
     spelling_matches as spelling_matches,
-    spellings_possible_in as spellings_possible_in,
 )
 
 if TYPE_CHECKING:
@@ -1035,7 +1034,7 @@ def _directly_referenced_stdlib_types_uncached(
     resulting identity is matched back against the (differently-spelled,
     possibly ambiguous) signature type strings, and
     :func:`_compile_spelling_pattern` for why the matching itself is one
-    compiled regex rather than a per-candidate substring scan.
+    matcher rather than a per-candidate substring scan.
 
     A ``Function`` whose ``visibility`` is not :attr:`Visibility.PUBLIC`
     (``HIDDEN``/``ELF_ONLY``) is never itself the referencing side (Codex

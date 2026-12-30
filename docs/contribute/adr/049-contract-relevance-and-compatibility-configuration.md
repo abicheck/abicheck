@@ -1246,3 +1246,15 @@ default) does not hide its break without `allow_public_break`. The rule reads
 stored facts only, so a live and a stored operand decide the same way, and it
 only adds roots. Owner: `extract/headers/clang/inline_reach.py`,
 `policy/inline_reach_exports.py`, `policy/public_template_instantiations.py`.
+
+### Amendment (2026-12-30): the persisted type graph writes each name once
+
+`contract_evidence` schema 3. The graph stays whole and policy-independent
+(Section 5.1); only its persisted form changes. `edges` held a pair of node
+names per edge, so a node id of over a hundred characters was written once per
+edge that touches it: 70% of GDAL's 1 GB report. An entry of `edges` is now one
+source node's edges as positions, `"<from> <to> <to>"`, in `nodes` followed by
+`unlisted_nodes`. A position outside that range is refused, never dropped.
+Schemas 1 and 2 are still read. A truncated or sampled graph stays rejected for
+the reason Section 5.1 gives: a replay could then prove a reachable type out of
+contract. Owner: `policy/contract_graph_encoding.py`.

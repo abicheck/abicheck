@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 
 from .compare.base_class_diff import primary_bases
+from .compare.type_spelling_index import qualified_spellings
 from .compare.vtable_evidence import (
     vtable_fact_declined,
     vtable_transition_is_evidenced,
@@ -811,7 +812,7 @@ def _owner_descends_from(
         # the qualified spelling as unresolvable and wrongly trust the leaf
         # match. Check qualified_name too so a record entered *only* that
         # way still corroborates and rejects the ambiguous leaf match.
-        return not any(t.qualified_name == qualified for t in types.values())
+        return qualified not in qualified_spellings(types).qualified_names
 
     def _leaf_has_qualified_alternative(leaf: str, *excludes: str) -> bool:
         """True if some *other* record's qualified spelling shares this leaf.
@@ -841,15 +842,8 @@ def _owner_descends_from(
         wrongly treat the owner's own qualified identity as proof of
         ambiguity, hiding a genuine override-slot reuse.
         """
-        for t in types.values():
-            for candidate in (t.name, t.qualified_name):
-                if (
-                    candidate
-                    and candidate not in excludes
-                    and candidate.rsplit("::", 1)[-1] == leaf
-                ):
-                    return True
-        return False
+        spellings = qualified_spellings(types).by_leaf.get(leaf, frozenset())
+        return not spellings <= set(excludes)
 
     if leaf_owner == leaf_ancestor and (owner_is_leaf or ancestor_is_leaf):
         # Reaching here with BOTH sides bare would mean owner == ancestor

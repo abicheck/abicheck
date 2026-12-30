@@ -58,6 +58,7 @@ from .fact import Fact
 from .frozen_mapping import FrozenMapping
 from .identity import EntityId, _packed
 from .occurrence import OccurrenceId, canonical_key
+from .slot_state import bound_slot_state
 
 __all__ = [
     "CV_QUALIFIER_ORDER",
@@ -196,6 +197,7 @@ _BOOL_FACTS = frozenset(
 )
 
 
+@bound_slot_state
 @dataclass(frozen=True, slots=True)
 class CanonicalEntity:
     """One occurrence's canonicalized, backend-independent payload.
