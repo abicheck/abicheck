@@ -73,9 +73,9 @@ Cost, stated rather than silently bounded
 
 The graph is *whole-snapshot*: its size grows with the library's declaration
 and type count, and it is embedded in the JSON report once per side. For a
-large C++ library that is a real number of megabytes. Collection is gated on
-the caller opting into ``compare(..., contract_evaluation=True)``, which is
-advisory and off by default, so no ordinary run pays it. It is deliberately
+large C++ library that is a real number of megabytes, which is why the report
+writes each name once and edges as positions
+(``policy.contract_graph_encoding.type_graph_to_dict``). It is deliberately
 *not* truncated to a "top N" or to the mode's own closure: a partial graph
 would let a replayed closure miss an edge and report a reachable type
 ``PROVEN_OUT_OF_CONTRACT``, and a mode-scoped one would stop being

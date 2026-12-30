@@ -9,7 +9,6 @@ the new code path, so a divergence in the new structure shows up here.
 from __future__ import annotations
 
 import math
-import re
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
@@ -156,79 +155,7 @@ def test_current_date_rederives_after_a_timezone_change():
         selectors._today_cache = (date.min, 0.0, float("-inf"), None)
 
 
-# --- sorted-slice trie builder ------------------------------------------------
-
-from typing import Any  # noqa: E402
-
-from abicheck.compare import spelling_pattern  # noqa: E402
 from abicheck.storage import closure_identity  # noqa: E402
-
-_END = object()
-
-
-def _dict_trie_body(node: dict[Any, Any], depth: int) -> str:
-    """The dict-trie builder the sorted-slice one replaced, verbatim in shape."""
-    if depth > spelling_pattern._MAX_TRIE_DEPTH:
-        raise spelling_pattern._TrieTooDeep
-    literal: list[str] = []
-    while _END not in node and len(node) == 1:
-        (edge,) = node
-        literal.append(re.escape(edge))
-        node = node[edge]
-    prefix = "".join(literal)
-    alternatives = [
-        re.escape(edge) + _dict_trie_body(node[edge], depth + 1)
-        for edge in sorted(k for k in node if k is not _END)
-    ]
-    if not alternatives:
-        return prefix
-    group = (
-        alternatives[0]
-        if len(alternatives) == 1
-        else "(?:" + "|".join(alternatives) + ")"
-    )
-    if _END in node:
-        return prefix + "(?:" + group + ")?"
-    return prefix + group
-
-
-def _dict_trie_pattern_text(spellings) -> str | None:
-    root: dict[Any, Any] = {}
-    for spelling in spellings:
-        node = root
-        for ch in spelling:
-            node = node.setdefault(ch, {})
-        node[_END] = True
-    try:
-        return spelling_pattern._bounded(_dict_trie_body(root, 0))
-    except spelling_pattern._TrieTooDeep:
-        return None
-
-
-_spelling_alphabet = st.sampled_from([*"ab:_<>*&, .()[]$^\\1", "\U0010ffff", "\x00"])
-_vocab = st.sets(st.text(_spelling_alphabet, max_size=6), min_size=1, max_size=25)
-
-
-@settings(max_examples=500, deadline=None)
-@given(vocab=_vocab)
-def test_sorted_trie_builds_the_dict_trie_pattern_text(vocab):
-    """Byte-identical pattern text, so matching (and ``re``'s compile
-    cache) is unchanged -- including the empty spelling, prefix chains,
-    regex metacharacters and prefix-related spellings."""
-    expected = _dict_trie_pattern_text(vocab)
-    built = spelling_pattern._build_spelling_pattern(vocab)
-    assert expected is not None and built is not None
-    assert built.pattern == expected
-
-
-def test_sorted_trie_too_deep_still_falls_back_to_flat():
-    deep = {"<" * i + "x" for i in range(spelling_pattern._MAX_TRIE_DEPTH + 5)}
-    deep |= {"<" * i + "y" for i in range(spelling_pattern._MAX_TRIE_DEPTH + 5)}
-    built = spelling_pattern._build_spelling_pattern(deep)
-    flat = spelling_pattern._build_flat_spelling_pattern(deep)
-    assert _dict_trie_pattern_text(deep) is None
-    assert built is not None and flat is not None and built.pattern == flat.pattern
-
 
 # --- anonymous-marker scan ---------------------------------------------------
 
@@ -397,11 +324,3 @@ def test_kind_buckets_rebuild_after_in_place_mutation():
         reclassify.first_matching_reclassify_verdict(rules, change)
         is Verdict.COMPATIBLE
     )
-
-
-def test_sorted_trie_handles_the_highest_code_point():
-    """A spelling continuing with U+10FFFF after a shared stem must still
-    get its own child run (a sentinel upper bound never advanced past it)."""
-    vocab = {"a", "a\U0010ffffb", "a\U0010ffff", "ab"}
-    built = spelling_pattern._build_spelling_pattern(vocab)
-    assert built is not None and built.pattern == _dict_trie_pattern_text(vocab)

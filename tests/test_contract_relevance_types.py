@@ -199,8 +199,8 @@ class TestSchemaVersionStrategy:
         # counters. Pin each one so a future change to a persisted format or
         # algorithm has to state which concern it moved.
         # contract_evidence bumped to 2 when the replay graph moved to the
-        # Phase 1 entity node ids.
-        assert CONTRACT_EVIDENCE_SCHEMA_VERSION == 2
+        # Phase 1 entity node ids, and to 3 when its edges became positions.
+        assert CONTRACT_EVIDENCE_SCHEMA_VERSION == 3
         assert EVALUATION_CONTEXT_SCHEMA_VERSION == 4
         assert EVALUATOR_VERSION == 1
         assert IDENTITY_ALGORITHM_VERSION == 2
@@ -208,7 +208,7 @@ class TestSchemaVersionStrategy:
     def test_version_counters_are_independent_objects(self):
         # Each concern must be able to bump independently -- guard against a
         # future refactor collapsing them into one shared constant. The
-        # counters having actually diverged from one another (three distinct
+        # counters having actually diverged from one another (four distinct
         # values across four concerns) is the executable proof of that, not
         # just the key count.
         counters = {
@@ -218,6 +218,6 @@ class TestSchemaVersionStrategy:
             "identity_algorithm": IDENTITY_ALGORITHM_VERSION,
         }
         assert len(counters) == 4
-        assert len(set(counters.values())) == 3
+        assert len(set(counters.values())) == 4
         assert counters["evaluation_context"] != counters["contract_evidence"]
         assert counters["identity_algorithm"] != counters["evaluator"]

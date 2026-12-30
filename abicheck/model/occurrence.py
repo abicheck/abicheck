@@ -50,10 +50,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .identity import EntityId, _packed
+from .slot_state import bound_slot_state
 
 __all__ = ["OccurrenceId", "canonical_key"]
 
 
+@bound_slot_state
 @dataclass(frozen=True, slots=True)
 class OccurrenceId:
     """An :class:`EntityId` plus a disambiguator for the rare same-identity,

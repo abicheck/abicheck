@@ -37,7 +37,6 @@ from .compare.spelling_pattern import (
     compile_spelling_pattern,
     finditer_allow_nested,
     spelling_matches as spelling_matches,
-    spellings_possible_in as spellings_possible_in,
 )
 from .diff_cxx_rules import itanium_qualified_name, msvc_qualified_name
 from .model import ScopeOrigin
@@ -184,17 +183,11 @@ def _spelling_index(
     :func:`directly_referenced_stdlib_types`'s worklist).
 
     Kept as two independent indices, scanned via two independently
-    compiled patterns rather than one combined pattern (Codex review,
-    fresh evidence): a non-stdlib record's own identity can itself embed a
+    built matchers rather than one combined one: a non-stdlib record's own identity can itself embed a
     stdlib type's spelling verbatim, e.g. a registered non-stdlib record
     identity ``"Wrapper<std::string>"`` naming a public function's
-    parameter type exactly. A single non-overlapping ``finditer()`` pass
-    over one combined pattern tries the longest alternative first, matches
-    the *whole* ``"Wrapper<std::string>"`` span as one non-stdlib hit, and
-    then — because regex matches don't overlap — never independently
-    notices the nested ``"std::string"`` substring inside that same span,
-    even though it is directly present in the public signature text.
-    Scanning with two separate compiled patterns means the stdlib pass
+    parameter type exactly. Two separate matchers keep what a hit
+    means apart: the stdlib pass
     finds ``"std::string"`` regardless of what the non-stdlib pass matched
     in the same text.
 

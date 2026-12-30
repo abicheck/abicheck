@@ -50,6 +50,7 @@ import abicheck.name_classification as _name_classification
 
 from .identity_literals import quoted_literal_spans as _quoted_literal_spans
 from .signature_normalization import canonicalize_function_signature_param_type
+from .slot_state import bound_slot_state
 
 __all__ = [
     "Anonymous",
@@ -233,6 +234,7 @@ def scope_names(path: ScopePath) -> tuple[str, ...]:
 # --------------------------------------------------------------------------
 
 
+@bound_slot_state
 @dataclass(frozen=True, slots=True)
 class EntityId:
     """A logical declaration's identity.

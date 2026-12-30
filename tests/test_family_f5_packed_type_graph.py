@@ -52,6 +52,18 @@ def _member_args(root: Path) -> tuple[str, ...]:
     return (str(old / member), str(new / member), "--contract", "exports")
 
 
+def _indexed_from_tuples(graph: Any) -> tuple[list[str], list[str], list[list[int]]]:
+    """``TypeGraphSnapshot.indexed`` restated over the two tuples."""
+    nodes, edges = graph._packed
+    unlisted = sorted({end for edge in edges for end in edge} - set(nodes))
+    place = [*nodes, *unlisted].index
+    runs = [
+        [place(source), *(place(b) for a, b in edges if a == source)]
+        for source in dict.fromkeys(a for a, _b in edges)
+    ]
+    return list(nodes), unlisted, runs
+
+
 def _tuple_reference_run(
     monkeypatch: pytest.MonkeyPatch, args: tuple[str, ...], mutate: _Mutate
 ) -> tuple[str, int]:
@@ -68,6 +80,7 @@ def _tuple_reference_run(
 
     with monkeypatch.context() as mp:
         mp.setattr(Graph, "__init__", tuple_init)
+        mp.setattr(Graph, "indexed", _indexed_from_tuples)
         mp.setattr(Graph, "nodes", property(lambda self: self._packed[0]))
         mp.setattr(Graph, "edges", property(lambda self: self._packed[1]))
         report = _run(*args)

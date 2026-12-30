@@ -1632,8 +1632,6 @@
  "tests/test_source_twins.py::test_native_twins": 10.8,
  "tests/test_spelling_match_cache_retention.py::TestAdmissionDoesNotDependOnPatternSize::test_a_hot_lookup_is_reused_at_every_vocabulary_size": 7.8,
  "tests/test_spelling_nested_same_offset.py::test_matches_brute_force_oracle_and_is_a_superset": 3.3,
- "tests/test_spelling_pattern_trie.py::test_deep_nesting_falls_back_to_the_flat_matcher": 7.4,
- "tests/test_spelling_pattern_trie.py::test_trie_matches_flat_alternation": 2.5,
  "tests/test_std_customization_point_owner.py::test_a_specialization_is_the_librarys_only_over_a_program_type": 2.2,
  "tests/test_std_reexport_using_class.py::test_private_bare_name_collision_keeps_the_reexport_finding": 3.2,
  "tests/test_std_reexport_using_class.py::test_removed_using_reexport_is_an_api_break_through_the_typed_api": 112.4,

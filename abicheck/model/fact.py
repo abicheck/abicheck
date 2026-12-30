@@ -82,6 +82,7 @@ from enum import Enum
 from typing import Any, Generic, TypeVar
 
 from .availability import FactStatus
+from .slot_state import bound_slot_state
 
 __all__ = [
     "Fact",
@@ -354,6 +355,7 @@ _VALUELESS_CONSTANTS: dict[FactStatus, Fact[Any]] = {}
 _PRESENT_ENUM: dict[tuple[type, str], Fact[Any]] = {}
 
 
+@bound_slot_state
 @dataclass(frozen=True, slots=True)
 class Fact(Generic[T]):
     """A value paired with why we do or don't have it.

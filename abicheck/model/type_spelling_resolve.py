@@ -47,12 +47,15 @@ if TYPE_CHECKING:
     from .entities import RecordType
 
 _CHAIN = re.compile(r"(?<![\w:])(?:::)?[A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*")
+_SEPARATOR_OR_BRACKET = re.compile("::|[<>]")
 _SPACE_AROUND = re.compile(r"\s*(::|<|>|,|\*|&)\s*")
 
 
 def normalize_spelling(text: str) -> str:
     """Whitespace-insensitive form: ``A< B ,C >`` and ``A<B, C>`` compare equal."""
-    out = _SPACE_AROUND.sub(r"\1", text.strip())
+    out = text.strip()
+    if len(out.split(None, 1)) > 1:
+        out = _SPACE_AROUND.sub(r"\1", out)
     return out.replace(",", ", ")
 
 
@@ -78,19 +81,15 @@ def split_components(name: str) -> list[str]:
     parts: list[str] = []
     depth = 0
     start = 0
-    i = 0
-    while i < len(name):
-        ch = name[i]
-        if ch == "<":
+    for mark in _SEPARATOR_OR_BRACKET.finditer(name):
+        token = mark.group()
+        if token == "<":
             depth += 1
-        elif ch == ">":
+        elif token == ">":
             depth -= 1
-        elif depth == 0 and name.startswith("::", i):
-            parts.append(name[start:i])
-            i += 2
-            start = i
-            continue
-        i += 1
+        elif depth == 0:
+            parts.append(name[start : mark.start()])
+            start = mark.end()
     parts.append(name[start:])
     return [p.strip() for p in parts if p.strip()]
 
@@ -188,9 +187,23 @@ class TypeResolver:
         # Per-resolver memo: the walk asks about the same spellings from the
         # same scopes many times over one snapshot.
         self._memo: dict[tuple[str, str | None, tuple[str, ...]], str] = {}
+        self._scopes: dict[str, tuple[list[str], list[str]]] = {}
         # Template head -> (argument-unscoped spelling, key), built on demand.
         self._by_head: dict[str, list[tuple[str, str]]] | None = None
         self._leaves: set[str] | None = None
+
+    def _scope(self, scope: str) -> tuple[list[str], list[str]]:
+        """*scope*'s enclosing scopes, normalized and innermost first, and its
+        components' stems. A class's members all ask about the same scope."""
+        found = self._scopes.get(scope)
+        if found is None:
+            parts = split_components(scope)
+            enclosing = [
+                normalize_spelling("::".join(parts[:depth]))
+                for depth in range(len(parts), 0, -1)
+            ]
+            found = self._scopes[scope] = (enclosing, [_stem(c) for c in parts])
+        return found
 
     def _add_known(self, parts: list[str]) -> None:
         stems = [_stem(c) for c in parts]
@@ -271,14 +284,13 @@ class TypeResolver:
             # C++ lookup: the innermost enclosing scope that declares the name
             # wins over an outer (or global) record of the same spelling. The
             # scope keeps its template arguments first (`Box<int>::Impl`).
-            parts = split_components(scope)
-            for depth in range(len(parts), 0, -1):
-                found = self._normalized.get(
-                    normalize_spelling("::".join([*parts[:depth], norm]))
-                )
+            for enclosing in self._scope(scope)[0]:
+                # Both halves are normalized and neither ends or starts with
+                # whitespace, so the joined spelling is normalized too.
+                found = self._normalized.get(f"{enclosing}::{norm}")
                 if found is not None:
                     return found
-        scope_parts = [_stem(c) for c in split_components(scope)] if scope else []
+        scope_parts = self._scope(scope)[1] if scope else []
         qualified = normalize_spelling(
             self._qualify("::" + norm if rooted else norm, scope_parts)
         )

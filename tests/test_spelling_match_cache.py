@@ -196,18 +196,9 @@ class TestVocabularyReuse:
         assert a is b
 
     def test_builder_is_order_independent_for_equal_length_candidates(self) -> None:
-        """The *builder* must be order-independent, not just the cache.
-
-        Length-only ordering left equal-length alternatives in incoming
-        order, so an identical vocabulary from two differently-ordered
-        sources built two different pattern strings -- a genuine regex
-        recompilation, not merely a second helper call. This drives
-        ``_build_spelling_pattern`` directly and with *sequences*, because
-        ``_compile_spelling_pattern`` normalizes through a ``frozenset``
-        first and so hides an order-dependent builder entirely: written
-        against the cached entry point, this assertion passed even with the
-        tie-break reverted.
-        """
+        """The *builder* must be order-independent, not just the cache:
+        ``_compile_spelling_pattern`` normalizes through a ``frozenset`` first
+        and would hide an order-dependent builder."""
         rng = random.Random(7)
         vocab = ["Aaa", "Bbb", "Ccc", "Dddd", "Eeee", "F"]
         texts = set()
@@ -216,7 +207,7 @@ class TestVocabularyReuse:
             rng.shuffle(shuffled)
             pattern = _build_spelling_pattern(shuffled)
             assert pattern is not None
-            texts.add(pattern.pattern)
+            texts.add(tuple(pattern._words))
         assert len(texts) == 1
 
     def test_builder_ordering_never_changes_which_spellings_match(self) -> None:
@@ -254,7 +245,7 @@ class TestVocabularyReuse:
         b = _compile_spelling_pattern(["Foo", "Bar"])
         assert a is not None and b is not None
         assert a is not b
-        assert a.pattern != b.pattern
+        assert a._words != b._words
 
     def test_empty_vocabulary_is_none_and_is_itself_cached(self) -> None:
         assert _compile_spelling_pattern([]) is None
@@ -557,19 +548,13 @@ class TestBoundarySemanticsAgree:
         assert answers == {True, False}
 
     def test_a_divergent_boundary_class_is_detectable(self) -> None:
-        """The agreement above is sensitive to the character class itself.
-
-        Asserted by building a pattern with a deliberately narrower class
-        and showing it then disagrees -- so the test above is checking the
-        boundary rule, not merely that both sides find the substring.
-        """
+        """The agreement above is sensitive to the character class itself: a
+        narrower class matches where the documented rule says it must not."""
         narrow = re.compile(
             rf"(?<![A-Za-z0-9])(?:{re.escape('std::string')})(?![A-Za-z0-9])"
         )
-        # `_` is in the real class but not the narrow one, so the narrow
-        # pattern matches where the documented rule says it must not.
         assert not type_string_references_name("_std::string", "std::string")
-        assert bool(finditer_allow_nested(narrow, "_std::string"))
+        assert narrow.search("_std::string")
 
 
 class TestPatternReferencesDoNotLeak:

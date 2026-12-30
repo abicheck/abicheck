@@ -21,7 +21,6 @@ evidence), so their switch is stated here directly."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -43,12 +42,13 @@ def test_spelling_caches_compute_in_reference_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from abicheck.compare import spelling_match_cache as smc
+    from abicheck.compare.spelling_matcher import SpellingMatcher
 
-    pattern = re.compile(r"\bfoo\b")
+    pattern = SpellingMatcher(["foo"])
     text = "int foo; foo bar"
 
     def compute():  # type: ignore[no-untyped-def]
-        return pattern.finditer(text)
+        return pattern.occurrences(text)
 
     cached = smc.matches_for(pattern, text, 0, len(text), compute)
     vocab_cached = smc.VOCABULARY_CACHE.get_or_compile(["foo"], lambda s: pattern)

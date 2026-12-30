@@ -983,12 +983,6 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
   **Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The memoization landed: the libraries budget is 1.7 in scripts/check_l2_scaling_perf.py:103 and header_scan_memo/include memo exist. Still open: every member walks the union header set and runs the per-member field parse (step 2 of entry 73).
   <!-- no-canary: scaling residual; gated as a growth exponent by scripts/check_l2_scaling_perf.py -->
 
-#### Spelling alternation matcher scales linearly with vocabulary (nested same-offset bug fixed)
-
-**Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The under-report half is fixed and pinned by tests/test_spelling_nested_same_offset.py. The entry itself says the alternation-scaling half (linear in vocabulary size) remains open.  
-`perf` — The nested same-offset under-report is fixed; the alternation matcher still scales linearly with vocabulary size. [Full write-up](known-gaps/spelling-alternation-matcher-scales-linearly-with-vocabulary.md)
-<!-- no-canary: scaling residual; the fixed under-report half is pinned by tests/test_spelling_nested_same_offset.py -->
-
 #### A member's peak memory is the clang JSON AST, not the header graph (2026-09-19)
 
 **Status (re-verified 2026-10-09 at `456989f`): PARTIAL.** The 'currently ungated' clause is closed: scripts/check_header_graph_perf.py:267 defines MEMORY_METRICS attach_peak_rss_mib/attach_end_rss_mib. The peak from materialising the clang JSON AST is still open, and the empty-list reduction is a recorded negative result.  
@@ -1003,7 +997,7 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 #### The largest C++ header sets still take minutes and most of 16 GB (2026-12-29)
 
-**Status (2026-12-30): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1174 s and 9.9 GB, gRPC 452 s and 10.1 GB, Arrow 391 s and 9.1 GB, google-cloud 270 s and 6.8 GB (1352, 593, 468 and 549 s before template chains were cut on 2026-12-30). From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
+**Status (2026-12-30): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1174 s and 9.9 GB, gRPC 452 s and 10.1 GB, Arrow 391 s and 9.1 GB, google-cloud 270 s and 6.8 GB (1352, 593, 468 and 549 s before template chains were cut on 2026-12-30). From debug info alone, GDAL takes 585 s and 6.5 GB and writes a 296 MB JSON report of 19,054 changes (714 s and 986 MB before the 2026-12-30 spelling search and report change); about half of that is reading DWARF.  
 `perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and reading them. Garbage collection is about 6%. The memory gate runs protobuf's two sides one after the other.
 <!-- no-canary: performance residual; needs the released packages, which are not in the repository -->
 

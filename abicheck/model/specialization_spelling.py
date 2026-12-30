@@ -113,6 +113,8 @@ def _literal_end(text: str, i: int) -> int:
 def split_top_level(text: str, sep: str) -> list[str]:
     """*text* split on *sep* outside every ``<>``/``()``/``[]`` nesting
     and every quoted literal."""
+    if sep not in text:
+        return [text]
     parts: list[str] = []
     depth = 0
     start = 0

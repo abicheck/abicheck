@@ -16,6 +16,7 @@ from formal.experiments import (
     ret_fragment as returns,
     struct_ret_fragment as structs,
 )
+from formal.experiments.function_batch import compare_batch
 
 TABLES = {"E12": enums, "E13": funcs, "E14": returns}
 FRAGMENTS = (*TABLES, "E14b", "E15")
@@ -51,8 +52,9 @@ def _collect(out: Path, fragment: str, cc: str, limit: int | None = None) -> Non
         evidence["probe"] = mod._build(out, cc)
         # Keep raw probes even when the CLI or extractor fails.
         (out / "probes.json").write_text(json.dumps(evidence), encoding="utf-8")
-        report = mod._compare(out, cc)
-        evidence["reports"] = report[1] if fragment == "E12" else report
+        evidence["reports"] = (
+            enums._compare(out, cc)[1] if fragment == "E12" else compare_batch(out, cc)
+        )
     elif fragment == "E14b":
         pairs = structs.space()[:limit]
         structs.write_sources(out, pairs)

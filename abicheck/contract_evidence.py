@@ -82,6 +82,7 @@ import json
 import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from types import MappingProxyType
 from typing import TypeVar
 
@@ -255,10 +256,14 @@ class TypeGraphSnapshot:
         # multiplicity affects equality/serialization (Codex review, fresh
         # evidence). The string table is sorted too, so index order is
         # string order and the packed form is canonical.
-        names = sorted(set(frozen_nodes).union(*pairs))
+        names = sorted(set(frozen_nodes).union(chain.from_iterable(pairs)))
         position = {name: i for i, name in enumerate(names)}
         node_ix = [position[n] for n in frozen_nodes]
-        edge_ix = [ix for a, b in sorted(pairs) for ix in (position[a], position[b])]
+        # Index order is string order, so sorting index pairs sorts the edges
+        # without comparing long names.
+        edge_ix = list(
+            chain.from_iterable(sorted([(position[a], position[b]) for a, b in pairs]))
+        )
         payload = json.dumps(
             [names, node_ix, edge_ix], ensure_ascii=False, separators=(",", ":")
         )
@@ -285,6 +290,33 @@ class TypeGraphSnapshot:
         lookup = names.__getitem__
         return tuple(zip(map(lookup, edge_ix[0::2]), map(lookup, edge_ix[1::2])))
 
+    def indexed(self) -> tuple[list[str], list[str], list[list[int]]]:
+        """``(nodes, unlisted, runs)``: the graph with each name written once.
+
+        Each run is ``[source, target, ...]`` for one source node, as positions
+        in ``nodes + unlisted``. ``unlisted`` holds an edge's endpoint that is
+        no entry of ``nodes``; a collected graph has none.
+        """
+        names, node_ix, edge_ix = self._unpack()
+        unlisted: list[str] = []
+        nodes = names
+        if len(node_ix) != len(names):
+            listed = set(node_ix)
+            order = [*node_ix, *(i for i in range(len(names)) if i not in listed)]
+            position = {old: new for new, old in enumerate(order)}
+            nodes = [names[i] for i in node_ix]
+            unlisted = [names[i] for i in order[len(node_ix) :]]
+            edge_ix = [position[i] for i in edge_ix]
+        runs: list[list[int]] = []
+        previous = -1
+        for source, target in zip(edge_ix[0::2], edge_ix[1::2]):
+            if source == previous:
+                runs[-1].append(target)
+            else:
+                runs.append([source, target])
+                previous = source
+        return nodes, unlisted, runs
+
     def __setattr__(self, name: str, _value: object) -> None:
         raise AttributeError(f"TypeGraphSnapshot is immutable; cannot set {name!r}.")
 
@@ -297,10 +329,19 @@ class TypeGraphSnapshot:
         return hash(self._packed)
 
     def __reduce__(self) -> tuple[object, ...]:
-        return (TypeGraphSnapshot, (self.nodes, self.edges))
+        # The packed form is already canonical: a copy or a pickle has nothing
+        # to validate or sort again.
+        return (_type_graph_from_packed, (self._packed,))
 
     def __repr__(self) -> str:
         return f"TypeGraphSnapshot(nodes={self.nodes!r}, edges={self.edges!r})"
+
+
+def _type_graph_from_packed(packed: bytes) -> TypeGraphSnapshot:
+    """The graph whose canonical packed form is *packed* (copy/pickle only)."""
+    graph = object.__new__(TypeGraphSnapshot)
+    object.__setattr__(graph, "_packed", packed)
+    return graph
 
 
 # --------------------------------------------------------------------------

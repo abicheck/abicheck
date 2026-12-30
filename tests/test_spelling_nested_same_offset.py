@@ -43,21 +43,6 @@ def _oracle(vocab, text):
     return out
 
 
-def _previous(pattern, text, start=0, end=None):
-    """The implementation this change replaced, verbatim."""
-    if end is None:
-        end = len(text)
-    matches = []
-    stack = [(start, end)]
-    while stack:
-        window_start, window_end = stack.pop()
-        for m in pattern.finditer(text, window_start, window_end):
-            matches.append(m)
-            if m.end() - m.start() > 1:
-                stack.append((m.start() + 1, m.end()))
-    return matches
-
-
 def _spans(matches):
     return [(m.start(), m.end(), m.group()) for m in matches]
 
@@ -83,7 +68,6 @@ def test_documented_same_offset_cases_are_now_reported(
     got = _spans(finditer_allow_nested(pattern, text))
     assert got == _oracle(vocab, text)
     assert lost_before in [g for _, _, g in got]
-    assert lost_before not in [g for _, _, g in _spans(_previous(pattern, text))]
 
 
 @pytest.mark.parametrize(
@@ -128,16 +112,13 @@ _piece = st.lists(st.sampled_from(_ATOMS), min_size=1, max_size=5).map("".join)
     vocab=st.sets(_piece, min_size=1, max_size=10),
     data=st.data(),
 )
-def test_matches_brute_force_oracle_and_is_a_superset(vocab, data) -> None:
+def test_matches_brute_force_oracle(vocab, data) -> None:
     pattern = compile_spelling_pattern(vocab)
     pieces = st.sampled_from(sorted(vocab) + _ATOMS)
     text = data.draw(st.lists(pieces, max_size=10).map("".join))
 
     got = _spans(finditer_allow_nested(pattern, text))
     assert got == _oracle(vocab, text)
-
-    before = set(_spans(_previous(pattern, text)))
-    assert before <= set(got)
 
 
 def test_oracle_is_not_vacuous() -> None:
@@ -214,20 +195,11 @@ def test_stdlib_reachability_sees_the_template_inside_its_instantiation(
     assert directly_referenced_stdlib_types(snap) == {template, instantiation}
 
 
-def test_an_empty_spelling_terminates_and_respects_boundaries() -> None:
-    """A zero-length candidate cannot shrink the window any further, so the
-    per-offset loop must stop on it rather than spin. Production vocabularies
-    carry no empty spelling; this pins the guard that makes one harmless."""
+def test_an_empty_spelling_names_no_token() -> None:
     text = "Foo , ( Bar"
     got = finditer_allow_nested(compile_spelling_pattern({"", "Foo", "Bar"}), text)
-    spans = _spans(got)
-    assert (0, 3, "Foo") in spans
-    assert (8, 11, "Bar") in spans
-    empties = [s for s in spans if s[2] == ""]
-    assert empties, "the guard path was not exercised"
-    for i, _, _ in empties:
-        assert i == 0 or not _is_token_char(text[i - 1])
-        assert i == len(text) or not _is_token_char(text[i])
+    assert _spans(got) == [(0, 3, "Foo"), (8, 11, "Bar")]
+    assert compile_spelling_pattern({""}) is None
 
 
 @pytest.mark.parametrize(
@@ -249,16 +221,14 @@ def test_a_candidate_ending_at_a_lowered_endpos_is_rechecked(
     assert got == expected == _oracle(vocab, text)
 
 
-class _CountingPattern:
-    """``pattern.match`` with a call counter -- the only method the scan uses."""
+class _CountingText(str):
+    """A text counting how many spellings are tried against it."""
 
-    def __init__(self, pattern):
-        self._pattern = pattern
-        self.calls = 0
+    probes = 0
 
-    def match(self, *args):
-        self.calls += 1
-        return self._pattern.match(*args)
+    def startswith(self, *args):  # type: ignore[no-untyped-def]
+        type(self).probes += 1
+        return super().startswith(*args)
 
 
 _overlapping_vocab = st.integers(min_value=1, max_value=400).map(
@@ -273,12 +243,13 @@ _overlapping_vocab = st.integers(min_value=1, max_value=400).map(
 )
 @settings(deadline=None, max_examples=60)
 def test_cost_does_not_grow_with_prefix_overlap(vocab, picks, sep) -> None:
-    """At most one ``match`` per offset plus one per accepted occurrence,
-    however many registered spellings are prefixes of a longer token
-    (``Data1``, ``Data17``, ``Data177``): rejected prefix candidates are never
-    probed. The occurrences are still exactly the oracle's."""
-    text = sep.join(f"Data{p}" for p in picks)
-    counting = _CountingPattern(compile_spelling_pattern(vocab))
-    found = finditer_allow_nested(counting, text)
-    assert [(m.start(), m.end(), m.group(0)) for m in found] == _oracle(vocab, text)
-    assert counting.calls <= len(text) + len(found)
+    """A token is tried against the spellings that begin one another there,
+    not against the vocabulary: ``Data177`` sees ``Data177``, ``Data17`` and
+    ``Data1`` at most. The occurrences are still exactly the oracle's."""
+    text = _CountingText(sep.join(f"Data{p}" for p in picks))
+    _CountingText.probes = 0
+    found = finditer_allow_nested(compile_spelling_pattern(vocab), text)
+    assert [(m.start(), m.end(), m.group(0)) for m in found] == _oracle(
+        vocab, str(text)
+    )
+    assert _CountingText.probes <= 3 * len(picks)
