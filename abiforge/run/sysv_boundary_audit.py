@@ -211,7 +211,7 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         f"{json.dumps(row['representative'])})"
         for row in rules
     )
-    from abicheck.extract.sysv_return_instructions import return_state
+    from abiforge.checkers.sysv_return_witness import return_state_mask
 
     # Independent effect descriptions for the five executed assembly mutations.
     machine_cases = {
@@ -232,14 +232,14 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         row = rows[indices[name]]
         if (row["condition_levels"], row["checker_coverage"]) != ("L0", "binary"):
             raise ValueError(f"incorrect return-state evidence floor: {name}")
-        mask = return_state(bytes.fromhex(code))
+        mask = return_state_mask(bytes.fromhex(code))
         if mask is None:
             raise ValueError(f"unrecognized return-state witness: {name}")
         machine_proofs.extend(
             (
                 f"-- {name}",
-                f"example : returnMask {{ {effect} }} = {int(mask)} := by decide",
-                f"example : returnRegression (some 0) (some {int(mask)}) = true := by decide",
+                f"example : returnMask {{ {effect} }} = {mask} := by decide",
+                f"example : returnRegression (some 0) (some {mask}) = true := by decide",
             )
         )
     return_checks = "\n".join(machine_proofs)
