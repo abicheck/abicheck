@@ -126,8 +126,24 @@ def _cgroup_chain(root: str, rel: str | None) -> list[Path]:
     return chain
 
 
-def _protected_bytes(cgroup: Path) -> int:
-    """What ``memory.min`` keeps for the children of *cgroup* at its limit.
+def _file_bytes(cgroup: Path) -> int:
+    """The file pages *cgroup* is charged for, with those of its children.
+
+    The host's own ``MemAvailable`` counts the active and the inactive pages the
+    same way. The ``total_`` rows of v1 include child cgroups, as its usage does.
+    """
+    try:
+        text = (cgroup / "memory.stat").read_text(encoding="ascii")
+    except (OSError, ValueError):
+        return 0
+    rows = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
+    prefix = "total_" if "total_inactive_file" in rows else ""
+    values = (rows.get(f"{prefix}{kind}_file", "0") for kind in ("active", "inactive"))
+    return sum(int(v) for v in values if v.isdecimal())
+
+
+def _protected_file_bytes(cgroup: Path) -> int:
+    """At most this many file pages ``memory.min`` keeps in children of *cgroup*.
 
     A group's own ``memory.min`` holds against its ancestors only, and what a
     grandchild asks for is bounded by its parent's.
@@ -138,9 +154,9 @@ def _protected_bytes(cgroup: Path) -> int:
         return 0
     total = 0
     for child in children:
-        used = _read_int_file(str(child / "memory.current")) or 0
         keep = _read_int_file(str(child / "memory.min"))  # None: "max"
-        total += used if keep is None else min(keep, used)
+        cached = _file_bytes(child)
+        total += cached if keep is None else min(keep, cached)
     return total
 
 
@@ -149,20 +165,9 @@ def _reclaimable_bytes(cgroup: Path) -> int:
 
     A scan writes and reads AST documents of several GB, and the kernel keeps
     them cached until memory is asked for: counted as used, they left 0.8 GiB
-    of a 16 GiB container where 14 GiB could be allocated. The host's own
-    ``MemAvailable`` counts the active and the inactive pages the same way.
-    The ``total_`` rows of v1 include child cgroups, as its usage does. Pages
-    ``memory.min`` protects in a child stay, so they are left out.
+    of a 16 GiB container where 14 GiB could be allocated.
     """
-    try:
-        text = (cgroup / "memory.stat").read_text(encoding="ascii")
-    except (OSError, ValueError):
-        return 0
-    rows = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
-    prefix = "total_" if "total_inactive_file" in rows else ""
-    values = (rows.get(f"{prefix}{kind}_file", "0") for kind in ("active", "inactive"))
-    cached = sum(int(v) for v in values if v.isdecimal())
-    return max(0, cached - _protected_bytes(cgroup))
+    return max(0, _file_bytes(cgroup) - _protected_file_bytes(cgroup))
 
 
 def _cgroup_headroom_gib(
