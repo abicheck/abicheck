@@ -1003,8 +1003,8 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 #### The largest C++ header sets still take minutes and most of 16 GB (2026-12-29)
 
-**Status (2026-12-29): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1352 s and 10.2 GB, gRPC 593 s and 10.5 GB, google-cloud 549 s and 11.1 GB, Arrow 468 s and 9.4 GB. From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
-`perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and storing the parses (about 12% of the side). The memory gate runs protobuf's two sides one after the other.
+**Status (2026-12-30): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1174 s and 9.9 GB, gRPC 452 s and 10.1 GB, Arrow 391 s and 9.1 GB, google-cloud 270 s and 6.8 GB (1352, 593, 468 and 549 s before template chains were cut on 2026-12-30). From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
+`perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and reading them. Garbage collection is about 6%. The memory gate runs protobuf's two sides one after the other.
 <!-- no-canary: performance residual; needs the released packages, which are not in the repository -->
 
 ### Hygiene

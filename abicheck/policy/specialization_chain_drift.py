@@ -37,22 +37,16 @@ only between header snapshots, never for an exported function, and only for
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
-from ..demangle import demangle
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.snapshot import AbiSnapshot
-from ..model.special_member_identity import split_demangled_signature
+from ..model.special_member_identity import member_scope, scope_of_demangled
 from ..model.specialization_nesting import nesting_depths, self_nesting
-from ..model.specialization_spelling import (
-    canonical_specialization_spelling,
-    split_top_level,
-)
+from ..model.specialization_spelling import specializations_in
 from ..model.surface_facts import is_binary_exported
-from ..model.synthetic_key import SYNTHETIC_CTOR_KEY_PREFIX
 from .generation_drift_demotion import GENERATION_DRIFT_REASON, GENERATION_DRIFT_RULE
 
 __all__ = ["CHAIN_END_GENERATION", "demote_specialization_chain_drift"]
@@ -71,26 +65,12 @@ _TYPE_KINDS = frozenset(
         ChangeKind.TYPE_REMOVED,
     }
 )
-_QUALIFIER = re.compile(r"\b(?:\w+::)+")
-#: ``typedefs`` names the alias's class in the finding's text alone.
-_ALIAS_SCOPE = re.compile(r"\((.+)::\w+\)$")
-
-
-def _specializations(scope: str) -> frozenset[str]:
-    """The class-template specializations *scope* consists of, without the
-    namespaces of their arguments: a demangled name writes the inline ones."""
-    spelled = canonical_specialization_spelling(scope)
-    return frozenset(
-        _QUALIFIER.sub("", part)
-        for part in split_top_level(spelled, "::")
-        if part.endswith(">")
-    )
 
 
 def _recorded(snapshot: AbiSnapshot, *, opaque: bool) -> frozenset[str]:
     return frozenset().union(
         *(
-            _specializations(record.name)
+            specializations_in(record.name)
             for record in snapshot.declarations.types
             if record.is_opaque == opaque and "<" in record.name
         )
@@ -128,20 +108,23 @@ class _ChainEnds:
 
     def contain(self, scope: str) -> bool:
         """Whether *scope* is, or lies in, such a class or its helper."""
-        return any(map(self._holds, _specializations(scope)))
+        return any(map(self._holds, specializations_in(scope)))
 
     def explain(self, change: Change, old: AbiSnapshot) -> bool:
         if change.kind in _TYPE_KINDS:
             return self.contain(change.qualified_name or change.symbol)
         if change.kind in _FUNCTION_KINDS:
-            return _is_local(change.symbol, old) and self.contain(_owner(change.symbol))
+            return _is_local(change.symbol, old) and self.contain(
+                member_scope(change.symbol)
+            )
         if change.kind is ChangeKind.TYPEDEF_REMOVED:
-            alias = _ALIAS_SCOPE.search(change.description)
-            return alias is not None and self.contain(alias[1])
+            # ``Typedef removed: alias (ns::C<int>::alias)``: only the text has it.
+            return self.contain(change.description.partition("(")[2][:-1])
         if change.kind is ChangeKind.INTERNAL_TEMPLATE_LEAKS_VIA_PUBLIC_API:
             gone = change.removed_instantiations or ()
             return bool(gone) and all(
-                _is_local(one.mangled, old) and self.contain(_enclosing(one.demangled))
+                _is_local(one.mangled, old)
+                and self.contain(scope_of_demangled(one.demangled))
                 for one in gone
             )
         return False
@@ -151,26 +134,6 @@ def _is_local(symbol: str, old: AbiSnapshot) -> bool:
     """Whether *old* has the function and no program can link to it."""
     function = old.function_map.get(symbol)
     return function is not None and not is_binary_exported(function)
-
-
-def _enclosing(demangled: str) -> str:
-    """The scope of a demangled function, without its return type."""
-    split = split_demangled_signature(demangled)
-    name = canonical_specialization_spelling(split[0] if split else demangled)
-    scope, operator, _ = name.partition("::operator")
-    if not operator:
-        scope = "::".join(split_top_level(name, "::")[:-1])
-    return split_top_level(scope, " ")[-1]
-
-
-def _owner(symbol: str) -> str:
-    """The class a function's linker name or placeholder key puts it in."""
-    if symbol.startswith(SYNTHETIC_CTOR_KEY_PREFIX):
-        split = split_demangled_signature(symbol[len(SYNTHETIC_CTOR_KEY_PREFIX) :])
-        return split[0] if split else ""
-    if symbol.startswith("~"):
-        return symbol[1:]
-    return _enclosing(demangle(symbol, accept_macho_prefix=True) or "")
 
 
 def demote_specialization_chain_drift(

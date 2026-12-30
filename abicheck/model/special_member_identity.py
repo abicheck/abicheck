@@ -67,14 +67,19 @@ from typing import TYPE_CHECKING
 
 import abicheck.name_classification as _name_classification
 
-from ..demangle import demangle_batch
+from ..demangle import demangle, demangle_batch
 from .encoded_type_match import SpellingMatch, spelling_match
 from .mangled_name import itanium_scope_components
 from .name_decoration import itanium_structors
+from .specialization_spelling import (
+    canonical_specialization_spelling,
+    split_top_level as split_scopes,
+)
 from .synthetic_key import (
     SYNTHETIC_CTOR_KEY_PREFIX,
     is_synthetic_ctor_key,
     is_synthetic_dtor_key,
+    synthetic_ctor_owner,
 )
 
 if TYPE_CHECKING:
@@ -82,7 +87,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "SpecialMemberLinkerNames",
+    "member_scope",
     "resolve_special_member_linker_names",
+    "scope_of_demangled",
     "special_member_variant_aliases",
 ]
 
@@ -252,6 +259,28 @@ def split_demangled_signature(demangled: str) -> tuple[str, list[str]] | None:
                     params = []
                 return text[:i].strip(), params
     return None
+
+
+def scope_of_demangled(demangled: str) -> str:
+    """The class or namespace of a demangled function, canonically spelled and
+    without the return type a function template's name starts with."""
+    split = split_demangled_signature(demangled)
+    name = split[0] if split else demangled
+    scope, operator, _ = name.partition("::operator")
+    if not operator:
+        scope = "::".join(split_scopes(name, "::")[:-1])
+    return canonical_specialization_spelling(split_scopes(scope, " ")[-1])
+
+
+def member_scope(key: str) -> str:
+    """The class or namespace a function's key puts it in: its Itanium linker
+    name, or the placeholder of a constructor or destructor. Empty if neither."""
+    owner = synthetic_ctor_owner(key)
+    if owner is None and is_synthetic_dtor_key(key):
+        owner = key[1:]
+    if owner is None:
+        owner = scope_of_demangled(demangle(key, accept_macho_prefix=True) or "")
+    return owner
 
 
 def demangled_params(demangled: str) -> tuple[str, ...] | None:

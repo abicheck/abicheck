@@ -36,6 +36,7 @@ import re
 __all__ = [
     "specialized_template",
     "canonical_specialization_spelling",
+    "specializations_in",
     "split_top_level",
 ]
 
@@ -44,6 +45,8 @@ _TOKEN = re.compile(
     r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'"
     r"|[A-Za-z_]\w*|\d+\w*|::|<<=?|>>=?|->|\S"
 )
+
+_QUALIFIER = re.compile(r"\b(?:\w+::)+")
 
 #: Builtin integer keyword multisets and their canonical spelling.
 _INTEGER_KEYWORDS = frozenset({"signed", "unsigned", "short", "int", "long", "char"})
@@ -150,3 +153,15 @@ def specialized_template(name: str) -> str | None:
             if depth == 0:
                 return canonical[:i] or None
     return None
+
+
+def specializations_in(scope: str) -> frozenset[str]:
+    """The class-template specializations the qualified name *scope* consists
+    of, in canonical spelling and without the namespaces of their arguments: a
+    demangled name writes the inline ones."""
+    spelled = canonical_specialization_spelling(scope)
+    return frozenset(
+        _QUALIFIER.sub("", part)
+        for part in split_top_level(spelled, "::")
+        if part.endswith(">")
+    )

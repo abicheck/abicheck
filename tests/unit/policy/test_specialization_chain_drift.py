@@ -9,9 +9,10 @@ import pytest
 
 from abicheck.checker import compare
 from abicheck.model import AbiSnapshot, Function, RecordType, Visibility
-from abicheck.model.change import Change
+from abicheck.model.change import Change, RemovedInstantiation
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import Fact
+from abicheck.model.special_member_identity import scope_of_demangled
 from abicheck.policy.generation_drift_demotion import GENERATION_DRIFT_RULE
 from abicheck.policy.specialization_chain_drift import (
     CHAIN_END_GENERATION,
@@ -172,6 +173,68 @@ def test_a_function_is_judged_by_its_class_not_by_the_types_it_mentions() -> Non
         "__abicheck_ctor__n::Plain(n::future<n::future<n::future<int>>>)": False,
     }
     assert _drift(list(names), _CHAIN[2:], _CHAIN[:2]) == list(names.values())
+
+
+@pytest.mark.parametrize(
+    ("demangled", "scope"),
+    [
+        ("n::C<int>::f(int) const", "n::C<int>"),
+        ("n::C<a, b>::operator unsigned long() const", "n::C<a,b>"),
+        ("n::C<int>::operator=(n::C<int>&&)", "n::C<int>"),
+        ("n::R<int> n::C<long int>::make<char>(char)", "n::C<long>"),
+        ("f(int)", ""),
+        ("", ""),
+    ],
+)
+def test_the_scope_of_a_demangled_function(demangled: str, scope: str) -> None:
+    assert scope_of_demangled(demangled) == scope
+
+
+def test_an_aggregate_is_drift_only_if_all_it_lists_is() -> None:
+    chain = ("_ZN1n6futureINS0_INS0_IiEEEEE3getEv", f"{_CHAIN[2]}::get()")
+    plain = ("_ZN1n3BoxIiE3getEv", "n::Box<int>::get()")
+
+    def drift(*members: tuple[str, str]) -> bool:
+        change = Change(
+            ChangeKind.INTERNAL_TEMPLATE_LEAKS_VIA_PUBLIC_API,
+            "n::get",
+            "changed",
+            removed_instantiations=tuple(
+                RemovedInstantiation(mangled=m, demangled=d) for m, d in members
+            ),
+        )
+        functions = [
+            Function(name=d, mangled=m, return_type="int", visibility=Visibility.HIDDEN)
+            for m, d in members
+        ]
+        sides = [
+            AbiSnapshot(
+                library="l",
+                version="1",
+                from_headers=True,
+                types=[RecordType(name=t, kind="struct") for t in types],
+                functions=kept,
+            )
+            for types, kept in ((_CHAIN, functions), (_CHAIN[:2], []))
+        ]
+        demote_specialization_chain_drift([change], *sides, _BEFORE, _BEFORE + 1)
+        return change.modulation_rule == GENERATION_DRIFT_RULE
+
+    assert drift(chain)
+    assert not drift(chain, plain)
+    assert not drift()
+
+
+def test_an_alias_is_judged_by_its_class() -> None:
+    def drift(scope: str) -> bool:
+        text = f"Typedef removed: value_type ({scope}::value_type)"
+        change = Change(ChangeKind.TYPEDEF_REMOVED, "value_type", text)
+        old, new = (_snapshot(_BEFORE, t) for t in (_CHAIN, _CHAIN[:2]))
+        demote_specialization_chain_drift([change], old, new, _BEFORE, _BEFORE + 1)
+        return change.modulation_rule == GENERATION_DRIFT_RULE
+
+    assert drift(_CHAIN[2])
+    assert not drift(_CHAIN[1])
 
 
 def test_a_helper_instantiated_for_a_class_of_the_chain_left_with_it() -> None:
