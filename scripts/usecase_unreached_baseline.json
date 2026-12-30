@@ -4,7 +4,7 @@
   "scenarios"
  ],
  "revision": "89640ac63f468a3afc719e4b48cd0e0d2221aeb6",
- "count": 12814,
+ "count": 12811,
  "unreached": [
   "abicheck/_compiler_options.py::_forwarded_driver_mode_override",
   "abicheck/_compiler_options.py::_opaque_option_source_tokens",

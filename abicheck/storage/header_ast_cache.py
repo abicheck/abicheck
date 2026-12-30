@@ -389,9 +389,9 @@ class AstAcquisitionScope:
             if id(root) in self._groups and not self._release_group_locked(id(root)):
                 return
             for lookup, future in list(self._entries.items()):
-                if not future.done() or future.exception() is not None:
+                if not future.done() or future.exception(timeout=0) is not None:
                     continue
-                answer = future.result()
+                answer = future.result(timeout=0)
                 if answer is root or (isinstance(answer, tuple) and answer[0] is root):
                     del self._entries[lookup]
                     self._ungrouped.pop(lookup, None)

@@ -191,7 +191,9 @@ class TestProbeOnly:
             _cx.castxml_dump([header], [], lang="c++", run=run, _probe_only=True)
         parses = [c for c in calls if any(x.endswith(".xml") for x in c)]
         assert len(parses) == 1, "one parse, no preprocessor replay"
-        assert all("-E" not in c for c in calls), "no calling-convention replay"
+        # The preprocessor may be asked first whether an include is missing.
+        after = calls[calls.index(parses[0]) :]
+        assert all("-E" not in c for c in after), "no calling-convention replay"
 
 
 class TestCacheKeySensitivity:
