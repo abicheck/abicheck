@@ -5,11 +5,18 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES, Clause
-from tests._sysv_contextual_facts import CONTROLS, expected_outcomes, traces
+from abiforge.model.sysv_contextual_scenarios import Reachability, existential_verdict
+from tests._sysv_contextual_facts import (
+    CONTROLS,
+    context_rows,
+    expected_outcomes,
+    traces,
+)
 
 
 def _lean_clause(clause: Clause, names: list[str]) -> str:
@@ -70,6 +77,35 @@ def lean_checks() -> str:
     return "\n".join(lines)
 
 
+def _route_observations(
+    name: str, control: dict, reference: dict
+) -> tuple[object, object, object]:
+    old = json.loads(json.dumps(control["old"]))
+    new = json.loads(json.dumps(control["new"]))
+    baseline = reference.get("old", reference.get("before"))
+    if isinstance(baseline, dict):
+        if "process_status" in baseline:
+            baseline = [baseline["process_status"], baseline["trace"]]
+        else:
+            baseline = [baseline["status"], baseline["stdout"]]
+    elif name == "mixed-static-guard-load-scope":
+        # The mixed replay has three additional diagnostic counters.
+        old, new = old[:10], new[:10]
+    elif name in {
+        "static-guard-versioned-late-plt-preemption",
+        "static-guard-concurrent-versioned-plt-retry",
+    }:
+        # Exclude the archived observer's three unused optional counters.
+        baseline = baseline[:-3]
+    elif name in {
+        "hidden-exception-provider-unload",
+        "hidden-cross-dso-tls-destructor-order",
+    }:
+        old = [int(token) for token in old.split()]
+        new = [int(token) for token in new.split()]
+    return baseline, old, new
+
+
 def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
     from tests._sysv_contextual_controls import Builds
     from tests._sysv_contextual_lifetime import lifetime
@@ -90,6 +126,8 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
             }
             rows[case.name] = case.verify(expected)
             fixed, contexts = CONTROLS[case.name]
+            reachability = []
+            baselines = context_rows(observed[case.name])
             for label, control in rows[case.name]["controls"].items():
                 facts = fixed | contexts[label]
                 result, missing = CONTEXT_RULES[case.name].evaluate(facts)
@@ -100,6 +138,29 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
                         f"{case.name}/{label}: checker and native control disagree"
                     )
                 control["facts"] = facts
+                # Normalize tuples emitted by native observers to the JSON shape
+                # of the released behavior. A delta alone cannot show it worked.
+                baseline, old, new = _route_observations(
+                    case.name, control, baselines[label]
+                )
+                if old != baseline:
+                    raise ValueError(
+                        f"{case.name}/{label}: release violated its baseline: {old!r} != {baseline!r}"
+                    )
+                if (old == new) != control["compatible"]:
+                    raise ValueError(
+                        f"{case.name}/{label}: projected observation lost the expected result"
+                    )
+                reachability.append(
+                    Reachability(label, "native_control", baseline, old, new)
+                )
+            verdict = existential_verdict(reachability)
+            if verdict != "BREAKING":
+                raise ValueError(f"{case.name}: no supported breaking route reached")
+            rows[case.name]["existential_verdict"] = verdict
+            rows[case.name]["breaking_routes"] = [
+                asdict(row) for row in reachability if row.breaks
+            ]
             print(f"{case.name}: {len(expected)} native controls", flush=True)
     if suite == "all" and set(rows) != set(CONTEXT_RULES):
         raise ValueError(
@@ -107,6 +168,7 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
         )
     return {
         "classes": len(rows),
+        "reachable_breaking_classes": len(rows),
         "automatic_classes": sorted(
             name
             for name, row in rows.items()

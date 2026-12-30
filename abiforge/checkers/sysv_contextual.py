@@ -3,8 +3,14 @@
 
 from __future__ import annotations
 
+import sys
 from collections import Counter, deque
+from dataclasses import replace
+from os import environ
 from pathlib import Path
+from shutil import copyfile
+from subprocess import TimeoutExpired, run
+from tempfile import TemporaryDirectory
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.enums import ENUM_RELOC_TYPE_x64
@@ -24,6 +30,7 @@ from abiforge.model.sysv_contextual import ConditionalFinding
 from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES
 from abiforge.model.sysv_contextual_scenarios import (
     Fact,
+    Reachability,
     Scenario,
     Verdict,
     evaluate_scenario,
@@ -82,10 +89,12 @@ def _compare(
     pairs: dict[str, tuple[Path, Path]],
     source_pairs: dict[str, tuple[Path, Path]] | None,
     clang: str,
+    public_headers: dict[str, tuple[Path, Path]] | None = None,
 ) -> tuple[
     list[ConditionalFinding],
     dict[str, ElfMetadata],
     dict[str, ElfMetadata],
+    dict[str, frozenset[tuple[str, str, str]]],
     dict[str, frozenset[tuple[str, str, str]]],
 ]:
     old, new = {}, {}
@@ -97,14 +106,26 @@ def _compare(
     }
     findings = list(elf_contextual_findings(old, new, lazy))
     source_routes = {}
+    header_routes = {}
+    headers = public_headers or {}
+    if invalid := headers.keys() - (source_pairs or {}).keys():
+        raise ValueError(
+            f"public headers require matching compile databases: {', '.join(sorted(invalid))}"
+        )
     for component, (old_db, new_db) in (source_pairs or {}).items():
         if component not in pairs:
             raise ValueError(f"source role {component!r} has no matching ELF pair")
-        before = collect_source(old_db, old[component], clang)
-        after = collect_source(new_db, new[component], clang)
+        left_header, right_header = None, None
+        if component in headers:
+            left, right = (path.resolve() for path in headers[component])
+            if left.read_bytes() == right.read_bytes():
+                left_header, right_header = left, right
+        before = collect_source(old_db, old[component], clang, header=left_header)
+        after = collect_source(new_db, new[component], clang, header=right_header)
         findings.extend(source_contextual_findings(component, before, after))
         source_routes[component] = before.cast_routes & after.cast_routes
-    return sorted(set(findings)), old, new, source_routes
+        header_routes[component] = before.header_casts & after.header_casts
+    return sorted(set(findings)), old, new, source_routes, header_routes
 
 
 def _missing_strong_need(
@@ -304,8 +325,11 @@ def decide_builds(
     source_pairs: dict[str, tuple[Path, Path]] | None = None,
     clang: str = "clang",
     startup_roots: dict[str, tuple[Path, Path]] | None = None,
+    public_headers: dict[str, tuple[Path, Path]] | None = None,
 ) -> tuple[list[ConditionalFinding], list[Verdict]]:
-    findings, old, build, routes = _compare(pairs, source_pairs, clang)
+    findings, old, build, routes, header_routes = _compare(
+        pairs, source_pairs, clang, public_headers
+    )
     verdicts = []
     covered: set[ConditionalFinding] = set()
     for scenario in scenarios:
@@ -346,6 +370,31 @@ def decide_builds(
                 )
             )
         if finding.check == "hidden-dynamic-cast":
+            for factory, root, target in sorted(
+                header_routes.get(finding.component, ())
+            ):
+                if (
+                    factory == finding.subject
+                    and inaccessible_cast(target) == finding.new
+                ):
+                    scenario = Scenario(
+                        f"dynamic_cast<{target}*>({factory}())",
+                        finding.check,
+                        finding.component,
+                        finding.subject,
+                        {},
+                    )
+                    result = evaluate_scenario(
+                        finding,
+                        scenario,
+                        {
+                            "requires_cast_to_affected_target": Fact(
+                                True,
+                                f"paired public declarations, ELF RTTI for {root} and {target}, and L4 factory return paths",
+                            ),
+                        },
+                    )
+                    verdicts.append(replace(result, reachable_from_builds=True))
             for wrapper, factory, target in sorted(routes.get(finding.component, ())):
                 if (factory, inaccessible_cast(target)) == (
                     finding.subject,
@@ -372,3 +421,121 @@ def decide_builds(
                     )
     verdicts.extend(_load_verdicts(findings, old, build, startup_roots or {}))
     return findings, verdicts
+
+
+_LOAD_PROBE = """
+import ctypes
+import os
+import sys
+
+try:
+    ctypes.CDLL(sys.argv[1], mode=os.RTLD_NOW | os.RTLD_LOCAL)
+except OSError as exc:
+    print(exc, file=sys.stderr)
+    sys.exit(23)
+print('loaded')
+"""
+
+
+def probe_loads(
+    pairs: dict[str, tuple[Path, Path]],
+    roles: list[str],
+    findings: list[ConditionalFinding],
+) -> list[Reachability]:
+    """Test declared loadable roots in fresh processes with only paired DSOs staged."""
+    if unknown := set(roles) - pairs.keys():
+        raise ValueError(f"unknown load roots: {', '.join(sorted(unknown))}")
+    witnesses = []
+    with TemporaryDirectory(prefix="sysv-load-") as root:
+        builds = []
+        for side in (0, 1):
+            directory = Path(root) / str(side)
+            directory.mkdir()
+            artifacts = {}
+            for role, paths in pairs.items():
+                path = paths[side]
+                elf = _parse_binary(path)
+                name = elf.soname or path.name
+                if not name or Path(name).name != name or name in {".", ".."}:
+                    raise ValueError(f"{path}: invalid ELF load name")
+                staged = directory / name
+                if staged.exists():
+                    raise ValueError(f"duplicate ELF load name {name!r}")
+                copyfile(path, staged)
+                artifacts[role] = (staged, elf)
+            builds.append(artifacts)
+
+        for role in dict.fromkeys(roles):
+            results = []
+            for build in builds:
+                path, _ = build[role]
+                env = {
+                    key: value
+                    for key, value in environ.items()
+                    if not key.startswith("LD_")
+                }
+                env.update(LC_ALL="C", LD_LIBRARY_PATH=str(path.parent))
+                env.pop("GLIBC_TUNABLES", None)
+                try:
+                    results.append(
+                        run(
+                            [sys.executable, "-I", "-S", "-c", _LOAD_PROBE, str(path)],
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            timeout=15,
+                            check=False,
+                        )
+                    )
+                except TimeoutExpired:
+                    break
+            if len(results) != 2:
+                continue
+            left, right = results
+            if (left.returncode, left.stdout) != (
+                0,
+                "loaded\n",
+            ) or right.returncode != 23:
+                continue
+            old_build, new_build = builds
+            old_elf, new_elf = old_build[role][1], new_build[role][1]
+            new_closure = _dependency_closure(
+                role, new_elf, {key: elf for key, (_, elf) in new_build.items()}
+            )
+            old_needed = set(old_elf.needed)
+            new_needed = set(new_elf.needed)
+            # Accept a loader diagnostic only for a cause identified in the build pair.
+            missing = {
+                name
+                for name in new_needed - old_needed
+                if right.stderr.startswith(f"{name}: cannot open shared object file:")
+            }
+            unresolved = {
+                finding.subject
+                for finding in findings
+                if finding.component in new_closure
+                and finding.check
+                in {
+                    "static-guard-needed-version-symbol-resolution",
+                    "static-guard-transitive-version-needs-only-provider",
+                    "static-guard-unversioned-needed-fallback",
+                }
+                and (symbol_version := finding.subject.rpartition("@"))[1]
+                and (
+                    f"undefined symbol: {symbol_version[0]}, version {symbol_version[2]}"
+                    in right.stderr
+                    or f"version `{symbol_version[2]}' not found" in right.stderr
+                )
+            }
+            if missing or unresolved:
+                observation = ", ".join(sorted(missing | unresolved))
+                witnesses.append(
+                    Reachability(
+                        f"dlopen({role}, RTLD_NOW | RTLD_LOCAL)",
+                        "native_control",
+                        "loaded",
+                        "loaded",
+                        f"load rejected: {observation}",
+                    )
+                )
+    return witnesses

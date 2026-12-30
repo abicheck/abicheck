@@ -10,9 +10,13 @@ from pathlib import Path
 
 from elftools.common.exceptions import ELFError
 
-from abiforge.checkers.sysv_contextual import compare_builds, decide_builds
+from abiforge.checkers.sysv_contextual import compare_builds, decide_builds, probe_loads
 from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES
-from abiforge.model.sysv_contextual_scenarios import parse_contract
+from abiforge.model.sysv_contextual_scenarios import (
+    artifact_witnesses,
+    existential_verdict,
+    parse_contract,
+)
 
 
 def _pairs(args: list[list[str]]) -> dict[str, tuple[Path, Path]]:
@@ -46,6 +50,14 @@ def main() -> None:
         "--clang", default="clang", help="Clang executable for source replay"
     )
     parser.add_argument(
+        "--public-header",
+        action="append",
+        nargs=3,
+        default=[],
+        metavar=("ROLE", "OLD_HEADER", "NEW_HEADER"),
+        help="Public C++ interface for the matching ELF and compile database pair",
+    )
+    parser.add_argument(
         "--contract", type=Path, help="Version 1 deployment scenario JSON"
     )
     parser.add_argument(
@@ -62,6 +74,13 @@ def main() -> None:
         help="Paired glibc executables from the builds, for the compared startup closure",
     )
     parser.add_argument(
+        "--probe-load",
+        action="append",
+        default=[],
+        metavar="ROLE",
+        help="Test native dlopen of a public provider in each staged build (executes its constructors)",
+    )
+    parser.add_argument(
         "--list-rules", action="store_true", help="Print all 38 verdict rules as JSON"
     )
     args = parser.parse_args()
@@ -72,6 +91,8 @@ def main() -> None:
             or args.contract
             or args.auto
             or args.startup_root
+            or args.public_header
+            or args.probe_load
         ):
             parser.error("--list-rules does not accept build or contract inputs")
         print(
@@ -87,6 +108,10 @@ def main() -> None:
         parser.error("select either --auto or --contract")
     if args.startup_root and not args.auto:
         parser.error("--startup-root requires --auto")
+    if args.public_header and not args.auto:
+        parser.error("--public-header requires --auto")
+    if args.probe_load and not args.auto:
+        parser.error("--probe-load requires --auto")
     report: dict[str, object] = {"scope": "linux-x86-64-sysv-lp64"}
     try:
         pairs, source = _pairs(args.component), _pairs(args.compile_db)
@@ -106,8 +131,15 @@ def main() -> None:
                 source_pairs=source,
                 clang=args.clang,
                 startup_roots=_pairs(args.startup_root),
+                public_headers=_pairs(args.public_header),
             )
             report["scenario_verdicts"] = [asdict(row) for row in verdicts]
+            if args.auto:
+                witnesses = artifact_witnesses(verdicts)
+                if args.probe_load:
+                    witnesses.extend(probe_loads(pairs, args.probe_load, findings))
+                report["existential_verdict"] = existential_verdict(witnesses)
+                report["breaking_routes"] = [asdict(row) for row in witnesses]
     except (ELFError, OSError, ValueError) as exc:
         parser.error(str(exc))
     report["findings"] = [asdict(row) for row in findings]

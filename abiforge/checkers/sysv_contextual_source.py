@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from re import fullmatch
 from typing import Any
 
 from abicheck.buildsource.adapters.compile_db import CompileDbAdapter
@@ -17,7 +18,7 @@ from abicheck.buildsource.source_extractors.clang_command import (
     build_clang_command,
     compile_unit_invocation,
 )
-from abicheck.model.elf_facts import ElfMetadata, SymbolType
+from abicheck.model.elf_facts import ElfMetadata, SymbolBinding, SymbolType
 from abiforge.checkers.sysv_contextual_destructors import destructor_paths
 from abiforge.checkers.sysv_contextual_exceptions import exception_paths
 from abiforge.checkers.sysv_contextual_guards import provider_flags
@@ -76,6 +77,7 @@ def _function_exports(nodes: list[Node], elf: ElfMetadata) -> dict[str, Node]:
 class _CastTargets:
     root: str
     access: dict[str, bool]
+    implicit_initialization: bool
 
 
 def _factory_targets(node: Node, nodes: list[Node]) -> _CastTargets | None:
@@ -124,6 +126,7 @@ def _factory_targets(node: Node, nodes: list[Node]) -> _CastTargets | None:
         return None
     # Restrict to unique, polymorphic leaf bases to avoid indirect paths
     # making an apparently private target accessible by another route.
+    hierarchy = [records[0]]
     for base in access:
         declarations = [
             row
@@ -138,7 +141,14 @@ def _factory_targets(node: Node, nodes: list[Node]) -> _CastTargets | None:
             or not (declarations[0].get("definitionData", {}).get("isPolymorphic"))
         ):
             return None
-    return _CastTargets(root, access)
+        hierarchy.append(declarations[0])
+    implicit = not any(
+        child.get("kind") == "FieldDecl"
+        or (child.get("kind") == "CXXConstructorDecl" and not child.get("isImplicit"))
+        for record in hierarchy
+        for child in _children(record)
+    )
+    return _CastTargets(root, access, implicit)
 
 
 @dataclass(frozen=True)
@@ -148,6 +158,60 @@ class SourceFacts:
     paths: dict[tuple[str, str], str]
     cast_routes: frozenset[tuple[str, str, str]]
     defined_exports: frozenset[str]
+    header_casts: frozenset[tuple[str, str, str]]
+
+
+def _single_unversioned_export(elf: ElfMetadata, name: str, kind: SymbolType) -> bool:
+    rows = elf.symbol_aliases.get(name, ())
+    return len(rows) == 1 and (
+        rows[0].sym_type == kind
+        and rows[0].binding in {SymbolBinding.GLOBAL, SymbolBinding.WEAK}
+        and rows[0].visibility in {"default", "protected"}
+        and not rows[0].version
+    )
+
+
+def _header_casts(
+    ast: Node, cwd: str, header: Path, elf: ElfMetadata, casts: dict[str, _CastTargets]
+) -> frozenset[tuple[str, str, str]]:
+    """Find direct calls/cross-casts supported by an explicitly public header."""
+    file = None
+    types = set()
+    factories = set()
+    for node in _children(ast):
+        loc = node.get("loc", {})
+        # Clang elides the repeated filename in adjacent spelling locations.
+        if name := loc.get("file"):
+            file = (Path(cwd) / name).resolve()
+        if file != header or "includedFrom" not in loc or "offset" not in loc:
+            continue
+        if node.get("kind") == "CXXRecordDecl" and node.get("completeDefinition"):
+            name = node.get("name", "")
+            if fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_]*", name
+            ) and _single_unversioned_export(
+                elf, f"_ZTI{len(name)}{name}", SymbolType.OBJECT
+            ):
+                types.add(name)
+        if node.get("kind") == "LinkageSpecDecl" and node.get("language") == "C":
+            for decl in _children(node):
+                name = decl.get("mangledName", "")
+                cast = casts.get(name)
+                if (
+                    decl.get("kind") == "FunctionDecl"
+                    and cast is not None
+                    and decl.get("name") == name
+                    and _type(decl) == f"{cast.root} *()"
+                    and not _body(decl)
+                    and _single_unversioned_export(elf, name, SymbolType.FUNC)
+                ):
+                    factories.add(name)
+    return frozenset(
+        (name, casts[name].root, target)
+        for name in factories
+        if casts[name].implicit_initialization and casts[name].root in types
+        for target in casts[name].access.keys() & types - {casts[name].root}
+    )
 
 
 def _closed_cast_routes(
@@ -196,7 +260,9 @@ def _closed_cast_routes(
     return frozenset(row for row in candidates if row[:2] in edges)
 
 
-def _unit_facts(ast: Node, elf: ElfMetadata) -> SourceFacts:
+def _unit_facts(
+    ast: Node, elf: ElfMetadata, cwd: str, header: Path | None
+) -> SourceFacts:
     nodes = list(_walk(ast))
     exports = _function_exports(nodes, elf)
     imports = {row.name for row in elf.imports}
@@ -213,10 +279,15 @@ def _unit_facts(ast: Node, elf: ElfMetadata) -> SourceFacts:
         | destructor_paths(nodes, exports, elf),
         _closed_cast_routes(ast, nodes, exports, elf),
         frozenset(exports),
+        _header_casts(ast, cwd, header, elf, casts)
+        if header is not None
+        else frozenset(),
     )
 
 
-def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
+def collect_source(
+    database: Path, elf: ElfMetadata, clang: str, *, header: Path | None = None
+) -> SourceFacts:
     if not database.is_file():
         raise ValueError(f"{database}: expected compilation database")
     units = CompileDbAdapter(database).collect().compile_units
@@ -229,6 +300,7 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
     paths: dict[tuple[str, str], str] = {}
     conflicting_paths: set[tuple[str, str]] = set()
     routes: set[tuple[str, str, str]] = set()
+    header_routes: set[tuple[str, str, str]] = set()
     definitions: set[str] = set()
     duplicate_exports: set[str] = set()
     for unit in units:
@@ -240,7 +312,7 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
             raise ValueError(
                 f"{source}: incomplete Clang source evidence ({result.error or result.stderr.strip()})"
             )
-        projection = _unit_facts(result.ast, elf)
+        projection = _unit_facts(result.ast, elf, cwd, header)
         result.release()
         ambiguous.update(casts.keys() & projection.casts.keys())
         casts.update(projection.casts)
@@ -251,6 +323,7 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
         duplicate_exports.update(definitions & projection.defined_exports)
         definitions.update(projection.defined_exports)
         routes.update(projection.cast_routes)
+        header_routes.update(projection.header_casts)
     casts = {key: val for key, val in casts.items() if key not in ambiguous}
     return SourceFacts(
         casts,
@@ -265,6 +338,9 @@ def collect_source(database: Path, elf: ElfMetadata, clang: str) -> SourceFacts:
             and target in casts[factory].access
         ),
         frozenset(definitions),
+        frozenset(
+            route for route in header_routes if route[0] not in duplicate_exports
+        ),
     )
 
 

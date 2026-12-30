@@ -425,3 +425,49 @@ extern "C" Right* as_right() { return dynamic_cast<Right*>(entry()); }
         assert "L5" in public.facts["requires_cast_to_affected_target"].source
     else:
         assert set(cast) == {"unspecified"}
+
+
+def test_public_cross_cast_witness_from_paired_builds(tmp_path: Path) -> None:
+    import json
+    import sys
+    from subprocess import run
+
+    old, new, control = (tmp_path / label for label in ("old", "new", "control"))
+    for root, mask in ((old, 3), (new, 1), (control, 3)):
+        _build(root, casts._provider(mask, HIDDEN))
+
+    def compare(right: Path, header: Path | None) -> dict:
+        command = [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--auto",
+        ]
+        command += [
+            "--component",
+            "library",
+            str(old / "libpilot.so"),
+            str(right / "libpilot.so"),
+        ]
+        command += [
+            "--compile-db",
+            "library",
+            str(old / "compile_commands.json"),
+            str(right / "compile_commands.json"),
+        ]
+        if header is not None:
+            command += ["--public-header", "library", str(old / "api.h"), str(header)]
+        result = run(command, check=True, capture_output=True, text=True, timeout=60)
+        return json.loads(result.stdout)
+
+    report = compare(new, new / "api.h")
+    assert report["existential_verdict"] == "BREAKING"
+    routes = report["breaking_routes"]
+    assert len(routes) == 1
+    assert routes[0]["scenario"] == "dynamic_cast<Right*>(entry())"
+    assert routes[0]["evidence"] == "paired_artifacts"
+    assert compare(new, None)["existential_verdict"] == "UNKNOWN"
+    assert compare(control, control / "api.h")["existential_verdict"] == "UNKNOWN"
+    unrelated = new / "copy.h"
+    unrelated.write_bytes((new / "api.h").read_bytes())
+    assert compare(new, unrelated)["existential_verdict"] == "UNKNOWN"

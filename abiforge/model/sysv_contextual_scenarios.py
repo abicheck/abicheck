@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from abiforge.model.sysv_contextual import ConditionalFinding
 from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES, Outcome
@@ -40,6 +40,7 @@ class Verdict:
     facts: dict[str, Fact]
     missing_facts: tuple[str, ...]
     unknown_reason: str | None
+    reachable_from_builds: bool = False
 
     @classmethod
     def unobserved(cls, scenario: Scenario) -> Verdict:
@@ -55,6 +56,41 @@ class Verdict:
             (),
             "finding_not_observed",
         )
+
+
+@dataclass(frozen=True)
+class Reachability:
+    """Observations for one supported route, after checking its applicability."""
+
+    scenario: str
+    evidence: Literal["paired_artifacts", "native_control"]
+    old_expected: object
+    old: object
+    new: object
+
+    @property
+    def breaks(self) -> bool:
+        return self.old == self.old_expected and self.new != self.old_expected
+
+
+def existential_verdict(witnesses: list[Reachability]) -> str:
+    return "BREAKING" if any(route.breaks for route in witnesses) else "UNKNOWN"
+
+
+def artifact_witnesses(verdicts: list[Verdict]) -> list[Reachability]:
+    return [
+        Reachability(
+            row.scenario,
+            "paired_artifacts",
+            row.finding.old,
+            row.finding.old,
+            row.finding.new,
+        )
+        for row in verdicts
+        if row.finding is not None
+        and row.reachable_from_builds
+        and row.outcome == Outcome.BREAKING
+    ]
 
 
 def _row(value: Any) -> Scenario:

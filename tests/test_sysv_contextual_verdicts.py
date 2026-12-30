@@ -13,11 +13,21 @@ from abiforge.model.sysv_contextual import observation
 from abiforge.model.sysv_contextual_contracts import CONTEXT_RULES, Outcome
 from abiforge.model.sysv_contextual_scenarios import (
     Fact,
+    Reachability,
     Scenario,
     evaluate_scenario,
+    existential_verdict,
     parse_contract,
 )
 from tests._sysv_contextual_facts import CONTROLS, expected_outcomes, traces
+
+
+def test_existential_verdict_requires_the_supported_old_result() -> None:
+    safe = Reachability("safe route", "native_control", 0, 0, 0)
+    unreachable = Reachability("failed baseline", "native_control", 0, 2, 1)
+    broken = Reachability("broken route", "native_control", 0, 0, 1)
+    assert existential_verdict([safe, unreachable]) == "UNKNOWN"
+    assert existential_verdict([safe, unreachable, broken]) == "BREAKING"
 
 
 def test_every_contextual_class_has_verdict_controls() -> None:

@@ -319,13 +319,19 @@ def traces() -> dict:
     )["external_context_traces"]
 
 
-def expected_outcomes(trace: dict) -> dict[str, bool]:
+def context_rows(trace: dict) -> dict:
     if "runs" in trace:
-        return {key: not val["compatible"] for key, val in trace["runs"].items()}
+        return trace["runs"]
     rows = trace.get("contexts", trace.get("scopes"))
     if isinstance(rows, list):
-        return {"/".join(row["arguments"]): row["changed"] for row in rows}
+        return {"/".join(row["arguments"]): row for row in rows}
+    return rows
+
+
+def expected_outcomes(trace: dict) -> dict[str, bool]:
     return {
-        key: row.get("changed", row.get("compatibility_changed"))
-        for key, row in rows.items()
+        key: not row["compatible"]
+        if "compatible" in row
+        else row.get("changed", row.get("compatibility_changed"))
+        for key, row in context_rows(trace).items()
     }

@@ -18,6 +18,24 @@ def verdict (breaking compatible : List Clause) (facts : List Fact) : Verdict :=
   else if compatible.any (proves facts) then .compatible
   else .unknown
 
+/-- The old observation must satisfy the supported baseline. -/
+def witnessBreaks [DecidableEq α] (expected old replacement : α) : Bool :=
+  decide (old = expected ∧ replacement ≠ expected)
+
+def existentialBreak [DecidableEq α] (routes : List (α × α × α)) : Bool :=
+  routes.any fun (expected, old, replacement) => witnessBreaks expected old replacement
+
+theorem existentialBreak_iff [DecidableEq α] (routes : List (α × α × α)) :
+    existentialBreak routes = true ↔
+      ∃ expected old replacement, (expected, old, replacement) ∈ routes ∧
+        old = expected ∧ replacement ≠ expected := by
+  simp only [existentialBreak, List.any_eq_true]
+  constructor
+  · rintro ⟨⟨expected, old, replacement⟩, member, evidence⟩
+    exact ⟨expected, old, replacement, member, of_decide_eq_true evidence⟩
+  · rintro ⟨expected, old, replacement, member, evidence⟩
+    exact ⟨(expected, old, replacement), member, decide_eq_true evidence⟩
+
 def completions : List Fact → List (List Fact)
   | [] => [[]]
   | some value :: facts => (completions facts).map (some value :: ·)

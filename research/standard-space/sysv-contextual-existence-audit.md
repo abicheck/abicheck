@@ -17,6 +17,27 @@ has not proved it from the artifacts. The audit does not assert impossibility.
 
 ## Results
 
+`python -m abiforge.run.sysv_contextual_checks --auto` now reports an
+`existential_verdict` alongside the scoped verdicts. It reports `BREAKING`
+when a supported route is witnessed and `UNKNOWN` when no such route has
+been established. A deployment contract does not supply witnesses to this
+verdict.
+
+- `--public-header ROLE OLD_HEADER NEW_HEADER` lets the checker derive a
+  direct public C++ cross-cast from paired headers, compile databases and
+  exported RTTI, without a wrapper or a supplied client. This proof accepts
+  the supported direct-leaf, default-initialized factory shape.
+- `--probe-load ROLE` executes a fresh `dlopen` with eager resolution in
+  each staged build. It can establish a failed loader admission for a newly
+  needed DSO or a matching versioned resolution failure when the release
+  loads under the same setup. Enable it for trusted build artifacts only.
+- The native replay checks release observations against the supported
+  fixture baseline before certifying a breaking route. Its per-class
+  `BREAKING` answers cover the fixture pairs and their exercised contexts.
+  General static extraction for the other contextual classes is still open.
+
+### Original audit baseline
+
 - All 42 rows have a reproduced native counterexample. The 38 contextual
   fixtures replayed 77 controls with fixed provider hashes, and the four
   additional cases replayed with fresh probes from the repository. The enum

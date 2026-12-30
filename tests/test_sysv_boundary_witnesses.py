@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from shutil import which
 from subprocess import CompletedProcess, run
 
 import pytest
 
+from abiforge.model.sysv_contextual_scenarios import Reachability, existential_verdict
 from abiforge.run.c_abi_l2 import native_glibc_version
 from tests._abicheck_subprocess import abicheck_command
 
@@ -74,6 +76,14 @@ def _compare(root: Path, old: Path, new: Path, *flags: str) -> dict:
     return json.loads(result.stdout)
 
 
+def _native_reachability(probe: Path, old: Path, new: Path) -> str:
+    old_status = _run(probe, old).returncode
+    new_status = _run(probe, new).returncode
+    return existential_verdict(
+        [Reachability(probe.name, "native_control", 0, old_status, new_status)]
+    )
+
+
 def _with_dwarf(root: Path, library: Path, suffix: str) -> Path:
     source = library.with_name(library.name + suffix).read_text(encoding="utf-8")
     return _dso(
@@ -126,6 +136,40 @@ def test_dependency_admission_needs_the_deployed_closure(tmp_path: Path) -> None
     report = _compare(tmp_path, old, new, "--depth", "binary")
     assert any(change["kind"] == "needed_added" for change in report["changes"])
     assert report["verdict"] != "BREAKING"
+    command = [
+        sys.executable,
+        "-m",
+        "abiforge.run.sysv_contextual_checks",
+        "--auto",
+        "--component",
+        "public",
+        str(old),
+        str(new),
+        "--probe-load",
+        "public",
+    ]
+
+    def loader_report(*extra_args: str) -> dict:
+        comparison = run(
+            [*command, *extra_args],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        return json.loads(comparison.stdout)
+
+    existential = loader_report()
+    assert existential["existential_verdict"] == "BREAKING"
+    assert (
+        existential["breaking_routes"][0]["new"] == "load rejected: libboundary_dep.so"
+    )
+    assert (
+        loader_report("--component", "extra", str(extra), str(extra))[
+            "existential_verdict"
+        ]
+        == "UNKNOWN"
+    )
 
 
 def test_exported_object_alias_splits(tmp_path: Path) -> None:
@@ -208,6 +252,8 @@ int accepts(enum token);
     )
     assert _run(probe, old).returncode == _run(probe, control).returncode == 0
     assert _run(probe, new).returncode == 1
+    assert _native_reachability(probe, old, new) == "BREAKING"
+    assert _native_reachability(probe, old, control) == "UNKNOWN"
     kind = "enum_member_value_changed"
     assert not any(
         change["kind"] == kind
@@ -687,6 +733,7 @@ int main() {
     )
     assert _run(probe, old).returncode == _run(probe, control).returncode == 0
     assert _run(probe, new).returncode == 1
+    assert _native_reachability(probe, old, new) == "BREAKING"
     report = _compare(tmp_path, old, new, "--depth", "binary")
     assert report["verdict"] == "BREAKING"
     assert any(c["symbol"] == "_ZTI3Key" for c in report["changes"])
@@ -734,5 +781,6 @@ int main() {
     )
     assert _run(probe, old).returncode == _run(probe, control).returncode == 0
     assert _run(probe, new).returncode == 1
+    assert _native_reachability(probe, old, new) == "BREAKING"
     report = _compare(tmp_path, old, new, "--depth", "binary")
     assert any(c["kind"] == "glibcxx_dual_abi_changed" for c in report["changes"])
