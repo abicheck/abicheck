@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from re import fullmatch
-from typing import Any
+from typing import Any, cast
 
 from abicheck.buildsource.adapters.compile_db import CompileDbAdapter
 from abicheck.buildsource.call_graph import parse_clang_ast_calls
@@ -38,7 +38,7 @@ def _walk(node: Node) -> Iterator[Node]:
 
 
 def _children(node: Node) -> list[Node]:
-    return node.get("inner", [])
+    return cast(list[Node], node.get("inner", []))
 
 
 def _only(node: Node, kind: str) -> Node:
@@ -48,7 +48,7 @@ def _only(node: Node, kind: str) -> Node:
 
 def _type(node: Node) -> str:
     types = node.get("type", {})
-    return types.get("desugaredQualType", types.get("qualType", ""))
+    return cast(str, types.get("desugaredQualType", types.get("qualType", "")))
 
 
 def _body(node: Node) -> Node:
@@ -229,8 +229,9 @@ def _closed_cast_routes(
     }
     candidates = set()
     for wrapper, node in exports.items():
-        wrapper_symbols = elf.symbol_aliases[wrapper]
-        if len(wrapper_symbols) != 1 or wrapper_symbols[0].sym_type != SymbolType.FUNC:
+        if not _single_unversioned_export(elf, wrapper, SymbolType.FUNC) or any(
+            child.get("kind") == "ParmVarDecl" for child in _children(node)
+        ):
             continue
         # The only accepted body is return dynamic_cast<T*>(factory()).
         cast = _only(_only(_body(node), "ReturnStmt"), "CXXDynamicCastExpr")
@@ -335,6 +336,7 @@ def collect_source(
             if wrapper not in duplicate_exports
             and factory not in duplicate_exports
             and factory in casts
+            and casts[factory].implicit_initialization
             and target in casts[factory].access
         ),
         frozenset(definitions),

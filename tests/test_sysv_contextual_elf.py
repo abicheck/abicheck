@@ -18,8 +18,9 @@ from abicheck.model.elf_facts import (
     SymbolType,
     VttEntryTarget,
 )
-from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual import compare_builds, probe_loads
 from abiforge.checkers.sysv_contextual_elf import elf_contextual_findings
+from abiforge.model.sysv_contextual_scenarios import existential_verdict
 from abiforge.run.c_abi_l2 import native_glibc_version
 
 _GUARD = "_ZGVZ5cachevE5value"
@@ -448,6 +449,10 @@ def test_automatic_version_need_from_paired_shared_libraries(
         for role in ("pilot", "bridge", "entry")
     }
     findings, verdicts = decide_builds(pairs, [])
+    load_witnesses = probe_loads(pairs, ["entry"], findings)
+    assert existential_verdict(load_witnesses) == (
+        "BREAKING" if breaking else "UNKNOWN"
+    )
     if not new_version:
         # glibc permits unversioned fallback when the DSO has no DT_VERDEF.
         assert all(

@@ -67,12 +67,16 @@ def lean_checks() -> str:
             raise ValueError(
                 f"{name}: the native contexts do not distinguish both outcomes"
             )
+        routes = []
         for label, facts in controls.items():
             assignment = _lean_facts(fixed | facts, names)
             outcome = "breaking" if expected[label] else "compatible"
-            lines.append(
-                f"example : verdict breaks{index} safe{index} {assignment} = .{outcome} := by decide"
-            )
+            evaluation = f"verdict breaks{index} safe{index} {assignment}"
+            lines.append(f"example : {evaluation} = .{outcome} := by decide")
+            routes.append(f"(true, true, {evaluation} != .breaking)")
+        lines.append(
+            f"example : existentialBreak [{', '.join(routes)}] = true := by decide"
+        )
         lines.append("")
     return "\n".join(lines)
 

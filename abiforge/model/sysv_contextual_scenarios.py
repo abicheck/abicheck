@@ -67,6 +67,7 @@ class Reachability:
     old_expected: object
     old: object
     new: object
+    target: tuple[str, str, str] | None = None
 
     @property
     def breaks(self) -> bool:
@@ -85,6 +86,7 @@ def artifact_witnesses(verdicts: list[Verdict]) -> list[Reachability]:
             row.finding.old,
             row.finding.old,
             row.finding.new,
+            row.target,
         )
         for row in verdicts
         if row.finding is not None

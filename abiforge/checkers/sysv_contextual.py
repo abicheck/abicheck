@@ -257,9 +257,9 @@ def _load_verdicts(
     new: dict[str, ElfMetadata],
     roots: dict[str, tuple[Path, Path]],
 ) -> list[Verdict]:
-    results = []
+    results: list[Verdict] = []
     root_metadata = []
-    for role, (left, right) in roots.items():
+    for role, (left_path, right_path) in roots.items():
         if role in new:
             raise ValueError(
                 f"startup root role {role!r} collides with a provider role"
@@ -268,8 +268,8 @@ def _load_verdicts(
             (
                 f"compared startup closure: {role}",
                 role,
-                _parse_binary(left, startup_root=True),
-                _parse_binary(right, startup_root=True),
+                _parse_binary(left_path, startup_root=True),
+                _parse_binary(right_path, startup_root=True),
             )
         )
     version_findings = [
@@ -408,15 +408,18 @@ def decide_builds(
                         {},
                     )
                     verdicts.append(
-                        evaluate_scenario(
-                            finding,
-                            scenario,
-                            {
-                                "requires_cast_to_affected_target": Fact(
-                                    True,
-                                    f"paired L4 return expressions and exact L5 call edges from {wrapper} to ELF-protected {factory}",
-                                ),
-                            },
+                        replace(
+                            evaluate_scenario(
+                                finding,
+                                scenario,
+                                {
+                                    "requires_cast_to_affected_target": Fact(
+                                        True,
+                                        f"paired L4 return expressions and exact L5 call edges from {wrapper} to ELF-protected {factory}",
+                                    ),
+                                },
+                            ),
+                            reachable_from_builds=True,
                         )
                     )
     verdicts.extend(_load_verdicts(findings, old, build, startup_roots or {}))

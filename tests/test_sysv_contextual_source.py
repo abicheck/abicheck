@@ -422,6 +422,7 @@ extern "C" Right* as_right() { return dynamic_cast<Right*>(entry()); }
     if protected:
         public = cast["public return path: as_right"]
         assert public.outcome == "breaking"
+        assert public.reachable_from_builds
         assert "L5" in public.facts["requires_cast_to_affected_target"].source
     else:
         assert set(cast) == {"unspecified"}
