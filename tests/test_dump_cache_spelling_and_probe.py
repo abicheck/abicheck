@@ -23,6 +23,9 @@ from abicheck.workflows.cache_probe import (
 )
 from abicheck.workflows.dump.cache.api import cached_run_dump
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _recording_dump(calls: list[tuple[Path, list[Path]]]):
     def run_dump(path, binary_fmt, headers, includes, version, lang, **kwargs):

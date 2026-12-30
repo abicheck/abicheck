@@ -27,7 +27,7 @@ abicheck uses the extra cores automatically.
 ## What you gain
 
 Measured on a 12-library C++ release at header depth, 4-core host, header-AST
-cache warm, identical reports in every run:
+cache warm (`ABICHECK_PERSISTENT_CACHE=1`), identical reports in every run:
 
 | Interpreter | Libraries compared at once | Wall time |
 |---|---|---|

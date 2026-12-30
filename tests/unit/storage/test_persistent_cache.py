@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""``ABICHECK_PERSISTENT_CACHE=0`` keeps nothing, and changes no answer."""
+"""By default a run keeps nothing, and that changes no answer (ADR-100)."""
 
 from __future__ import annotations
 
@@ -36,13 +36,15 @@ from abicheck.workflows.dump.cache import store
 from tests._abicheck_subprocess import abicheck_command
 
 
-@pytest.mark.parametrize("raw", ["0", "false", " No ", "OFF"])
+@pytest.mark.parametrize("raw", [None, "", "0", "false", " No ", "OFF", "perhaps"])
 def test_a_run_without_a_cache_uses_no_directory_of_the_user(
-    raw: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    raw: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     home = tmp_path / "home"
     monkeypatch.setenv("XDG_CACHE_HOME", str(home))
-    monkeypatch.setenv(PERSISTENT_CACHE_ENV, raw)
+    monkeypatch.delenv(PERSISTENT_CACHE_ENV, raising=False)
+    if raw is not None:
+        monkeypatch.setenv(PERSISTENT_CACHE_ENV, raw)
     base = run_cache_base()
     assert base is not None
     assert backend_cache_dir("clang").is_relative_to(base)
@@ -51,15 +53,13 @@ def test_a_run_without_a_cache_uses_no_directory_of_the_user(
     assert not home.exists()
 
 
-@pytest.mark.parametrize("raw", [None, "", "1", "yes", "perhaps"])
-def test_the_cache_persists_unless_turned_off(
-    raw: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("raw", ["1", "true", " Yes ", "ON"])
+def test_the_cache_persists_when_turned_on(
+    raw: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.delenv(PERSISTENT_CACHE_ENV, raising=False)
-    if raw is not None:
-        monkeypatch.setenv(PERSISTENT_CACHE_ENV, raw)
+    monkeypatch.setenv(PERSISTENT_CACHE_ENV, raw)
     assert run_cache_base() is None
     assert backend_cache_dir("clang").is_relative_to(tmp_path)
     assert store._write_enabled()
@@ -120,16 +120,16 @@ def test_a_dump_records_the_same_and_leaves_nothing(tmp_path: Path) -> None:
         check=True,
     )
     snapshots = []
-    for switch in "01":
-        run = tmp_path / switch
+    for switch in ({}, {PERSISTENT_CACHE_ENV: "1"}):
+        run = tmp_path / str(len(switch))
         (run / "tmp").mkdir(parents=True)
         out = run / "out.json"
         command = ["dump", str(library), "-H", str(include), "-o", str(out)]
         subprocess.run(
             abicheck_command(*command),
             env={
-                **os.environ,
-                PERSISTENT_CACHE_ENV: switch,
+                **{k: v for k, v in os.environ.items() if k != PERSISTENT_CACHE_ENV},
+                **switch,
                 "XDG_CACHE_HOME": str(run / "cache"),
                 "TMPDIR": str(run / "tmp"),
             },
@@ -143,6 +143,42 @@ def test_a_dump_records_the_same_and_leaves_nothing(tmp_path: Path) -> None:
     without, with_cache = (snapshot.declarations for snapshot in snapshots)
     assert without.functions and without.types
     assert without == with_cache
+
+
+def test_a_lookup_that_can_find_nothing_needs_no_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dump without headers works where no temporary directory is writable."""
+
+    def refuse() -> Path:
+        raise FileNotFoundError("No usable temporary directory")
+
+    monkeypatch.setattr(store, "_CACHE_DIR", None)
+    monkeypatch.setattr("abicheck.storage.persistent_cache.process_scratch_dir", refuse)
+    assert store._lookup_key("key", tmp_path / "liba.so") is None
+
+
+@pytest.mark.parametrize("digest", [root_digest, content_tree_digest])
+def test_a_directory_shared_with_other_processes_is_keyed_by_content(
+    digest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(PERSISTENT_CACHE_ENV, "0")
+    monkeypatch.setenv("ABICHECK_TEMPORARY_SNAPSHOT_DIR", str(tmp_path / "shared"))
+    for name, text in (("one", "int a;\n"), ("two", "int a;\n"), ("three", "int b;\n")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.h").write_text(text)
+        os.utime(tmp_path / name / "a.h", ns=(1, 1))
+    one, two, three = (digest(tmp_path / name) for name in ("one", "two", "three"))
+    assert one == two != three
+
+
+def test_the_commands_of_one_run_share_a_parse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client matrix gives its commands one directory and no more."""
+    monkeypatch.setenv(PERSISTENT_CACHE_ENV, "0")
+    monkeypatch.setenv("ABICHECK_TEMPORARY_SNAPSHOT_DIR", str(tmp_path))
+    assert backend_cache_dir("castxml").is_relative_to(tmp_path)
 
 
 def test_an_unusable_run_directory_is_not_replaced_by_a_lasting_one(

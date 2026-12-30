@@ -45,6 +45,9 @@ from click.testing import CliRunner
 from abicheck.model import AbiSnapshot
 from abicheck.workflows.dump.cache.api import cached_run_dump
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _FORMATS = ("elf", "pe", "macho")
 _MAGIC = {"elf": b"\x7fELF", "pe": b"MZ", "macho": b"\xcf\xfa\xed\xfe"}
 #: Every length-3 order of full (False) and symbols-only (True) requests.

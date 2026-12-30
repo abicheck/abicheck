@@ -22,6 +22,9 @@ from abicheck.buildsource.header_graph import ClangHeaderIncludeExtractor
 from abicheck.buildsource.header_include_memo import clear_include_memo
 from abicheck.model.graph_identity import header_node_id
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.fixture
 def cache_root(

@@ -59,6 +59,9 @@ from abicheck.extract.headers.ast_config import _cache_key
 from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import header_ast_cache as dumper_cache
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _fake_proc(stdout: str = "", stderr: str = "", returncode: int = 0):
     class _P:

@@ -21,6 +21,9 @@ from abicheck.storage.atomic_file import atomic_write as _atomic_write
 from abicheck.storage.header_ast_cache import _cache_path
 from abicheck.storage.json_chunked_write import _atomic_write_json
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def test_posix_uses_xdg_cache_home(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(sys, "platform", "linux")

@@ -26,6 +26,9 @@ from abicheck.storage.header_ast_cache import ast_acquisition_scope
 from abicheck.storage.header_observation_cache import load_or_observe
 from abicheck.storage.tu_parse_store import TuParseStore
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.mark.integration
 def test_warm_castxml_observation_preserves_binding_and_repairs_invalid_cache(

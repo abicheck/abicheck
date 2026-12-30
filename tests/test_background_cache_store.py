@@ -7,6 +7,9 @@ import pytest
 
 from abicheck.workflows.dump.cache import background_store as bs
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 linux_only = pytest.mark.skipif(
     not sys.platform.startswith("linux"), reason="fork path is Linux-only"
 )

@@ -48,6 +48,9 @@ from abicheck.workflows.dump.cache import (
     store as dump_cache_store,
 )
 
+#: Looks into the stored entries, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _HEADERS = {
     "foo": """
 #ifndef FOO_H

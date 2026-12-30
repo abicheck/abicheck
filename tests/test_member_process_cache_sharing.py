@@ -31,6 +31,9 @@ from abicheck.workflows.cache_probe import (
 )
 from abicheck.workflows.dump.cache import api as cache_api
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="flock and fork are POSIX"
 )

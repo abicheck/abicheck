@@ -1254,19 +1254,19 @@ class _ScenarioArea:
         """
         return self.spy if self.install_spy else None
 
-    def env(self) -> dict[str, str]:
-        base = dict(os.environ)
+    def env(self, *, persistent_cache: bool = False) -> dict[str, str]:
+        # Off is what a user runs; a scenario about reuse turns it on.
+        base = dict(os.environ, ABICHECK_PERSISTENT_CACHE=str(int(persistent_cache)))
         base["XDG_CACHE_HOME"] = str(self.cache_root)
         spy = self.active_spy
         return spy.env(base) if spy is not None else base
 
-    def executor(self, *, timeout: float, rss_interval: float) -> _StepExecutor:
+    def executor(self, *, persistent_cache: bool = False, **limits) -> _StepExecutor:
         return _StepExecutor(
             work=self.work,
-            env=self.env(),
-            timeout=timeout,
-            rss_interval=rss_interval,
+            env=self.env(persistent_cache=persistent_cache),
             spy=self.active_spy,
+            **limits,
         )
 
 
@@ -1290,7 +1290,10 @@ def run_scenario(
         if fixture is None:
             return result
 
-        execute = area.executor(timeout=timeout, rss_interval=rss_interval)
+        reuse = scenario.cache_mode in _SEQUENCE_CACHE_MODES
+        execute = area.executor(
+            persistent_cache=reuse, timeout=timeout, rss_interval=rss_interval
+        )
 
         # Untimed setup (pre-dumping a stored operand, etc.).
         setup_rows, setup_failure = _run_setup_steps(

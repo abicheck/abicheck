@@ -62,6 +62,9 @@ import example_catalog  # noqa: E402
 from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _SITES = scan_optimization_sites()
 
 
@@ -917,6 +920,7 @@ def test_catalog_reference_mode_from_the_environment_matches_default(
         pytest.skip(f"{case} has no v1/v2 source pair")
     args = (str(v1), str(v2))
     base = {k: v for k, v in os.environ.items() if not k.startswith("ABICHECK_")}
+    base["ABICHECK_PERSISTENT_CACHE"] = "1"
     warm_root = tmp_path / "cache-warm"
     default = _cli_report(args, {**base, "XDG_CACHE_HOME": str(warm_root)})
     warm = _cli_report(args, {**base, "XDG_CACHE_HOME": str(warm_root)})

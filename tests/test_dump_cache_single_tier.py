@@ -10,6 +10,9 @@ from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.workflows.dump.cache import api, store
 from abicheck.workflows.dump.cache.finished import Finisher, offering
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.mark.parametrize("finish", [False, True])
 @pytest.mark.parametrize("write", [False, True])

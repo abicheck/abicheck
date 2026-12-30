@@ -32,6 +32,9 @@ from abicheck.extract.headers.ast_config import _cache_key as ast_cache_key
 from abicheck.workflows.dump.cache import api, key as snapshot_key
 from tests._dump_cache_request import dump_request
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _VCS = {".git", ".hg", ".svn", ".bzr", "__pycache__"}
 
 

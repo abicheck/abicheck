@@ -35,6 +35,7 @@ from click.testing import CliRunner
 from abicheck.cli import main
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(sys.platform != "linux", reason="gcc emits ELF on Linux only"),
     pytest.mark.skipif(

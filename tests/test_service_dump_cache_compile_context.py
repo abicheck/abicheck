@@ -11,6 +11,8 @@ from __future__ import annotations
 import itertools
 from pathlib import Path
 
+import pytest
+
 from abicheck.compile_context import CompileContext
 from abicheck.model import AbiSnapshot
 from abicheck.workflows.dump.cache import store as dump_cache_store
@@ -22,6 +24,9 @@ from abicheck.workflows.dump.cache.key import (
     effective_header_backend,
 )
 from tests._dump_cache_request import dump_is_cacheable
+
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
 
 
 def _variants() -> dict[str, CompileContext]:

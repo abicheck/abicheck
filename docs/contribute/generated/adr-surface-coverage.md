@@ -9,7 +9,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | surfaced | 53 |
 | partial | 17 |
 | gap | 8 |
-| internal | 23 |
+| internal | 24 |
 
 ## ADRs
 
@@ -116,6 +116,7 @@ Which public surface reaches each ADR, which use cases it serves, and whether a 
 | [ADR-097](../adr/097-header-surface-parsed-once-bound-per-binary.md) | internal | — | — | Internal extractor architecture; no CLI flag, Action input, API symbol or report field changes. |
 | [ADR-098](../adr/098-witnessed-compatibility-knowledge-pack.md) | partial | UC-WF-compare | `report: compare_report.knowledge` | Toolchain-delta predictions, probable causes and the compiler-version matrix (slices 1-5 are built). |
 | [ADR-099](../adr/099-explanations-and-advice-per-finding.md) | surfaced | UC-WF-compare | `report: compare_report.changes`<br>`report: compare_report.review_groups` | — |
+| [ADR-100](../adr/100-no-persistent-cache-by-default.md) | internal | — | — | Reached by an environment variable only; no CLI flag, Action input, API symbol or report field changes. |
 
 ## Use cases by user task
 

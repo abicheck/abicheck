@@ -96,3 +96,49 @@ def test_a_link_and_a_foreign_directory_are_left_alone(tmp_path: Path) -> None:
         _age(path)
     _run_once(tmp_path)
     assert (kept / "data").exists() and link.is_symlink() and unlocked.is_dir()
+
+
+_POOLS = {
+    "release members": """
+from abicheck.workflows.keyed_process_pool import run_keyed_in_processes
+paths = run_keyed_in_processes(["a", "b", "c"], where, max_workers=2, on_error=repr)
+""",
+    "comparison sides": """
+from abicheck.workflows.side_isolation import run_isolated
+paths = run_isolated([lambda: where("a"), lambda: where("b")], concurrent=True)
+""",
+    "source replay workers": """
+import multiprocessing
+multiprocessing.set_start_method("fork")
+from abicheck.buildsource.source_replay_pool import _extract_cache_misses
+paths = _extract_cache_misses(where, ["a", "b", "c"], 2, use_process_pool=True)
+""",
+}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="abicheck forks on Linux only")
+@pytest.mark.parametrize("pool", _POOLS)
+def test_forked_workers_share_the_directory_of_their_parent(
+    pool: str, tmp_path: Path
+) -> None:
+    """Without it each parses the same headers again and leaves its files."""
+    script = f"""
+import os
+from abicheck.storage.scratch_dir import process_scratch_dir
+def where(_key):
+    return os.getpid(), str(process_scratch_dir())
+{_POOLS[pool]}
+assert all(pid != os.getpid() for pid, _ in paths), paths
+print(len(paths), *{{*(path for _, path in paths), str(process_scratch_dir())}})
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        env={**os.environ, "TMPDIR": str(tmp_path), "ABICHECK_SIDE_PROCESSES": "1"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    count, *paths = done.stdout.split()
+    assert int(count) >= 2
+    assert len(paths) == 1 and Path(paths[0]).parent == tmp_path
+    assert list(tmp_path.iterdir()) == []

@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 import random
 
+import pytest
+
 from abicheck.storage.cache_integrity import (
     digest_file,
     record_digest,
@@ -15,6 +17,9 @@ from abicheck.storage.cache_integrity import (
 )
 from abicheck.storage.header_ast_cache import load_cached_ast
 from abicheck.storage.json_compact import CompactedAst
+
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
 
 _DOC = {
     "kind": "TranslationUnitDecl",

@@ -812,3 +812,9 @@ adrs:
     surfaces:
       - report: compare_report.changes
       - report: compare_report.review_groups
+  - id: ADR-100
+    file: 100-no-persistent-cache-by-default.md
+    disposition: internal
+    use_cases: []
+    surfaces: []
+    reason: Reached by an environment variable only; no CLI flag, Action input, API symbol or report field changes.

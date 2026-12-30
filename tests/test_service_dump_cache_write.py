@@ -14,6 +14,9 @@ import pytest
 from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.workflows.dump.cache.api import cached_run_dump
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _sample_snap() -> AbiSnapshot:
     return AbiSnapshot(

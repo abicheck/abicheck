@@ -437,6 +437,8 @@
       "surfaces": [
         "action: actions/aggregate",
         "action: actions/baseline",
+        "action: actions/check-libraries:baseline-repository",
+        "action: actions/check-libraries:pr-delta",
         "action: actions/check-target",
         "action: actions/resolve-baseline:expected-archive-digest",
         "action: actions/resolve-baseline:verify-baseline-attestation",
@@ -863,6 +865,11 @@
       "use_cases": [
         "UC-WF-compare"
       ]
+    },
+    "ADR-100": {
+      "disposition": "internal",
+      "surfaces": [],
+      "use_cases": []
     }
   },
   "multichannel_without_family": [

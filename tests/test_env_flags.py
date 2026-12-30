@@ -49,6 +49,9 @@ from abicheck import cc_wrapper
 from abicheck.buildsource import build_evidence, preprocessor_facts
 from abicheck.extract.env_flags import BOOLEAN_ENV_FLAGS, env_flag, parse_env_flag
 
+#: A cache knob reads as off while the store itself is off.
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 #: The value domain, and what each value means — written out literally,
 #: independent of the parser under test. `None` means "resolves to the
 #: variable's own default", which is what both "unset" and "unrecognized"

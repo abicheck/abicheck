@@ -48,6 +48,9 @@ from abicheck.extract.cache_header_scan import (
 )
 from abicheck.header_utils import CACHE_HEADER_SUFFIXES
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 # Names chosen so each one reaches a distinct branch of the walk/sort: a
 # matching and a non-matching suffix, upper/mixed case, a name that is *only*
 # a suffix (``.h`` -- ``Path(".h").suffix`` is empty, so it must NOT match), a

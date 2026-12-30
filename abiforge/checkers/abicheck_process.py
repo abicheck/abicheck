@@ -68,6 +68,7 @@ class Session:
         # Without the server's variable every command is a process of its own.
         env = {k: v for k, v in os.environ.items() if not k.startswith("ABICHECK_")}
         env.update(XDG_CACHE_HOME=str(self.cache), PYTHONHASHSEED=self.hash_seed)
+        env["ABICHECK_PERSISTENT_CACHE"] = "1"  # the runs share `cache`
         if self.reference:
             env["ABICHECK_REFERENCE_MODE"] = "1"
         return env | self.extra

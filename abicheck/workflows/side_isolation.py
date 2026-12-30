@@ -236,6 +236,11 @@ def fork_child(
     for a child that forks children of its own (``multiprocessing`` forbids
     a daemonic process to): such a caller must reap it on every path itself.
     """
+    from ..storage.scratch_dir import process_scratch_dir
+
+    # Made before the fork, so every child shares it: one child reads the AST
+    # another left there, and a child's own directory would never be removed.
+    process_scratch_dir()
     gc.freeze()
     try:
         recv, send = ctx.Pipe(duplex=False)
@@ -345,10 +350,8 @@ def _run_children(
     ctx: Any, fns: list[Callable[[], _T]], may_wait: bool = False
 ) -> list[_T]:
     from ..storage.ast_size_observer import report_ast_size
-    from ..storage.scratch_dir import process_scratch_dir
     from .run_deadline import recv_bounded
 
-    process_scratch_dir()  # the children share it; theirs would never be removed
     started = _fork_sides(ctx, fns, may_wait)
     results: list[_T] = []
     error: BaseException | None = None

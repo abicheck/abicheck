@@ -64,6 +64,9 @@ from abicheck.storage.header_ast_cache import (
 from abicheck.workflows.bundle_facts_capture import capture_bundle_facts
 from abicheck.workflows.input_resolution import resolve_input
 
+#: Looks into the stored entries, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 MEMBERS = ("alpha", "beta", "gamma", "delta", "epsilon", "zeta")
 #: The member whose NEW build genuinely loses a public export.
 BREAKING_MEMBER = "gamma"

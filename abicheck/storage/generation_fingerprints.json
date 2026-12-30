@@ -27,8 +27,8 @@
       "abicheck/extract/builtin_abi.py": "c048016aa9f587b1b1df4eef5cf28b9c4c1b12ddd60059b9b623fe904c093021",
       "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
-      "abicheck/extract/cache_header_scan.py": "310c1606bed179c52f9ca47d43a49e9468e2f8695bce9e04447b27b96779494d",
-      "abicheck/extract/cache_input_digest.py": "723472feb038e2b988f0e18e156ff3642bf6a422b1aeca2b0e1d2451b8dbc362",
+      "abicheck/extract/cache_header_scan.py": "446d79bd91151fe1028b24ea207a35c8931d95d48fba6b24f2cb7e7feb0b1912",
+      "abicheck/extract/cache_input_digest.py": "69c1b7415a26e6f41786599404a60ecbd3b8f712444f6746d9df5402ee8c7ab3",
       "abicheck/extract/cache_tree_bounds.py": "ddcab1b232888997e20ad4c32e545e2e7469b22461c6b466a3c3b32d61ebde55",
       "abicheck/extract/castxml_compiler_emulation.py": "757e2b22b95081d287835f488b5bada507a6ad03d682963192b5c394922e2e54",
       "abicheck/extract/castxml_header_compat.py": "8d2b8a168874d97539b5e1021810eb318b16b556574761f8a9db17985f0a8d10",
@@ -467,10 +467,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ef9dfc124c8318bad0e4905cea3ade70267326a21ea33ad3cc87c62c01cd9636",
+    "fingerprint": "fbb42ba2da887fa4f44a3feade70119298a17ac6ec45fa98bca5739ea5283928",
     "generation": 150,
     "pending_release": true,
-    "reason": "Merge verified SysV extraction with the CastXML, DWARF, and ELF updates from main"
+    "reason": "Only where a run keeps its cache, and whether its keys name content or a stat, depends on the switch; what is extracted is unchanged."
   },
   "resolver": {
     "files": {
@@ -554,7 +554,7 @@
       "abicheck/buildsource/source_graph_build_source_abi.py": "c6b800c0256c928099eb96511d6fe360d0a267c705e8c74d731a610756069b72",
       "abicheck/buildsource/source_link.py": "4df16252f92f61192895639db01add2aeb95a21af0394b0b5c1292fd7013cd61",
       "abicheck/buildsource/source_replay.py": "185415bbcf282f98ab996d819988bf07b61853b7d19552750baaf00c128260f8",
-      "abicheck/buildsource/source_replay_pool.py": "9073d72dfb693fac045dc94dd8d03fb9ad3a6f653ddca15c712609a77302ece2",
+      "abicheck/buildsource/source_replay_pool.py": "d0824becb4cc1bd0d572a602096b86f53cb7c0e8745606897accbc4ba0ba574d",
       "abicheck/buildsource/source_replay_shared.py": "695ad69596ebb3f5d268bd80c7e4de7a2c6929d0f088955f967a5a70e849d3cd",
       "abicheck/buildsource/sycl_source_inputs.py": "2373f3dd2445823b1d17c230cf48698e714566cce9ede253bcaec505c00a8bcd",
       "abicheck/buildsource/template_class_origin.py": "deba7f604c96de104f6fc7958780b4fb3c60e6bb52295982fb8fb162f3cd1641",
@@ -568,9 +568,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "e224292bf06a3f1879210a7f4f4def85a4c2cf39146b3bc3eb3d12421f3dd2ed",
+    "fingerprint": "0b82e6987468510541b54662e27e4c0617e18de7a296bf8d44a0cbb78c04296e",
     "generation": 26,
     "pending_release": true,
-    "reason": "Merge bounded C++ source evidence with per-process Clang scratch directories from main"
+    "reason": "The replay pool only creates the process scratch directory before it forks; what is extracted is unchanged."
   }
 }

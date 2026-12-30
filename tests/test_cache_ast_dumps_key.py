@@ -13,7 +13,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from tests._yaml_fast import safe_load
+
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
 
 REPO = Path(__file__).resolve().parent.parent
 ACTION = REPO / ".github" / "actions" / "cache-ast-dumps" / "action.yml"
