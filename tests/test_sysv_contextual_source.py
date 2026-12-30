@@ -477,9 +477,23 @@ def test_public_cross_cast_witness_from_paired_builds(tmp_path: Path) -> None:
     import sys
     from subprocess import run
 
-    old, new, control = (tmp_path / label for label in ("old", "new", "control"))
+    old, new, control, initialized = (
+        tmp_path / label for label in ("old", "new", "control", "initialized")
+    )
     for root, mask in ((old, 3), (new, 1), (control, 3)):
         _build(root, casts._provider(mask, HIDDEN))
+    source = casts._provider(1, HIDDEN)
+    _build(
+        initialized,
+        Source(
+            source.header,
+            source.implementation.replace(
+                "static Channel1 object;",
+                "static Channel1 make() { return {}; }\nstatic Channel1 object = make();",
+            ),
+            is_cxx=True,
+        ),
+    )
 
     def compare(right: Path, header: Path | None) -> dict:
         command = [
@@ -513,6 +527,9 @@ def test_public_cross_cast_witness_from_paired_builds(tmp_path: Path) -> None:
     assert routes[0]["evidence"] == "paired_artifacts"
     assert compare(new, None)["existential_verdict"] == "UNKNOWN"
     assert compare(control, control / "api.h")["existential_verdict"] == "UNKNOWN"
+    assert (
+        compare(initialized, initialized / "api.h")["existential_verdict"] == "UNKNOWN"
+    )
     unrelated = new / "copy.h"
     unrelated.write_bytes((new / "api.h").read_bytes())
     assert compare(new, unrelated)["existential_verdict"] == "UNKNOWN"

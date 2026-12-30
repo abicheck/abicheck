@@ -142,7 +142,7 @@ def _factory_targets(node: Node, nodes: list[Node]) -> _CastTargets | None:
         ):
             return None
         hierarchy.append(declarations[0])
-    implicit = not any(
+    implicit = not _children(_only(variables[0], "CXXConstructExpr")) and not any(
         child.get("kind") == "FieldDecl"
         or (child.get("kind") == "CXXConstructorDecl" and not child.get("isImplicit"))
         for record in hierarchy
