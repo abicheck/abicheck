@@ -288,6 +288,7 @@ def _rich_overrides(cls: type, depth: int) -> dict[str, Any]:
                 "rtti_virtual_base_words",
                 "rtti_local_vtable_sizes",
                 "rdi_load32_offsets",
+                "sysv_return_states",
                 "secondary_destructor_slots",
                 "secondary_destructor_prefixes",
                 "secondary_destructor_vcalls",
@@ -407,6 +408,8 @@ def _nondefault_value(cls: type, fname: str) -> Any:
         )
     if fname == "rdi_load32_offsets":
         return {"read_value": 4}
+    if fname == "sysv_return_states":
+        return {"preserved": 0, "violated": 16}
     if fname == "secondary_destructor_slots":
         return {"_ZTV1D": {"8": (64, "_ZTv0_n24_N1DD1Ev", "_ZTv0_n24_N1DD0Ev")}}
     if fname == "secondary_destructor_vcalls":

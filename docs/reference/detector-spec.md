@@ -2,7 +2,7 @@
 
 # Detector specification matrix
 
-One row per `ChangeKind` (511 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
+One row per `ChangeKind` (512 total). Columns fuse the verdict partition (`checker_policy`), default policy (`policy_for`), the weakest evidence layer at which the kind becomes detectable (`scripts/evidence_tiers`), and the example case(s) that demonstrate the kind (`catalog/ground_truth.json`). The **Examples** column is capped at 4 links per kind; the full mapping is in `detector-spec.json`.
 
 | ChangeKind | Category | Default verdict | Severity | Min evidence | Doc slug | Examples |
 |---|---|---|---|---|---|---|
@@ -422,6 +422,7 @@ One row per `ChangeKind` (511 total). Columns fuse the verdict partition (`check
 | `symbol_version_required_added_compat` | quality | `COMPATIBLE` | `warning` | L0 | `symbol_version_required_added_compat` | — |
 | `symbol_version_required_removed` | quality | `COMPATIBLE` | `warning` | L0 | `symbol_version_required_removed` | — |
 | `symbolic_binding_mode_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `symbolic_binding_mode_changed` | — |
+| `sysv_return_state_violated` | breaking | `BREAKING` | `error` | L0 | `sysv_return_state_violated` | — |
 | `tag_type_renamed` | api_break | `API_BREAK` | `warning` | L0 | `tag_type_renamed` | [case86](examples/case86_tag_struct_renamed.md) |
 | `tail_padding_reuse_changed` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L2 | `tail_padding_reuse_changed` | — |
 | `target_dependency_added` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L5 | `target_dependency_added` | [case161](examples/case161_target_dependency_added.md) |

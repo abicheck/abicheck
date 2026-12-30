@@ -359,6 +359,22 @@ _STATE_CASES = {
     ),
 }
 
+_STATE_NAMES = {
+    "callee-saved-rbx": "RBX",
+    "stack-restoration": "RSP",
+    "mxcsr-control-state": "MXCSR control bits",
+    "x87-control-state": "x87 control word",
+    "direction-flag-on-return": "direction flag (DF)",
+}
+
+_RESTORATIONS = {
+    "callee-saved-rbx": "push %rbx; xor %ebx, %ebx; pop %rbx",
+    "stack-restoration": "sub $16, %rsp; add $16, %rsp",
+    "mxcsr-control-state": "sub $8, %rsp; stmxcsr (%rsp); stmxcsr 4(%rsp); xorw $0x2000, (%rsp); ldmxcsr (%rsp); ldmxcsr 4(%rsp); add $8, %rsp",
+    "x87-control-state": "sub $8, %rsp; fnstcw (%rsp); fnstcw 2(%rsp); xorw $0x400, (%rsp); fldcw (%rsp); fldcw 2(%rsp); add $8, %rsp",
+    "direction-flag-on-return": "std; cld",
+}
+
 
 def _assembly(name: str, body: str) -> str:
     return f'.text\n.globl {name}\n.type {name},@function\n{name}:\n{body}\n.size {name},.-{name}\n.section .note.GNU-stack,"",@progbits\n'
@@ -368,7 +384,7 @@ def _assembly(name: str, body: str) -> str:
 def test_sysv_machine_state_on_return(tmp_path: Path, case: str) -> None:
     mutation, observation = _STATE_CASES[case]
     # Identical exported sizes avoid using symbol extent as a proxy for state.
-    bodies = ("ret", "nop; ret", f"{mutation}; ret")
+    bodies = ("ret", f"{_RESTORATIONS[case]}; ret", f"{mutation}; ret")
     libraries = [
         _dso(
             tmp_path / name,
@@ -391,7 +407,50 @@ def test_sysv_machine_state_on_return(tmp_path: Path, case: str) -> None:
     assert _run(probe, old).returncode == _run(probe, control).returncode == 0
     assert _run(probe, new).returncode == 1
     report = _compare(tmp_path, old, new, "--depth", "binary")
-    assert report["verdict"] != "BREAKING"
+    assert report["verdict"] == "BREAKING"
+    changed = [
+        r for r in report["changes"] if r["kind"] == "sysv_return_state_violated"
+    ]
+    assert len(changed) == 1 and changed[0]["symbol"] == "entry"
+    assert _STATE_NAMES[case] in changed[0]["description"]
+    assert set(report["evidence_tiers"]) == {"elf"}
+    for before, after in ((old, control), (new, new), (new, old)):
+        assert all(
+            r["kind"] != "sysv_return_state_violated"
+            for r in _compare(tmp_path, before, after, "--depth", "binary")["changes"]
+        )
+
+
+def test_sysv_return_state_unknown_and_saved_snapshots(tmp_path: Path) -> None:
+    pairs = {
+        name: _dso(tmp_path / name, _assembly("entry", body), "-s", suffix=".S")
+        for name, body in {
+            "old": "ret",
+            "new": "std; ret",
+            "opaque": "jmp 1f; std; 1: ret",
+            "padding": "ret; std",
+        }.items()
+    }
+    for before, after in (("opaque", "new"), ("old", "opaque"), ("old", "padding")):
+        assert all(
+            r["kind"] != "sysv_return_state_violated"
+            for r in _compare(
+                tmp_path, pairs[before], pairs[after], "--depth", "binary"
+            )["changes"]
+        )
+    snapshots = []
+    for name in ("old", "new"):
+        output = tmp_path / f"{name}.abicheck"
+        run(
+            abicheck_command("dump", pairs[name], "--depth", "binary", "-o", output),
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        snapshots.append(output)
+    report = _compare(tmp_path, snapshots[0], snapshots[1], "--depth", "binary")
+    assert report["verdict"] == "BREAKING"
+    assert any(r["kind"] == "sysv_return_state_violated" for r in report["changes"])
 
 
 def test_elf_image_class_mismatch(tmp_path: Path) -> None:

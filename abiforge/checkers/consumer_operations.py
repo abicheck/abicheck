@@ -185,6 +185,7 @@ _ROWS: tuple[OperationRow, ...] = (
             "calling_convention_changed",
             "func_static_changed",
             "struct_return_convention_changed",
+            "sysv_return_state_violated",
             "trivially_copyable_lost",
             "value_abi_trait_changed",
             "vector_abi_changed",

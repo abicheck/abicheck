@@ -5,11 +5,11 @@ elf-required-export-removed,name,L0,L0,binary,test_required_export_disappears,,"
 exported-object-alias-split,aliasIdentity,L0,L0,binary,test_exported_object_alias_splits,,"[[""elf""]]"
 compiled-enum-value,compiledValue,L1 | L2,L1 or L2 + known usage,conditional,test_compiled_enum_value,Whether the consumer embeds and sends the old enumerator value to the provider.,"[[""old.DWARF"",""new.DWARF""],[""old.headers"",""new.headers""]]"
 array-cookie-user-pointer,arrayCookie,L2,L2,header,test_array_cookie_changes_user_pointer,,"[[""old.headers"",""new.headers""]]"
-callee-saved-rbx,savedRegisters,unmeasured,native-probe,witness-only,test_sysv_machine_state_on_return[callee-saved-rbx],,
-stack-restoration,stack,unmeasured,native-probe,witness-only,test_sysv_machine_state_on_return[stack-restoration],,
-mxcsr-control-state,controlState,unmeasured,native-probe,witness-only,test_sysv_machine_state_on_return[mxcsr-control-state],,
-x87-control-state,controlState,unmeasured,native-probe,witness-only,test_sysv_machine_state_on_return[x87-control-state],,
-direction-flag-on-return,controlState,unmeasured,native-probe,witness-only,test_sysv_machine_state_on_return[direction-flag-on-return],,
+callee-saved-rbx,savedRegisters,L0,L0,binary,test_sysv_machine_state_on_return[callee-saved-rbx],"[[""elf""]]"
+stack-restoration,stack,L0,L0,binary,test_sysv_machine_state_on_return[stack-restoration],"[[""elf""]]"
+mxcsr-control-state,controlState,L0,L0,binary,test_sysv_machine_state_on_return[mxcsr-control-state],"[[""elf""]]"
+x87-control-state,controlState,L0,L0,binary,test_sysv_machine_state_on_return[x87-control-state],"[[""elf""]]"
+direction-flag-on-return,controlState,L0,L0,binary,test_sysv_machine_state_on_return[direction-flag-on-return],"[[""elf""]]"
 cxx-abi-tag-linkage-name,name,L0,L0,binary,test_cxx_linkage_name_contract[abi-tag],,"[[""elf""]]"
 cxx-inline-namespace-linkage-name,name,L0,L0,binary,test_cxx_linkage_name_contract[inline-namespace],,"[[""elf""]]"
 elf-exported-object-extent,extent,L0,L0,binary,test_exported_object_extent_changes,,"[[""elf""]]"

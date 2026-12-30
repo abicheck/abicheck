@@ -191,11 +191,11 @@ elf-required-export-removed,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[
 exported-object-alias-split,access-storage,aliasIdentity,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_exported_object_alias_splits
 compiled-enum-value,use-compiled-value,compiledValue,conditional,L1 | L2,L1 or L2 + known usage,fresh-native-probe,"[[""old.DWARF"",""new.DWARF""],[""old.headers"",""new.headers""]]",Whether the consumer embeds and sends the old enumerator value to the provider.,tests/test_sysv_boundary_witnesses.py::test_compiled_enum_value
 array-cookie-user-pointer,run-protocol,arrayCookie,header,L2,L2,fresh-native-probe,"[[""old.headers"",""new.headers""]]",,tests/test_sysv_boundary_witnesses.py::test_array_cookie_changes_user_pointer
-callee-saved-rbx,transfer-call,savedRegisters,witness-only,unmeasured,native-probe,fresh-native-probe,,,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[callee-saved-rbx]
-stack-restoration,transfer-call,stack,witness-only,unmeasured,native-probe,fresh-native-probe,,,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[stack-restoration]
-mxcsr-control-state,transfer-call,controlState,witness-only,unmeasured,native-probe,fresh-native-probe,,,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[mxcsr-control-state]
-x87-control-state,transfer-call,controlState,witness-only,unmeasured,native-probe,fresh-native-probe,,,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[x87-control-state]
-direction-flag-on-return,transfer-call,controlState,witness-only,unmeasured,native-probe,fresh-native-probe,,,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[direction-flag-on-return]
+callee-saved-rbx,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[callee-saved-rbx]
+stack-restoration,transfer-call,stack,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[stack-restoration]
+mxcsr-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[mxcsr-control-state]
+x87-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[x87-control-state]
+direction-flag-on-return,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[direction-flag-on-return]
 cxx-abi-tag-linkage-name,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[abi-tag]
 cxx-inline-namespace-linkage-name,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[inline-namespace]
 elf-exported-object-extent,access-storage,extent,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_exported_object_extent_changes

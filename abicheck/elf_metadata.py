@@ -80,6 +80,7 @@ from .extract.elf_symbol_versions import (
     correlate_symbol_versions,
     parse_version_need as _parse_version_need,
 )
+from .extract.elf_sysv_return import read_sysv_return_states
 from .extract.elf_vtt_entries import read_vtt_entries
 from .extract.parse_failures import (
     note_export_read_failure,
@@ -290,6 +291,7 @@ def _parse(f: IO[bytes], so_path: Path, *, elf: ELFFile | None = None) -> ElfMet
     # DF_STATIC_TLS: AArch64 ld omits it; the relocation is the requirement.
     meta.has_static_tls = meta.has_static_tls or has_static_tls_relocation(elf)
     meta.rdi_load32_offsets = read_rdi_load32_offsets(elf, dynsym_section, meta)
+    meta.sysv_return_states = read_sysv_return_states(elf, dynsym_section, meta)
     attach_rtti_layout(elf, meta)
     attach_sycl_evidence(elf, meta)
     meta.vtt_entries = read_vtt_entries(elf, meta)

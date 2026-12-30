@@ -228,6 +228,11 @@ ROWS: tuple[GuidanceRow, ...] = (
         ("allocator_replacement_removed",),
     ),
     (
+        Do.CHANGE_SOURCE,
+        "Restore the SysV-preserved machine state on return from the exported function.",
+        ("sysv_return_state_violated",),
+    ),
+    (
         Do.REBUILD,
         "Ship a build for the old architecture next to the new one; the two cannot replace each other.",
         (

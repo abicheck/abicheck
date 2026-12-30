@@ -13,10 +13,12 @@ from ..model.covariant_vbase import VbaseWords
 from ..model.elf_facts import ElfMetadata
 from ..model.fact import Fact
 from ..model.secondary_destructors import MethodVcalls
+from ..model.sysv_return_state import STATE_MASK
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
     "ELF_RDI_LOAD32_OFFSETS",
+    "ELF_SYSV_RETURN_STATES",
     "ELF_RTTI_ACCESS",
     "ELF_RTTI_BASE_OFFSETS",
     "ELF_RTTI_LOCAL_VTABLE_SIZES",
@@ -107,6 +109,30 @@ ELF_RDI_LOAD32_OFFSETS: ExtensionFact[dict[str, int]] = ExtensionFact(
     owner="ADR-095",
     encode=_load_offsets,
     decode=_load_offsets,
+)
+
+
+def _return_states(value: Any) -> dict[str, int]:
+    if not isinstance(value, dict) or not all(
+        isinstance(name, str)
+        and name
+        and "\x00" not in name
+        and type(mask) is int
+        and 0 <= mask <= STATE_MASK
+        for name, mask in value.items()
+    ):
+        raise ValueError("expected ELF export names and SysV return-state masks")
+    return value
+
+
+ELF_SYSV_RETURN_STATES: ExtensionFact[dict[str, int]] = ExtensionFact(
+    name="abicheck.elf_sysv_return_states",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="SysV return-state preservation is unknown",
+    owner="ADR-062",
+    encode=_return_states,
+    decode=_return_states,
 )
 
 
@@ -407,6 +433,7 @@ _ACCESS_FACTS: tuple[tuple[str, ExtensionFact[Any]], ...] = (
     ("rtti_verified_virtual_base_offsets", ELF_RTTI_VERIFIED_VIRTUAL_BASE_OFFSETS),
     ("rtti_local_vtable_sizes", ELF_RTTI_LOCAL_VTABLE_SIZES),
     ("rdi_load32_offsets", ELF_RDI_LOAD32_OFFSETS),
+    ("sysv_return_states", ELF_SYSV_RETURN_STATES),
     ("secondary_destructor_slots", ELF_SECONDARY_DESTRUCTOR_SLOTS),
     ("secondary_destructor_prefixes", ELF_SECONDARY_DESTRUCTOR_PREFIXES),
     ("secondary_destructor_vcalls", ELF_SECONDARY_DESTRUCTOR_VCALLS),

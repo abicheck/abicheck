@@ -418,6 +418,12 @@ class ElfMetadata:
         default=None, kw_only=True, metadata={"wire": False}
     )
 
+    # Proven return-state violation mask per unversioned export. Zero means
+    # preserved in the modeled body. An absent key is unknown.
+    sysv_return_states: dict[str, int] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     # Unversioned public objects sharing one address in this ELF. The group
     # contains only names, so relocating a complete group preserves the fact.
     # None means no dynamic storage observation was captured.

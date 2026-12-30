@@ -289,6 +289,16 @@ PLATFORM_ENTRIES_4: list[ChangeKindMeta] = [
         observable_at=(_OBS_B_ELF,),
     ),
     _E(
+        "sysv_return_state_violated",
+        _B,
+        impact="A previously preserved AMD64 SysV register, stack position or control flag is changed when the function returns. An existing caller can resume with invalid machine state.",
+        description_template="SysV return state no longer preserved by {symbol}: {new}",
+        entity=_ENT.FUNCTION,
+        contract_subject=_CS.DECLARATION,
+        operation=_OP.MODIFIED,
+        observable_at=(_OBS_B_ELF,),
+    ),
+    _E(
         "elf_class_changed",
         _B,
         impact="The ELF class changed between 32-bit and 64-bit. Pointer width, "

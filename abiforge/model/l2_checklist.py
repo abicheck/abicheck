@@ -202,6 +202,7 @@ NATIVE = {
     "VAR_REMOVED_ELF_ONLY": Target("elf", "unlisted", "storage"),
     "LONG_DOUBLE_ABI_CHANGED": Target("elf", "precision", "_Z4halfe"),
     "SANITIZER_RUNTIME_REQUIRED": Target("elf", "asan", "DT_NEEDED"),
+    "SYSV_RETURN_STATE_VIOLATED": Target("elf", "return-state", "api"),
 }
 
 

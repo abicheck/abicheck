@@ -438,6 +438,7 @@ class ChangeKind(StrEnum):
     BRANCH_PROTECTION_IMPROVED = 'branch_protection_improved'
     ELF_MACHINE_CHANGED = 'elf_machine_changed'
     ELF_CLASS_CHANGED = 'elf_class_changed'
+    SYSV_RETURN_STATE_VIOLATED = 'sysv_return_state_violated'
     ELF_ABI_FLAGS_CHANGED = 'elf_abi_flags_changed'
     ELF_OSABI_CHANGED = 'elf_osabi_changed'
     SYMBOL_BINDING_BECAME_UNIQUE = 'symbol_binding_became_unique'

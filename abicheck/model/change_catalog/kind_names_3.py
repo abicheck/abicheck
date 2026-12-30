@@ -217,6 +217,7 @@ KIND_NAMES_3: tuple[tuple[str, str, str | None], ...] = (
         "A3: ELF identity / ABI-flags guard. The ELF-side counterpart to -- PE_MACHINE_CHANGED / MACHO_CPU_TYPE_CHANGED. ELF_ABI_FLAGS_CHANGED makes -- float-ABI drift artifact-proven (the flag-level FLOAT_ABI_CHANGED stays the -- explanatory L3 signal). -- e_machine differs → BREAKING",
     ),
     ("ELF_CLASS_CHANGED", "elf_class_changed", "32↔64-bit → BREAKING"),
+    ("SYSV_RETURN_STATE_VIOLATED", "sysv_return_state_violated", None),
     (
         "ELF_ABI_FLAGS_CHANGED",
         "elf_abi_flags_changed",
