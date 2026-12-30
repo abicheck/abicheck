@@ -41,6 +41,7 @@ _TOKEN_CHARS = frozenset(
 #: module's matcher and ``finding_redundancy``'s root-type index.
 WORD_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 
+
 class SpellingMatch:
     """One matched spelling: its text and its span in the subject string.
 
