@@ -18,7 +18,8 @@ A specialization that cannot be completed stays incomplete. The compiler
 rejects a template that is only declared, a private one, or one whose
 instantiation is ill-formed; the driver line each error names is dropped and
 the rest is tried again. A completed record can name further specializations,
-so the pass repeats until it finds none, within :data:`_MAX_ROUNDS`.
+so the pass repeats until it finds none it follows
+(:mod:`..specialization_nesting`), within :data:`_MAX_ROUNDS`.
 
 Only templates from the scanned headers' own directories take part. The layout
 of a dependency's template (``std::vector<int> *``) belongs to that dependency.
@@ -35,8 +36,13 @@ from xml.etree.ElementTree import Element
 
 from ....errors import SnapshotError
 from ...castxml_header_compat import AGGREGATE_DIR_PREFIX
+from ..specialization_nesting import followed_names
 
-__all__ = ["complete_named_specializations", "incomplete_specializations"]
+__all__ = [
+    "complete_named_specializations",
+    "complete_specializations",
+    "incomplete_specializations",
+]
 
 log = logging.getLogger(__name__)
 
@@ -104,11 +110,22 @@ def incomplete_specializations(
     A member class of a specialization (``Vec<int>::Node``) counts: naming it
     instantiates the enclosing class, not the member.
     """
+    return _specializations(root, headers, incomplete=True)
+
+
+def complete_specializations(root: Element, headers: Iterable[Path]) -> tuple[str, ...]:
+    """The same for those *root* has complete."""
+    return _specializations(root, headers, incomplete=False)
+
+
+def _specializations(
+    root: Element, headers: Iterable[Path], *, incomplete: bool
+) -> tuple[str, ...]:
     pending = [
         el
         for tag in sorted(_RECORD_TAGS)
         for el in root.iterfind(tag)
-        if el.get("incomplete") == "1"
+        if (el.get("incomplete") == "1") is incomplete
     ]
     if not pending:
         return ()
@@ -136,12 +153,14 @@ def complete_named_specializations(
     headers: list[Path],
     out_xml: Path,
     attempt: Callable[..., Element],
+    accepted_out: list[str] | None = None,
 ) -> Element:
     """*root*, or a rerun of the same parse with named specializations complete.
 
     *attempt* is the backend's own CastXML run with every input bound except
     the output path and ``completions``. The document at *out_xml* is replaced
     together with the returned root, so the cache stores what was returned.
+    *accepted_out* receives the names this completed.
     """
     accepted: tuple[str, ...] = ()
     refused: set[str] = set()
@@ -152,7 +171,10 @@ def complete_named_specializations(
         for _ in range(_MAX_ROUNDS):
             found = [
                 name
-                for name in incomplete_specializations(root, headers)
+                for name in followed_names(
+                    incomplete_specializations(root, headers),
+                    first_parse=not accepted,
+                )
                 if name not in refused and name not in accepted
             ]
             if not found:
@@ -177,4 +199,6 @@ def complete_named_specializations(
             os.replace(trial_xml, out_xml)
     finally:
         trial_xml.unlink(missing_ok=True)
+    if accepted_out is not None:
+        accepted_out.extend(accepted)
     return root

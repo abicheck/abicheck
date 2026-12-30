@@ -59,6 +59,7 @@ __all__ = ["declared_inline_out_of_line", "index_out_of_line_inline"]
 
 _BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 _LINE_COMMENT_RE = re.compile(r"//[^\n]*")
+_BRACKET_RE = re.compile(r"[][(){}]")
 _INLINE_KEYWORD_RE = re.compile(r"\b(?:inline|constexpr|consteval)\b")
 # `Class::member(` or `Class<Args>::member(` -- the *last* two components of a
 # qualified member declarator. A regex search yields the leftmost match, and a
@@ -82,14 +83,13 @@ def _strip_comments(text: str) -> str:
 def _matching_close(text: str, open_paren: int) -> int | None:
     """Index of the bracket closing the one at *open_paren*, or ``None``."""
     depth = 0
-    for i in range(open_paren, len(text)):
-        ch = text[i]
-        if ch in "([{":
+    for bracket in _BRACKET_RE.finditer(text, open_paren):
+        if bracket[0] in "([{":
             depth += 1
-        elif ch in ")]}":
+        else:
             depth -= 1
             if depth == 0:
-                return i
+                return bracket.start()
     return None
 
 

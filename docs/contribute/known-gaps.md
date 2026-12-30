@@ -366,6 +366,12 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
+#### A defaulted member whose `noexcept` clang has not evaluated reads as not `noexcept` (2026-12-30)
+
+**Status (2026-12-30): OPEN.** The compiler deduces the exception specification of `Whole(Whole &&) = default;` only when something needs it. Until then clang's AST JSON prints the type without `noexcept`, and `clang_noexcept_value` (`extract/headers/clang/qualifiers.py`) records "no". So when a member's move constructor loses `noexcept`, the finding names that member's constructor and not the defaulted ones that lose it with it. In a class template the value also depends on which other specializations were completed. A destructor in the same state is already recorded as unobserved; doing that here would drop the fact for every defaulted member, so the fix is to have the compiler evaluate it, as `noexcept_observations.py` does for written conditions.
+`false-clean` — a defaulted move that starts to throw is not reported.
+<!-- canary: tests/test_castxml_specialization_completion.py::test_a_defaulted_move_that_starts_to_throw_is_not_reported -->
+
 #### A member removed and another of its type put in its place reads as a rename (2026-12-25)
 
 **Status (2026-12-25): OPEN — the two are the same header text.** A release that drops `int id` and puts an unrelated `int fresh` at the same offset is reported as `FIELD_RENAMED` (`API_BREAK`): both names are in the finding, and the source does not compile, but an old program still runs only when the library kept the member's meaning. A binary and its headers do not say whether it did. When the types differ, the pair reads as a removed and changed member and is `BREAKING`. The generated pairs of edits (`abiforge/model/pairs`) insert members of another type for this reason.
@@ -997,8 +1003,8 @@ Do not re-attempt token-claiming. A header's export tokens cannot tell whether i
 
 #### The largest C++ header sets still take minutes and most of 16 GB (2026-12-29)
 
-**Status (2026-12-29): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1352 s and 10.2 GB, gRPC 593 s and 10.5 GB, google-cloud 549 s and 11.1 GB, Arrow 468 s and 9.4 GB. From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
-`perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and storing the parses (about 12% of the side). The memory gate runs protobuf's two sides one after the other.
+**Status (2026-12-30): PARTIAL.** Every library of a 100-package conda-forge set now completes with headers on 4 cores and 16 GB (OpenBLAS only with one of its own conflicting headers excluded). The largest stay slow, cold, both sides live: protobuf 1174 s and 9.9 GB, gRPC 452 s and 10.1 GB, Arrow 391 s and 9.1 GB, google-cloud 270 s and 6.8 GB (1352, 593, 468 and 549 s before template chains were cut on 2026-12-30). From debug info alone, GDAL takes 754 s and 6.5 GB and writes a 1 GB JSON report of 19,054 changes.  
+`perf` — A sampled profile of one gRPC side is flat: no function holds more than a few percent. The cost is many passes over standard-library declarations, the CastXML and clang runs themselves, and reading them. Garbage collection is about 6%. The memory gate runs protobuf's two sides one after the other.
 <!-- no-canary: performance residual; needs the released packages, which are not in the repository -->
 
 ### Hygiene

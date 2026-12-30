@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from abicheck.extract.headers.castxml.specialization_completion import (
     complete_named_specializations,
     incomplete_specializations,
 )
+from abicheck.extract.headers.specialization_nesting import CompletedNames
 from tests.test_source_names_integration import build, compare
 
 _LAYOUT_KINDS = {
@@ -253,3 +255,114 @@ def test_an_unlocated_failure_keeps_the_first_parse(tmp_path: Path) -> None:
 
     assert complete_named_specializations(root, [header], out, attempt) is root
     assert out.read_text() == "first"
+
+
+_CHAIN = """#pragma once
+#define API __attribute__((ms_abi))
+template <class T> struct future {
+  T *value;
+  future<future> then();
+};
+template <class T> struct Inner { T value; };
+template <class T> struct Outer { Inner<T> *inner; };
+extern "C" int API anchor(future<int> *, Outer<int> *);
+"""
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("clang++"), reason="needs clang++")
+def test_an_endless_chain_costs_a_few_runs_and_one_preprocessing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``then`` names one more ``future`` for each one completed."""
+    from abicheck.extract.headers.castxml import backend
+
+    header = tmp_path / "api.h"
+    header.write_text(_CHAIN)
+    given: list[CompletedNames | None] = []
+    evidence: list[object] = []
+    joined, recorded = (
+        backend.join_clang_semantics,
+        backend._record_calling_convention_macros,
+    )
+
+    def join(*args, **kwargs):
+        given.append(kwargs["completed_names"])
+        return joined(*args, **kwargs)
+
+    def record(*args):
+        evidence.append(args)
+        return recorded(*args)
+
+    monkeypatch.setattr(backend, "join_clang_semantics", join)
+    monkeypatch.setattr(backend, "_record_calling_convention_macros", record)
+    root = backend.castxml_dump([header], [], lang="c++")
+
+    names = {"future<int>", "future<future<int>>", "Outer<int>", "Inner<int>"}
+    assert [set(n.added) for n in given if n] == [{f"::{name}" for name in names}]
+    assert given[0] is not None and set(given[0].added) <= set(given[0].complete)
+    assert len(evidence) == 1
+    complete = {
+        node.get("name", "").replace(" ", "")
+        for node in root
+        if node.tag == "Struct" and node.get("incomplete") != "1"
+    }
+    assert {name.replace(" ", "") for name in names} <= complete
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("clang"), reason="needs clang")
+@pytest.mark.parametrize("shared", [True, False])
+def test_a_tree_for_named_classes_does_not_answer_a_search(
+    tmp_path: Path, shared: bool
+) -> None:
+    """Whether the request's table or its cache entry kept that tree, the
+    search completes the class only clang sees and no more of the chain."""
+    from abicheck.extract.headers.clang.backend import clang_header_dump
+    from abicheck.extract.headers.clang.named_specializations import (
+        named_specializations,
+    )
+    from abicheck.storage.header_ast_cache import ast_acquisition_scope
+
+    header, untouched = tmp_path / "api.h", tmp_path / "other.h"
+    for path in (header, untouched):
+        path.write_text(
+            _CHAIN + "template <class T> struct ClangOnly { T v; };\n"
+            "void only(ClangOnly<int> *);\n"
+        )
+
+    def incomplete(path: Path, known: CompletedNames | None) -> set[str]:
+        root = clang_header_dump([path], [], lang="c++", completed_names=known)[0]
+        return {n.replace(" ", "") for n in named_specializations(root, [path])}
+
+    names = ("::future<int>", "::future<future<int>>", "::Outer<int>", "::Inner<int>")
+    with ast_acquisition_scope() if shared else nullcontext():
+        named = incomplete(header, CompletedNames(names, names))
+        searched = incomplete(header, None)
+        fresh = incomplete(untouched, None)
+    assert "::ClangOnly<int>" in named
+    assert searched == fresh
+    assert "::ClangOnly<int>" not in searched
+    assert "::future<future<future<int>>>" in searched
+
+
+@pytest.mark.integration
+@pytest.mark.known_gap_canary
+@pytest.mark.skipif(sys.platform != "linux", reason="ELF fixtures")
+@pytest.mark.skipif(not shutil.which("g++"), reason="needs g++")
+def test_a_defaulted_move_that_starts_to_throw_is_not_reported(tmp_path: Path) -> None:
+    """The member's own move is; clang never evaluated ``Whole``'s."""
+    for side, spec in (("old", "noexcept"), ("new", "")):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "api.h").write_text(
+            f"#pragma once\nstruct Part {{ Part(Part &&) {spec}; void *p; }};\n"
+            "struct Whole { Whole(Whole &&) = default; Part part; };\n"
+            "int anchor();\n"
+        )
+        build(
+            tmp_path / side,
+            f"Part::Part(Part &&) {spec} {{}}\nint anchor() {{ return 1; }}",
+        )
+    found = compare(tmp_path, frontend="castxml")["func_noexcept_removed"]
+    assert "Part" in str(found) and "Whole" not in str(found)

@@ -32,6 +32,7 @@ from ...extraction_limitations import with_join_gap
 from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump
 from ..clang.expr import _initializer_value
+from ..specialization_nesting import CompletedNames
 
 log = logging.getLogger(__name__)
 
@@ -386,6 +387,7 @@ def join_variable_templates(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
+    completed_names: CompletedNames | None = None,
 ) -> Element:
     """Return *root* with the clang-derived const variable templates written in.
 
@@ -422,6 +424,7 @@ def join_variable_templates(
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
+                completed_names=completed_names,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(

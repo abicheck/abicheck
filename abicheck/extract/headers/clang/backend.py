@@ -87,6 +87,7 @@ from ..ast_config import (
     clang_module_input,
 )
 from ..backend_protocol import HeaderParseRequest
+from ..specialization_nesting import CompletedNames
 from ..sysinc import _resolve_clang_system_includes, _resolve_probe_compiler
 from ..toolchain import (
     _configured_target_triple,
@@ -121,7 +122,12 @@ from .header_probes import record_header_probes
 from .i386_transport import i386_metadata
 from .locations import materialize_locations
 from .module_reexports import collect_module_reexports
-from .named_specializations import Completion, parse_completed, uncompleted_names
+from .named_specializations import (
+    Completion,
+    dropped_uncompleted,
+    parse_completed,
+    uncompleted_names,
+)
 from .option_tokens import probe_option_tokens
 
 # The orchestrator's logger name, kept from before the move so callers and
@@ -163,6 +169,7 @@ def clang_header_dump(
     resolved_lang_mode: str | None = None,
     record_probes: bool = True,
     cache_ast: bool = True,
+    completed_names: CompletedNames | None = None,
     _coordinated: bool = False,
     _expected_acquisition_key: str | None = None,
     _surface_key_out: list[str] | None = None,
@@ -192,6 +199,8 @@ def clang_header_dump(
     fraction of the cost of a dump clang writes and Python reads).
     Disable `record_probes` for constraint-only readers that use the
     primary AST and do not consume supplemental ABI observations.
+    *completed_names*: what CastXML has complete in the same headers. One parse
+    asks for those, and none searches for more.
     Disable `cache_ast` for one-shot reads of a disposable tree (still checked).
     """
     # Canonicalize includes before sharing the acquisition cache key.
@@ -288,33 +297,41 @@ def clang_header_dump(
         # A warm disk hit is an acquisition too, so it is read on the
         # `_coordinated=True` re-entry below, never ahead of this call --
         # `run_ast_acquisition`'s own docstring has the rule.
-        acquired = run_ast_acquisition_offering_entry(
-            "clang",
-            key,
-            _entry_path,
-            lambda: clang_header_dump(
-                headers,
-                extra_includes,
-                compiler,
-                gcc_path=gcc_path,
-                gcc_prefix=gcc_prefix,
-                gcc_options=gcc_options,
-                gcc_option_tokens=gcc_option_tokens,
-                sysroot=sysroot,
-                nostdinc=nostdinc,
-                lang=lang,
-                extra_hash_dirs=extra_hash_dirs,
-                frontend_context=frontend_context,
-                memoize=memoize,
-                pruning_header_roots=pruning_header_roots,
-                exported_symbols=exported_symbols,
-                resolved_lang_mode=resolved_lang_mode,
-                _coordinated=True,
-                _expected_acquisition_key=key,
-                run_ast=run_ast,
-            ),
-            cache_dep_manifest.witnessed,
-        )
+        # A tree kept for a caller that named its classes may leave others
+        # incomplete: one that names none then acquires its own.
+        for slot in (key, f"{key}:searched"):
+            acquired = run_ast_acquisition_offering_entry(
+                "clang",
+                slot,
+                _entry_path,
+                lambda: clang_header_dump(
+                    headers,
+                    extra_includes,
+                    compiler,
+                    gcc_path=gcc_path,
+                    gcc_prefix=gcc_prefix,
+                    gcc_options=gcc_options,
+                    gcc_option_tokens=gcc_option_tokens,
+                    sysroot=sysroot,
+                    nostdinc=nostdinc,
+                    lang=lang,
+                    extra_hash_dirs=extra_hash_dirs,
+                    frontend_context=frontend_context,
+                    memoize=memoize,
+                    pruning_header_roots=pruning_header_roots,
+                    exported_symbols=exported_symbols,
+                    resolved_lang_mode=resolved_lang_mode,
+                    completed_names=completed_names,
+                    _coordinated=True,
+                    _expected_acquisition_key=key,
+                    run_ast=run_ast,
+                ),
+                cache_dep_manifest.witnessed,
+            )
+            if completed_names is not None or not uncompleted_names(
+                acquired[0], headers, _entry_path(acquired)
+            ):
+                break
         if _surface_key_out is not None:
             _surface_key_out.append(_entry_path(acquired).stem)
         return acquired
@@ -365,7 +382,7 @@ def clang_header_dump(
     cache_dep_manifest.take_verified()  # a hit names only what it verified
     _cached_result = (
         None
-        if _probe_only or not cache_ast
+        if _probe_only or not cache_ast or dropped_uncompleted(cached, completed_names)
         else load_cached_ast(
             key,
             "clang",
@@ -378,7 +395,7 @@ def clang_header_dump(
     names = (
         ()
         if _cached_result is None
-        else uncompleted_names(_cached_result, headers, cached)
+        else uncompleted_names(_cached_result, headers, cached, completed_names)
     )
     if _cached_result is not None and not names:
         manifest = cache_dep_manifest.take_verified()
@@ -451,6 +468,8 @@ def clang_header_dump(
             agg_path,
             lambda: _run_clang(cur_fcpp, cur_fcpp20, cur_sysinc),
         )
+        if completed_names is not None:
+            names = tuple(dict.fromkeys((*names, *completed_names.complete)))
         result = completion.first(names)
         # C→C++ self-heal: an umbrella of ``#include``s (oneTBB's ``tbb.h``) picks C
         # mode, and a missing C++ *standard* header then says it is C++: retry once.
@@ -545,6 +564,7 @@ def clang_header_dump(
                 write_cached if identities_stable else None,
                 completion,
                 _parse,
+                completed_names,
             )
         else:
             root = _parse(result)

@@ -66,6 +66,7 @@ from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
 from ..scope_segments import castxml_scope
+from ..specialization_nesting import CompletedNames
 from ..using_enum import EnumUsingRows, enum_using_rows
 from .abi_fundamental import probe_target_triple
 from .aggregate_rows import castxml_aggregate_rows
@@ -436,6 +437,7 @@ def join_clang_semantics(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
+    completed_names: CompletedNames | None = None,
     inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
 ) -> Element:
     """Attach Clang's declaration facts. In C++20 and later an observed empty
@@ -591,6 +593,7 @@ def join_clang_semantics(
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
+                completed_names=completed_names,
                 # The sidecar persists the derived facts. Keeping the
                 # auxiliary AST in the primary backend's graph handoff
                 # retains a second compiler tree through CastXML binding.

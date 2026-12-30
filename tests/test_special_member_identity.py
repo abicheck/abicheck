@@ -403,3 +403,24 @@ def test_ast_evidence_alone_resolves_an_unexported_destructor():
     table_id = _identities(snap).functions[0].node_id
     assert table_id.startswith("unresolved://")
     assert graph.resolve_node_id(table_id) == "decl://_ZN2ns1WD1Ev"
+
+
+def test_a_specializations_member_costs_no_typedef_lookup(monkeypatch):
+    """It is never paired with an export, so its parameters are not read."""
+    from abicheck.model import special_member_identity as smi
+
+    read = []
+    expand = smi._expand_typedefs
+    monkeypatch.setattr(
+        smi, "_expand_typedefs", lambda p, s, t: read.append(s) or expand(p, s, t)
+    )
+    functions = [
+        _fn(_ctor_placeholder(("ns", "Box<int>"), ["size_type"])),
+        _fn("~ns::Box<int>", "~Box"),
+        _fn(_ctor_placeholder(("ns", "W"), ["size_type"])),
+    ]
+    named = smi.resolve_special_member_linker_names(
+        functions, ["_ZN2ns1WC1Em"], {"size_type": "unsigned long"}
+    )
+    assert set(read) == {"ns::W"}
+    assert 0 not in named and 1 not in named

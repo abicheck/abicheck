@@ -104,6 +104,8 @@ EXTRACTOR_EXTRA_FILES: tuple[str, ...] = (
     "model/covariant_vbase.py",
     # The clang reader records a template default with its trait shorthands expanded.
     "model/type_trait_shorthands.py",
+    # Decides where the header readers stop following a self-nesting chain.
+    "model/specialization_nesting.py",
     # The DPC++ producer stamp determines the per-image aspect layout fact.
     "model/sycl_aspect_layout.py",
 )

@@ -28,6 +28,7 @@ from typing import Any
 from ....storage.cache_integrity import evict_with_derived
 from ....storage.derived_ast import carries_superseded_ast
 from ..ast_config import clang_aggregate_text
+from ..specialization_nesting import CompletedNames, followed_names
 from .ast_inner import ast_inner
 from .context import node_file
 from .explicit_specialization_records import SpecializationContext
@@ -35,6 +36,7 @@ from .template_param_indexes import build_template_param_indexes
 
 __all__ = [
     "Completion",
+    "dropped_uncompleted",
     "named_specializations",
     "parse_completed",
     "uncompleted_names",
@@ -164,23 +166,51 @@ def _uncompleted_mark(entry: Path) -> Path:
     return entry.with_name(entry.name + ".uncompleted")
 
 
+def _asked_for(entry: Path) -> set[str] | None:
+    """What *entry*'s mark says its parse was asked to complete, ``None``
+    without one."""
+    try:
+        return set(_uncompleted_mark(entry).read_text(encoding="utf-8").splitlines())
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError):
+        return set()
+
+
+def dropped_uncompleted(entry: Path, known: CompletedNames | None) -> bool:
+    """Drop *entry*, unread, if it surely leaves one of *known* incomplete."""
+    asked = _asked_for(entry) if known is not None and known.added else None
+    if known is None or asked is None or asked.issuperset(known.added):
+        return False
+    evict_with_derived(entry)
+    return True
+
+
 def uncompleted_names(
-    root: _Node, headers: Iterable[Path], entry: Path
+    root: _Node,
+    headers: Iterable[Path],
+    entry: Path,
+    known: CompletedNames | None = None,
 ) -> tuple[str, ...]:
-    """The incomplete specializations *root*, read from *entry*, still names.
+    """The incomplete specializations *root*, read from *entry*, still names,
+    none if it was parsed for all of *known* (:func:`parse_completed`).
 
     Such an entry is dropped with everything derived from it, for the caller to
     parse again with them. One with nothing to complete loses its mark.
     """
     mark = _uncompleted_mark(entry)
-    if carries_superseded_ast(root) or not mark.exists():
+    asked = _asked_for(entry)
+    if carries_superseded_ast(root) or asked is None:
         return ()
-    names = named_specializations(root, headers)
+    if known is not None and asked.issuperset(known.complete):
+        return ()
+    # A parse that was asked for names shows the end of their chains as well.
+    names = followed_names(named_specializations(root, headers), first_parse=not asked)
     if names:
         evict_with_derived(entry)
     else:
         mark.unlink(missing_ok=True)
-    return names
+    return tuple(names)
 
 
 @dataclass
@@ -194,6 +224,10 @@ class Completion:
     accepted: tuple[str, ...] = ()
     refused: set[str] = field(default_factory=set)
     stopped: bool = False
+
+    def asked_for(self, names: Iterable[str]) -> bool:
+        """Whether the compiler has answered for each of *names*."""
+        return set(names) <= {*self.accepted, *self.refused}
 
     def first(self, names: Iterable[str]) -> _Finished:
         """The header set's first parse, with the *names* a stored document of it
@@ -244,7 +278,10 @@ class Completion:
         for _ in range(_MAX_ROUNDS):
             found = [
                 name
-                for name in named_specializations(root, self.headers)
+                for name in followed_names(
+                    named_specializations(root, self.headers),
+                    first_parse=not self.accepted,
+                )
                 if name not in self.refused and name not in self.accepted
             ]
             if not found:
@@ -265,6 +302,7 @@ def parse_completed(
     entry: Path | None,
     completion: Completion,
     parse: Callable[[_Finished], _Node],
+    known: CompletedNames | None = None,
 ) -> _Node:
     """The tree of *result* with its named specializations complete.
 
@@ -272,11 +310,21 @@ def parse_completed(
     uncompleted before it exists and until a tree was completed: a consumer
     that takes a derived form of the document has no tree, so nothing
     completes the entry it leaves behind.
+
+    With *known* the caller wants those and no others: a class only clang names
+    is in no other document its facts could join. If *result* was parsed for
+    them, nothing searches it, and the mark keeps the list for a consumer that
+    does want the rest.
     """
     mark = None if entry is None else _uncompleted_mark(entry)
     if mark is not None:
         with suppress(OSError):
             mark.touch()
+    if known is not None and completion.asked_for(known.complete):
+        if mark is not None:
+            with suppress(OSError):
+                mark.write_text("\n".join(known.complete), encoding="utf-8")
+        return parse(result)
     root = completion.complete(parse(result), parse)
     if mark is not None and not carries_superseded_ast(root):
         mark.unlink(missing_ok=True)

@@ -67,14 +67,19 @@ from typing import TYPE_CHECKING
 
 import abicheck.name_classification as _name_classification
 
-from ..demangle import demangle_batch
+from ..demangle import demangle, demangle_batch
 from .encoded_type_match import SpellingMatch, spelling_match
 from .mangled_name import itanium_scope_components
 from .name_decoration import itanium_structors
+from .specialization_spelling import (
+    canonical_specialization_spelling,
+    split_top_level as split_scopes,
+)
 from .synthetic_key import (
     SYNTHETIC_CTOR_KEY_PREFIX,
     is_synthetic_ctor_key,
     is_synthetic_dtor_key,
+    synthetic_ctor_owner,
 )
 
 if TYPE_CHECKING:
@@ -82,7 +87,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "SpecialMemberLinkerNames",
+    "member_scope",
     "resolve_special_member_linker_names",
+    "scope_of_demangled",
     "special_member_variant_aliases",
 ]
 
@@ -254,6 +261,28 @@ def split_demangled_signature(demangled: str) -> tuple[str, list[str]] | None:
     return None
 
 
+def scope_of_demangled(demangled: str) -> str:
+    """The class or namespace of a demangled function, canonically spelled and
+    without the return type a function template's name starts with."""
+    split = split_demangled_signature(demangled)
+    name = split[0] if split else demangled
+    scope, operator, _ = name.partition("::operator")
+    if not operator:
+        scope = "::".join(split_scopes(name, "::")[:-1])
+    return canonical_specialization_spelling(split_scopes(scope, " ")[-1])
+
+
+def member_scope(key: str) -> str:
+    """The class or namespace a function's key puts it in: its Itanium linker
+    name, or the placeholder of a constructor or destructor. Empty if neither."""
+    owner = synthetic_ctor_owner(key)
+    if owner is None and is_synthetic_dtor_key(key):
+        owner = key[1:]
+    if owner is None:
+        owner = scope_of_demangled(demangle(key, accept_macho_prefix=True) or "")
+    return owner
+
+
 def demangled_params(demangled: str) -> tuple[str, ...] | None:
     """The parameter list of a demangled function (canonical, scope-unqualified
     comparison form), or ``None`` when its shape is not ``...(<params>)``."""
@@ -266,20 +295,23 @@ def _placeholder(
 ) -> tuple[str, str, tuple[str, ...], frozenset[int]] | None:
     """``(marker, qualified scope, parameter signature, positions that take the
     class itself)`` of a castxml placeholder key, or ``None`` for any other
-    spelling."""
+    spelling and for a member of a specialization, whose owner the mangling
+    spells differently."""
     if is_synthetic_ctor_key(key):
         body = key[len(SYNTHETIC_CTOR_KEY_PREFIX) :]
         paren = body.find("(")
         if paren <= 0 or not body.endswith(")"):
             return None
         scope = body[:paren]
+        if "<" in scope:
+            return None
         params = [
             _expand_typedefs(p, scope, typedefs)
             for p in split_top_level(body[paren + 1 : -1])
         ]
         own = frozenset(i for i, p in enumerate(params) if _is_class(p, scope))
         return _CTOR, scope, _param_signature(params), own
-    if is_synthetic_dtor_key(key) and len(key) > 1:
+    if is_synthetic_dtor_key(key) and len(key) > 1 and "<" not in key:
         return _DTOR, key[1:], (), frozenset()
     return None
 
@@ -327,8 +359,6 @@ def resolve_special_member_linker_names(
         if parsed is None:
             continue
         marker, scope, decl_sig, takes_class[idx] = parsed
-        if "<" in scope:
-            continue  # a template: the mangling spells its owner differently
         declared.setdefault((marker, scope), []).append((idx, decl_sig))
     if not declared:
         return {}
