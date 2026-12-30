@@ -470,7 +470,7 @@ class TestChangeKindRegistry:
         assert entry.policy_overrides["plugin_abi"] == Verdict.COMPATIBLE
 
         # pickle: genuinely immutable reconstruction.
-        rehydrated = pickle.loads(pickle.dumps(entry))
+        rehydrated = pickle.loads(pickle.dumps(entry))  # nosec B301
         assert rehydrated.policy_overrides == {"plugin_abi": Verdict.COMPATIBLE}
         assert rehydrated == entry
         with pytest.raises(TypeError):
@@ -646,7 +646,7 @@ class TestChangeKindRegistry:
 
         entry = _entry("x", Verdict.BREAKING)
         assert entry.impact == ""
-        rehydrated = pickle.loads(pickle.dumps(entry))
+        rehydrated = pickle.loads(pickle.dumps(entry))  # nosec B301
         assert rehydrated == entry
         assert rehydrated.impact == ""
 
@@ -656,7 +656,7 @@ class TestChangeKindRegistry:
             impact="i",
             policy_overrides={"unknown": Verdict.API_BREAK},
         )
-        rehydrated2 = pickle.loads(pickle.dumps(entry2))
+        rehydrated2 = pickle.loads(pickle.dumps(entry2))  # nosec B301
         assert dict(rehydrated2.policy_overrides) == {"unknown": Verdict.API_BREAK}
 
         # ChangeKindRegistry.__init__ still catches either shape once the

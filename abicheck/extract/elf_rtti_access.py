@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 import struct
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from elftools.elf.constants import SH_FLAGS
 from elftools.elf.sections import SymbolTableSection
@@ -200,6 +200,26 @@ def _known_base_name(
     return symbol_at(syms, index).name if index is not None else None
 
 
+def _matches_typeinfo_name(
+    elf: Any, syms: SymbolTableSection, encoded: str, target: Reference | None
+) -> bool:
+    if target is None or target[2]:
+        return False
+    expected = encoded.encode("utf-8") + b"\0"
+    address = target[1]
+    if target[0] == "symbol":
+        name = symbol_at(syms, address)
+        if (
+            name.name != "_ZTS" + encoded
+            or name["st_info"]["type"] != "STT_OBJECT"
+            or not isinstance(name["st_shndx"], int)
+            or name["st_size"] != len(expected)
+        ):
+            return False
+        address = int(name["st_value"])
+    return _loaded_bytes(elf, address, len(expected)) == expected
+
+
 def _local_rtti_matches(
     elf: Any,
     syms: SymbolTableSection,
@@ -231,23 +251,8 @@ def _local_rtti_matches(
             name = local_bases[base[1]].name
         if not name or not name.startswith("_ZTI") or name == descriptor.name:
             return False
-    target = _reference_at(refs, packed_slots, descriptor.start, raw, 8)
-    if target is None or target[2]:
-        return False
-    encoded = descriptor.name[4:]
-    expected = encoded.encode("utf-8") + b"\0"
-    address = target[1]
-    if target[0] == "symbol":
-        name = symbol_at(syms, address)
-        if (
-            name.name != "_ZTS" + encoded
-            or name["st_info"]["type"] != "STT_OBJECT"
-            or not isinstance(name["st_shndx"], int)
-            or name["st_size"] != len(expected)
-        ):
-            return False
-        address = int(name["st_value"])
-    return _loaded_bytes(elf, address, len(expected)) == expected
+    name_reference = _reference_at(refs, packed_slots, descriptor.start, raw, 8)
+    return _matches_typeinfo_name(elf, syms, descriptor.name[4:], name_reference)
 
 
 def _edges(
@@ -435,6 +440,26 @@ def _edges(
     return result, placed, vbase_words, local_sizes, secondary_offsets
 
 
+def _defined_method_name(
+    slot: Reference | None, syms: Any, methods_by_address: dict[int, str | None]
+) -> str | None:
+    if slot is None or slot[2] != 0:
+        return None
+    mode, method_ref, _ = slot
+    if mode == "symbol":
+        if not 0 < method_ref < syms.num_symbols():
+            return None
+        declaration = symbol_at(syms, method_ref)
+        if (
+            declaration["st_info"]["type"] != "STT_FUNC"
+            or not isinstance(declaration["st_shndx"], int)
+            or declaration["st_shndx"] == 0
+        ):
+            return None
+        return cast("str", declaration.name)
+    return methods_by_address.get(method_ref)
+
+
 def _virtual_words(
     elf: Any,
     table: _Descriptor,
@@ -476,22 +501,7 @@ def _virtual_words(
             address_point = at + 8
         elif -(10**9) < top < 0:
             first_slot = _reference_at(refs, packed_slots, base, raw, at + 8)
-            if first_slot is None or first_slot[2] != 0:
-                continue
-            mode, method_ref, _ = first_slot
-            if mode == "symbol":
-                if not 0 < method_ref < syms.num_symbols():
-                    continue
-                declaration = symbol_at(syms, method_ref)
-                if (
-                    declaration["st_info"]["type"] != "STT_FUNC"
-                    or not isinstance(declaration["st_shndx"], int)
-                    or declaration["st_shndx"] == 0
-                ):
-                    continue
-                method = declaration.name
-            else:
-                method = methods_by_address.get(method_ref)
+            method = _defined_method_name(first_slot, syms, methods_by_address)
             if method:
                 secondary.setdefault(method, set()).add(-top)
     if address_point is None:

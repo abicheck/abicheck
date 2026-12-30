@@ -246,7 +246,8 @@ class TestARenderedDocumentOnStdoutIsNeverPollutedByALedger:
         self, tmp_path, cardinality, fmt, scoped
     ):
         import json
-        import xml.etree.ElementTree as ET
+
+        from defusedxml.ElementTree import fromstring
 
         old_dir, new_dir = self._dirs(tmp_path)
         if cardinality == "pair":
@@ -261,7 +262,7 @@ class TestARenderedDocumentOnStdoutIsNeverPollutedByALedger:
         if fmt in ("json", "sarif"):
             json.loads(stdout)  # raises if a ledger was spliced in
         else:
-            ET.fromstring(stdout)  # noqa: S314 - our own output
+            fromstring(stdout)
 
     def test_the_scope_ledger_really_is_disclosed_on_stderr(self, tmp_path):
         """The other half, and the reason this is not just "send it

@@ -121,6 +121,57 @@ def _place_registers(
     return tuple(result)
 
 
+def _legalized_vector_arguments(
+    vector_widths: tuple[int, ...],
+    placed: tuple[tuple[_RegisterUse, bool], ...],
+    register_width: int,
+) -> tuple[str, ...]:
+    """Describe direct vector arguments after machine-register legalization."""
+    vector_count = len(vector_widths)
+    used_sse = sum(
+        use.sse for use, in_registers in placed[:-vector_count] if in_registers
+    )
+    # A direct IR vector can occupy multiple machine registers.
+    # A byval argument never consumes a machine vector register.
+    transports = []
+    for vector_bytes, (_, direct) in zip(
+        vector_widths, placed[-vector_count:], strict=True
+    ):
+        if not direct:
+            transports.append("stack")
+        elif used_sse == 8:
+            transports.append("stack in split vector slots")
+        elif vector_bytes == 64:
+            pieces = 64 // register_width
+            registers = min(pieces, 8 - used_sse)
+            if registers == pieces:
+                transport = {
+                    16: "four 128-bit vector registers",
+                    32: "pair of 256-bit vector registers",
+                    64: "512-bit vector register",
+                }[register_width]
+            elif register_width == 32:
+                transport = "256-bit vector register and stack"
+            else:
+                transport = {
+                    1: "128-bit vector register and stack",
+                    2: "two 128-bit vector registers and stack",
+                    3: "three 128-bit vector registers and stack",
+                }[registers]
+            transports.append(transport)
+            used_sse += registers
+        elif register_width >= 32:
+            transports.append("256-bit vector register")
+            used_sse += 1
+        elif used_sse == 7:
+            transports.append("128-bit vector register and stack")
+            used_sse += 1
+        else:
+            transports.append("pair of 128-bit vector registers")
+            used_sse += 2
+    return tuple(transports)
+
+
 def _return_transport(size: int, register_width: int, compiler: str) -> str:
     if size > register_width and compiler == "gcc":
         return "hidden result pointer"

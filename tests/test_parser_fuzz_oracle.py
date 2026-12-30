@@ -31,6 +31,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -601,10 +602,9 @@ def test_oracle_flags_unexpected_exception_type() -> None:
 def _spin_swallowing(stop: threading.Event) -> None:
     """A hang that a blanket ``except Exception`` would hide (PE has one)."""
     while not stop.is_set():
-        try:
+        # Model a parser that swallows the timeout and keeps running.
+        with suppress(Exception):
             time.sleep(0.01)
-        except Exception:  # noqa: BLE001, S110 - the shape under test
-            pass
 
 
 @pytest.mark.parametrize("prefer_signal", [True, False], ids=["alarm", "watchdog"])

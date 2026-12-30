@@ -814,6 +814,11 @@ class TestBaselinePublishE2eFixture:
             == "./.github/workflows/publish-baseline.yml"
         )
 
+    def test_both_publishes_grant_artifact_listing_permission(self) -> None:
+        jobs = _load(TEST_BASELINE_PUBLISH_E2E)["jobs"]
+        for name in ("publish-1", "publish-2"):
+            assert jobs[name]["permissions"] == {"actions": "read", "contents": "write"}
+
     def test_both_publishes_target_the_same_release_tag_and_artifact_prefix(
         self,
     ) -> None:

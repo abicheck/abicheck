@@ -157,8 +157,6 @@ def _switch_cases(
 
 def selector_branches(stmts: list[Node], params: list[str]) -> dict[str, list[Node]]:
     """Read disjoint if guards or non-fallthrough cases on one fixed parameter."""
-    branches: dict[str, list[Node]] = {}
-    selector: int | None = None
     first = next(
         (
             i
@@ -184,6 +182,14 @@ def selector_branches(stmts: list[Node], params: list[str]) -> dict[str, list[No
         return {}
     if rest and rest[0].get("kind") == "SwitchStmt":
         return _switch_cases(prefix, rest, params)
+    return _if_branches(prefix, rest, params)
+
+
+def _if_branches(
+    prefix: list[Node], rest: list[Node], params: list[str]
+) -> dict[str, list[Node]]:
+    branches: dict[str, list[Node]] = {}
+    selector: int | None = None
     while rest and rest[0].get("kind") == "IfStmt":
         guard, *following = rest
         args = guard.get("inner", [])

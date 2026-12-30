@@ -254,6 +254,21 @@ def _schedule(
     return first, exit_
 
 
+def _private_record_definitions(nodes: list[Node]) -> dict[str, Node] | None:
+    records: dict[str, Node] = {}
+    for node in nodes:
+        if node.get("kind") == "NamespaceDecl" and not node.get("name"):
+            for record in node.get("inner", []):
+                if record.get("kind") == "CXXRecordDecl" and record.get(
+                    "completeDefinition"
+                ):
+                    name = "(anonymous namespace)::" + record["name"]
+                    if name in records:
+                        return None
+                    records[name] = record
+    return records
+
+
 def collect_tls_teardown(root: Node) -> dict[str, dict[str, str]]:
     """Accept complete private helper graphs with parameter-preserving calls."""
     if not any(
@@ -278,17 +293,9 @@ def collect_tls_teardown(root: Node) -> dict[str, dict[str, str]]:
         and counts[node["id"]] == 1
         and _single_child(node).get("kind") == "CXXBoolLiteralExpr"
     }
-    records: dict[str, Node] = {}
-    for node in nodes:
-        if node.get("kind") == "NamespaceDecl" and not node.get("name"):
-            for record in node.get("inner", []):
-                if record.get("kind") == "CXXRecordDecl" and record.get(
-                    "completeDefinition"
-                ):
-                    name = "(anonymous namespace)::" + record["name"]
-                    if name in records:
-                        return {}
-                    records[name] = record
+    records = _private_record_definitions(nodes)
+    if records is None:
+        return {}
     functions = {
         node["id"]: node
         for node in nodes

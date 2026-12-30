@@ -16,13 +16,19 @@ from abiforge.checkers.abicheck import CHECKER
 from abiforge.model.compiler_enum_widths import ENUM, PROFILES, RETIRED, WCHAR, Profile
 from abiforge.run.compiler_location_fixture import public_controls
 from abiforge.run.compiler_multilib import LIBRARY, shared_flags
-from abiforge.run.compiler_observation_schedules import measure_schedule
+from abiforge.run.compiler_observation_schedules import (
+    measure_schedule,
+    observation_row,
+)
 from abiforge.run.compiler_option_interactions import (
     binary_snapshot,
     dynamic_symbols,
     native_gcc,
 )
-from abiforge.run.compiler_warning_fixtures import compile_warning_source
+from abiforge.run.compiler_warning_fixtures import (
+    compile_warning_source,
+    freeze_c11_client,
+)
 from abiforge.run.single_factors import run
 
 if TYPE_CHECKING:
@@ -312,40 +318,13 @@ def _observe(
             client=_run_client(client, library, profile),
             checker=comparisons[key],
         )
-    return {
-        "flags": list(profile.flags),
-        "observation": {"probe": probe, "provider_diagnostics": provider, **artifact},
-        "artifact_observation": artifact,
-    }
+    return observation_row(profile.flags, probe, provider, artifact)
 
 
 def _controls(work: Path, cc: str, baseline: Path) -> tuple[Path, dict[str, Any]]:
-    client = work / "client"
-    frozen = run(
-        [
-            cc,
-            "-m64",
-            "-O2",
-            "-x",
-            "c",
-            "-std=c11",
-            "client.c",
-            "-x",
-            "none",
-            baseline,
-            "-Wl,-z,now",
-            "-Wl,--build-id=none",
-            "-o",
-            client,
-        ],
-        work,
+    client = freeze_c11_client(
+        work, cc, baseline, _CLIENT_IMPORTS, description="width client"
     )
-    if (
-        frozen.stdout
-        or frozen.stderr
-        or not _CLIENT_IMPORTS <= dynamic_symbols(client, "--undefined-only").keys()
-    ):
-        raise ValueError(f"unexpected width client build {frozen}")
     providers = {
         name: _control_provider(work, cc, Profile("c11", "-O2", flags), work / name)
         for name, flags in (

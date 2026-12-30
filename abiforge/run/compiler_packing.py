@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import json
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -23,13 +20,20 @@ from abiforge.model.compiler_packing import (
 )
 from abiforge.run.compiler_location_fixture import public_controls
 from abiforge.run.compiler_multilib import LIBRARY, shared_flags
-from abiforge.run.compiler_observation_schedules import measure_schedule
+from abiforge.run.compiler_observation_schedules import (
+    measure_schedule,
+    observation_row,
+    schedule_main,
+)
 from abiforge.run.compiler_option_interactions import (
     binary_snapshot,
     dynamic_symbols,
     native_gcc,
 )
-from abiforge.run.compiler_warning_fixtures import compile_warning_source
+from abiforge.run.compiler_warning_fixtures import (
+    compile_warning_source,
+    freeze_c11_client,
+)
 from abiforge.run.single_factors import run
 
 if TYPE_CHECKING:
@@ -284,41 +288,11 @@ def _observe(
             client=_client(client, library, profile),
             checker=comparisons[key],
         )
-    return {
-        "flags": list(profile.flags),
-        "observation": {"probe": probe, "provider_diagnostics": provider, **artifact},
-        "artifact_observation": artifact,
-    }
+    return observation_row(profile.flags, probe, provider, artifact)
 
 
 def _controls(work: Path, cc: str, baseline: Path) -> tuple[Path, dict[str, Any]]:
-    client = work / "client"
-    frozen = run(
-        [
-            cc,
-            "-m64",
-            "-O2",
-            "-x",
-            "c",
-            "-std=c11",
-            "client.c",
-            "-x",
-            "none",
-            baseline,
-            "-Wl,-z,now",
-            "-Wl,--build-id=none",
-            "-o",
-            client,
-        ],
-        work,
-    )
-    imports = dynamic_symbols(client, "--undefined-only")
-    if (
-        frozen.stdout
-        or frozen.stderr
-        or not {"pack_metric", "pack_value_at"} <= imports.keys()
-    ):
-        raise ValueError(f"unexpected frozen client build {frozen}")
+    client = freeze_c11_client(work, cc, baseline, {"pack_metric", "pack_value_at"})
 
     accepted = {}
     for language in ("c", "c++"):
@@ -453,28 +427,7 @@ def replay(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--cc", default="g++")
-    parser.add_argument(
-        "--reference",
-        type=Path,
-        help="rebuild representatives from this complete report",
-    )
-    parser.add_argument(
-        "--artifacts",
-        action="store_true",
-        help="preserve artifact and outcome observations",
-    )
-    args = parser.parse_args()
-    if args.artifacts and args.reference is None:
-        parser.error("--artifacts requires --reference")
-    reference = json.loads(args.reference.read_text()) if args.reference else None
-    with tempfile.TemporaryDirectory() as tmp:
-        report = replay(
-            Path(tmp), args.cc, reference=reference, artifacts_only=args.artifacts
-        )
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
+    schedule_main(__doc__, replay)
 
 
 if __name__ == "__main__":

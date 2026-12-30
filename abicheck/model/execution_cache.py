@@ -604,12 +604,7 @@ def _memoize(
     maxsize: int | None,
     witness: Callable[..., Hashable] | None,
 ) -> Callable[..., Any]:
-    """Build the callable :func:`memoized` returns.
-
-    A closure rather than a class instance: this runs on every call of
-    functions hit millions of times per run, and local-variable access is
-    what keeps a hit within a few times ``lru_cache``'s C implementation.
-    """
+    """Normalize calls before choosing a positional LRU or a witness-aware store."""
     sig = inspect.signature(fn)
     params = list(sig.parameters.values())
     positional = sum(
@@ -627,9 +622,6 @@ def _memoize(
     if any(p.default is p.empty for p in params if p.kind == p.KEYWORD_ONLY):
         kw_defaults = None
     bind_by_name = name_binder(params) if fixed else None
-    lock = threading.Lock()
-    entries: dict[Hashable, tuple[Any, Hashable]] = {}
-    env_get = _ENV_DATA.get if _ENV_DATA is not None else None
 
     def key_of(args: tuple[Any, ...], kwargs: dict[str, Any]) -> Hashable:
         # The request identity is the bound argument list in signature
@@ -649,12 +641,24 @@ def _memoize(
             return tuple(bound.arguments.values())
         return tuple(bound.arguments.items())
 
+    if witness is None and simple:
+        return _memoize_with_lru(fn, maxsize, positional, key_of)
+    return _memoize_with_entries(fn, maxsize, witness, key_of)
+
+
+def _memoize_with_entries(
+    fn: Callable[..., Any],
+    maxsize: int | None,
+    witness: Callable[..., Hashable] | None,
+    key_of: Callable[[tuple[Any, ...], dict[str, Any]], Hashable],
+) -> Callable[..., Any]:
+    lock = threading.Lock()
+    entries: dict[Hashable, tuple[Any, Hashable]] = {}
+    env_get = _ENV_DATA.get if _ENV_DATA is not None else None
+
     def cache_clear() -> None:
         with lock:
             entries.clear()
-
-    if witness is None and simple:
-        return _memoize_with_lru(fn, maxsize, positional, key_of)
 
     stats = register_cache(
         f"{fn.__module__}.{fn.__qualname__}", "memoized", cache_clear

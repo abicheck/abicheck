@@ -399,8 +399,8 @@ class TestBundleArchiveWriterAtomicity:
         with BundleArchiveWriter(path) as writer:
             h = writer.put_blob(b'{"a": 1}')
             writer.write_manifest({"library_blobs": {"a.so": h}})
-        os.chmod(path, 0o6755)
-
+        mode = stat.S_ISUID | stat.S_ISGID | stat.S_IRUSR | stat.S_IWUSR
+        path.chmod(mode)
         real_fchmod = os.fchmod
         real_fchown = os.fchown
 
@@ -417,7 +417,7 @@ class TestBundleArchiveWriterAtomicity:
             h = writer.put_blob(b'{"a": 2}')
             writer.write_manifest({"library_blobs": {"a.so": h}})
 
-        assert stat.S_IMODE(path.stat().st_mode) == 0o6755
+        assert stat.S_IMODE(path.stat().st_mode) == mode
 
     def test_close_failure_removes_the_temp_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

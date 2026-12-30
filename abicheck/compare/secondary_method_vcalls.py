@@ -14,9 +14,25 @@ from .verified_vcall import mismatched_virtual_receiver
 if TYPE_CHECKING:
     from ..model.change import Change
     from ..model.elf_facts import ElfMetadata
+    from ..model.secondary_destructors import MethodVcalls
 
 SECONDARY_METHOD_DECLINE = "Secondary virtual method "
 COVARIANT_RECEIVER_DECLINE = "Covariant receiver "
+
+
+def _retained_method_thunks(
+    exports: set[str], *covariant_facts: MethodVcalls
+) -> dict[str, int]:
+    common = exported_virtual_methods(exports)
+    # Local names are already anchored to an executable relocation by the reader.
+    # Require the wrapped method to remain exported on both sides.
+    for facts in covariant_facts:
+        for slots in facts.values():
+            for thunk, _, _ in slots.values():
+                lookup = covariant_receiver_lookup(thunk)
+                if lookup is not None and lookup[0] in exports:
+                    common[thunk] = lookup[1]
+    return common
 
 
 def check_secondary_method_vcalls(
@@ -33,15 +49,7 @@ def check_secondary_method_vcalls(
         return []
     changes: list[Change] = []
     exports = {s.name for s in old.symbols} & {s.name for s in new.symbols}
-    common = exported_virtual_methods(exports)
-    # Local names are already anchored to an executable relocation by the reader.
-    # Require the wrapped method to remain exported on both sides.
-    for facts in (old_covariant, new_covariant):
-        for slots in facts.values():
-            for thunk, _, _ in slots.values():
-                lookup = covariant_receiver_lookup(thunk)
-                if lookup is not None and lookup[0] in exports:
-                    common[thunk] = lookup[1]
+    common = _retained_method_thunks(exports, old_covariant, new_covariant)
     for table in sorted(tables & captured):
         old_slots = before.get(table, {}) | old_covariant.get(table, {})
         new_slots = after.get(table, {}) | new_covariant.get(table, {})

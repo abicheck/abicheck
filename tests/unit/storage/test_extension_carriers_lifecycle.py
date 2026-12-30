@@ -125,7 +125,7 @@ _COPIES: dict[str, Callable[[Any], Any]] = {
     "replace_version": lambda s: dataclasses.replace(s, version="9.9"),
     "copy": copy.copy,
     "deepcopy": copy.deepcopy,
-    "pickle": lambda s: pickle.loads(pickle.dumps(s)),
+    "pickle": lambda s: pickle.loads(pickle.dumps(s)),  # nosec B301
 }
 
 

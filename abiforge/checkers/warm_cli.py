@@ -94,7 +94,7 @@ def _client(args: list[str]) -> int:
 
     def plain() -> int:
         argv = [sys.executable, "-m", "abicheck", *args]
-        os.execv(sys.executable, argv)
+        os.execv(sys.executable, argv)  # nosec B606
 
     env = dict(os.environ)
     request = {
@@ -243,7 +243,9 @@ def _become_server(path: str, env: dict[str, str]) -> None:
         return
     if first(f"{own}.server"):
         module = "abiforge.checkers.warm_cli"
-        os.execve(sys.executable, [sys.executable, "-m", module, "--serve", own], env)
+        # Replace the worker with this interpreter and pass the environment directly.
+        args = [sys.executable, "-m", module, "--serve", own]
+        os.execve(sys.executable, args, env)  # nosec B606
 
 
 def _serve_one(connection, path: str, start_up: dict[str, str]) -> None:

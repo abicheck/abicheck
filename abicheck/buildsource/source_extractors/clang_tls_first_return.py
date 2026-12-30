@@ -144,6 +144,32 @@ def _default_initializer(record: Node, field: str) -> Node:
     return _single_child(chosen)
 
 
+def _tls_initializer_value(
+    variable: str,
+    field: str,
+    globals_: dict[str, Node],
+    owners: dict[str, Node],
+    functions: dict[str, Node],
+    refs: dict[str, set[str]],
+) -> str | None:
+    tls = globals_.get(variable, {})
+    owner = owners.get(field, {})
+    creation = _single_child(tls)
+    if (
+        not tls.get("tls")
+        or not tls.get("mangledName", "").startswith("_ZN12_GLOBAL__N_1")
+        or creation.get("kind") != "CXXConstructExpr"
+        or creation.get("inner")
+        or tls.get("type", {}).get("qualType") != owner.get("name")
+    ):
+        return None
+    init = _default_initializer(owner, field)
+    if init.get("kind") != "CallExpr":
+        return None
+    helper = functions.get(_ref(_single_child(init)), {})
+    return _constant_read(helper, globals_, refs)
+
+
 def collect_tls_first_returns(root: Node) -> dict[str, dict[str, str]]:
     """Return first-call scalar results for a private, nonescaping TLS object."""
     if not any(
@@ -186,22 +212,9 @@ def collect_tls_first_returns(root: Node) -> dict[str, dict[str, str]]:
         if result is None:
             continue
         variable, field = result
-        tls = globals_.get(variable, {})
-        owner = owners.get(field, {})
-        creation = _single_child(tls)
-        if (
-            not tls.get("tls")
-            or not tls.get("mangledName", "").startswith("_ZN12_GLOBAL__N_1")
-            or creation.get("kind") != "CXXConstructExpr"
-            or creation.get("inner")
-            or tls.get("type", {}).get("qualType") != owner.get("name")
-        ):
-            continue
-        init = _default_initializer(owner, field)
-        if init.get("kind") != "CallExpr":
-            continue
-        helper = functions.get(_ref(_single_child(init)), {})
-        literal = _constant_read(helper, globals_, refs)
+        literal = _tls_initializer_value(
+            variable, field, globals_, owners, functions, refs
+        )
         if literal is not None:
             observations[function["mangledName"]] = {TLS_FIRST_CALL: literal}
     return observations

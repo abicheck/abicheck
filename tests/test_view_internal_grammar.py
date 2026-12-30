@@ -729,9 +729,9 @@ class TestJunitCarriesBothNames:
     def test_the_readable_name_travels_as_a_property(self):
         if not _demangler_available():
             pytest.skip("no demangler available")
-        import xml.etree.ElementTree as ET
+        from defusedxml.ElementTree import fromstring
 
-        root = ET.fromstring(self._xml())
+        root = fromstring(self._xml())
         props = {
             p.get("name"): p.get("value")
             for tc in root.iter("testcase")
@@ -743,9 +743,9 @@ class TestJunitCarriesBothNames:
     def test_a_testcase_carries_at_most_one_properties_block(self):
         """Every consumer reads properties through a single
         `tc.find("properties")`, so a second block is invisible."""
-        import xml.etree.ElementTree as ET
+        from defusedxml.ElementTree import fromstring
 
-        root = ET.fromstring(self._xml())
+        root = fromstring(self._xml())
         for tc in root.iter("testcase"):
             assert len(tc.findall("properties")) <= 1
 
@@ -798,7 +798,7 @@ class TestCatalogDimensionsAreKeywordOnly:
         import pickle
 
         entry = REGISTRY.entries["func_removed"]
-        restored = pickle.loads(pickle.dumps(entry))
+        restored = pickle.loads(pickle.dumps(entry))  # nosec B301
         assert restored.entity is entry.entity
         assert restored.operation is entry.operation
 

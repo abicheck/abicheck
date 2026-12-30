@@ -44,8 +44,24 @@ from .model.source_name_table import merge_disagreeing, merged_canonical_types
 from .model.template_default_table import TemplateDefaults
 
 
+@dataclass(frozen=True, kw_only=True)
+class _TuSemanticSidecars:
+    """Optional header facts shared by individual and merged fragments."""
+
+    class_template_min_args: dict[str, int] | None = None
+    class_template_defined: dict[str, bool] | None = None
+    pack_index_constant_values: dict[str, str] | None = None
+    lambda_call_static: dict[str, bool] | None = None
+    lambda_call_kinds: dict[str, str] | None = None
+    castxml_source_contracts: dict[str, str] | None = None
+    public_macro_constants: dict[str, str] | None = None
+    #: Declaration slot -> its type with every alias resolved.
+    resolved_slot_types: dict[str, str] | None = None
+    extraction_provenance: dict[str, Any] | None = None
+
+
 @dataclass(frozen=True)
-class TuFragment:
+class TuFragment(_TuSemanticSidecars):
     """One translation unit's own header-AST parse, normalized to plain
     model entities (not raw AST) -- ADR-050 D3's "each producing a
     normalized ``TuFragment``".
@@ -97,29 +113,17 @@ class TuFragment:
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
     cxx_source_names: dict[str, str] | None = None
-    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
-    class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
-    pack_index_constant_values: dict[str, str] | None = field(
-        default=None, kw_only=True
-    )
-    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
-    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_inline_reach: InlineReach | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
-    castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
-    public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
-    #: Declaration slot -> its type with every alias resolved.
-    resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
     std_reexports: dict[str, str] | None = None
-    extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
-class MergedTuFragments:
+class MergedTuFragments(_TuSemanticSidecars):
     """The merged result across every contributing TU's :class:`TuFragment`
     -- entity lists/dicts folded via :func:`abicheck.tu_merge.merge_fragments`
     (ADR-050 D4), plus one representative fragment's AST provenance (see
@@ -161,26 +165,15 @@ class MergedTuFragments:
     cxx_concept_constraints: dict[str, str] | None = None
     cxx_deduction_guides: dict[str, str] | None = None
     cxx_source_names: dict[str, str] | None = None
-    class_template_min_args: dict[str, int] | None = field(default=None, kw_only=True)
-    class_template_defined: dict[str, bool] | None = field(default=None, kw_only=True)
-    pack_index_constant_values: dict[str, str] | None = field(
-        default=None, kw_only=True
-    )
-    lambda_call_static: dict[str, bool] | None = field(default=None, kw_only=True)
-    lambda_call_kinds: dict[str, str] | None = field(default=None, kw_only=True)
     cxx_witnessed_base_members: dict[str, tuple[str, ...]] | None = None
     cxx_inline_reach: InlineReach | None = None
     cxx_template_defaults: dict[str, TemplateDefaults] | None = None
     enum_using_bindings: dict[str, dict[str, str] | None] | None = None
-    castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
-    public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
-    resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
     #: Union of the TUs' tables (:func:`merged_std_reexports`): None when any TU
     #: is unmodelled or two TUs bind one name to different targets.
     std_reexports: dict[str, str] | None = None
-    extraction_provenance: dict[str, Any] | None = field(default=None, kw_only=True)
 
 
 def entity_key(kind: str, name: str) -> tuple[str, str]:
