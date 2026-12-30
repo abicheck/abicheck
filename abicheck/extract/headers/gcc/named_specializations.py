@@ -16,6 +16,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+from ..specialization_nesting import followed_names
+
 __all__ = ["acquire_completed", "named_specializations"]
 
 #: GCC reruns allowed per header set, rejected-line retries included.
@@ -60,7 +62,9 @@ def acquire_completed(
     for _ in range(_MAX_ROUNDS):
         found = [
             name
-            for name in named_specializations(rows, headers)
+            for name in followed_names(
+                named_specializations(rows, headers), first_parse=not accepted
+            )
             if name not in refused and name not in accepted
         ]
         if not found:

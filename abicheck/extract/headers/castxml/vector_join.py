@@ -31,6 +31,7 @@ from ..clang.c_target_vector_probe import (
 )
 from ..clang.c_union_transport_probe import c_union_argument_metadata
 from ..clang.pack_index_callback_returns import clang_pack_callback_returns
+from ..specialization_nesting import CompletedNames
 from .context import PACK_CALLBACK_RETURNS_ATTR
 from .function_type_cc import (
     files_mention_calling_convention,
@@ -144,6 +145,7 @@ def join_vector_spellings(
     lang: str | None,
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
+    completed_names: CompletedNames | None = None,
 ) -> Element:
     """Return *root* carrying the clang-derived type spellings and function-type
     calling conventions, using the sidecar.
@@ -190,6 +192,7 @@ def join_vector_spellings(
                 lang=lang,
                 resolved_lang_mode=resolved_lang_mode,
                 extra_hash_dirs=extra_hash_dirs,
+                completed_names=completed_names,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(

@@ -11,6 +11,7 @@ from __future__ import annotations
 import random
 
 import pytest
+from hypothesis import given, strategies as st
 
 from abicheck.extract.headers.castxml import out_of_line_inline as ool
 from abicheck.extract.headers.cxx_literal_scan import blank_cxx_literals
@@ -68,3 +69,17 @@ def _source(rng: random.Random) -> str:
 def test_blanking_once_gives_the_per_match_index(seed) -> None:
     text = _source(random.Random(seed))
     assert ool.index_out_of_line_inline(text) == _reference(text)
+
+
+@given(st.text("ab([{)]}<>, ", max_size=30), st.integers(0, 29))
+def test_matching_close_reads_every_bracket(text: str, start: int) -> None:
+    """Against a character walk: any bracket kind opens and closes a level."""
+    depth, expected = 0, None
+    for position, char in enumerate(text):
+        if position < start or char not in "([{)]}":
+            continue
+        depth += 1 if char in "([{" else -1
+        if char in ")]}" and depth == 0:
+            expected = position
+            break
+    assert ool._matching_close(text, start) == expected

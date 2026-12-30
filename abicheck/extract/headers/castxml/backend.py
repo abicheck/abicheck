@@ -59,6 +59,7 @@ from ..ast_config import (
 )
 from ..backend_protocol import HeaderParseRequest
 from ..clang.abi_target import compile_binary_abi_tokens, exported_cxx_abi
+from ..specialization_nesting import CompletedNames
 from ..toolchain import (
     _allow_unsupported_castxml_enabled,
     _resolve_force_cpp,
@@ -90,7 +91,10 @@ from .probe import (
     run_castxml,
 )
 from .source_contracts import mark_source_contracts, native_options as _native_options
-from .specialization_completion import complete_named_specializations
+from .specialization_completion import (
+    complete_named_specializations,
+    complete_specializations,
+)
 from .template_evidence import NATIVE_TEMPLATE_EVIDENCE
 from .variable_template_join import (
     attach_native_variable_templates,
@@ -325,6 +329,8 @@ def castxml_dump(
     target = CxxAbiTarget(abi) if abi else CxxAbiTarget.NONE
     joined_key = _joined_ast_key(key, force_cpp, clang_tokens, inline_scope)
 
+    added_names: list[str] = []
+
     def _with_clang_facts(root: Element, parsed_cpp: bool) -> Element:
         mark_source_contracts(root, source_options)
         if parsed_cpp and native_template_evidence:
@@ -343,6 +349,11 @@ def castxml_dump(
             "lang": lang,
             "extra_hash_dirs": extra_hash_dirs,
             "resolved_lang_mode": "c++" if parsed_cpp else "c",
+            "completed_names": CompletedNames(
+                tuple(added_names), complete_specializations(root, headers)
+            )
+            if parsed_cpp and clang_module_input(headers) is None
+            else None,
         }
         joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
         joined = join_variable_templates(joined, sidecar_key, **clang_inputs)
@@ -435,27 +446,47 @@ def castxml_dump(
         if _probe_only
         else (*headers, *extra_includes, *extra_hash_dirs)
     )
+    run_attempt = functools.partial(
+        _run_castxml_attempt,
+        cc_bin,
+        cc_id,
+        headers,
+        extra_includes,
+        sysroot=sysroot,
+        nostdinc=nostdinc,
+        gcc_options=gcc_options,
+        gcc_option_tokens=gcc_option_tokens,
+        castxml_bin=castxml_bin,
+        run=run,
+        dep_args=parse_deps.args,
+        outcome_only=_probe_only,
+    )
+
+    def _attempt(cpp: bool, templates: bool, native_evidence: bool) -> Element:
+        parse = functools.partial(
+            run_attempt,
+            force_cpp=cpp,
+            castxml_templates=templates,
+            castxml_features=_native_options(source_options, native_evidence),
+        )
+        if not cpp or clang_module_input(headers) is not None:
+            return parse(out_xml)
+        added_names.clear()
+        return parse(
+            out_xml,
+            complete=lambda root: complete_named_specializations(
+                root,
+                headers,
+                out_xml,
+                functools.partial(parse, evidence=False),
+                added_names,
+            ),
+        )
+
     try:
         try:
-            root = _run_castxml_attempt(
-                cc_bin,
-                cc_id,
-                headers,
-                extra_includes,
-                out_xml,
-                sysroot=sysroot,
-                nostdinc=nostdinc,
-                gcc_options=gcc_options,
-                gcc_option_tokens=gcc_option_tokens,
-                force_cpp=force_cpp,
-                castxml_templates=bool(_template_capability),
-                castxml_features=_native_options(
-                    source_options, native_template_evidence
-                ),
-                castxml_bin=castxml_bin,
-                run=run,
-                dep_args=parse_deps.args,
-                outcome_only=_probe_only,
+            root = _attempt(
+                force_cpp, bool(_template_capability), native_template_evidence
             )
         except SnapshotError as primary:
             if not _castxml_cpp_retry_allowed(
@@ -475,26 +506,7 @@ def castxml_dump(
                     and retry_templates
                     and castxml_supports_native_template_evidence(castxml_bin)
                 )
-                root = _run_castxml_attempt(
-                    cc_bin,
-                    cc_id,
-                    headers,
-                    extra_includes,
-                    out_xml,
-                    sysroot=sysroot,
-                    nostdinc=nostdinc,
-                    gcc_options=gcc_options,
-                    gcc_option_tokens=gcc_option_tokens,
-                    force_cpp=True,
-                    castxml_templates=retry_templates,
-                    castxml_features=_native_options(
-                        source_options, retry_native_evidence
-                    ),
-                    castxml_bin=castxml_bin,
-                    run=run,
-                    dep_args=parse_deps.args,
-                    outcome_only=_probe_only,
-                )
+                root = _attempt(True, retry_templates, retry_native_evidence)
                 final_force_cpp = True
                 native_template_evidence = retry_native_evidence
             except SnapshotError as retry_exc:
@@ -507,31 +519,6 @@ def castxml_dump(
         if entry is None:  # a probe
             check_deadline()
             return root
-        if final_force_cpp and clang_module_input(headers) is None:
-            root = complete_named_specializations(
-                root,
-                headers,
-                out_xml,
-                functools.partial(
-                    _run_castxml_attempt,
-                    cc_bin,
-                    cc_id,
-                    headers,
-                    extra_includes,
-                    sysroot=sysroot,
-                    nostdinc=nostdinc,
-                    gcc_options=gcc_options,
-                    gcc_option_tokens=gcc_option_tokens,
-                    force_cpp=True,
-                    castxml_templates=castxml_supports_templates(castxml_bin),
-                    castxml_features=_native_options(
-                        source_options, native_template_evidence
-                    ),
-                    castxml_bin=castxml_bin,
-                    run=run,
-                    dep_args=parse_deps.args,
-                ),
-            )
         manifest = parse_deps.manifest(
             search_dirs=compiler_search_dirs(cc_bin, cpp=final_force_cpp),
             exclude=is_aggregate_file,
@@ -600,11 +587,16 @@ def _run_castxml_attempt(
     dep_args: Callable[[], list[str]] = list,
     outcome_only: bool = False,
     completions: tuple[str, ...] = (),
+    complete: Callable[[Element], Element] | None = None,
+    evidence: bool = True,
 ) -> Element:
     """Parse one language mode, skipping XML and preprocessing for probes.
 
     *completions* are lines appended after the headers
-    (:mod:`.specialization_completion`).
+    (:mod:`.specialization_completion`). *complete* may replace the parsed root
+    and the document at *out_xml*; the preprocessor evidence is spliced into what
+    it leaves. *evidence* off skips that run, for a document *complete* reads:
+    the added lines change no header's text, so one run answers for all.
     """
     force_cpp20 = force_cpp and _detect_cpp20_headers(headers)
     agg_ext = ".hpp" if force_cpp else ".h"
@@ -664,9 +656,12 @@ def _run_castxml_attempt(
         root = _validate_castxml_output(
             result, out_xml, headers, force_cpp, castxml_bin=castxml_bin
         )
-        _record_calling_convention_macros(
-            root, cmd, out_xml, aggregate.parent, run, headers
-        )
+        if complete is not None:
+            root = complete(root)
+        if evidence:
+            _record_calling_convention_macros(
+                root, cmd, out_xml, aggregate.parent, run, headers
+            )
         return root
     finally:
         shutil.rmtree(aggregate.parent, ignore_errors=True)

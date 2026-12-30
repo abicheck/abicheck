@@ -366,6 +366,12 @@ current emitter, which is unchanged.
 `false-clean` — a gcc-backend dump reports a gained export or a lost `inline` as a plain addition.
 <!-- canary: tests/test_header_backend_fact_gaps_integration.py::test_the_gcc_backend_keeps_an_unexported_declaration_public -->
 
+#### A defaulted member whose `noexcept` clang has not evaluated reads as not `noexcept` (2026-12-30)
+
+**Status (2026-12-30): OPEN.** The compiler deduces the exception specification of `Whole(Whole &&) = default;` only when something needs it. Until then clang's AST JSON prints the type without `noexcept`, and `clang_noexcept_value` (`extract/headers/clang/qualifiers.py`) records "no". So when a member's move constructor loses `noexcept`, the finding names that member's constructor and not the defaulted ones that lose it with it. In a class template the value also depends on which other specializations were completed. A destructor in the same state is already recorded as unobserved; doing that here would drop the fact for every defaulted member, so the fix is to have the compiler evaluate it, as `noexcept_observations.py` does for written conditions.
+`false-clean` — a defaulted move that starts to throw is not reported.
+<!-- canary: tests/test_castxml_specialization_completion.py::test_a_defaulted_move_that_starts_to_throw_is_not_reported -->
+
 #### A member removed and another of its type put in its place reads as a rename (2026-12-25)
 
 **Status (2026-12-25): OPEN — the two are the same header text.** A release that drops `int id` and puts an unrelated `int fresh` at the same offset is reported as `FIELD_RENAMED` (`API_BREAK`): both names are in the finding, and the source does not compile, but an old program still runs only when the library kept the member's meaning. A binary and its headers do not say whether it did. When the types differ, the pair reads as a removed and changed member and is `BREAKING`. The generated pairs of edits (`abiforge/model/pairs`) insert members of another type for this reason.

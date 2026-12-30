@@ -266,20 +266,23 @@ def _placeholder(
 ) -> tuple[str, str, tuple[str, ...], frozenset[int]] | None:
     """``(marker, qualified scope, parameter signature, positions that take the
     class itself)`` of a castxml placeholder key, or ``None`` for any other
-    spelling."""
+    spelling and for a member of a specialization, whose owner the mangling
+    spells differently."""
     if is_synthetic_ctor_key(key):
         body = key[len(SYNTHETIC_CTOR_KEY_PREFIX) :]
         paren = body.find("(")
         if paren <= 0 or not body.endswith(")"):
             return None
         scope = body[:paren]
+        if "<" in scope:
+            return None
         params = [
             _expand_typedefs(p, scope, typedefs)
             for p in split_top_level(body[paren + 1 : -1])
         ]
         own = frozenset(i for i, p in enumerate(params) if _is_class(p, scope))
         return _CTOR, scope, _param_signature(params), own
-    if is_synthetic_dtor_key(key) and len(key) > 1:
+    if is_synthetic_dtor_key(key) and len(key) > 1 and "<" not in key:
         return _DTOR, key[1:], (), frozenset()
     return None
 
@@ -327,8 +330,6 @@ def resolve_special_member_linker_names(
         if parsed is None:
             continue
         marker, scope, decl_sig, takes_class[idx] = parsed
-        if "<" in scope:
-            continue  # a template: the mangling spells its owner differently
         declared.setdefault((marker, scope), []).append((idx, decl_sig))
     if not declared:
         return {}
