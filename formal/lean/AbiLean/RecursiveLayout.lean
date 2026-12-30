@@ -158,6 +158,39 @@ theorem Path.same_span {r₁ t₁ r₂ t₂ : Ty} (p : Path r₁ t₁) (q : Path
     (p.offset, p.offset + (summary t₁).size) = (q.offset, q.offset + (summary t₂).size) := by
   rw [p.offset_from_steps, q.offset_from_steps, sameSteps, sameExtent]
 
+/-- A byte-offset table in declaration order for a sequential record. -/
+def fieldOffsets (start : Nat) : List Summary → List Nat
+  | [] => []
+  | field :: rest =>
+    let offset := alignUp start field.alignment
+    offset :: fieldOffsets (offset + field.size) rest
+
+theorem fieldOffset_lookup (start : Nat) (before after : List Summary) (field : Summary) :
+    (fieldOffsets start (before ++ field :: after))[before.length]? =
+      some (alignUp (endFrom start before) field.alignment) := by
+  induction before generalizing start with
+  | nil => simp [fieldOffsets, endFrom]
+  | cons head rest ih =>
+    simpa [fieldOffsets, endFrom] using ih (alignUp start head.alignment + head.size)
+
+/-- Compose offsets from the complete observed record tables. Bounds still
+    come from the typed path; a failed lookup is never an offset of zero. -/
+def Path.replay {root leaf : Ty} : Path root leaf → Option Nat
+  | .here _ => some 0
+  | @Path.index child _ _ i _ rest => rest.replay.map ((i * (summary child).size) + ·)
+  | @Path.field child _ before requested after rest => do
+    let field := member requested (summary child)
+    let start ← (fieldOffsets 0 (members before ++ field :: members after))[(members before).length]?
+    let suffix ← rest.replay
+    return start + suffix
+
+theorem Path.replay_exact {root leaf : Ty} (p : Path root leaf) :
+    p.replay = some p.offset := by
+  induction p with
+  | here => rfl
+  | index _ _ _ _ ih => simp [replay, offset, ih]
+  | field _ _ _ _ ih => simp [replay, offset, fieldOffset_lookup, ih]
+
 /- C17 and C++17 share this instance when unsigned char has size/alignment
 1/1 and unsigned int 4/4. Use _Alignas in C and alignas in C++ on value.
 The caller checks each frontend independently. -/

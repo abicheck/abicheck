@@ -53,6 +53,45 @@ def runtime (p : Profile) : List Nat :=
   [if p.1 = .base then 1 else 0, if p.1 = .newIsolated then 0 else 1] ++
     tls ++ tls.take 3 ++ tls.drop 3
 
+inductive Provider
+  | left | right
+  deriving DecidableEq
+
+/-- A TLS address is represented by a namespace and a provider identity.
+    Threads keep their own store for those identities. -/
+abbrev Cell := Nat × Provider
+
+def bindings (p : Profile) : Cell × Cell :=
+  let (scope, order, left, right) := p
+  match scope, order with
+  | .newIsolated, _ => ((1, .left), (2, .right))
+  | _, .leftFirst =>
+    let ns := if scope = .base then 0 else 1
+    ((ns, .left), (ns, if localBinding right then .right else .left))
+  | _, .rightFirst =>
+    let ns := if scope = .base then 0 else 1
+    ((ns, if localBinding left then .left else .right), (ns, .right))
+
+def initialTLS (cell : Cell) : Nat :=
+  if cell.2 = .left then 17 else 29
+
+def writeTLS (store : Cell → Nat) (cell : Cell) (value : Nat) : Cell → Nat :=
+  fun address => if address = cell then value else store address
+
+def runtimeFromBindings (p : Profile) : List Nat :=
+  let (left, right) := bindings p
+  let before := [if left = right then 1 else 0, initialTLS left, initialTLS right]
+  let main := writeTLS (writeTLS initialTLS left 41) right 59
+  let after := [main left, main right]
+  [if left.1 = 0 then 1 else 0, if left.1 = right.1 then 1 else 0] ++
+    before ++ after ++ before ++ after
+
+/-- The worker starts with a fresh TLS store. Its initial values do not
+    include either write from the main thread. -/
+theorem binding_machine_refines_trace (p : Profile) : runtimeFromBindings p = runtime p := by
+  rcases p with ⟨scope, order, left, right⟩
+  cases scope <;> cases order <;> cases left <;> cases right <;> decide
+
 def broken (p : Profile) : Bool := runtime p != runtime (p.1, p.2.1, .ordinary, .ordinary)
 
 theorem namespace_binding_needs_context : ¬ Exact binaryFacts aliases := by

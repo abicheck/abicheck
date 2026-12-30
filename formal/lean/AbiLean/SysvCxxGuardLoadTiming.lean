@@ -42,24 +42,67 @@ def leftPreempted (p : Profile) : Bool := p.1 && p.2.1 && p.2.2.1 == .early
 
 def rightPreempted (p : Profile) : Bool := p.1 && p.2.1 && p.2.2.1 != .late
 
+inductive LoaderEvent
+  | publishThird | relocateLeft | relocateRight
+
+structure Relocated where
+  thirdVisible : Bool := false
+  leftOwner : Option Nat := none
+  rightOwner : Option Nat := none
+
+def Relocated.step (exported global : Bool) (state : Relocated) : LoaderEvent → Relocated
+  | .publishThird => { state with thirdVisible := exported && global }
+  | .relocateLeft => { state with leftOwner := some (if state.thirdVisible then 2 else 0) }
+  | .relocateRight => { state with rightOwner := some (if state.thirdVisible then 2 else 1) }
+
+def Timing.events : Timing → List LoaderEvent
+  | .early => [.publishThird, .relocateLeft, .relocateRight]
+  | .between => [.relocateLeft, .publishThird, .relocateRight]
+  | .late => [.relocateLeft, .relocateRight, .publishThird]
+
+def relocated (p : Profile) : Relocated :=
+  p.2.2.1.events.foldl (Relocated.step p.1 p.2.1) {}
+
+theorem relocation_machine_refines_owners (p : Profile) :
+    (relocated p).leftOwner = some (if leftPreempted p then 2 else 0) ∧
+    (relocated p).rightOwner = some (if rightPreempted p then 2 else 1) := by
+  rcases p with ⟨exposed, visible, timing, order⟩
+  cases exposed <;> cases visible <;> cases timing <;> cases order <;> decide
+
 def leftResult (p : Profile) : Nat := if leftPreempted p then 41 else 17
 
 def rightResult (p : Profile) : Nat := if rightPreempted p then 41 else 29
 
 def asNat (b : Bool) : Nat := if b then 1 else 0
 
-def runtime (p : Profile) : List Nat :=
-  let shared := asNat (leftPreempted p && rightPreempted p)
-  let first := if p.2.2.2 then rightResult p else leftResult p
-  let second := if p.2.2.2 then leftResult p else rightResult p
-  let leftOwner := if leftPreempted p then 2 else 0
-  let rightOwner := if rightPreempted p then 2 else 1
+def renderRuntime (p : Profile) (leftOwner rightOwner : Nat) : List Nat :=
+  let leftPreempted := leftOwner == 2
+  let rightPreempted := rightOwner == 2
+  let shared := asNat (leftPreempted && rightPreempted)
+  let left := if leftPreempted then 41 else 17
+  let right := if rightPreempted then 41 else 29
+  let first := if p.2.2.2 then right else left
+  let second := if p.2.2.2 then left else right
   let firstOwner := if p.2.2.2 then rightOwner else leftOwner
   let secondOwner := if p.2.2.2 then leftOwner else rightOwner
-  let firstAttempts := asNat (if p.2.2.2 then !rightPreempted p else !leftPreempted p)
-  let secondAttempts := asNat (if p.2.2.2 then !leftPreempted p else !rightPreempted p)
+  let firstAttempts := asNat (if p.2.2.2 then !rightPreempted else !leftPreempted)
+  let secondAttempts := asNat (if p.2.2.2 then !leftPreempted else !rightPreempted)
   [asNat p.2.1, 0, shared, first, first, second, firstAttempts, secondAttempts,
     firstOwner, secondOwner, shared, firstOwner, secondOwner, p.2.2.1.priorRelocations]
+
+def runtime (p : Profile) : List Nat :=
+  renderRuntime p (if leftPreempted p then 2 else 0) (if rightPreempted p then 2 else 1)
+
+def runtimeFromRelocations (p : Profile) : Option (List Nat) := do
+  let state := relocated p
+  let left ← state.leftOwner
+  let right ← state.rightOwner
+  return renderRuntime p left right
+
+theorem relocation_machine_refines_trace (p : Profile) :
+    runtimeFromRelocations p = some (runtime p) := by
+  obtain ⟨left, right⟩ := relocation_machine_refines_owners p
+  simp [runtimeFromRelocations, runtime, left, right]
 
 def released (p : Profile) : Profile := (false, p.2)
 
