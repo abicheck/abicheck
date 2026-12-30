@@ -133,6 +133,14 @@ _SIZED = "-fsized-deallocation"
         ("clang", (_SIZED,), True, [_SIZED]),
         # What a response file holds is unknown, so it is not overridden.
         ("clang", ("-std=c++17", "@flags.rsp"), True, []),
+        # Clang rejects a module or PCH file built under the other setting.
+        ("clang", ("-fmodule-file=m=m.pcm",), True, []),
+        ("clang", ("-fmodule-file=m.pcm",), True, []),
+        ("clang", ("-fprebuilt-module-path=pcms",), True, []),
+        ("clang", ("-include-pch", "a.pch"), True, []),
+        ("clang", ("-Xclang", "-include-pch", "-Xclang", "a.pch"), True, []),
+        # A module map, or the switch alone, reads no file built before.
+        ("clang", ("-fmodules", "-fmodule-map-file=m"), True, [_SIZED]),
         ("clang", (), False, []),
         ("clang-cl", (), True, []),
     ],

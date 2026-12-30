@@ -73,6 +73,14 @@ _BASELINE_CPU = re.compile(r"-march=(?:x86-64|k8|nocona|core2)")
 _BEFORE_CXX14 = re.compile(r"(?:c|gnu)\+\+(?:98|03|0x|11)")
 #: Intel's compiler optimizes unless it is asked for debug information.
 _INTEL_DEBUG = re.compile(r"-g(?:\d|gdb\d?|dwarf(?:-\d)?|line-tables-only)?|-debug")
+#: Options whose file fixes the language settings of the parse that reads it.
+_DECIDED_ELSEWHERE = (
+    "@",
+    "-fmodule-file=",
+    "-fprebuilt-module-path",
+    "-include-pch",
+    "--include-pch",
+)
 
 
 def _last(argv: Sequence[str], on: str, off: str) -> bool | None:
@@ -125,9 +133,13 @@ def gcc_sized_deallocation(argv: Sequence[str]) -> list[str]:
 
     Before version 19 Clang has no ``operator delete(void*, size_t, align_val_t)``
     unless asked, so a header that calls it did not parse: 73 of the 78 public
-    headers of Intel SVS. A response file may hold an option that decides it.
+    headers of Intel SVS. A response file may hold an option that decides it, and
+    Clang rejects a module or PCH file built under the other setting.
     """
-    if any(arg.startswith("@") or arg.endswith("sized-deallocation") for arg in argv):
+    if any(
+        arg.startswith(_DECIDED_ELSEWHERE) or arg.endswith("sized-deallocation")
+        for arg in argv
+    ):
         return []
     return ["-fsized-deallocation"] if _sized_deallocation(argv) else []
 
