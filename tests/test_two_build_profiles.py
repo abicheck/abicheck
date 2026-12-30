@@ -5,11 +5,13 @@ from __future__ import annotations
 import csv
 import json
 from collections import Counter
+from io import StringIO
 from itertools import product
 from pathlib import Path
 
 import pytest
 
+from abiforge.run.sysv_boundary_audit import RESEARCH, audit, write_table
 from abiforge.run.two_build_profiles import classify_profiles
 
 AXES = ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
@@ -138,3 +140,30 @@ def test_sysv_two_build_inventory_covers_registered_classes() -> None:
         }
         if entry["status"] == "artifact_matrix_measured":
             assert entry["receipt"] in inventory["receipt_sha256"]
+
+
+def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> None:
+    rows = audit()
+    archived = [
+        row for row in rows if row["native_fixture_floor"] != "fresh-native-probe"
+    ]
+    assert len(archived) == 186 and len(rows) == 204
+    assert len({row["slot"] for row in rows}) == 30
+    assert sum(row["checker_coverage"] == "conditional" for row in archived) == 38
+    assert all(
+        row["external_fact"]
+        for row in archived
+        if row["checker_coverage"] == "conditional"
+    )
+    by_name = {row["class"]: row for row in rows}
+    assert by_name["c-declaration"]["condition_levels"] == "L1 | L2"
+    assert by_name["cxx-declaration"]["condition_levels"] == "L2"
+    assert (
+        by_name["hidden-cross-dso-tls-destructor-order"]["condition_levels"] == "L4+L5"
+    )
+    assert by_name["callee-saved-rbx"]["verdict_scope"] == "native-probe"
+    table = StringIO()
+    write_table(table, rows)
+    assert table.getvalue() == (RESEARCH / "sysv-boundary-evidence.csv").read_text(
+        encoding="utf-8"
+    )

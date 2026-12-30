@@ -9,7 +9,7 @@ from shutil import which
 
 import pytest
 
-from abiforge.checkers.sysv_contextual import compare_builds
+from abiforge.checkers.sysv_contextual import compare_builds, decide_builds
 from abiforge.model import (
     sysv_cxx_exceptions as exception_models,
     sysv_cxx_tls_dlclose as close_models,
@@ -17,6 +17,7 @@ from abiforge.model import (
     sysv_cxx_tls_teardown_order as order_models,
 )
 from abiforge.model.calibration import Source
+from abiforge.model.sysv_contextual_scenarios import artifact_witnesses
 from abiforge.model.sysv_cxx_casts import HIDDEN
 from abiforge.model.sysv_cxx_tls_hook_versions import RELEASED as RELEASED_HOOKS
 from abiforge.run import (
@@ -47,6 +48,25 @@ pytestmark = [
 
 def _build(path: Path, source: Source) -> None:
     exceptions._build_source_provider(path, source)
+
+
+def _automatic_proofs(left: Path, right: Path) -> set[str]:
+    _, verdicts = decide_builds(
+        {"provider": (left / "libpilot.so", right / "libpilot.so")},
+        [],
+        source_pairs={
+            "provider": (
+                left / "compile_commands.json",
+                right / "compile_commands.json",
+            )
+        },
+        public_headers={"provider": (left / "api.h", right / "api.h")},
+    )
+    return {
+        route.target[0]
+        for route in artifact_witnesses(verdicts)
+        if route.target is not None
+    }
 
 
 def _findings(left: Path, right: Path, *, l4: bool = True) -> dict[str, str]:
@@ -155,6 +175,9 @@ def test_source_contracts(
     assert _findings(left, right).get(key) == "L4"
     assert key not in _findings(left, right, l4=False)
     assert key not in _findings(left, compatible)
+    if key in {"hidden-exception-selection", "hidden-unwind-cleanup"}:
+        assert _automatic_proofs(left, right) == {key}
+        assert not _automatic_proofs(left, compatible)
 
 
 def _guard_builder(case: str) -> Callable[[Path, bool, bool], object]:
@@ -197,6 +220,27 @@ def test_static_guard_conditions(tmp_path: Path, case: str, checks: set[str]) ->
     build(compatible, False, False)
     assert checks <= _findings(left, right).keys()
     assert not checks & _findings(left, compatible).keys()
+
+    assert _automatic_proofs(left, right) == (
+        {"hidden-static-guard-exception-retry"} if case in {"retry", "abort"} else set()
+    )
+    assert not _automatic_proofs(left, compatible)
+    if case == "retry":
+        warmed = tmp_path / "warmed"
+        _build(
+            warmed,
+            Source(
+                retry._HEADER,
+                (right / "pilot.cpp").read_text()
+                + """
+static int ready() { return 73; }
+static int warmed = cached(ready);
+""",
+                is_cxx=True,
+            ),
+        )
+        assert "hidden-static-guard-exception-retry" in _findings(left, warmed)
+        assert not _automatic_proofs(left, warmed)
 
 
 def test_tls_lifecycle_conditions(tmp_path: Path) -> None:
@@ -279,7 +323,7 @@ def test_alias_only_disables_one_version_of_tls_registration(tmp_path: Path) -> 
         (omitted, False, False),
         (control, True, True),
     ):
-        artifact = hooks._build_provider(
+        hooks._build_provider(
             directory,
             "g++",
             RELEASED_HOOKS,
@@ -287,10 +331,205 @@ def test_alias_only_disables_one_version_of_tls_registration(tmp_path: Path) -> 
             register_legacy=register,
             control=variant,
         )
-        _compile_database(
-            directory,
-            "pilot.cpp",
-            ["g++", *artifact["flags"], "pilot.cpp", "-o", "libpilot.so"],
-        )
     assert _findings(release, omitted) == {"elf-tls-weak-version-need-lifecycle": "L4"}
     assert _findings(release, control) == {}
+
+
+def test_cli_decides_two_scenarios_for_the_same_cast(tmp_path: Path) -> None:
+    import json
+    import subprocess
+    import sys
+
+    left, right = tmp_path / "left", tmp_path / "right"
+    _build(left, casts._provider(3, HIDDEN))
+    _build(right, casts._provider(1, HIDDEN))
+    path = tmp_path / "contract.json"
+    target = {
+        "check": "hidden-dynamic-cast",
+        "component": "provider",
+        "subject": "entry",
+    }
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "scenarios": [
+                    target
+                    | {
+                        "name": "requires-right",
+                        "facts": {"requires_cast_to_affected_target": True},
+                    },
+                    target
+                    | {
+                        "name": "left-only",
+                        "facts": {"requires_cast_to_affected_target": False},
+                    },
+                    target | {"name": "unknown-usage", "facts": {}},
+                    target
+                    | {"name": "unobserved", "subject": "unseen_factory", "facts": {}},
+                ],
+            }
+        )
+    )
+    report = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--component",
+            "provider",
+            str(left / "libpilot.so"),
+            str(right / "libpilot.so"),
+            "--compile-db",
+            "provider",
+            str(left / "compile_commands.json"),
+            str(right / "compile_commands.json"),
+            "--contract",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    rows = json.loads(report.stdout)["scenario_verdicts"]
+    assert {row["scenario"]: row["outcome"] for row in rows} == {
+        "requires-right": "breaking",
+        "left-only": "compatible",
+        "unknown-usage": "unknown",
+        "unobserved": "unknown",
+    }
+    assert {row["finding"]["level"] for row in rows if row["finding"] is not None} == {
+        "L4"
+    }
+    assert rows[-2]["missing_facts"] == ["requires_cast_to_affected_target"]
+    assert rows[-1]["unknown_reason"] == "finding_not_observed"
+
+
+@pytest.mark.parametrize("protected", (True, False))
+@pytest.mark.parametrize("cross_tu", (True, False))
+def test_automatic_verdict_for_a_closed_public_cast_path(
+    tmp_path: Path,
+    protected: bool,
+    cross_tu: bool,
+) -> None:
+    from subprocess import run
+
+    from abiforge.checkers.sysv_contextual import decide_builds
+
+    before, after = tmp_path / "before", tmp_path / "after"
+    for directory, mask in ((before, 3), (after, 1)):
+        fixture = casts._provider(mask, HIDDEN)
+        header = fixture.header
+        if protected:
+            header = header.replace(
+                'extern "C" Root* entry();',
+                'extern "C" __attribute__((visibility("protected"))) Root* entry();',
+            )
+        wrapper = """
+extern "C" Right* as_right() { return dynamic_cast<Right*>(entry()); }
+"""
+        if cross_tu:
+            directory.mkdir()
+            (directory / "api.h").write_text(header)
+            (directory / "pilot.cpp").write_text(fixture.implementation)
+            (directory / "wrapper.cpp").write_text('#include "api.h"\n' + wrapper)
+            flags = ["g++", "-std=c++17", "-shared", "-fPIC"]
+            run(
+                [*flags, "pilot.cpp", "wrapper.cpp", "-o", "libpilot.so"],
+                cwd=directory,
+                check=True,
+                timeout=30,
+            )
+            _compile_database(
+                directory,
+                "pilot.cpp",
+                [*flags, "pilot.cpp"],
+                extra_sources=("wrapper.cpp",),
+            )
+        else:
+            _build(
+                directory, Source(header, fixture.implementation + wrapper, is_cxx=True)
+            )
+    _, rows = decide_builds(
+        {"library": (before / "libpilot.so", after / "libpilot.so")},
+        [],
+        source_pairs={
+            "library": (
+                before / "compile_commands.json",
+                after / "compile_commands.json",
+            )
+        },
+    )
+    cast = {row.scenario: row for row in rows if row.target[0] == "hidden-dynamic-cast"}
+    assert cast["unspecified"].outcome == "unknown"
+    if protected:
+        public = cast["public return path: as_right"]
+        assert public.outcome == "breaking"
+        assert public.reachable_from_builds
+        assert "L5" in public.facts["requires_cast_to_affected_target"].source
+    else:
+        assert set(cast) == {"unspecified"}
+
+
+def test_public_cross_cast_witness_from_paired_builds(tmp_path: Path) -> None:
+    import json
+    import sys
+    from subprocess import run
+
+    old, new, control, initialized = (
+        tmp_path / label for label in ("old", "new", "control", "initialized")
+    )
+    for root, mask in ((old, 3), (new, 1), (control, 3)):
+        _build(root, casts._provider(mask, HIDDEN))
+    source = casts._provider(1, HIDDEN)
+    _build(
+        initialized,
+        Source(
+            source.header,
+            source.implementation.replace(
+                "static Channel1 object;",
+                "static Channel1 make() { return {}; }\nstatic Channel1 object = make();",
+            ),
+            is_cxx=True,
+        ),
+    )
+
+    def compare(right: Path, header: Path | None) -> dict:
+        command = [
+            sys.executable,
+            "-m",
+            "abiforge.run.sysv_contextual_checks",
+            "--auto",
+        ]
+        command += [
+            "--component",
+            "library",
+            str(old / "libpilot.so"),
+            str(right / "libpilot.so"),
+        ]
+        command += [
+            "--compile-db",
+            "library",
+            str(old / "compile_commands.json"),
+            str(right / "compile_commands.json"),
+        ]
+        if header is not None:
+            command += ["--public-header", "library", str(old / "api.h"), str(header)]
+        result = run(command, check=True, capture_output=True, text=True, timeout=60)
+        return json.loads(result.stdout)
+
+    report = compare(new, new / "api.h")
+    assert report["existential_verdict"] == "BREAKING"
+    routes = report["breaking_routes"]
+    assert len(routes) == 1
+    assert routes[0]["scenario"] == "dynamic_cast<Right*>(entry())"
+    assert routes[0]["evidence"] == "paired_artifacts"
+    assert compare(new, None)["existential_verdict"] == "UNKNOWN"
+    assert compare(control, control / "api.h")["existential_verdict"] == "UNKNOWN"
+    assert (
+        compare(initialized, initialized / "api.h")["existential_verdict"] == "UNKNOWN"
+    )
+    unrelated = new / "copy.h"
+    unrelated.write_bytes((new / "api.h").read_bytes())
+    assert compare(new, unrelated)["existential_verdict"] == "UNKNOWN"

@@ -1,0 +1,200 @@
+/- SPDX-License-Identifier: Apache-2.0 -/
+import Std
+
+/- The boundary contract of a linked consumer with Linux x86-64 SysV/LP64
+   providers. Raw addresses are compared as contractual identities, e.g. two
+   names aliasing one object, not as ASLR-dependent virtual addresses. -/
+namespace AbiLean.SysvBoundary
+
+inductive Operation
+  | load | bind | access | call | dispatch | protocol | value
+  deriving DecidableEq, Repr
+
+def operations : List Operation :=
+  [.load, .bind, .access, .call, .dispatch, .protocol, .value]
+
+theorem operation_bound : operations.length = 7 := rfl
+
+theorem operation_complete (op : Operation) : op ∈ operations := by
+  cases op <;> decide
+
+/-- Observable parts of an ABI contact. The language-level contract chooses
+    which contacts are observable. Indices, paths, sizes and observable
+    values are parameters and may be unbounded. -/
+inductive Slot
+  | image | dependency | versionAdmission
+  | name | version | bindingIdentity | bindingKind
+  | address | extent | alignment | representation | aliasIdentity | tlsAddress
+  | argument | result | stack | varargs | savedRegisters | controlState
+  | virtualSlot | adjustment | constructionTable | memberPointer
+  | lifetime | arrayCookie | guard | rtti | unwind | callback
+  | compiledValue
+  deriving DecidableEq, Repr
+
+def Slot.operation : Slot → Operation
+  | .image | .dependency | .versionAdmission => .load
+  | .name | .version | .bindingIdentity | .bindingKind => .bind
+  | .address | .extent | .alignment | .representation | .aliasIdentity | .tlsAddress => .access
+  | .argument | .result | .stack | .varargs | .savedRegisters | .controlState => .call
+  | .virtualSlot | .adjustment | .constructionTable | .memberPointer => .dispatch
+  | .lifetime | .arrayCookie | .guard | .rtti | .unwind | .callback => .protocol
+  | .compiledValue => .value
+
+def slots : List Slot :=
+  [.image, .dependency, .versionAdmission,
+   .name, .version, .bindingIdentity, .bindingKind,
+   .address, .extent, .alignment, .representation, .aliasIdentity, .tlsAddress,
+   .argument, .result, .stack, .varargs, .savedRegisters, .controlState,
+   .virtualSlot, .adjustment, .constructionTable, .memberPointer,
+   .lifetime, .arrayCookie, .guard, .rtti, .unwind, .callback, .compiledValue]
+
+theorem slot_bound : slots.length = 30 := rfl
+
+theorem slot_complete (slot : Slot) : slot ∈ slots := by
+  cases slot <;> decide
+
+theorem every_operation_has_a_slot (op : Operation) :
+    ∃ slot ∈ slots, slot.operation = op := by
+  cases op
+  · exact ⟨.image, slot_complete _, rfl⟩
+  · exact ⟨.name, slot_complete _, rfl⟩
+  · exact ⟨.address, slot_complete _, rfl⟩
+  · exact ⟨.argument, slot_complete _, rfl⟩
+  · exact ⟨.virtualSlot, slot_complete _, rfl⟩
+  · exact ⟨.lifetime, slot_complete _, rfl⟩
+  · exact ⟨.compiledValue, slot_complete _, rfl⟩
+
+/-- A contact carries the full request and history. The history lets the same
+    step model repeated calls and context-dependent runtime protocols. -/
+structure Request (Input : Type) where
+  slot : Slot
+  input : Input
+
+abbrev Boundary (Input Output : Type) :=
+  List (Request Input × Output) → Request Input → Output
+
+inductive Consumer (Input Output Result : Type)
+  | done (result : Result)
+  | next (request : Request Input) (resume : Output → Consumer Input Output Result)
+
+variable {Input Output Result : Type}
+
+def run (provider : Boundary Input Output)
+    (history : List (Request Input × Output)) :
+    Nat → Consumer Input Output Result → Option Result
+  | _, .done result => some result
+  | 0, .next _ _ => none
+  | fuel + 1, .next request resume =>
+    let answer := provider history request
+    run provider ((request, answer) :: history) fuel (resume answer)
+
+/-- A reachable mismatch at a contact, after a prefix shared by both runs. -/
+inductive FirstMismatch (old new : Boundary Input Output) :
+    List (Request Input × Output) → Nat → Consumer Input Output Result → Slot → Prop
+  | here (different : old history request ≠ new history request) :
+    FirstMismatch old new history (fuel + 1) (.next request resume) request.slot
+  | later (same : old history request = new history request)
+      (rest : FirstMismatch old new ((request, old history request) :: history)
+        fuel (resume (old history request)) slot) :
+    FirstMismatch old new history (fuel + 1) (.next request resume) slot
+
+/-- A different finite outcome requires a different reachable contact. The
+    quantification is over arbitrary fuel, requests and consumer programs. -/
+theorem first_mismatch (old new : Boundary Input Output)
+    (history : List (Request Input × Output)) (fuel : Nat)
+    (consumer : Consumer Input Output Result)
+    (different : run old history fuel consumer ≠ run new history fuel consumer) :
+    ∃ slot ∈ slots, FirstMismatch old new history fuel consumer slot := by
+  induction fuel generalizing history consumer with
+  | zero =>
+    cases consumer <;> exact False.elim (different rfl)
+  | succ fuel ih =>
+    cases consumer with
+    | done _ => exact False.elim (different rfl)
+    | next request resume =>
+      by_cases same : old history request = new history request
+      · have rest :
+          run old ((request, old history request) :: history) fuel
+            (resume (old history request)) ≠
+          run new ((request, old history request) :: history) fuel
+            (resume (old history request)) := by
+          intro h
+          apply different
+          simp only [run]
+          rw [← same]
+          exact h
+        obtain ⟨slot, member, mismatch⟩ := ih _ _ rest
+        exact ⟨slot, member, .later same mismatch⟩
+      · exact ⟨request.slot, slot_complete request.slot, .here same⟩
+
+/-- Runtime outcomes can differ only at one of the seven operations. The
+    refinement to a slot is constructive for an actual divergent trace. -/
+theorem operation_of_difference (old new : Boundary Input Output)
+    (fuel : Nat) (consumer : Consumer Input Output Result)
+    (different : run old [] fuel consumer ≠ run new [] fuel consumer) :
+    ∃ op ∈ operations, ∃ slot ∈ slots, slot.operation = op ∧
+        FirstMismatch old new [] fuel consumer slot := by
+  obtain ⟨slot, member, mismatch⟩ := first_mismatch old new [] fuel consumer different
+  exact ⟨slot.operation, operation_complete slot.operation, slot, member, rfl, mismatch⟩
+
+/-- Pairwise agreement at each boundary operation preserves every finite
+    result of a shared consumer, including refusal or exhaustion of fuel. -/
+theorem compare_by_operation (old new : Boundary Input Output)
+    (agree : ∀ op ∈ operations, ∀ history request, request.slot.operation = op →
+      old history request = new history request)
+    (history : List (Request Input × Output)) (fuel : Nat)
+    (consumer : Consumer Input Output Result) :
+    run old history fuel consumer = run new history fuel consumer := by
+  induction fuel generalizing history consumer with
+  | zero => cases consumer <;> rfl
+  | succ fuel ih =>
+    cases consumer with
+    | done _ => rfl
+    | next request resume =>
+      have same := agree _ (operation_complete request.slot.operation) history request rfl
+      simp only [run]
+      rw [← same]
+      exact ih _ _
+
+/-- In the model any one slot can differ while every other slot agrees.
+    This is a separation result for the model, not a claim about which
+    individual changes a native compiler can generate in isolation. -/
+theorem slots_independent (slot : Slot) :
+    ∃ old new : Boundary Unit Bool,
+      (∀ history request, request.slot ≠ slot → old history request = new history request) ∧
+      ∃ consumer : Consumer Unit Bool Bool, run old [] 1 consumer ≠ run new [] 1 consumer := by
+  refine ⟨fun _ _ => false, fun _ request => decide (request.slot = slot), ?_, ?_⟩
+  · intro _ _ h
+    simp [h]
+  · refine ⟨.next ⟨slot, ()⟩ .done, ?_⟩
+    simp [run]
+
+private def above : List Nat → Nat
+  | [] => 0
+  | i :: rest => max (i + 1) (above rest)
+
+private theorem below_above {i : Nat} {checked : List Nat} (member : i ∈ checked) :
+    i < above checked := by
+  induction checked with
+  | nil => cases member
+  | cons j rest ih =>
+    rcases List.mem_cons.mp member with equal | later
+    · subst j
+      exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_left _ _)
+    · exact Nat.lt_of_lt_of_le (ih later) (Nat.le_max_right _ _)
+
+private def query (i : Nat) : Consumer Nat Bool Bool :=
+  .next ⟨.address, i⟩ .done
+
+/-- Even one slot with unbounded requests admits a defect beyond any finite
+    list of tested arguments when the provider's responses are unrestricted. -/
+theorem finite_requests_do_not_bound_tests (checked : List Nat) :
+    ∃ old new : Boundary Nat Bool,
+      (∀ i ∈ checked, run old [] 1 (query i) = run new [] 1 (query i)) ∧
+      ∃ i, run old [] 1 (query i) ≠ run new [] 1 (query i) := by
+  refine ⟨fun _ _ => false, fun _ request => decide (request.input = above checked), ?_, ?_⟩
+  · intro i member
+    simp [run, query, Nat.ne_of_lt (below_above member)]
+  · exact ⟨above checked, by simp [run, query]⟩
+
+end AbiLean.SysvBoundary
