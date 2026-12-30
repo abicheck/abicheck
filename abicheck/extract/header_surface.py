@@ -32,6 +32,7 @@ from ..storage.ast_size_observer import sole_observer
 from ..storage.code_identity import abicheck_code_fingerprint
 from ..storage.header_ast_cache import ast_acquisition_active, run_ast_acquisition
 from ..storage.header_observation_cache import load_or_observe
+from ..storage.persistent_cache import later_reader_possible
 from ..storage.tu_parse_store import content_key
 from . import cache_dep_manifest
 from .header_ast_fields import (
@@ -168,9 +169,11 @@ def parse_header_ast_fields(
         return _normalized(parser, producer)
     shared = ast_acquisition_active()
     if shared and sole_observer():
-        # Still published (another run may bind it to another binary), but
-        # read past the request's table, so its declarations are ours.
-        surface = _observe(parser, producer=producer, publish=True, retain=False)
+        # Published for another binary with these headers, if one can follow.
+        # Read past the request's table, so its declarations are ours.
+        surface = _observe(
+            parser, producer=producer, publish=later_reader_possible(), retain=False
+        )
         if source.exports == NO_EXPORTS:
             return surface.fields
         return _rebind_fields(
@@ -178,7 +181,9 @@ def parse_header_ast_fields(
         )
     # A release can amortize publication across its members. A standalone
     # dump can consume that cache and already has a whole-snapshot cache.
-    surface = _observe(parser, producer=producer, publish=shared)
+    surface = _observe(
+        parser, producer=producer, publish=shared and later_reader_possible()
+    )
     if shared:
         return bind(surface, source.exports, shared_ir=True)
     # Outside an acquisition scope the observation is freshly built or

@@ -139,7 +139,7 @@
       "abicheck/extract/header_order_witness.py": "40a29ffe7ed3751f9bb8e3bbce7f49011569b9d1d0d99947641d9ba178982966",
       "abicheck/extract/header_parse_class.py": "8ed65f61801891e39ff8148478207a7b070256dd31cb31e371c748687cb4ac2e",
       "abicheck/extract/header_scan_memo.py": "56f79b5316354b938b08a5f29779c3aaf40481892d947784ec2adb48ab5e83fb",
-      "abicheck/extract/header_surface.py": "a5389302c4893b747c2112767a74eca3260126d2d35602c4064230f520d93450",
+      "abicheck/extract/header_surface.py": "2137166fb5944473f0f5bae71dd884b2c0970bd02962d1c15518c8377f130bef",
       "abicheck/extract/header_text.py": "b43a88d7bf1d2e601bb908c78f04cb07e552f9c59f03b678ecc85788b3d146e4",
       "abicheck/extract/headers/__init__.py": "70af0d3a16882783444077004b7a434a295505579fbbca219ce103f72074ad03",
       "abicheck/extract/headers/ast_config.py": "888eff3c9a66c4229708d6ee881a0c332929aec18a3cf37a06efe49f8837a14c",
@@ -467,10 +467,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "fbb42ba2da887fa4f44a3feade70119298a17ac6ec45fa98bca5739ea5283928",
+    "fingerprint": "2cc079d900367ecdd22c6a81355bccf8f719ae4284b23ceb1979ece77b2aa531",
     "generation": 150,
     "pending_release": true,
-    "reason": "Only where a run keeps its cache, and whether its keys name content or a stat, depends on the switch; what is extracted is unchanged."
+    "reason": "Header observations are stored only where another dump can read them; what is extracted and resolved does not change."
   },
   "resolver": {
     "files": {
@@ -489,13 +489,13 @@
       "abicheck/type_reachability.py": "0902d4594566cbf8478d787c6e95651e76be354355d22ca48e7e3e0cdf1ed794",
       "abicheck/type_reachability_spelling.py": "1bd700f854cf9021fc30b577f4ddf3d22095c07b0c7a9bd90c497f8a8eb018a7",
       "abicheck/type_reachability_stdlib_spellings.py": "e20c1ffc6055602a97021b50fc496bd9892231bf6b437fb2a8e319cc3535f470",
-      "abicheck/workflows/compare/resolve.py": "a07b280decc4d6fbc7a2e970e2dae1cdc9185bef20e364203447505802f14dbd",
+      "abicheck/workflows/compare/resolve.py": "12b4d736405e20d9805012864e19e497ef34ad5840f096f0fd831f07e20f37ae",
       "abicheck/workflows/elf_dependency_resolver.py": "424a473307d861f64e09b274f9676bd30f85e0bb3da3b4e0febc12f1bdcb33e4"
     },
-    "fingerprint": "a135b6d7cc015921a52540f2d09a23055764a0f7fe98ba2731532b31e75bab1b",
+    "fingerprint": "74dcea66d2ca5f04f59a2a595a3ea815b0424dac191e832f1c6d48c93aa2322b",
     "generation": 10,
     "pending_release": true,
-    "reason": "Merge bounded C++ resolver evidence with main header resolution updates"
+    "reason": "Header observations are stored only where another dump can read them; what is extracted and resolved does not change."
   },
   "source": {
     "files": {
@@ -571,6 +571,6 @@
     "fingerprint": "0b82e6987468510541b54662e27e4c0617e18de7a296bf8d44a0cbb78c04296e",
     "generation": 26,
     "pending_release": true,
-    "reason": "The replay pool only creates the process scratch directory before it forks; what is extracted is unchanged."
+    "reason": "Header observations are stored only where another dump can read them; what is extracted and resolved does not change."
   }
 }
