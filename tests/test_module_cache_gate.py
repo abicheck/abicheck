@@ -35,6 +35,9 @@ from pathlib import Path
 import pytest
 from _module_cache_gate import Finding, scan_source, scan_tree
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 REPO = Path(__file__).resolve().parent.parent
 
 _PURE_CLASS_FACTS = (

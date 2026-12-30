@@ -16,6 +16,9 @@ import pytest
 from abicheck.extract import cache_dep_manifest as cdm
 from abicheck.extract.cache_input_digest import root_digest, tree_digest
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _root(tmp_path: Path) -> Path:
     root = tmp_path / "inc"

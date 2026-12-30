@@ -53,6 +53,9 @@ from abicheck.storage.json_chunked_write import (
     _write_json_chunked,
 )
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _encode(obj: object) -> str:
     buf = io.StringIO()

@@ -244,6 +244,7 @@ def measure(inst: Instance) -> dict[str, str]:
 
 def _own_cache(where: str) -> None:
     os.environ["XDG_CACHE_HOME"] = where
+    os.environ["ABICHECK_PERSISTENT_CACHE"] = "1"
 
 
 def _cell(key: str) -> tuple[str, dict[str, str]]:

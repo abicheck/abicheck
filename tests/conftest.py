@@ -18,6 +18,10 @@ import pytest
 from abicheck.workflows.dump.cache import store as dump_cache_store
 from tests import pytest_collect_partition as partition
 from tests._abicheck_subprocess import pin_repo_on_path
+from tests._run_cache import (
+    _one_run_cache_per_test as _one_run_cache_per_test,
+    persistent_cache as persistent_cache,
+)
 from tests._stepped_clock import clock as clock
 
 _COLLECTION_ASSIGNMENT = pytest.StashKey[dict[str, int]]()

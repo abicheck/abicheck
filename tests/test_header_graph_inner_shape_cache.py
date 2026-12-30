@@ -34,6 +34,9 @@ from _malformed_clang_ast import (
 from abicheck.buildsource.header_graph_ast_projection import project_header_graph_ast
 from abicheck.buildsource.header_graph_ast_stream import project_header_graph_ast_file
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 # Module-attribute access, not ``from ... import``: importing the harness class
 # by name would make pytest collect its tests a second time in this module.
 Harness = projection_tests.TestTheWarmRunReallySkipsTheParse

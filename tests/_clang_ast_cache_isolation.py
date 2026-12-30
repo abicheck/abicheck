@@ -61,6 +61,7 @@ def _isolate_ast_cache(
     """
     root = tmp_path / name
     root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("ABICHECK_PERSISTENT_CACHE", "1")
     monkeypatch.setenv("XDG_CACHE_HOME", str(root))
 
 

@@ -12,6 +12,9 @@ import pytest
 from abicheck.extract.compiler_driver import ENV_INCLUDE_VARS
 from abicheck.workflows.dump.cache import key as cache_key
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _ALL_VARS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH")
 
 

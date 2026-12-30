@@ -10,6 +10,9 @@ import pytest
 
 from abicheck.storage import ast_cache_budget as acb, cache_integrity
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 NOW = 10_000_000.0
 
 

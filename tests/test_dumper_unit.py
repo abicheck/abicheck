@@ -245,6 +245,7 @@ class TestCacheKey:
 # ── _cache_path ─────────────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("persistent_cache")
 class TestCachePath:
     def test_returns_path(self):
         p = _cache_path("abc123")
@@ -276,7 +277,6 @@ class TestCachePath:
         monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
 
         p = _cache_path("abc123")
-
         assert p == tmp_path / "abi_check" / "castxml" / "abc123.json"
 
 

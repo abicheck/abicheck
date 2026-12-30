@@ -54,7 +54,7 @@ import abicheck.deadline as deadline
 
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
-from ..storage.persistent_cache import persistent_cache_enabled
+from ..storage.persistent_cache import cache_outlives_process
 from . import cache_digest_store, cache_tree_bounds
 from .cache_header_scan import iter_cache_input_rel_parts
 
@@ -133,7 +133,7 @@ _STORE_SIGNATURES_TRUSTED = sys.platform != "win32"
 
 
 def _store_in_use() -> bool:
-    return _STORE_SIGNATURES_TRUSTED and persistent_cache_enabled()
+    return _STORE_SIGNATURES_TRUSTED and cache_outlives_process()
 
 
 def _signature(st: os.stat_result) -> tuple[int, ...]:
@@ -359,9 +359,9 @@ def _walk_tree_digest(
     join = os.path.join
     absolute_base = os.path.abspath(base) if outputs else base
     splitext = os.path.splitext
-    # No later run reads what this one's keys name, and within the run a stat
+    # When no other process reads what these keys name, a stat within the run
     # tells an edited file: reading the whole tree would buy nothing.
-    entry_digest = _marked_digest if persistent_cache_enabled() else _stat_material
+    entry_digest = _marked_digest if cache_outlives_process() else _stat_material
     for parts in children:
         h.update(sep.join(parts).encode("utf-8", "surrogateescape"))
         h.update(b"\x00")

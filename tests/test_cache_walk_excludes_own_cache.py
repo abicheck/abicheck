@@ -14,6 +14,9 @@ import pytest
 
 from abicheck.extract.cache_input_digest import tree_digest
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.mark.parametrize("env", ["XDG_CACHE_HOME", "LOCALAPPDATA"])
 @pytest.mark.parametrize(

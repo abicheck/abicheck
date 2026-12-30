@@ -67,6 +67,12 @@ runs:
     # never crosses an extractor generation: it can only reuse entries written
     # by the same abicheck source. Bump the `v3` schema token to invalidate
     # every existing entry at once.
+    # Off by default (ADR-100): without this the dumper would neither read nor
+    # write the directories restored below.
+    - name: Keep the dumper's caches between runs
+      shell: bash
+      run: echo "ABICHECK_PERSISTENT_CACHE=1" >> "$GITHUB_ENV"
+
     - name: Cache abicheck header-AST dumps (castxml/clang)
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
       with:

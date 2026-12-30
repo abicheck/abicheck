@@ -41,6 +41,9 @@ import abicheck.extract.headers.ast_config as cfg
 from abicheck.extract import header_ast_cache_producers as producers
 from abicheck.storage.code_identity import PACKAGE_ROOT, module_source_path
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _key(
     tmp_path: Path, backend: str, *, tool: tuple[str, ...] | None = None, **kw

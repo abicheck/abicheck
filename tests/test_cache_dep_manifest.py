@@ -21,6 +21,9 @@ import pytest
 from abicheck.extract import cache_dep_manifest as m, cache_input_digest
 from abicheck.storage import cache_integrity
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.fixture(autouse=True)
 def _fresh_memo(monkeypatch: pytest.MonkeyPatch) -> None:

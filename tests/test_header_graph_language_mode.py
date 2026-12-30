@@ -43,6 +43,7 @@ import pytest
 from tests._abicheck_subprocess import abicheck_command
 
 pytestmark = [
+    pytest.mark.usefixtures("persistent_cache"),
     pytest.mark.integration,
     pytest.mark.skipif(
         not sys.platform.startswith("linux"),

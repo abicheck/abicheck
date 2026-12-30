@@ -21,6 +21,9 @@ from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.workflows.dump.cache import api, store
 from tests._dump_cache_request import dump_request
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _base(tmp_path: Path) -> Path:
     binary = tmp_path / "lib.so"

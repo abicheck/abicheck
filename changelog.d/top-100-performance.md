@@ -17,11 +17,6 @@
 - Renumbering lambda types rebuilds only the graph entities that name one, instead
   of holding several copies of the whole graph.
 
-### Added
-
-- `ABICHECK_PERSISTENT_CACHE=0` keeps nothing between runs, for one-off scans. The
-  default is unchanged.
-
 ### Fixed
 
 - Temporary files of a killed run are removed by the next one. A clang AST of

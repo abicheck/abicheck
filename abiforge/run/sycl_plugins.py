@@ -47,6 +47,7 @@ def dump(binary: Path, target: Path) -> None:
     env = os.environ.copy()
     env.pop("SYCL_PI_PLUGINS_DIR", None)
     env.pop("SYCL_UR_ADAPTERS_DIR", None)
+    env["ABICHECK_PERSISTENT_CACHE"] = "1"  # a hit must refresh the inventory
     subprocess.run(
         [*abicheck_cli.ABICHECK, "dump", str(binary), "-o", str(target)],
         env=env,

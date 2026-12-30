@@ -62,6 +62,7 @@ def _isolate_ast_cache(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
     # foreign entries (seen on Windows: sidecar_path 1 -> 203) -- a count of
     # shared state, not of dump() work. A private cache root per measured run
     # makes the count a function of the run alone.
+    monkeypatch.setenv("ABICHECK_PERSISTENT_CACHE", "1")
     monkeypatch.setenv("XDG_CACHE_HOME", str(root))
     monkeypatch.setenv("LOCALAPPDATA", str(root))
 

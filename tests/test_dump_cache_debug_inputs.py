@@ -32,6 +32,9 @@ import pytest
 from abicheck.workflows.dump.cache.api import _cache_key_for
 from tests._dump_cache_request import dump_request
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _MACHO_MAGIC = b"\xcf\xfa\xed\xfe"
 
 

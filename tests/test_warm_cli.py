@@ -288,6 +288,7 @@ def test_each_command_uses_its_own_cache_directory(warm_env, tmp_path) -> None:
         pytest.skip("needs gcc")
     for name in ("one", "two"):
         env = {**warm_env, "XDG_CACHE_HOME": str(tmp_path / name)}
+        env["ABICHECK_PERSISTENT_CACHE"] = "1"
         for hit in (False, True):
             status, out, err = _run([*CLIENT, "dump", str(library)], env, tmp_path)
             assert status == 0, err

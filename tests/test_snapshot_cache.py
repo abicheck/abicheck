@@ -12,6 +12,9 @@ from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.workflows.dump.cache.key import _cache_key
 from abicheck.workflows.dump.cache.store import _get_cache_dir
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def lookup(
     binary: Path,

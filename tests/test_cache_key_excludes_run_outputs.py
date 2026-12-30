@@ -18,6 +18,9 @@ import pytest
 from abicheck.extract.cache_input_digest import excluding_run_outputs, tree_digest
 from abicheck.workflows.dump.cache.key import _cache_key
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 def _tree(root: Path) -> None:
     (root / "sub").mkdir(parents=True)

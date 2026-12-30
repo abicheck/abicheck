@@ -62,6 +62,9 @@ import example_catalog  # noqa: E402
 from abicheck.workflows.dump.cache import api as dump_cache_api
 from tests._abicheck_subprocess import abicheck_command
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _SITES = scan_optimization_sites()
 
 

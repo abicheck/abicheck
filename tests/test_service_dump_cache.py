@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from abicheck.extract import compiler_driver
 from abicheck.model import AbiSnapshot, Function, Visibility
 from abicheck.workflows.dump.cache import salt as dump_cache_salt
@@ -14,6 +16,9 @@ from abicheck.workflows.dump.cache.key import (
     _manifest_cache_paths,
 )
 from tests._dump_cache_request import dump_is_cacheable
+
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
 
 _NO_CLANG_LAYOUT_TOOL = "abicheck.extract.headers.clang.layout_tool.shutil.which"
 

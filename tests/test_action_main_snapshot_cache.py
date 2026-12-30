@@ -51,6 +51,9 @@ from abicheck.frontends.action.main_snapshot_cache import (
     verify_cached_snapshot,
 )
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 _ROOT = Path(__file__).resolve().parents[1]
 _ACTIONS = _ROOT / "actions"
 _SNAP_SH = _ACTIONS / "main-snapshot" / "run.sh"

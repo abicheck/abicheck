@@ -23,6 +23,9 @@ from abicheck.workflows.dump.cache import (
 )
 from abicheck.workflows.dump.cache.api import cached_run_dump
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 # Folded into the key: varying the value must change it.
 KEYED: dict[str, Any] = {
     "binary_fmt": "pe",

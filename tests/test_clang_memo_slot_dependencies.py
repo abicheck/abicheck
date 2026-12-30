@@ -27,6 +27,9 @@ from abicheck.extract.headers import toolchain
 from abicheck.extract.headers.clang.backend import clang_header_dump
 from abicheck.storage import cache_integrity, header_ast_cache as dumper_cache
 
+#: What a stored entry does, so the store is kept (it is off by default).
+pytestmark = pytest.mark.usefixtures("persistent_cache")
+
 
 @pytest.mark.parametrize("handoff", ["memo-slot", "acquisition-table"])
 @pytest.mark.parametrize("depfile", [False, True], ids=["root-witness", "depfile"])

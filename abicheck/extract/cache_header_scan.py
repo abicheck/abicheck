@@ -36,7 +36,7 @@ import threading
 from pathlib import Path
 
 from ..header_utils import CACHE_HEADER_SUFFIXES
-from ..storage.persistent_cache import run_cache_base
+from ..storage.persistent_cache import run_cache_base, shared_cache_dir
 from . import cache_tree_bounds
 
 __all__ = [
@@ -219,7 +219,7 @@ def _temporary_cache_root() -> str | None:
     ``store._get_cache_dir`` takes this directory as given, so it may have any
     name, unlike the roots :func:`_own_cache_roots` lists.
     """
-    selected = os.environ.get("ABICHECK_TEMPORARY_SNAPSHOT_DIR")
+    selected = shared_cache_dir()
     return os.path.normcase(os.path.realpath(selected)) if selected else None
 
 

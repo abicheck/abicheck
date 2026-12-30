@@ -15,6 +15,7 @@ from abiforge.checkers import abicheck_cli, warm_cli
 
 def _extract(folder: Path, cache: Path, output: Path, reference: bool = False) -> dict:
     env = dict(os.environ, XDG_CACHE_HOME=str(cache))
+    env["ABICHECK_PERSISTENT_CACHE"] = "1"
     env.pop("ABICHECK_REFERENCE_MODE", None)
     if reference:
         env["ABICHECK_REFERENCE_MODE"] = "1"
