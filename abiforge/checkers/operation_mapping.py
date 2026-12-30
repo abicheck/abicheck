@@ -91,6 +91,7 @@ _RULE_ROWS: tuple[tuple[str, str], ...] = (
     ("V2 V3 S1", "VTABLE_THUNK_OFFSET_CHANGED VTABLE_THUNK_SET_CHANGED"),
     ("V3", "FUNC_RETURN_COVARIANT_NARROWED"),
     ("V4", "VTT_ENTRY_TARGET_CHANGED VTT_SLOT_COUNT_CHANGED"),
+    ("C3", "SYSV_RETURN_STATE_VIOLATED"),
     # Names and binding
     (
         "M1 S1",

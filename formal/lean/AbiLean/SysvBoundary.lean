@@ -1,5 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 -/
 import Std
+import Std.Tactic.BVDecide
 
 /- The boundary contract of a linked consumer with Linux x86-64 SysV/LP64
    providers. Raw addresses are compared as contractual identities, e.g. two
@@ -196,5 +197,43 @@ theorem finite_requests_do_not_bound_tests (checked : List Nat) :
   · intro i member
     simp [run, query, Nat.ne_of_lt (below_above member)]
   · exact ⟨above checked, by simp [run, query]⟩
+
+/-- A decoded leaf reaches RET with its entry stack address. RET itself
+    consumes the return address on both sides. Only its extra pop is observed. -/
+structure ReturnEffect where
+  overwritesRBX : Bool := false
+  extraStackPop : Nat := 0
+  mxcsrXor : BitVec 16 := 0
+  x87Xor : BitVec 16 := 0
+  directionFlag : Bool := false
+
+/-- Only bits 6–15 of MXCSR are preserved by the calling convention. -/
+def mxcsrControl (word : BitVec 16) : BitVec 16 := word &&& 0xffc0
+
+theorem mxcsr_delta_exact (entry delta : BitVec 16) :
+    mxcsrControl (entry ^^^ delta) = mxcsrControl entry ↔ mxcsrControl delta = 0 := by
+  unfold mxcsrControl
+  bv_decide
+
+theorem x87_delta_exact (entry delta : BitVec 16) :
+    entry ^^^ delta = entry ↔ delta = 0 := by
+  bv_decide
+
+def returnMask (effect : ReturnEffect) : Nat :=
+  (if effect.overwritesRBX then 1 else 0) +
+  (if effect.extraStackPop != 0 then 2 else 0) +
+  (if mxcsrControl effect.mxcsrXor != 0 then 4 else 0) +
+  (if effect.x87Xor != 0 then 8 else 0) +
+  (if effect.directionFlag then 16 else 0)
+
+def returnRegression (old replacement : Option Nat) : Bool :=
+  match old, replacement with
+  | some 0, some mask => mask != 0
+  | _, _ => false
+
+example : returnMask {} = 0 := by decide
+example : returnMask { mxcsrXor := 0x20 } = 0 := by decide
+example : returnRegression none (some 16) = false := by decide
+example : returnRegression (some 0) none = false := by decide
 
 end AbiLean.SysvBoundary

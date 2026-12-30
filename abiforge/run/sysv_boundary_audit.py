@@ -211,6 +211,38 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         f"{json.dumps(row['representative'])})"
         for row in rules
     )
+    from abicheck.extract.elf_sysv_return import return_state
+
+    # Independent effect descriptions for the five executed assembly mutations.
+    machine_cases = {
+        "callee-saved-rbx": ("31 db c3", "overwritesRBX := true"),
+        "stack-restoration": ("c2 08 00", "extraStackPop := 8"),
+        "mxcsr-control-state": (
+            "48 83 ec 08 0f ae 1c 24 66 81 34 24 00 20 0f ae 14 24 48 83 c4 08 c3",
+            "mxcsrXor := 0x2000",
+        ),
+        "x87-control-state": (
+            "48 83 ec 08 d9 3c 24 66 81 34 24 00 04 d9 2c 24 48 83 c4 08 c3",
+            "x87Xor := 0x400",
+        ),
+        "direction-flag-on-return": ("fd c3", "directionFlag := true"),
+    }
+    machine_proofs = []
+    for name, (code, effect) in machine_cases.items():
+        row = rows[indices[name]]
+        if (row["condition_levels"], row["checker_coverage"]) != ("L0", "binary"):
+            raise ValueError(f"incorrect return-state evidence floor: {name}")
+        mask = return_state(bytes.fromhex(code))
+        if mask is None:
+            raise ValueError(f"unrecognized return-state witness: {name}")
+        machine_proofs.extend(
+            (
+                f"-- {name}",
+                f"example : returnMask {{ {effect} }} = {int(mask)} := by decide",
+                f"example : returnRegression (some 0) (some {int(mask)}) = true := by decide",
+            )
+        )
+    return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor
 
@@ -251,6 +283,7 @@ example : (specificationRules.map Prod.fst).Nodup := by decide
 example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
+{return_checks}
 """
 
 

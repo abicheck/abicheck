@@ -12,7 +12,7 @@
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "d9d8d9be826936ba4b35268b865a3dda41300efc1063de66097a7c7e6494615d",
       "abicheck/dwarf_utils.py": "b309207b53cd727e3bb8be12fc213b8adcf1b2273f9c755356472493bdb8d6cf",
-      "abicheck/elf_metadata.py": "da8674637c9aee846adac9a8215e9c90259b7bf29e9de707414ed5753109ac85",
+      "abicheck/elf_metadata.py": "01d427858c3db79c6901193dbb8b8f7337958f6d7a2cdcf5449a24e06dc12062",
       "abicheck/extract/__init__.py": "011ec37fad96ea2035983eaaedeba0976940a570900f85db8c03bb7369af742a",
       "abicheck/extract/ar_archive.py": "b62c98844bf0191648d83ac8dd6790b738a072150543016d24485d21072848b3",
       "abicheck/extract/ar_archive_format.py": "38a51cae7762eb269af3788d5dca9cfe50de38d9b315f34fa31427f791cb7e62",
@@ -118,6 +118,7 @@
       "abicheck/extract/elf_symbol_origin.py": "76f60854630bb95db00f0dcccb24c0d14a847ee1b9f6816eadae1a8f1f692e2d",
       "abicheck/extract/elf_symbol_tables.py": "20aad46c8363b26b371f367dae054f96c92773551b1adec67628348613f4401f",
       "abicheck/extract/elf_symbol_versions.py": "1469a3949d67631cf9c3f9d5b926532ad0a80c78c5479fe0d50a0aa328a746f1",
+      "abicheck/extract/elf_sysv_return.py": "8801bfece8dfe5ee7b7fdda60ae71188005adc16bb14ec776dca1d28dab0f171",
       "abicheck/extract/elf_verified_vcall.py": "f069c1ce7b81f9db1a25fe94a8886df126719872e3264257506cd3e1da51c661",
       "abicheck/extract/elf_vtt_entries.py": "169274029684a4e32957794058562b46d3faf46a2139ad9d3b24e37a88daaea7",
       "abicheck/extract/env_flags.py": "88309c015823d64dc0da533be46f9ef053146f89b1fecc75cad83df6f96ef45d",
@@ -469,10 +470,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "18e1d3bc6303bd70e47fa0c8ff2f5cbd6818437309945e4e1dc488535849e422",
+    "fingerprint": "bca9ef4bafaa393ee961db5a104cd5dcdc196e028f9cf94c62d9496d9488ed9d",
     "generation": 150,
     "pending_release": true,
-    "reason": "named specializations: a template nested in itself is completed two levels deep instead of to the round limit; clang completes the specializations CastXML has complete. Release as generation 151 (policy/specialization_chain_drift.py). Compiler-probe and ELF validation steps are shared with extracted facts preserved."
+    "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences"
   },
   "resolver": {
     "files": {

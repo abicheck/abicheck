@@ -15,14 +15,14 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 ## Headline
 
-- Total kinds: **511**
-- Kinds with at least one real source: **511**
+- Total kinds: **512**
+- Kinds with at least one real source: **512**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 441
+- Kinds per source: catalog 162, field_shapes 11, integration 442
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 200 | 0 |
+| L0 | 201 | 0 |
 | L1 | 102 | 0 |
 | L2 | 149 | 0 |
 | L3 | 22 | 0 |
@@ -209,6 +209,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbolic_binding_mode_changed` | RISK | 0 | 0 | 2 |
+| `sysv_return_state_violated` | BREAKING | 0 | 0 | 2 |
 | `tag_type_renamed` | API_BREAK | 1 | 0 | 1 |
 | `target_isa_changed` | RISK | 0 | 0 | 1 |
 | `text_relocation_introduced` | RISK | 0 | 0 | 1 |

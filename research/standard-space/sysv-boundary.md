@@ -85,14 +85,20 @@ the chosen context and which have only been established by native replay.
 | Changed tail rounding with stable field offsets | L0+L1 DWARF for the record-size finding in this fixture |
 | Split RTTI identity, or excessive string capacity under the libstdc++ dual ABI | L0 finds the relevant export or dual-ABI change. The deployment verdict also needs the consumer's identity use or old allocation contract |
 | Changed Itanium array cookie and user pointer | L0+L2 headers for the array-cookie finding. ELF and DWARF alone report no array-cookie diagnostic in this fixture |
-| Failure to restore RBX, RSP, MXCSR control bits, the x87 control word, or clear DF | Fresh native probes demonstrate the break. The ELF comparison yields no breaking verdict for these controls. A static minimum has not been established |
+| Failure to preserve RBX | L0. Compare the effect on the caller's RBX across both return paths. |
+| Failure to restore RSP | L0. Compare the stack delta caused by `ret` and its optional immediate. |
+| Changed MXCSR control bits | L0. Track stack saves, reloads and changes to the preserved control bits. |
+| Changed x87 control word | L0. Track the saved control word and the value reloaded before return. |
+| Direction flag set on return | L0. Track the final `std` or `cld` from the ABI's clear entry state. |
 
-The five machine-state controls expose detection gaps. A decoder or a
-validated machine-code semantics could use executable instructions as
-evidence. The current L0 comparison does not establish preservation of
-that state on return. Additional operations within a slot can still
-require new fixtures. This audit supplies no upper bound of 197 on
-concrete ways to break ABI.
+`abicheck compare --depth binary` reports `sysv_return_state_violated` for
+these five classes. Each test uses same-sized, stripped ELF exports and a
+native caller that checks the ABI property. A third build changes code and
+restores the state, so the checker must accept it. The decoder admits short
+straight-line bodies for uniquely named unversioned strong exports. Calls,
+jumps, unknown opcodes, untracked memory and incomplete evidence leave the
+return state unknown. The minimum is L0 for every supported pair. Additional
+operations within a slot can still require new fixtures.
 
 ## Reproduce
 

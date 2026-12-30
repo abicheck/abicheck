@@ -239,6 +239,7 @@ UNVERIFIED = frozenset(
         "elf_endianness_changed",
         "elf_init_fini_changed",
         "elf_machine_changed",
+        "sysv_return_state_violated",
         "elf_osabi_changed",
         "enum_became_scoped",
         "enum_deprecated_added",
