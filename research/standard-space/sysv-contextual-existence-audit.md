@@ -44,14 +44,17 @@ verdict.
   when release closure is incomplete or a replacement definition could
   satisfy the reference. The result applies to the declared scope.
 - `--probe-public CHECK ROLE` uses `--public-header ROLE OLD_HEADER NEW_HEADER`
-  to compile a fresh caller and runs it against both staged builds. The 20
+  to compile a fresh caller and runs it against both staged builds. The 22
   adapters cover nested VTT dispatch, weak versioned guard resolution,
   exception retention and destruction thread, placement cleanup and virtual
   deletion, TLS callback and initializer lifecycle, and cross-DSO TLS
   membership and ordering. They also cover guard publication, both waiter
   counts on initializer failure, cross-slot reentry, exception and TLS
   retention across last close, namespace close and reload, and GNU-unique
-  lookup retention. The namespace close route takes the paired anchor DSO
+  lookup retention. Two more probes exercise the first lazy PLT call after
+  loading the global competitor, with and without an ELF symbol version.
+  The paired consumer and fallback artifacts must be identical for those
+  probes. The namespace close route takes the paired anchor DSO
   as an additional component. Each adapter defines a supported interface and
   the admitted observations. Other interfaces or observations remain unknown.
   These probes execute provider code and are opt-in for trusted artifacts.
@@ -93,8 +96,8 @@ fixture. The proofs only need one differing contractual observation.
 | `mixed-static-guard-load-scope` | local/load-left/left-first | `[0, 0, 1, 17, 17, 17, 1, 0, 0, 0, 1, 0, 0]` → `[0, 0, 0, 17, 17, 29, 1, 1, 0, 1, 0, 0, 1]` | **Open.** Resolve the mixed unique and weak relocations in the chosen local scope and prove the two observable cells. |
 | `static-guard-third-provider-preemption` | global/load-left/left-first/guards/third | `[1, 0, 0, 17, 17, 29, 1, 1, 0, 1, 0, 0, 1]` → `[1, 0, 0, 17, 17, 0, 1, 0, 0, 1, 1, 2, 2]` | **Open.** Resolve the guard and corresponding storage separately with the third provider in the global search scope before relocation. |
 | `static-guard-late-third-provider-preemption` | global/load-left/left-first/guards/third/between | `[1, 0, 0, 17, 17, 29, 1, 1, 0, 1, 0, 0, 1, 2]` → `[1, 0, 0, 17, 17, 41, 1, 0, 0, 2, 0, 0, 2, 2]` | **Open.** Prove which relocations are already fixed and which can see the provider inserted between the two loads. |
-| `static-guard-late-plt-initializer-preemption` | lazy-cold/global | `[1, 0, 0, 0, 1, 0, 0, 2, -1, 17, 17]` → `[1, 0, 0, 0, 2, 0, 0, 2, -1, 41, 41]` | **Open.** Prove that the first lazy binding takes place on the observed initializer path after the global competitor enters the scope. |
-| `static-guard-versioned-late-plt-preemption` | matching-global-lazy-cold | `[1, 0, 0, 0, 1, 0, 0, 2, -1, 17, 17]` → `[1, 0, 0, 0, 2, 0, 0, 2, -1, 41, 41]` | **Open.** Prove the versioned first-binding winner in the selected search order. |
+| `static-guard-late-plt-initializer-preemption` | lazy-cold/global | `[1, 0, 0, 0, 1, 0, 0, 2, -1, 17, 17]` → `[1, 0, 0, 0, 2, 0, 0, 2, -1, 41, 41]` | **Native checker route.** Static obligation: Prove that the first lazy binding takes place on the observed initializer path after the global competitor enters the scope. |
+| `static-guard-versioned-late-plt-preemption` | matching-global-lazy-cold | `[1, 0, 0, 0, 1, 0, 0, 2, -1, 17, 17]` → `[1, 0, 0, 0, 2, 0, 0, 2, -1, 41, 41]` | **Native checker route.** Static obligation: Prove the versioned first-binding winner in the selected search order. |
 | `static-guard-concurrent-versioned-plt-retry` | dual-global-lazy-cold-throws | `[1, 0, 0, 1, 1, 0, 0, 2, -1, 17, 2, 1, 1, 17, 17, 1]` → `[1, 0, 0, 2, 2, 0, 0, 2, -1, 41, 2, 1, 1, 41, 41, 2]` | **Open.** Prove the synchronized failure leaves a waiter and an unresolved slot for the retry that observes the new winner. |
 | `static-guard-needed-version-symbol-resolution` | hole-lazy-none | `[0, [1, 0, 17, 1, 0]]` → `[127, [1, 3, -1, -1, 0]]` | **L0 + L4.** Choose a fresh namespace with the consumer and its needed provider, leaving the rescue DSO unloaded. The consumer source reaches its strong PLT call to `guard_seed@SEED_1`. The release defines it; the replacement keeps the version node but exports the function only at `SEED_2`. The same relocation therefore fails. |
 | `static-guard-unversioned-needed-fallback` | consumer-with-SEED_1-need | `[0, [1, 0, 17, 1, 0]]` → `[5, [0, 1, -1, -1, -1]]` | **Open.** The fixed library pair omits the dependent carrying `SEED_1`. The test supplies it. A matching dependent in the two compared load closures can discharge this condition automatically. |

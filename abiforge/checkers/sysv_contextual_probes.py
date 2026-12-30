@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from filecmp import cmp
 from pathlib import Path
 from subprocess import TimeoutExpired, run
 from tempfile import TemporaryDirectory
@@ -24,6 +25,7 @@ class PublicProbe:
     args: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()
     opens_dsos: bool = False
+    changed_dso: str | None = None
 
 
 _GUARD_ACQUIRE = "-Wl,--export-dynamic-symbol=__cxa_guard_acquire"
@@ -72,6 +74,24 @@ PUBLIC_PROBES = {
     ),
     "static-guard-weak-import-with-version-need": PublicProbe(
         "weak-guard", "initialize without a rescue definition", "17", "91"
+    ),
+    "static-guard-late-plt-initializer-preemption": PublicProbe(
+        "guard-lazy-binding",
+        "load a global competitor before the first lazy initializer call",
+        "17 17",
+        "41 41",
+        flags=("-ldl",),
+        opens_dsos=True,
+        changed_dso="liblate.so",
+    ),
+    "static-guard-versioned-late-plt-preemption": PublicProbe(
+        "guard-lazy-binding",
+        "load a version-matched competitor before the first lazy initializer call",
+        "17 17",
+        "41 41",
+        flags=("-ldl",),
+        opens_dsos=True,
+        changed_dso="liblate.so",
     ),
     "template-static-gnu-unique-lookup-retention": PublicProbe(
         "unique-retention",
@@ -201,6 +221,21 @@ def probe_public_paths(
             probe = PUBLIC_PROBES[check]
             before, after = (build[role][0] for build in (old_build, new_build))
             eligible_roles = {role}
+            if probe.changed_dso is not None:
+                # Hold the consumer and the rest of its staged binding scope
+                # fixed. Only the selected competitor may differ.
+                eligible_roles = {
+                    name
+                    for name, (staged, _) in old_build.items()
+                    if staged.name == new_build[name][0].name == probe.changed_dso
+                }
+                if not eligible_roles or any(
+                    left.name != new_build[name][0].name
+                    or not cmp(left, new_build[name][0], shallow=False)
+                    for name, (left, _) in old_build.items()
+                    if name not in eligible_roles
+                ):
+                    continue
             if check == "static-guard-weak-import-with-version-need":
                 eligible_roles.update(
                     name

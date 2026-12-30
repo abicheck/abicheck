@@ -169,6 +169,13 @@ class Case:
                 role = "libconsumer.so"
                 header = self.old.parents[1] / "weak-need-weak-import/api.h"
                 public_header = header, header
+            elif self.name in {
+                "static-guard-late-plt-initializer-preemption",
+                "static-guard-versioned-late-plt-preemption",
+            }:
+                role = "libconsumer.so"
+                header = self.old.parent / "consumer/api.h"
+                public_header = header, header
             elif role in headers:
                 public_header = headers[role]
             public_routes = [
