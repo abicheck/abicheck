@@ -135,6 +135,11 @@ def test_a_type_map_keeps_its_index_and_a_plain_dict_is_read_afresh() -> None:
     assert "B" in qualified_spellings(plain).by_leaf
 
 
+def _pickled(value):  # type: ignore[no-untyped-def]
+    """*value* as the other side's process would receive it."""
+    return pickle.loads(pickle.dumps(value))  # nosec B301 - our own bytes
+
+
 _node = st.sampled_from(
     ["decl://a b", "name:x", "type://é", "type://ns::T<int, 2>", "z"]
 )
@@ -158,7 +163,7 @@ def test_a_graph_survives_every_persisted_form(nodes, edges) -> None:
     # Evidence schemas 1 and 2 wrote each edge as a pair of names.
     old = type_graph_parts(list(graph.nodes), (), [list(e) for e in graph.edges])
     assert TypeGraphSnapshot(*old) == graph
-    for other in (copy.deepcopy(graph), pickle.loads(pickle.dumps(graph))):
+    for other in (copy.deepcopy(graph), _pickled(graph)):
         assert (other, other.nodes, other.edges) == (graph, graph.nodes, graph.edges)
 
 
@@ -205,7 +210,7 @@ def test_a_bound_slot_state_is_the_dataclass_state(cls: type) -> None:
 
 def test_a_fact_copies_and_pickles() -> None:
     fact = Fact(FactStatus.PARTIAL, ["a"], ("why",), producer="dwarf")
-    for other in (pickle.loads(pickle.dumps(fact)), copy.deepcopy(fact)):
+    for other in (_pickled(fact), copy.deepcopy(fact)):
         assert other == fact and other.value is not fact.value
 
 
