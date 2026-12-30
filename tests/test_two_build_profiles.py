@@ -161,7 +161,16 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     assert (
         by_name["hidden-cross-dso-tls-destructor-order"]["condition_levels"] == "L4+L5"
     )
-    assert by_name["callee-saved-rbx"]["verdict_scope"] == "native-probe"
+    for name in (
+        "callee-saved-rbx",
+        "stack-restoration",
+        "mxcsr-control-state",
+        "x87-control-state",
+        "direction-flag-on-return",
+    ):
+        row = by_name[name]
+        assert row["verdict_scope"] == row["condition_levels"] == "L0"
+        assert row["checker_coverage"] == "binary"
     table = StringIO()
     write_table(table, rows)
     assert table.getvalue() == (RESEARCH / "sysv-boundary-evidence.csv").read_text(
