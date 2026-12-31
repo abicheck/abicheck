@@ -25,6 +25,7 @@ from abicheck.deadline import DeadlineExceeded, check, deadline_scope
 from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
 from tests._abicheck_subprocess import abicheck_command
+from tests._elf_capability import freestanding_dso_driver
 
 _HEADERS = {
     "templates": "#include <vector>\nstruct P { int x; };\nstd::vector<P> f();\n",
@@ -178,8 +179,9 @@ def _library(tmp_path: Path, name: str) -> tuple[Path, Path]:
     source = tmp_path / "api.cpp"
     source.write_text('#include "api.hpp"\nint exported() { return 0; }\n')
     library = tmp_path / "libapi.so"
+    driver = ["g++"] if name == "templates" else freestanding_dso_driver()
     subprocess.run(
-        ["g++", "-shared", "-fPIC", "-g", str(source), "-o", str(library)], check=True
+        [*driver, "-shared", "-fPIC", "-g", str(source), "-o", str(library)], check=True
     )
     return header, library
 

@@ -33,6 +33,7 @@ def _ast(root: Path, header: str, source: str) -> dict[str, Any]:
     output = subprocess.check_output(
         [
             "clang++",
+            "--target=x86_64-linux-gnu",
             "-std=c++17",
             "-Xclang",
             "-ast-dump=json",

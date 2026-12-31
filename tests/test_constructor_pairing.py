@@ -96,7 +96,7 @@ def _release(root: Path, side: int) -> tuple[Path, Path]:
 
 def _constructors(library: Path) -> dict[str, set[str]]:
     text = subprocess.run(
-        ["nm", "-D", "--defined-only", str(library)],
+        ["nm", "-g", "--defined-only", str(library)],
         check=True,
         capture_output=True,
         text=True,
@@ -104,6 +104,7 @@ def _constructors(library: Path) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {name: set() for name in _CLASSES}
     for name, symbol in re.findall(r" (?=_ZN\d+([A-Za-z]+)C1)(\S+)", text):
         found[name].add(symbol)
+    assert all(found.values()), f"missing C1 constructor symbols in {library}"
     return found
 
 

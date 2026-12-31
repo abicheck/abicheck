@@ -507,14 +507,16 @@ CASES = {
 }
 
 
-def _build(directory: Path, header: str, code: str) -> None:
+def _build(
+    directory: Path, header: str, code: str, *, driver: tuple[str, ...] = ("g++",)
+) -> None:
     directory.mkdir()
     (directory / "api.h").write_text(f"#pragma once\n{header}\nint anchor();\n")
     (directory / "lib.cpp").write_text(
         f'#include "api.h"\n{code}\nint anchor() {{ return 0; }}\n'
     )
     subprocess.run(
-        ["g++", "-std=c++17", "-shared", "-fPIC", "-s"]
+        [*driver, "-std=c++17", "-shared", "-fPIC", "-s"]
         + [str(directory / "lib.cpp"), "-o", str(directory / "liba.so")],
         check=True,
         capture_output=True,

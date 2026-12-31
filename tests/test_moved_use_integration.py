@@ -329,8 +329,12 @@ VERSIONED = {
 
 
 def _check(case: Case, frontend: str, tmp_path: Path) -> set[tuple[str, str]]:
-    _build(tmp_path / "old", case.old, case.old_code)
-    _build(tmp_path / "new", case.new, case.new_code)
+    from tests._elf_capability import freestanding_dso_driver
+
+    # The base-class verdict needs the Itanium RTTI export table.
+    driver = tuple(freestanding_dso_driver())
+    _build(tmp_path / "old", case.old, case.old_code, driver=driver)
+    _build(tmp_path / "new", case.new, case.new_code, driver=driver)
     assert _accepted(tmp_path / "old", case.client)
     assert _accepted(tmp_path / "new", case.client) == (case.expected != SOURCE)
     returncode, found = _compare(tmp_path, frontend)

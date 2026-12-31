@@ -65,8 +65,8 @@ _REFUSED = re.compile(
 
 
 def _predefined(cc: str, words: tuple[str, ...]) -> dict[str, str] | None:
-    command = [cc, *words, "-dM", "-E", "-xc++", "/dev/null"]
-    run = subprocess.run(command, capture_output=True, text=True)
+    command = [cc, *words, "-dM", "-E", "-xc++", "-"]
+    run = subprocess.run(command, input="", capture_output=True, text=True)
     if run.returncode:
         # Options that cannot stand together, or that this compiler does not have.
         assert words and _REFUSED.search(run.stderr), (command, run.stderr)

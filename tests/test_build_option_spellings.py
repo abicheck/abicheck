@@ -571,7 +571,8 @@ def test_a_parse_without_omp_h_drops_the_macro_and_says_so(monkeypatch):
 
 def _macros(cc: str, *flags: str) -> set[str]:
     run = subprocess.run(
-        [cc, *flags, "-dM", "-E", "-xc++", "/dev/null"],
+        [cc, *flags, "-dM", "-E", "-xc++", "-"],
+        input="",
         capture_output=True,
         text=True,
         check=True,

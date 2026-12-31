@@ -38,7 +38,7 @@ def test_a_layout_run_that_stopped_gives_no_layout(tmp_path: Path, found: bool) 
         pytest.skip("clang++ is not installed")
     include = tmp_path / "include"
     include.mkdir()
-    (include / "dep.h").write_text("struct Dep { long v[4]; };\n")
+    (include / "dep.h").write_text("struct Dep { long long v[4]; };\n")
     header = tmp_path / "api.h"
     header.write_text("#include <dep.h>\nstruct S { char lead; Dep slot; };\n")
     records = run_builtin_layout_dump(

@@ -6,6 +6,7 @@ or clang), and a library with DWARF and no header."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -119,14 +120,23 @@ def client_output(sides: tuple[Path, Path], source: str, work: Path) -> list[str
     missing = "Symbol not found" if mach_o else "symbol lookup error"
     output = []
     for side in (old, new):
+        env = {path: str(side), bind: "1"}
+        if sys.platform == "win32":
+            # The Windows loader searches PATH for the imported DLL name.
+            env = {**os.environ, "PATH": str(side) + os.pathsep + os.environ["PATH"]}
         loaded = subprocess.run(
             [str(client)],
             capture_output=True,
             text=True,
             timeout=30,
-            env={path: str(side), bind: "1"},
+            env=env,
         )
-        unresolved = missing in loaded.stderr
+        # STATUS_ENTRYPOINT_NOT_FOUND, distinct from a missing DLL.
+        unresolved = (
+            (loaded.returncode & 0xFFFFFFFF == 0xC0000139)
+            if sys.platform == "win32"
+            else missing in loaded.stderr
+        )
         # A client that failed for any other reason shows nothing about the library.
         assert unresolved or loaded.returncode == 0, loaded.stderr
         output.append("unresolved" if unresolved else loaded.stdout.strip())

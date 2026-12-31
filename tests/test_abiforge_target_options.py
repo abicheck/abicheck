@@ -45,7 +45,9 @@ def test_the_table_is_well_formed(target):
 def test_the_checker_reads_every_option(tmp_path, target, backend):
     report = runner.audit(tmp_path, target, backend=backend, jobs=2)
     if report is None:
-        pytest.skip(f"needs {target.driver} (and ld.lld for clang++)")
+        pytest.skip(
+            f"needs {target.driver} for {target.machine} (and ld.lld for clang++)"
+        )
     assert report["problems"] == []
 
 

@@ -464,8 +464,12 @@ def test_a_macro_is_compared_on_its_own(
 ) -> None:
     if not shutil.which("gcc"):
         pytest.skip("missing gcc")
-    before = _inventory(tmp_path, "old", {"lib.h": _GUARDED.format(old)})
-    after = _inventory(tmp_path, "new", {"lib.h": _GUARDED.format(new)}, flags)
+    # These two rows specifically exercise an active target guard.
+    target = "-D__linux__=1" if "__linux__" in old else ""
+    before = _inventory(tmp_path, "old", {"lib.h": _GUARDED.format(old)}, target)
+    after = _inventory(
+        tmp_path, "new", {"lib.h": _GUARDED.format(new)}, f"{target} {flags}"
+    )
     assert _compared(before, after) == (found, unknown)
 
 

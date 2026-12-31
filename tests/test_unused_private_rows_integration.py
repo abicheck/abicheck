@@ -194,7 +194,14 @@ def _header(path: Path, member: str, private: str, public: str) -> Path:
 
 
 def _rows(header: Path) -> set[str]:
-    command = ["clang++", "-std=c++17", "-fsyntax-only", "-xc++", str(header)]
+    command = [
+        "clang++",
+        "--target=x86_64-linux-gnu",
+        "-std=c++17",
+        "-fsyntax-only",
+        "-xc++",
+        str(header),
+    ]
     done = subprocess.run(
         [*command, "-Xclang", "-ast-dump=json"], capture_output=True, check=True
     )

@@ -177,7 +177,7 @@ def test_only_a_proven_looser_condition_is_no_source_break(
 def test_a_looser_bound_on_a_retargeted_alias_proves_nothing() -> None:
     old, new = "sizeof(W)>4", "sizeof(W)>6"
     assert _implicit_conversions(old, "int") == set(_ARGUMENTS)
-    assert _implicit_conversions(new, "long") == set()
+    assert _implicit_conversions(new, "long long") == set()
     assert _condition_change(old, new) == Verdict.API_BREAK
 
 

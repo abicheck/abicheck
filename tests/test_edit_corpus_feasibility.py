@@ -275,7 +275,9 @@ def test_an_edit_of_a_construct_needs_the_standard_that_has_it(year: str) -> Non
 def test_clang_debug_info_of_a_packed_union_may_read_as_unpacked(
     evidence, tc, pack
 ) -> None:
-    config = default_config("c", tc).with_(flags=Flags(pack=pack), evidence=evidence)
+    config = default_config("c", tc).with_(
+        platform=("linux", "elf"), flags=Flags(pack=pack), evidence=evidence
+    )
     exp = OP_BY_NAME["union_member_raises_alignment"].expect(config)
     if evidence == "binary":
         assert exp.verdict_min != "BREAKING"
@@ -294,7 +296,10 @@ def test_only_a_stripped_32_bit_header_may_misname_an_added_function(
     bits, stripped
 ) -> None:
     config = default_config("c++", GCC).with_(
-        flags=Flags(bits=bits), evidence="headers", stripped=stripped
+        platform=("linux", "elf"),
+        flags=Flags(bits=bits),
+        evidence="headers",
+        stripped=stripped,
     )
     exp = OP_BY_NAME["class_allocator_added"].expect(config)
     misread = bits == 32 and stripped

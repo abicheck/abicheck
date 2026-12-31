@@ -18,7 +18,7 @@ _FIELD_RETYPED = "type_field_type_changed"
 
 
 def _record(tmp_path: Path, lane: str, before: str, after: str) -> set[str]:
-    header = "enum e {{ A, B }}; struct s {{ {} }}; int f(struct s *p);\n"
+    header = "enum e {{ A, B = 0xffffffffU }}; struct s {{ {} }}; int f(struct s *p);\n"
     source = '#include "lib.h"\nint f(struct s *p) { return p != 0; }\n'
     headers = (header.format(before), header.format(after))
     _build(tmp_path, headers, (source, source), language="c")

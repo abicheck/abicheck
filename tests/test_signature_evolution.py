@@ -395,11 +395,11 @@ def test_a_reordering_keeps_a_built_call_that_keeps_its_registers(
     for index, order in enumerate(orders):
         parameters = ", ".join(f"{t} {n}" for n, t in order)
         lines.append(
-            f'extern "C" __attribute__((noinline)) int f{index}({parameters}) '
+            f'extern "C" __attribute__((noinline,sysv_abi)) int f{index}({parameters}) '
             "{ return a == 1 && b == 2 && c == 3 && d == 4; }"
         )
     calls = " ".join(
-        f'std::printf("%d", ((int (*)(long, float, long, double))(void *)f{i})'
+        f'std::printf("%d", ((int (__attribute__((sysv_abi)) *)(long, float, long, double))(void *)f{i})'
         "(1, 2, 3, 4));"
         for i in range(len(orders))
     )

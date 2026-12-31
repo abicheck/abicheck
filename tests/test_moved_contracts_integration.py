@@ -167,7 +167,7 @@ MOVED = {
     "template_alias_changed": _template(("typedef T X", "typedef T *X")),
     "template_default_changed": _moved(
         "template <class T, class U = int> struct B { T v; U u; };",
-        "template <class T, class U = long> struct B { T v; U u; };",
+        "template <class T, class U = long long> struct B { T v; U u; };",
         "B",
         "static_assert(sizeof(a::B<int>) == 8);",
         SOURCE,

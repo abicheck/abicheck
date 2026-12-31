@@ -169,7 +169,10 @@ def _build(
         *(driver, *recipe.link, *recipe.base, *(o.text for o in options)),
         *("provider.cpp", "-o", LIBRARY),
     ]
-    if run(command, folder, check=False).returncode:
+    if "-nostdlib" in recipe.link:
+        # No OpenMP runtime is linked. Preserve the target driver's diagnostic.
+        run(command, folder)
+    elif run(command, folder, check=False).returncode:
         # Some installations of the Intel compiler have no libiomp5, and Clang
         # comes without libomp. Nothing in the library calls it, so an empty one
         # takes its place. It is not an option under test and stays off the

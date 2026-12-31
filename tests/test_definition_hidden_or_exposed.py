@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -165,6 +166,40 @@ _DEFINITIONS = {
 }
 
 
+def _compare_library(directory: Path, *flags: str) -> Path:
+    # The executable uses the native DSO. The layout oracle specifically
+    # checks ELF and DWARF, including when the host loader reads PE.
+    if sys.platform != "win32":
+        return directory / "lib.so"
+    from tests._elf_capability import freestanding_dso_driver
+
+    library = directory / "lib-elf.so"
+    subprocess.run(
+        [
+            *freestanding_dso_driver(),
+            *flags,
+            "-std=c++17",
+            "-shared",
+            "-fPIC",
+            "lib.cpp",
+            "-o",
+            str(library),
+        ],
+        cwd=directory,
+        check=True,
+    )
+    return library
+
+
+def _client_in(old: Path, replacement: Path) -> Path:
+    if sys.platform != "win32":
+        return old / "app"
+    # Windows searches the executable's directory before the working directory.
+    if old != replacement:
+        shutil.copyfile(old / "app.exe", replacement / "app.exe")
+    return replacement / "app.exe"
+
+
 def _run(cmd: list[str], cwd: Path) -> bool:
     return subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=60).returncode == 0
 
@@ -194,13 +229,13 @@ def test_verdict_follows_the_compiled_client(shape: str, tmp_path: Path) -> None
         assert _run(
             ["g++", "-std=c++17", "-shared", "-fPIC", "lib.cpp", "-o", "lib.so"], d
         )
-        snaps[side] = dump(d / "lib.so", headers=[d / "lib.h"], lang="c++")
+        snaps[side] = dump(_compare_library(d), headers=[d / "lib.h"], lang="c++")
 
     def outcome(old: str, new: str, source: str) -> tuple[bool, bool]:
         a, b = tmp_path / old, tmp_path / new
         assert _run(["g++", "-std=c++17", source, "./lib.so", "-o", "app"], a)
         # The client names ./lib.so, so the directory it runs in picks the library.
-        keeps = _run([str(a / "app")], b)
+        keeps = _run([str(_client_in(a, b))], b)
         rebuilds = _run(["g++", "-std=c++17", source, "./lib.so", "-o", "again"], b)
         return keeps, rebuilds
 
@@ -221,7 +256,7 @@ _HIDDEN = {
         "struct T { int a; int b; };",
         "struct T;",
         "struct T { int more; int a; int b; };",
-        "T t = {1, 5}; return use(&t);",
+        "T t[2] = {{1, 5}, {9, 9}}; return use(t);",
         "return p->b;",
     ),
     "union": (
@@ -277,7 +312,7 @@ def test_a_type_changed_while_it_was_hidden_is_never_called_safe(
         assert _run(["g++", *flags, "-shared", "-fPIC", "lib.cpp", "-o", "lib.so"], d)
         snaps.append(
             dump(
-                d / "lib.so",
+                _compare_library(d, *flags),
                 headers=[d / "lib.h"],
                 public_headers=[d / "lib.h"],
                 header_backend=backend,
@@ -286,7 +321,9 @@ def test_a_type_changed_while_it_was_hidden_is_never_called_safe(
     a, b = tmp_path / "old", tmp_path / "new"
     (a / "app.cpp").write_text(f'#include "lib.h"\nint main() {{ {client} }}\n')
     assert _run(["g++", "app.cpp", "./lib.so", "-o", "app"], a)
-    answers = [subprocess.run([str(a / "app")], cwd=d).returncode for d in (a, b)]
+    answers = [
+        subprocess.run([str(_client_in(a, d))], cwd=d).returncode for d in (a, b)
+    ]
     assert answers[0] == 5
     assert (answers[1] == 5) is not changed
 

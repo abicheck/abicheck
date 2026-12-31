@@ -27,13 +27,20 @@ BACKENDS = pytest.mark.parametrize("backend", ["clang", "castxml"])
 def _build(tmp_path, backend, name, header, impl, *, std="c++17"):
     if not all(shutil.which(tool) for tool in ("clang++", "g++", backend)):
         pytest.skip("requires the selected C++ header toolchain")
+    from tests._elf_capability import freestanding_dso_driver
+
+    # The register and symbol oracles below use the Linux calling convention.
+    # The template-default control needs the host standard library.
+    driver = (
+        ["g++"] if "#include <type_traits>" in header else freestanding_dso_driver()
+    )
     path = tmp_path / name
     path.mkdir()
     (path / "api.hpp").write_text(f'extern "C" int anchor();\n{header}')
     library = path / "libprobe.so"
     source = f'#include "api.hpp"\n{impl}\nint anchor() {{ return 0; }}\n'
     run(
-        ["g++", f"-std={std}", "-shared", "-fPIC", "-x", "c++", "-", "-o", library],
+        [*driver, f"-std={std}", "-shared", "-fPIC", "-x", "c++", "-", "-o", library],
         path,
         source,
     )

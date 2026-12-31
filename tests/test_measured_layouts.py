@@ -47,6 +47,7 @@ from abicheck.model.guarded_layout import (
     unit_layouts,
 )
 from tests._abicheck_subprocess import abicheck_command
+from tests._elf_capability import freestanding_dso_driver
 
 needs_castxml = pytest.mark.skipif(
     shutil.which("castxml") is None, reason="needs castxml"
@@ -330,7 +331,15 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
                 f'#include "api.h"\nfloat {name}(Vec* v) {{ return v->d[0]; }}\n'
             )
             isa = ["-mavx512f"] if (side, name) == ("new", "b") else []
-            command = ["g++", *isa, "-fPIC", "-c", str(source), "-o", f"{source}.o"]
+            command = [
+                *freestanding_dso_driver(),
+                *isa,
+                "-fPIC",
+                "-c",
+                str(source),
+                "-o",
+                f"{source}.o",
+            ]
             subprocess.run(command, check=True)
             objects.append(f"{source}.o")
             entries.append(
@@ -338,7 +347,8 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
             )
         library = root / "liba.so"
         subprocess.run(
-            ["g++", "-shared", "-s", *objects, "-o", str(library)], check=True
+            [*freestanding_dso_driver(), "-shared", "-s", *objects, "-o", str(library)],
+            check=True,
         )
         database = root / "compile_commands.json"
         database.write_text(json.dumps(entries))
@@ -479,7 +489,15 @@ def test_a_finding_needs_a_changed_layout(tmp_path, case, live):
         source = root / "lib.cpp"
         source.write_text('extern "C" int f() { return 1; }\n')
         library = root / "lib.so"
-        command = ["g++", "-shared", "-fPIC", "-s", str(source), "-o", str(library)]
+        command = [
+            *freestanding_dso_driver(),
+            "-shared",
+            "-fPIC",
+            "-s",
+            str(source),
+            "-o",
+            str(library),
+        ]
         subprocess.run(command, check=True)
         if live:
             operands.append(library)
@@ -543,13 +561,13 @@ def test_what_two_sources_make_of_one_header(tmp_path, case, program):
         ),
     ):
         (tmp_path / f"{name}.cpp").write_text(f'#include "api.h"\n{body}\n')
-        command = ["g++", option, "-fPIC", "-c", f"{name}.cpp"]
+        command = [*freestanding_dso_driver(), option, "-fPIC", "-c", f"{name}.cpp"]
         entries.append(
             {"directory": str(tmp_path), "file": f"{name}.cpp", "arguments": command}
         )
     database = tmp_path / "compile_commands.json"
     database.write_text(json.dumps(entries))
-    command = ["g++", "-shared", "-fPIC", "a.cpp", "-o", "lib.so"]
+    command = [*freestanding_dso_driver(), "-shared", "-fPIC", "a.cpp", "-o", "lib.so"]
     subprocess.run(command, check=True, cwd=tmp_path)
     dump = tmp_path / "dump.json"
     command = abicheck_command(
@@ -617,7 +635,14 @@ def test_the_probes_run_before_the_generated_headers_go(tmp_path, monkeypatch):
     (tmp_path / "api.h").write_text('extern "C" int f();\n')
     source, library = tmp_path / "a.cpp", tmp_path / "a.so"
     source.write_text('extern "C" int f() { return 1; }\n')
-    command = ["g++", "-shared", "-fPIC", str(source), "-o", str(library)]
+    command = [
+        *freestanding_dso_driver(),
+        "-shared",
+        "-fPIC",
+        str(source),
+        "-o",
+        str(library),
+    ]
     subprocess.run(command, check=True)
     header = str(tmp_path / "api.h")
     result = CliRunner().invoke(

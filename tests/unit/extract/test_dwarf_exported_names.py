@@ -44,7 +44,12 @@ def test_no_name_that_the_demangler_prints_is_missed() -> None:
         text=True,
         check=True,
     )
-    metadata = parse_elf_metadata(Path(found.stdout.strip()).resolve())
+    library = Path(found.stdout.strip()).resolve()
+    if not library.is_file():
+        pytest.skip(
+            "requires the ELF libstdc++.so.6, unavailable for this compiler target"
+        )
+    metadata = parse_elf_metadata(library)
     symbols = sorted({s.name for s in metadata.symbols if s.name.startswith("_ZN")})
     checked = 0
     missed = []

@@ -313,6 +313,7 @@ def test_a_c_header_can_declare_a_cxx_keyword(
 ) -> None:
     """``typedef int bool;`` is C; the compiler says which type each name is."""
     from abicheck.dumper import dump
+    from tests._elf_capability import freestanding_dso_driver
 
     if not shutil.which("clang") or not shutil.which(backend):
         pytest.skip(f"requires clang and {backend}")
@@ -326,7 +327,16 @@ def test_a_c_header_can_declare_a_cxx_keyword(
         )
         library = tmp_path / f"libapi{index}.so"
         subprocess.run(
-            ["clang", "-std=c17", "-shared", "-fPIC", "-o", library, source], check=True
+            [
+                *freestanding_dso_driver("clang"),
+                "-std=c17",
+                "-shared",
+                "-fPIC",
+                "-o",
+                library,
+                source,
+            ],
+            check=True,
         )
         snap = dump(
             library,

@@ -85,7 +85,15 @@ def test_clang_adds_them_up_the_same_way():
     for flags in itertools.chain(
         *(itertools.product(words, repeat=n) for n in (1, 2, 3))
     ):
-        command = ["clang++", *flags, "-###", "-c", "-xc++", "/dev/null"]
+        command = [
+            "clang++",
+            "--target=x86_64-linux-gnu",
+            *flags,
+            "-###",
+            "-c",
+            "-xc++",
+            "-",
+        ]
         text = subprocess.run(command, capture_output=True, text=True).stderr
         real = set(",".join(re.findall(r'"-fsanitize=([^"]*)"', text)).split(","))
         found = effective_sanitizers(flags)
@@ -170,7 +178,9 @@ def test_the_cross_compiler_of_the_build(
     )
     found = header_compiler.installed_cross_driver(_unit(driver))
     name = driver.split()[-1].rpartition("/")[2]
-    assert found == (f"/bin/{name}" if cross and installed else None)
+    assert found == (
+        str(Path("/bin", name).absolute()) if cross and installed else None
+    )
     assert ("not installed" in caplog.text) is (cross and not installed)
 
 

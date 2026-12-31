@@ -284,6 +284,8 @@ def test_the_line_stays_short():
 @pytest.mark.skipif(shutil.which("g++") is None, reason="needs g++")
 @pytest.mark.parametrize("told", [False, True])
 def test_the_released_library_alone_says_what_it_does_not_know(tmp_path, told):
+    from tests._elf_capability import freestanding_dso_driver
+
     libraries, databases = [], []
     header = tmp_path / "api.h"
     header.write_text(ALIGNED + "struct ALIGNED Packet { int x; };\nint f(Packet*);\n")
@@ -293,7 +295,14 @@ def test_the_released_library_alone_says_what_it_does_not_know(tmp_path, told):
         root: Path = tmp_path / name
         root.mkdir()
         library = root / "liba.so"
-        command = ["g++", *flags, "-fPIC", "-shared", "-s", str(source)]
+        command = [
+            *freestanding_dso_driver(),
+            *flags,
+            "-fPIC",
+            "-shared",
+            "-s",
+            str(source),
+        ]
         command += ["-o", str(library)]
         subprocess.run(command, check=True)
         database = root / "compile_commands.json"

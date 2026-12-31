@@ -67,7 +67,10 @@ def _dump(home: Path, compiler: str, version: int, spelled: str) -> AbiSnapshot:
         pytest.skip(f"{compiler} is not installed")
     source, library = home / "a.c", home / f"lib{version}{spelled[0]}.so"
     source.write_text(_SOURCE.format(t=spelled))
-    command = [compiler, f"-gdwarf-{version}", "-shared", "-fPIC", source]
+    from tests._elf_capability import freestanding_dso_driver
+
+    driver = freestanding_dso_driver(compiler) if compiler == "clang" else [compiler]
+    command = [*driver, f"-gdwarf-{version}", "-shared", "-fPIC", source]
     subprocess.run([*command, "-o", library], check=True)
     return dump(library, [], [], "1", "c")
 

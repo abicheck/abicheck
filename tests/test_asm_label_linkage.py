@@ -118,15 +118,15 @@ def test_verdict_follows_the_client(built, name: str, lane: str) -> None:
 LABELLED = {
     "signature_behind_a_label": (
         'int f(int) __asm__("f_impl");',
-        'int f(long) __asm__("f_impl");',
-        ("int f(int a){return a;}", "int f(long a){return a;}"),
+        'int f(long long) __asm__("f_impl");',
+        ("int f(int a){return a;}", "int f(long long a){return a;}"),
         "BREAKING",
         "func_params_changed",
     ),
     "return_behind_a_label": (
         'int f(int) __asm__("f_impl");',
-        'long f(int) __asm__("f_impl");',
-        ("int f(int a){return a;}", "long f(int a){return a;}"),
+        'long long f(int) __asm__("f_impl");',
+        ("int f(int a){return a;}", "long long f(int a){return a;}"),
         "BREAKING",
         "func_return_changed",
     ),

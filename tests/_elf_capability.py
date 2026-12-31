@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -27,6 +28,21 @@ _KIND_FLAGS: dict[str, list[str]] = {
     "shared": ["-shared", "-fPIC"],
     "executable": [],
 }
+
+
+def freestanding_dso_driver(native: str = "g++") -> list[str]:
+    """Build header-only fixture DSOs without a target sysroot on Windows.
+
+    These inputs have no CRT or standard library dependencies. Never load
+    the cross-built ELF in a native Windows process.
+    """
+    if sys.platform == "win32":
+        return [
+            "clang++" if native.endswith("++") else "clang",
+            *_CLANG_ELF_TARGET,
+            "-nostdlib",
+        ]
+    return [native]
 
 
 def _prefix(family: str) -> list[str] | None:
