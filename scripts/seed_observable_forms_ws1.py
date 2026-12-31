@@ -48,6 +48,19 @@ WS1_FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], st
         (),
         "_OBS_BD_DWARF",
     ),
+    "B:ELF_X86_64": ((("B",),), "", ("elf",), "_OBS_B_ELF_X86_64"),
+    "DH:ELF_X86_64": (
+        (("B", "D"), ("B", "H")),
+        "layout or type fact: DWARF and the public header both carry it",
+        ("elf",),
+        "_OBS_DH_ELF_X86_64",
+    ),
+    "DH:ELF_AARCH64": (
+        (("B", "D"), ("B", "H")),
+        "DWARF or headers carry virtual-base order where the ELF word reader is unavailable",
+        ("elf",),
+        "_OBS_DH_ELF_AARCH64",
+    ),
     # plain char and long double: x86-64 SysV public C header slots fix the representation
     "DBDH:ELF_X86_64": (
         (("B", "D"), ("B", "BD"), ("B", "H")),

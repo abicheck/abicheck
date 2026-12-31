@@ -125,12 +125,12 @@ structure Layout where
     class and of successive nonvirtual wrappers. All virtual leaves follow
     that prefix and are allocated once for the whole object. -/
 def layout (leaves : Nat → Leaf) (arms : List Arm) (suffixBytes : Nat) : Layout :=
-  let (armOffsets, armEnd) := placeArms 0 arms
-  let data := armEnd + suffixBytes
+  let armPlacement := placeArms 0 arms
+  let data := armPlacement.2 + suffixBytes
   let order := virtualOrder arms
-  let (virtualOffsets, dataEnd) := placeVirtuals leaves data order
+  let virtualPlacement := placeVirtuals leaves data order
   let alignment := order.foldl (fun a id => max a (leaves id).alignment) 8
-  ⟨armOffsets, data, virtualOffsets, alignUp dataEnd alignment, alignment⟩
+  ⟨armPlacement.1, data, virtualPlacement.1, alignUp virtualPlacement.2 alignment, alignment⟩
 
 theorem layout_virtuals_complete (leaves : Nat → Leaf) (arms : List Arm) (suffixBytes id : Nat) :
     id ∈ (layout leaves arms suffixBytes).virtualOffsets.map Prod.fst ↔
@@ -153,6 +153,76 @@ theorem apply_displacement (owner root : Nat) :
 theorem shared_target (left right root : Nat) :
     applyWord left (displacement left root) = applyWord right (displacement right root) := by
   simp [apply_displacement]
+
+/-- Ordered forest of virtual-base requests. A repeated identity denotes a
+    request for the same subobject; its children describe its inherited bases. -/
+inductive Requests where
+  | empty
+  | base (id : Nat) (children siblings : Requests)
+
+def Requests.preorder : Requests → List Nat
+  | .empty => []
+  | .base id children siblings => id :: (children.preorder ++ siblings.preorder)
+
+inductive Requests.Reaches (target : Nat) : Requests → Prop where
+  | here {children siblings : Requests} : Reaches target (.base target children siblings)
+  | childPath {id : Nat} {children siblings : Requests} :
+    Reaches target children → Reaches target (.base id children siblings)
+  | later {id : Nat} {children siblings : Requests} :
+    Reaches target siblings → Reaches target (.base id children siblings)
+
+theorem Requests.preorder_exact (forest : Requests) (target : Nat) :
+    target ∈ forest.preorder ↔ forest.Reaches target := by
+  induction forest with
+  | empty => exact ⟨by simp [preorder], by intro h; cases h⟩
+  | base id children siblings childIH siblingIH =>
+    simp only [preorder, List.mem_cons, List.mem_append, childIH, siblingIH]
+    constructor
+    · rintro (rfl | child | sibling)
+      · exact .here
+      · exact .childPath child
+      · exact .later sibling
+    · intro h
+      cases h with
+      | here => exact .inl rfl
+      | childPath child => exact .inr (.inl child)
+      | later sibling => exact .inr (.inr sibling)
+
+def nestedLayout (subobjects : Nat → Leaf) (arms : List (Nat × Requests)) (suffixBytes : Nat) :
+    Layout := layout subobjects (arms.map fun (payload, forest) => ⟨payload, forest.preorder⟩)
+      suffixBytes
+
+theorem nested_virtuals_complete (subobjects : Nat → Leaf) (arms : List (Nat × Requests))
+    (suffixBytes id : Nat) :
+    id ∈ (nestedLayout subobjects arms suffixBytes).virtualOffsets.map Prod.fst ↔
+      ∃ arm ∈ arms, arm.2.Reaches id := by
+  unfold nestedLayout
+  rw [layout_virtuals_complete]
+  constructor
+  · rintro ⟨_, mapped, contains⟩
+    obtain ⟨source, member, rfl⟩ := List.mem_map.mp mapped
+    exact ⟨source, member, (Requests.preorder_exact _ _).mp contains⟩
+  · rintro ⟨source, member, reaches⟩
+    exact ⟨_, List.mem_map.mpr ⟨source, member, rfl⟩, (Requests.preorder_exact _ _).mpr reaches⟩
+
+theorem nested_virtuals_unique (subobjects : Nat → Leaf) (arms : List (Nat × Requests))
+    (suffixBytes : Nat) :
+    ((nestedLayout subobjects arms suffixBytes).virtualOffsets.map Prod.fst).Nodup :=
+  layout_virtuals_unique _ _ _
+
+/-- Each conversion loads its own signed word using the current subobject's
+    address point, including the case that the destination precedes it. -/
+def conversionWords (owner : Nat) : List Nat → List Int
+  | [] => []
+  | base :: rest => displacement owner base :: conversionWords base rest
+
+theorem conversion_path (owner : Nat) (path : List Nat) :
+    (conversionWords owner path).foldl applyWord owner = path.getLastD owner := by
+  induction path generalizing owner with
+  | nil => rfl
+  | cons base rest ih =>
+    simp only [conversionWords, List.foldl_cons, apply_displacement, ih]
+    cases rest <;> rfl
 
 /-- For a flat virtual leaf list, this address point has offset-to-top and
     RTTI words at -16 and -8. Each virtual conversion loads its own word.
@@ -245,6 +315,55 @@ def composedFixtures : List Fixture :=
     [ (List.replicate 9 ⟨3, [0, 1, 2]⟩, 49)
     , ([⟨7, [2]⟩, ⟨17, [1, 2]⟩, ⟨3, [0, 2]⟩, ⟨32, [0, 1, 2]⟩], 83) ]
 
+def nestedChildren : Nat → List Nat
+  | 3 => [1, 0]
+  | 4 => [0, 2]
+  | 5 => [4, 3]
+  | 6 => [3, 5]
+  | 7 => [6, 2]
+  | _ => []
+
+def nestedSubobjects (id : Nat) : Leaf :=
+  if id < 3 then testLeaves id else ⟨8 + id, 8⟩
+
+theorem nested_offsets_period (arms : List (Nat × Requests)) (suffix blocks : Nat) :
+    (nestedLayout nestedSubobjects arms (16 * blocks + suffix)).virtualOffsets =
+      (nestedLayout nestedSubobjects arms suffix).virtualOffsets.map
+        (fun (id, off) => (id, 16 * blocks + off)) := by
+  have alignment (id : Nat) : 0 < (nestedSubobjects id).alignment ∧
+      (nestedSubobjects id).alignment ∣ 16 := by
+    unfold nestedSubobjects
+    split
+    · cases id with
+      | zero => decide
+      | succ id =>
+        cases id with
+        | zero => decide
+        | succ id => change 0 < 4 ∧ 4 ∣ 16; decide
+    · change 0 < 8 ∧ 8 ∣ 16; decide
+  unfold nestedLayout layout
+  let armEnd := (placeArms 0 (arms.map fun (payload, forest) => ⟨payload, forest.preorder⟩)).2
+  let order := virtualOrder (arms.map fun (payload, forest) => ⟨payload, forest.preorder⟩)
+  change (placeVirtuals nestedSubobjects (armEnd + (16 * blocks + suffix)) order).1 =
+    (placeVirtuals nestedSubobjects (armEnd + suffix) order).1.map
+      (fun (id, off) => (id, 16 * blocks + off))
+  rw [show armEnd + (16 * blocks + suffix) = 16 * blocks + (armEnd + suffix) by omega]
+  rw [placeVirtuals_shift _ _ _ _ fun id _ =>
+    ⟨(alignment id).1, Nat.dvd_trans (alignment id).2 (Nat.dvd_mul_right _ _)⟩]
+
+def nestedRequests : Nat → List Nat → Requests
+  | 0, _ => .empty
+  | _ + 1, [] => .empty
+  | fuel + 1, id :: rest =>
+    .base id (nestedRequests fuel (nestedChildren id)) (nestedRequests (fuel + 1) rest)
+termination_by fuel roots => (fuel, roots.length)
+
+def nestedFixtures : List Fixture :=
+  let schedules : List (List Arm) :=
+    [[⟨1, [3, 4]⟩, ⟨5, [5]⟩], [⟨5, [4, 3]⟩, ⟨1, [6]⟩],
+      [⟨1, [7]⟩], [⟨2, [0, 7]⟩, ⟨9, [5, 6]⟩, ⟨3, [1, 3]⟩]]
+  schedules.flatMap fun arms => (List.range 16).map fun i => (arms, i + 1)
+
 def slotLeaves (id : Nat) : Leaf := ⟨if id = 0 then 3 else 5, 8⟩
 
 def slotProfile (swapped wide : Bool) : List Nat :=
@@ -252,6 +371,18 @@ def slotProfile (swapped wide : Bool) : List Nat :=
     (if swapped then [1, 0] else [0, 1])
   [alignUp endOfVirtuals 8, 8, (offsets.lookup 0).getD 0, (offsets.lookup 1).getD 0,
     (offsets.map Prod.snd).headD 0, (offsets.map Prod.snd)[1]?.getD 0]
+
+def nestedSlotProfile (swapped : Bool) : Option (List Int) := do
+  let roots := if swapped then [0, 2, 1, 3] else [0, 1, 2, 3]
+  let (offsets, dataEnd) := placeVirtuals
+    (fun id => if id = 0 ∨ id = 3 then ⟨12, 8⟩ else ⟨4, 4⟩) 12 roots
+  let inner ← offsets.lookup 0
+  let a ← offsets.lookup 1
+  let b ← offsets.lookup 2
+  return [alignUp dataEnd 8, 8, displacement inner a, displacement inner b, 1, 71, 93]
+
+theorem nested_slot_pair : nestedSlotProfile false = some [56, 8, 12, 16, 1, 71, 93] ∧
+    nestedSlotProfile true = some [56, 8, 16, 12, 1, 71, 93] := by decide
 
 /-- A slot reorder of distinct roots can leave the complete object's
     alignment, size and numerical words unchanged. The slot identities

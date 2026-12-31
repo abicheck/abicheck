@@ -57,7 +57,6 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
     "B:MACHO": ((("B",),), "", ("macho",), "_OBS_B_MACHO"),
     "B:PE": ((("B",),), "", ("pe",), "_OBS_B_PE"),
     "B:ELF_MACHO": ((("B",),), "", ("elf", "macho"), "_OBS_B_ELF_MACHO"),
-    "B:ELF_X86_64": ((("B",),), "", ("elf",), "_OBS_B_ELF_X86_64"),
     "BHDOC": (
         (("B", "H"),),
         "the ratio counts exports against public-header declarations; a binary alone has no header records to compare with",
@@ -99,18 +98,6 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
         "compiler-flag fact: the header never carries it; DWARF and build data do",
         (),
         "_OBS_DBD",
-    ),
-    "DH:ELF_X86_64": (
-        (("B", "D"), ("B", "H")),
-        "layout or type fact: DWARF and the public header both carry it",
-        ("elf",),
-        "_OBS_DH_ELF_X86_64",
-    ),
-    "DH:ELF_AARCH64": (
-        (("B", "D"), ("B", "H")),
-        "DWARF or headers carry virtual-base order where the ELF word reader is unavailable",
-        ("elf",),
-        "_OBS_DH_ELF_AARCH64",
     ),
     "BBD_PROBE": (
         (("B", "BD"),),

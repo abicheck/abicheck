@@ -10,12 +10,17 @@ from pathlib import Path
 from typing import Any
 
 from abiforge.run.c_abi_l2 import _cli
+from abiforge.run.sysv_cxx_reports import compare_stripped_cxx
 
 FIXTURE = (
     Path(__file__).resolve().parents[2]
     / "formal/fixtures/sysv_cxx_virtual_subobjects.csv"
 )
 SLOTS = FIXTURE.with_name("sysv_cxx_virtual_subobject_slots.csv")
+NESTED = FIXTURE.with_name("sysv_cxx_nested_virtual_subobjects.csv")
+NESTED_SLOTS = FIXTURE.with_name("sysv_cxx_nested_virtual_slots.csv")
+
+_NESTED_BASES = {3: (1, 0), 4: (0, 2), 5: (4, 3), 6: (3, 5), 7: (6, 2)}
 
 _LEAVES = """\
 struct alignas(16) V0 { unsigned char data[3]{}; constexpr V0() {} };
@@ -45,40 +50,62 @@ static void observe(Arm* arm, Object* object, std::intptr_t constructed) {
 """
 
 
-def _case(program: list[str], name: str, schedule: str, tail: int) -> None:
+def _preorder(ids: list[int] | tuple[int, ...]) -> list[int]:
+    return [
+        visit for id_ in ids for visit in (id_, *_preorder(_NESTED_BASES.get(id_, ())))
+    ]
+
+
+def _derived_class(
+    name: str, parents: list[int], payload: int, destinations: list[int]
+) -> str:
+    bases = ", ".join(f"virtual V{id_}" for id_ in parents)
+    captures = "\n".join(
+        f"    construction[{j}] = offset(static_cast<V{id_}*>(this), this);"
+        for j, id_ in enumerate(destinations)
+    )
+    return f"""\
+struct {name} : {bases} {{
+  unsigned char data[{payload}]{{}};
+  static inline std::intptr_t construction[{len(destinations)}];
+  {name}() {{
+{captures}
+  }}
+}};"""
+
+
+def _case(
+    program: list[str], name: str, schedule: str, tail: int, *, nested: bool
+) -> None:
     arms = []
     calls = []
+    requests = []
     for i, descriptor in enumerate(schedule.split(";")):
         width, ids = descriptor.split(":")
         arm = f"{name}Arm{i}"
         arms.append(arm)
-        leaves = [f"V{int(id_)}" for id_ in ids.split("+")]
-        bases = ", ".join(f"virtual {leaf}" for leaf in leaves)
-        program.extend(
-            (
-                f"struct {arm} : {bases} {{",
-                f"  unsigned char data[{int(width)}]{{}};",
-                f"  static inline std::intptr_t construction[{len(leaves)}];",
-                f"  {arm}() {{",
-                *(
-                    f"    construction[{j}] = offset(static_cast<{leaf}*>(this), this);"
-                    for j, leaf in enumerate(leaves)
-                ),
-                "  }",
-                "};",
-            )
-        )
+        parents = [int(id_) for id_ in ids.split("+")]
+        destinations = list(dict.fromkeys(_preorder(parents))) if nested else parents
+        requests.extend(destinations)
+        program.append(_derived_class(arm, parents, int(width), destinations))
         arm_ptr = f"arm{i}"
         calls.extend(
             (
                 f"  auto* {arm_ptr} = static_cast<{arm}*>(&object);",
                 f"  print(offset({arm_ptr}, &object));",
                 *(
-                    f"  observe<{leaf}>({arm_ptr}, &object, {arm}::construction[{j}]);"
-                    for j, leaf in enumerate(leaves)
+                    f"  observe<V{id_}>({arm_ptr}, &object, {arm}::construction[{j}]);"
+                    for j, id_ in enumerate(destinations)
                 ),
             )
         )
+    if nested:
+        for owner in dict.fromkeys(requests):
+            for j, target in enumerate(_NESTED_BASES.get(owner, ())):
+                calls.append(
+                    f"  observe<V{target}>(static_cast<V{owner}*>(&object), &object, "
+                    f"V{owner}::construction[{j}]);"
+                )
     core = f"{name}Core"
     program.append(
         f"struct {core} : {', '.join(arms)} {{ unsigned char marker{{}}; }};"
@@ -101,15 +128,19 @@ def _case(program: list[str], name: str, schedule: str, tail: int) -> None:
     )
 
 
-def replay(root: Path, compiler: str) -> dict[str, int]:
+def replay(root: Path, compiler: str, *, nested: bool = False) -> dict[str, int]:
     """Compare native absolute addresses and both conversion phases with Lean."""
     root.mkdir()
-    with FIXTURE.open(encoding="utf-8", newline="") as stream:
+    fixture = NESTED if nested else FIXTURE
+    with fixture.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.reader(stream))
     program = [_LEAVES, _OBSERVE]
+    if nested:
+        for id_, parents in _NESTED_BASES.items():
+            program.append(_derived_class(f"V{id_}", list(parents), id_, list(parents)))
     names = [f"Profile{i}" for i in range(len(rows))]
     for name, (schedule, tail, _) in zip(names, rows, strict=True):
-        _case(program, name, schedule, int(tail))
+        _case(program, name, schedule, int(tail), nested=nested)
     program.extend(("int main() {", *(f"  run{name}();" for name in names), "}"))
     source = root / "virtual.cpp"
     executable = root / "virtual"
@@ -156,25 +187,33 @@ int main() {
 """
 
 
-def _slot_provider(folder: Path, compiler: str, case: str) -> tuple[int, ...]:
+_NESTED_SLOT_PROBE = """\
+#include "api.h"
+#include <cstdint>
+#include <cstdio>
+
+static auto displacement(const void* ptr, const void* base) {
+  return reinterpret_cast<std::intptr_t>(ptr) - reinterpret_cast<std::intptr_t>(base);
+}
+int main() {
+  const T& object = entry();
+  const P* inner = static_cast<const P*>(&object);
+  const A* shared = static_cast<const A*>(static_cast<const Q*>(&object));
+  const A* a = static_cast<const A*>(inner);
+  const B* b = static_cast<const B*>(inner);
+  std::printf("%zu %zu %ld %ld %d %d %d\\n", sizeof(T), alignof(T),
+    displacement(a, inner), displacement(b, inner), a == shared, a->a, b->b);
+}
+"""
+
+
+def _measure_slots(
+    folder: Path, compiler: str, *, header: str, body: str, probe: str
+) -> tuple[int, ...]:
     folder.mkdir()
-    bases = "virtual V1, virtual V0" if case == "new" else "virtual V0, virtual V1"
-    width = 9 if case == "shifted" else 1
-    (folder / "api.h").write_text(
-        "struct alignas(8) V0 { unsigned char a[3]{}; };\n"
-        "struct alignas(8) V1 { unsigned char a[5]{}; };\n"
-        f"struct Direct : {bases} {{ unsigned char marker[{width}]{{}}; virtual int method() const; }};\n"
-        "const Direct& get_direct();\n",
-        encoding="utf-8",
-    )
-    body = "volatile int v = 7; return v;" if case == "control" else "return 7;"
-    (folder / "provider.cpp").write_text(
-        '#include "api.h"\n'
-        f"int Direct::method() const {{ {body} }}\n"
-        "const Direct& get_direct() { static Direct instance; return instance; }\n",
-        encoding="utf-8",
-    )
-    (folder / "probe.cpp").write_text(_SLOT_PROBE, encoding="utf-8")
+    (folder / "api.h").write_text(header, encoding="utf-8")
+    (folder / "provider.cpp").write_text('#include "api.h"\n' + body, encoding="utf-8")
+    (folder / "probe.cpp").write_text(probe, encoding="utf-8")
     subprocess.run(
         [
             compiler,
@@ -192,13 +231,13 @@ def _slot_provider(folder: Path, compiler: str, case: str) -> tuple[int, ...]:
         timeout=30,
     )
     subprocess.run(
-        ["strip", "--strip-all", "-o", "elf.so", "debug.so"],
+        ["strip", "--strip-all", "-o", "libpilot.so", "debug.so"],
         cwd=folder,
         check=True,
         timeout=30,
     )
     subprocess.run(
-        [compiler, "-std=c++20", "-O1", "probe.cpp", "./elf.so", "-o", "probe"],
+        [compiler, "-std=c++20", "-O1", "probe.cpp", "./libpilot.so", "-o", "probe"],
         cwd=folder,
         check=True,
         timeout=30,
@@ -213,35 +252,113 @@ def _slot_provider(folder: Path, compiler: str, case: str) -> tuple[int, ...]:
     )
 
 
+def _slot_provider(folder: Path, compiler: str, case: str) -> tuple[int, ...]:
+    bases = "virtual V1, virtual V0" if case == "new" else "virtual V0, virtual V1"
+    width = 9 if case == "shifted" else 1
+    header = (
+        "struct alignas(8) V0 { unsigned char a[3]{}; };\n"
+        "struct alignas(8) V1 { unsigned char a[5]{}; };\n"
+        f"struct Direct : {bases} {{ unsigned char marker[{width}]{{}}; virtual int method() const; }};\n"
+        "const Direct& get_direct();\n"
+    )
+    statement = "volatile int v = 7; return v;" if case == "control" else "return 7;"
+    body = (
+        f"int Direct::method() const {{ {statement} }}\n"
+        "const Direct& get_direct() { static Direct instance; return instance; }\n"
+    )
+    return _measure_slots(folder, compiler, header=header, body=body, probe=_SLOT_PROBE)
+
+
+def _slot_report(old: Path, new: Path, report: Path, expected: int) -> dict[str, Any]:
+    _cli(
+        "compare",
+        old,
+        new,
+        "-o",
+        f"json={report}",
+        expected=expected,
+        expected_report=report,
+    )
+    return json.loads(report.read_text(encoding="utf-8"))
+
+
+def _slot_profiles(path: Path) -> dict[str, tuple[int, ...]]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        return {case: tuple(map(int, row)) for case, *row in csv.reader(stream)}
+
+
 def compare_slots(root: Path, compiler: str) -> dict[str, Any]:
     """Compare stripped providers and independently inspect the old conversion slots."""
     root = root.resolve()
     root.mkdir()
-    with SLOTS.open(encoding="utf-8", newline="") as stream:
-        expected = {case: tuple(map(int, row)) for case, *row in csv.reader(stream)}
+    expected = _slot_profiles(SLOTS)
     observed = {case: _slot_provider(root / case, compiler, case) for case in expected}
     if observed != expected:
         raise ValueError(
             f"{compiler}: vbase displacement trace {observed}, expected {expected}"
         )
-    if (root / "old/elf.so").read_bytes() == (root / "control/elf.so").read_bytes():
+    if (root / "old/libpilot.so").read_bytes() == (
+        root / "control/libpilot.so"
+    ).read_bytes():
         raise ValueError("virtual base slot control did not change provider bytes")
     reports = {}
     for case, artifact, expected_exit in (
-        ("new", "elf.so", 4),
+        ("new", "libpilot.so", 4),
         ("new", "debug.so", 4),
-        ("control", "elf.so", 1),
-        ("shifted", "elf.so", 1),
+        ("control", "libpilot.so", 1),
+        ("shifted", "libpilot.so", 1),
     ):
         report = root / f"{case}-{artifact}.json"
-        _cli(
-            "compare",
-            root / "old" / artifact,
-            root / case / artifact,
-            "-o",
-            f"json={report}",
-            expected=expected_exit,
-            expected_report=report,
+        reports[case, artifact] = _slot_report(
+            root / "old" / artifact, root / case / artifact, report, expected_exit
         )
-        reports[case, artifact] = json.loads(report.read_text(encoding="utf-8"))
+    return {"native": observed, "reports": reports}
+
+
+def compare_nested_slots(root: Path, compiler: str) -> dict[str, Any]:
+    """Measure the paired DWARF floor for an inner virtual base with no primary table."""
+    root = root.resolve()
+    root.mkdir()
+    expected = _slot_profiles(NESTED_SLOTS)
+    observed = {}
+    for case in expected:
+        order = "virtual B, virtual A" if case == "new" else "virtual A, virtual B"
+        header = (
+            "struct A { int a = 71; }; struct B { int b = 93; };\n"
+            f"struct P : {order} {{ int p = 17; }};\n"
+            "struct Q : virtual A { int q = 19; };\n"
+            "struct T : virtual P, virtual Q { int t = 22; virtual int sum() const; };\n"
+            "T& entry();\n"
+        )
+        value = "volatile int v = t; return v" if case == "control" else "return t"
+        body = (
+            f"int T::sum() const {{ {value} + p + q + a + b; }}\n"
+            "T& entry() { static T object; return object; }\n"
+        )
+        observed[case] = _measure_slots(
+            root / case, compiler, header=header, body=body, probe=_NESTED_SLOT_PROBE
+        )
+    if observed != expected:
+        raise ValueError(
+            f"{compiler}: nested slot trace {observed}, expected {expected}"
+        )
+    old, new, control = (root / case for case in ("old", "new", "control"))
+    if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
+        raise ValueError("nested virtual base control did not change provider bytes")
+    reports = {
+        "l0": _slot_report(
+            old / "libpilot.so", new / "libpilot.so", root / "l0.json", 1
+        ),
+        "l1_old": _slot_report(
+            old / "debug.so", new / "libpilot.so", root / "l1-old.json", 1
+        ),
+        "l1_new": _slot_report(
+            old / "libpilot.so", new / "debug.so", root / "l1-new.json", 1
+        ),
+        "l1": _slot_report(old / "debug.so", new / "debug.so", root / "l1.json", 4),
+        "l1_control": _slot_report(
+            old / "debug.so", control / "debug.so", root / "l1-control.json", 0
+        ),
+        "l2": compare_stripped_cxx(old, new, root, headers=True, expected=4),
+    }
     return {"native": observed, "reports": reports}

@@ -59,8 +59,8 @@ def check_virtual_base_slots(
         ordered_right = [right[slot][0] for slot in sorted(right)]
         if ordered_left == ordered_right or set(ordered_left) != set(ordered_right):
             continue
-        # An old conversion loads the word at its original distance. Every
-        # anchored word in the new table denotes a different physical base.
+        # An old conversion loads the word at its original distance. At a
+        # moved slot, the anchored word now denotes a different physical base.
         name = _rtti_name(descriptor)
         changes.append(
             make_change(
