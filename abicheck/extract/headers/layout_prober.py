@@ -63,7 +63,9 @@ log = logging.getLogger(__name__)
 _ANSWER = re.compile(
     r"probe\.\w+:(\d+):\d+: (?:error|warning): .*char \(\*\) ?\[(\d+)\] ?\[(\d+)\]"
 )
-_IN_THE_PROBE = re.compile(r"(?:.*/)?probe\.\w+:")
+_IN_THE_PROBE = re.compile(r"(?:.*[/\\])?probe\.\w+:")
+# Clang can print MSVC locations even when driven by another frontend.
+_MSVC_LOCATION = re.compile(r"\((\d+),(\d+)\): (?=(?:fatal error|error|warning): )")
 #: The driver refused an option, or a header is not there. ``unknown type name`` in
 #: a line of the probe is about one record.
 _STOPPED = re.compile(r"fatal error: |^(?!.*:\d+:\d+: ).*\berror: ", re.MULTILINE)
@@ -213,7 +215,7 @@ class Prober:
         ) as exc:
             log.debug("layout probe with %s failed: %s", options, exc)
             return {}
-        text = done.stderr or ""
+        text = _MSVC_LOCATION.sub(r":\1:\2: ", done.stderr or "")
         if _STOPPED.search(text):
             log.debug("layout probe with %s stopped: %s", options, text[:2000])
             return {}

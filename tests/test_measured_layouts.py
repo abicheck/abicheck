@@ -651,3 +651,34 @@ def test_the_probes_run_before_the_generated_headers_go(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     side = ["attach_guarded_layouts", "attach_unit_layouts", "cleanups"]
     assert order[:3] == side
+
+
+@pytest.mark.parametrize("position", [":2:5:", "(2,5):"])
+def test_windows_layout_diagnostics_respect_header_rejections(
+    tmp_path, monkeypatch, position
+):
+    from abicheck.extract.headers import layout_prober
+
+    def result(*args, **kwargs):
+        nonlocal iteration
+        iteration += 1
+        size = 32 if iteration == 1 else 64
+        message = (
+            rf"C:\some path\{iteration}\probe.cpp{position} error: cannot initialize "
+            f"a variable of type 'int' with an rvalue of type 'char (*)[{size}][4]'\n"
+        )
+        if iteration == 3:
+            message += rf"C:\api\myprobe.cpp{position} error: invalid setting"
+        return subprocess.CompletedProcess([], 1, stderr=message)
+
+    iteration = 0
+    probe = layout_prober.Prober(
+        _parsed_sizes({"Vec": 256}), [tmp_path / "api.h"], [], None, {"Vec"}
+    )
+    monkeypatch.setattr(probe, "_command", lambda *args: [])
+    monkeypatch.setattr(layout_prober, "run_bounded", result)
+    assert probe.measure([()]) == [{"Vec": {"size": 256, "align": 32, "fields": {}}}]
+    assert probe.measure([("-mavx512f",)]) == [
+        {"Vec": {"size": 512, "align": 32, "fields": {}}}
+    ]
+    assert probe.measure([("-mavx2",)]) == [{}]

@@ -100,7 +100,11 @@ TARGETS: tuple[Target, ...] = (
         machine="AArch64",
     ),
     Target(
-        *("arm-clang", "clang++", ("--target=armv7-linux-gnueabihf",)),
+        *(
+            "arm-clang",
+            "clang++",
+            ("--target=armv7-linux-gnueabihf", "-mcpu=generic+nosimd"),
+        ),
         gates={
             "neon": "defined(__ARM_NEON)",
             "fma": "defined(__ARM_FEATURE_FMA)",

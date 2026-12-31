@@ -355,7 +355,7 @@
       "abicheck/extract/headers/guarded_layouts.py": "348c39b82d890cf8e69972de6fce82fe6bc1bf8d75b6d0cf283a6239e377be80",
       "abicheck/extract/headers/header_files.py": "fd89536c331ca2296c21d75fcbde717743d41cc7fb118e19606ef0bac1ac8288",
       "abicheck/extract/headers/language_detection.py": "24c0665ac39747d6431a9fb862948162f2ffd6776cc4e8175efa0481df0f0ba1",
-      "abicheck/extract/headers/layout_prober.py": "060752bf5474bba27ae88812c6342c194eabdf82411aab9a7c609ada1c6d706d",
+      "abicheck/extract/headers/layout_prober.py": "b6a1290052a875dc17238bd8bcda13db87d35d4ae78eb9e57947267e704a08ab",
       "abicheck/extract/headers/local_linkage.py": "bda00c779c103b4ec2a51cd82de381dd1632cb8ea8ad4c99f121056c783dc412",
       "abicheck/extract/headers/macro_constants.py": "d41e89e7fcf90404c9da86c378cb5da9547ebb4e2e08e814f2dda96676ad63d4",
       "abicheck/extract/headers/macro_environment.py": "5c7b228241b3f66a869fec7d9afedeab0eb9ebbd0e30850c8d9164134390bbf2",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "14f66129a69bc3293d2699d728e0d1035bd578a7e37bae4501018ccf9dde2ff5",
+    "fingerprint": "3ecc12ad0c1e471d6a1f0b812fb05bd998eb7be6fd6f78302892a9da2e90241c",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 saved registers and normalize Clang value arguments and verified MinGW time aliases."
+    "reason": "Track AMD64 saved registers, normalize Clang value arguments and verified MinGW time aliases, and recover layouts from Windows diagnostics."
   },
   "resolver": {
     "files": {
