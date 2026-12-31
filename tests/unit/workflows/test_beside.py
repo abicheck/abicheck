@@ -23,7 +23,10 @@ linux = pytest.mark.skipif(
 @pytest.fixture
 def alone(monkeypatch: pytest.MonkeyPatch) -> None:
     """The test runner may have threads of its own; the children take no lock."""
-    monkeypatch.setattr(side_isolation, "fork_is_safe", lambda: True)
+    # Model a single thread without bypassing the platform check in fork_is_safe.
+    monkeypatch.setattr(
+        side_isolation, "threading", SimpleNamespace(active_count=lambda: 1)
+    )
     monkeypatch.setenv("ABICHECK_SIDE_PROCESSES", "1")
 
 
@@ -72,6 +75,14 @@ def test_a_failing_body_does_not_wait_for_the_child(alone: None) -> None:
         with beside(lambda: time.sleep(60), worth_it=True):
             raise ValueError("body")
     assert time.monotonic() - started < 30
+
+
+def test_windows_runs_even_large_work_here(
+    alone: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(side_isolation, "sys", SimpleNamespace(platform="win32"))
+    with beside(os.getpid, worth_it=True) as result:
+        assert result() == os.getpid()
 
 
 @pytest.mark.parametrize("why", ["small", "threads", "switched off"])

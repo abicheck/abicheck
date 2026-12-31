@@ -173,9 +173,14 @@ def test_stripped_headers_dumper_gets_only_std_include_and_public_defines(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     config = default_config("c", GCC).with_(stripped=True, flags=LAYOUT)
-    tokens = _capture_dump_options(monkeypatch, config, tmp_path / "bh")
-    assert [t for t in tokens if not t.startswith("-I")] == ["-std=c17"]
-    assert tokens[-1].startswith("-I") and tokens[-1].endswith("bh")
+    out = tmp_path / "bh"
+    tokens = _capture_dump_options(monkeypatch, config, out)
+    expected = ["-std=c17", *f"-I{out}".split()]
+    if config.objfmt == "pe":
+        # CastXML needs the producer's MinGW target even without build data.
+        triple = _run_tool([GCC.cc, "-dumpmachine"]).strip()
+        expected.append(f"--target={triple}")
+    assert tokens == expected
     for layout in ("-fpack-struct=1", "-fshort-enums"):
         assert layout not in tokens
 
