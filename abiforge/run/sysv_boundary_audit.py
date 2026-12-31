@@ -174,6 +174,14 @@ def audit() -> list[dict[str, str]]:
         )
     for name, row in extra.items():
         slot = row["slot"]
+        if (
+            not row["minimal_profiles"]
+            or _profile_levels(json.loads(row["minimal_profiles"]))
+            != row["condition_level"]
+        ):
+            raise ValueError(f"{name}: missing or inconsistent evidence profiles")
+        if bool(row["external_fact"]) != (row["checker_coverage"] == "conditional"):
+            raise ValueError(f"{name}: inconsistent deployment condition")
         result.append(
             {
                 "class": name,
@@ -244,6 +252,80 @@ def _interaction_links(rules: dict[str, int]) -> list[tuple[str, str, str]]:
     return [(a, b, campaigns[f"{a}×{b}"]) for a, b in edges]
 
 
+def saved_gprs() -> list[dict[str, str]]:
+    registers = ("RBX", "RBP", "R12", "R13", "R14", "R15")
+    return [
+        {
+            "writes": str(mask),
+            "saved": "0",
+            "violations": ", ".join(
+                r for i, r in enumerate(registers) if mask >> i & 1
+            ),
+        }
+        for mask in range(64)
+    ]
+
+
+def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Separate a sample's receipt from closure of the whole rule family."""
+    witnesses = _unique(rows, "class")
+    rules = _unique(_read_rows(RESEARCH / "sysv-boundary-rules.csv"), "rule")
+    archived = json.loads(
+        (RESEARCH / "two-build-evidence.json").read_text(encoding="utf-8")
+    )["classes"]
+    campaigns: dict[str, list[str]] = {}
+    for command, labels in PROBES.values():
+        for label in labels.split():
+            if "×" in label:
+                campaigns.setdefault(label, []).append(command)
+    result = []
+    for label in [*rules, *sorted(campaigns)]:
+        parts = label.split("×")
+        name = rules[label]["representative"] if label in rules else ""
+        witness = witnesses.get(name, {})
+        diagnostic = archived.get(name, {}).get("diagnostic")
+        result.append(
+            {
+                "rule": label,
+                "slots": "+".join(rules[part]["slot"] for part in parts),
+                "theorem": "slot_complete",
+                "native": witness.get("evidence") or " | ".join(campaigns[label]),
+                "diagnostic": json.dumps(diagnostic) if diagnostic else "unknown",
+                "profiles_old_new": witness.get("minimal_profiles") or "unknown",
+                "model": "mapped",
+                "generator": "open",
+                "checker": "open",
+                "remaining": witness.get("external_fact")
+                or (
+                    "prove joint transition and replay paired minima"
+                    if len(parts) > 1
+                    else "derive all cases for " + rules[label]["scope"]
+                ),
+            }
+        )
+    result.append(
+        {
+            "rule": "AMD64 §3.2.1 PUSH×XOR×POP",
+            "slots": "savedRegisters",
+            "theorem": "SavedGpr.regression + complete + exactDiagnostic + needBoth",
+            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
+            "diagnostic": "sysv_return_state_violated",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "machine-code refinement outside the abstract push/clear/restore semantics",
+        }
+    )
+    return result
+
+
+def write_records(stream: TextIO, records: list[dict[str, str]]) -> None:
+    writer = csv.DictWriter(stream, fieldnames=list(records[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(records)
+
+
 def lean_checks(rows: list[dict[str, str]]) -> str:
     def pairs(items: list[dict[str, str]]) -> str:
         return ",\n".join(f"  ({json.dumps(r['class'])}, .{r['slot']})" for r in items)
@@ -312,6 +394,12 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         machine_proofs.append(
             f"example : returnMask (returnRepresentative ⟨{key}, by decide⟩) = {decoded} := by decide"
         )
+    for sample in saved_gprs():
+        key = int(sample["writes"])
+        expected = json.dumps(sample["violations"])
+        machine_proofs.append(
+            f"example : SavedGpr.labels {key} = {expected} := by decide"
+        )
     return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor
@@ -376,6 +464,8 @@ def main() -> None:
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--lean", action="store_true")
     output.add_argument("--l2-blockers", action="store_true")
+    output.add_argument("--obligations", action="store_true")
+    output.add_argument("--gpr", action="store_true")
     args = parser.parse_args()
     rows = audit()
     if args.lean:
@@ -385,7 +475,12 @@ def main() -> None:
     else:
         import sys
 
-        write_table(sys.stdout, rows)
+        if args.obligations:
+            write_records(sys.stdout, obligations(rows))
+        elif args.gpr:
+            write_records(sys.stdout, saved_gprs())
+        else:
+            write_table(sys.stdout, rows)
 
 
 if __name__ == "__main__":

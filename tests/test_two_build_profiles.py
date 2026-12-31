@@ -11,7 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from abiforge.run.sysv_boundary_audit import RESEARCH, audit, write_table
+from abiforge.run.sysv_boundary_audit import (
+    RESEARCH,
+    audit,
+    obligations,
+    saved_gprs,
+    write_records,
+    write_table,
+)
 from abiforge.run.two_build_profiles import classify_profiles
 
 AXES = ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
@@ -147,7 +154,7 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     archived = [
         row for row in rows if row["native_fixture_floor"] != "fresh-native-probe"
     ]
-    assert len(archived) == 186 and len(rows) == 204
+    assert len(archived) == 186 and len(rows) == 205
     assert len({row["slot"] for row in rows}) == 30
     assert sum(row["checker_coverage"] == "conditional" for row in archived) == 38
     assert all(
@@ -178,3 +185,16 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     assert table.getvalue() == (RESEARCH / "sysv-boundary-evidence.csv").read_text(
         encoding="utf-8"
     )
+
+
+def test_sysv_campaign_and_representative_tables() -> None:
+    entries = obligations(audit())
+    assert len({r["rule"] for r in entries}) == len(entries)
+    assert {"H3×V4", "D2×S4", "L3×C1×C3"} <= {r["rule"] for r in entries}
+    assert all(row["remaining"] for row in entries)
+    for name, records in (("obligations", entries), ("gpr", saved_gprs())):
+        table = StringIO()
+        write_records(table, records)
+        assert table.getvalue() == (RESEARCH / f"sysv-{name}.csv").read_text(
+            encoding="utf-8"
+        )

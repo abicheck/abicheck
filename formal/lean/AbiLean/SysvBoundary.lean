@@ -350,4 +350,78 @@ example : returnMask { mxcsrXor := 0x20 } = 0 := by decide
 example : returnRegression none (some 16) = false := by decide
 example : returnRegression (some 0) none = false := by decide
 
+
+/- AMD64 psABI §3.2.1. Each bit denotes a nonzero incoming register, in
+    RBX, RBP, R12, R13, R14, R15 order. A written register is zeroed.
+    Saved registers are pushed before writes and popped in reverse order. -/
+namespace SavedGpr
+
+abbrev Mask := BitVec 6
+
+structure Program where
+  writes : Mask
+  saved : Mask
+
+def execute (p : Program) (entry : Mask) : Mask :=
+  (entry &&& p.saved) ||| ((entry &&& ~~~p.writes) &&& ~~~p.saved)
+
+def key (p : Program) : Mask := p.writes &&& ~~~p.saved
+
+def representative (k : Mask) : Program := ⟨k, 0⟩
+
+theorem normal (p : Program) (entry : Mask) :
+    execute p entry = execute (representative (key p)) entry := by
+  simp only [execute, representative, key]
+  bv_decide
+
+theorem witness (p : Program) :
+    (execute p 63 ^^^ 63) = key p := by
+  unfold execute key
+  bv_decide
+
+theorem regression (p : Program) :
+    (∃ entry, execute p entry ≠ entry) ↔ key p ≠ 0 := by
+  constructor
+  · rintro ⟨entry, h⟩ he
+    rw [normal, he] at h
+    unfold execute representative at h
+    bv_decide
+  · intro h
+    refine ⟨63, ?_⟩
+    have eq := witness p
+    bv_decide
+
+def labels (k : Mask) : String :=
+  String.intercalate ", " <|
+    (["RBX", "RBP", "R12", "R13", "R14", "R15"].enum.filterMap fun (i, r) =>
+      if k.getLsbD i then some r else none)
+
+abbrev Finding := String × String × String × String × String
+
+def diagnostic (symbol : String) (p : Program) : Bool × Option Finding :=
+  let k := execute p 63 ^^^ 63
+  if k = 0 then (false, none)
+  else (true, some ("sysv_return_state_violated", symbol, "ABI state preserved",
+    labels k, s!"SysV return state no longer preserved by {symbol}: {labels k}"))
+
+theorem exactDiagnostic (symbol : String) (p : Program) :
+    diagnostic symbol p = diagnostic symbol (representative (key p)) := by
+  unfold diagnostic
+  rw [normal p]
+
+def keys := (List.range 64).map (BitVec.ofNat 6)
+
+theorem complete (p : Program) : key p ∈ keys := by
+  exact List.mem_map.mpr ⟨(key p).toNat, List.mem_range.mpr (key p).isLt, by simp⟩
+
+/-- If the observation discards the body, both sides have identical export
+    names and sizes. Holding either side fixed cannot determine regression. -/
+def breaks (old new : Program) := decide (key old = 0 ∧ key new ≠ 0)
+
+theorem needBoth :
+    let ok := representative 0
+    let bad := representative 1
+    breaks ok bad ≠ breaks ok ok ∧ breaks ok bad ≠ breaks bad bad := by decide
+
+end SavedGpr
 end AbiLean.SysvBoundary

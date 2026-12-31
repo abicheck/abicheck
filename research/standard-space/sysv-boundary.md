@@ -64,7 +64,7 @@ decision procedure for eventual termination or equivalence. [P0 rule inventory](
 ## Crosswalk and minimum evidence
 
 [The evidence table](sysv-boundary-evidence.csv) contains a row for each
-of the **186 original fixtures plus 18 added native witnesses**. Every
+of the **186 original fixtures plus 19 added native witnesses**. Every
 one of the 30 model slots has at least one witness mapped to it. A row
 uses the primary observable part of the operation. A composed fixture
 can exercise other parts as well. The Lean check proves exact agreement
@@ -222,3 +222,64 @@ establishing the native-to-model refinement for its concrete steps.
 
 Formal CI checks the crosswalk and the generated table. The Linux ABI map
 runs the new witnesses against binaries and headers built for the test.
+
+## Rule and interaction ledger
+
+Regenerate [the ledger](sysv-obligations.csv) with
+`python -m abiforge.run.sysv_boundary_audit --obligations`. The baseline at
+73326998e had 186 inventory entries and 18 additions. The 40 local rules
+and 12 initial edges were checked for membership. The ledger also includes
+all compositions named by the campaign inventory (21 total, including
+L3×C1×C3). A mapping to a slot and a receipt for one sample leave the
+rule family open. Profile arrays retain old/new axes, with ELF implicit on
+both sides. A symmetric profile applies to both. Unknown means there is
+no linked result for that field. A campaign command nominates a probe,
+without certifying its result.
+
+For the additional saved-register row, the model and generator are proved
+and the checker was tested, each for 1 of 62 rows under this stronger
+criterion. The other 61 require family-wide proofs and checker replay.
+This denominator measures the current ledger. It cannot bound the
+number of rules in the specifications.
+
+### Saved-register experiment
+
+Linux ELF64 LSB ET_DYN, SysV LP64, AMD64 baseline, normal return per
+psABI §3.2.1, GCC 14.2 and Clang 15.0.1 assembly drivers, GNU ld 2.44,
+glibc 2.41, eager binding without preload or auditing. The caller uses
+GNU assembly and has no C++ runtime dependency. Itanium tables, exception
+paths and target-specific vector extensions remain outside this row.
+The experiment requires unique unversioned global STT_FUNC exports in
+executable ranges with known sizes up to 96 bytes, no text relocations,
+interpreter or PIE. Unknown old or new bodies cannot establish a regression.
+
+Start with a preserving export. Push any subset of RBX, RBP, R12–R15 in
+that order, clear any subset with self-XOR, pop the saved subset in
+reverse and return. Each coordinate records whether the entry value is
+nonzero. A restored coordinate equals its full entry value, a cleared
+one is zero. The all-nonzero entry exposes every possible loss at once.
+The model proves this witness, preservation for every entry and exact
+finding equality at fixed symbol spelling. The [64 representatives](sysv-gpr.csv)
+use no saves. Generate them with `--gpr`. The Lean checks generated with
+`--lean` compare their labels to the model. No compiler-correctness
+theorem or proof of the Python x86 decoder is assumed.
+
+Both L0 bodies matter. Comparing only export name, kind and size loses
+the distinction between the padded RET and XOR/RET builds. With a fixed
+preserving old function, replacing RET with XOR/RET changes the verdict.
+With a fixed broken replacement, an identical broken old function has
+no new regression. This lower bound concerns that projection only.
+Headers, DWARF and a pre-existing client are unnecessary.
+
+On this host the decoder sweep took 0.14 s for 4096 programs and under
+0.005 s for 64. Native replay took 11.27 s including both toolchains,
+compilation, CLI comparisons and changed controls. The generated caller
+sets every register to 71, records the six post-call inequalities and
+restores its own caller's registers. Only the two DSOs enter the checker.
+
+```sh
+python -m pytest tests/unit/extract/test_elf_sysv_return.py -k masks --durations=0 -vv
+python -m pytest -m integration tests/test_sysv_boundary_witnesses.py -k saved_register_matrix
+python -m abiforge.run.sysv_boundary_audit --lean > /tmp/SysvBoundaryChecks.lean
+(cd formal/lean && lake build AbiLean.SysvBoundary AbiLean.CAbiEvidenceFloor && lake env lean /tmp/SysvBoundaryChecks.lean)
+```

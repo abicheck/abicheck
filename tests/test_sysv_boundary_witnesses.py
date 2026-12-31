@@ -955,3 +955,105 @@ int main() {
     assert _native_reachability(probe, old, new) == "BREAKING"
     report = _compare(tmp_path, old, new, "--depth", "binary")
     assert any(c["kind"] == "glibcxx_dual_abi_changed" for c in report["changes"])
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+def test_saved_register_matrix(tmp_path: Path, compiler: str) -> None:
+    """Each export tests a different combination, with one shared frozen probe."""
+    if not which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    registers = ("rbx", "rbp", "r12", "r13", "r14", "r15")
+    save = [f"push %{r}" for r in registers]
+    restore = [f"pop %{r}" for r in reversed(registers)]
+    main = [*save, "sub $8,%rsp"]
+    sources: dict[str, list[str]] = {"old": [], "control": [], "new": []}
+    for mask in range(64):
+        symbol = f"entry_{mask}"
+        clear = [f"xor %{r},%{r}" for i, r in enumerate(registers) if mask >> i & 1]
+        for name, instructions in (
+            ("old", []),
+            ("control", [*save, *clear, *restore]),
+            ("new", clear),
+        ):
+            body = "\n".join(
+                [*instructions, "ret", ".space 40-(.-" + symbol + "),0x90"]
+            )
+            sources[name].append(_assembly(symbol, body))
+        main.extend(f"mov $71,%{r}" for r in registers)
+        main.extend([f"call {symbol}@PLT", "xor %eax,%eax"])
+        for i, r in enumerate(registers):
+            main.extend(
+                [
+                    f"cmp $71,%{r}",
+                    "setne %dl",
+                    "movzbl %dl,%edx",
+                    f"shl ${i},%edx",
+                    "or %edx,%eax",
+                ]
+            )
+        main.extend(
+            ["mov %eax,%esi", "lea fmt(%rip),%rdi", "xor %eax,%eax", "call printf@PLT"]
+        )
+    main.extend(["add $8,%rsp", *restore, "xor %eax,%eax", "ret"])
+    libraries = {}
+    for name, units in sources.items():
+        directory = tmp_path / name
+        directory.mkdir()
+        unit = directory / "library.S"
+        unit.write_text("".join(units), encoding="utf-8")
+        library = directory / "libpilot.so"
+        run(
+            [
+                compiler,
+                "-shared",
+                "-fPIC",
+                "-s",
+                "-Wl,-soname,libpilot.so",
+                str(unit),
+                "-o",
+                str(library),
+            ],
+            check=True,
+            timeout=30,
+        )
+        libraries[name] = library
+    old = libraries["old"]
+    probe = _build(
+        tmp_path / "probe",
+        _assembly("main", "\n".join(main)) + '.section .rodata\nfmt: .asciz "%d\\n"\n',
+        "-L",
+        str(old.parent),
+        "-lpilot",
+        "-Wl,-z,now",
+        suffix=".S",
+    )
+    assert len({lib.read_bytes() for lib in libraries.values()}) == 3
+    for name, library in libraries.items():
+        result = _run(probe, library)
+        assert result.returncode == 0, result.stderr
+        assert list(map(int, result.stdout.split())) == (
+            list(range(64)) if name == "new" else [0] * 64
+        )
+    for name in ("new", "control"):
+        report = _compare(tmp_path, old, libraries[name], "--depth", "binary")
+        assert (report["verdict"] == "BREAKING") == (name == "new")
+        actual = [
+            (c["symbol"], c["old_value"], c["new_value"], c["description"])
+            for c in report["changes"]
+            if c["kind"] == "sysv_return_state_violated"
+        ]
+        expected = []
+        if name == "new":
+            for mask in range(1, 64):
+                label = ", ".join(
+                    r.upper() for i, r in enumerate(registers) if mask >> i & 1
+                )
+                expected.append(
+                    (
+                        f"entry_{mask}",
+                        "ABI state preserved",
+                        label,
+                        f"SysV return state no longer preserved by entry_{mask}: {label}",
+                    )
+                )
+        assert sorted(actual) == sorted(expected)
