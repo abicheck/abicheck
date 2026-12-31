@@ -92,7 +92,7 @@ def _graph_snap(
 
     nodes = list(nodes)
     edges = list(edges)
-    # source_graph_findings._public_decls requires a real "header" node with
+    # graph_public_headers.public_decls requires a real "header" node with
     # a SOURCE_DECLARES edge to the public decl -- not just the decl node's
     # own visibility attr -- so MarkReachability's "trust requires a real
     # public closure, not just completed passes" check (Codex review) has
@@ -1125,7 +1125,7 @@ class TestFunctionShapedChangeWithNoCallGraphIsUnknown:
         assert found[0].reachability_state == ReachabilityState.UNKNOWN
 
     def test_completed_passes_with_only_private_header_decl_is_unknown(self) -> None:
-        """Codex review, second pass: source_graph_findings._public_decls()
+        """Codex review, second pass: graph_public_headers.public_decls()
         only checks for a structural SOURCE_DECLARES edge from any
         "header"-kind node -- it never checks the declaring header's or the
         decl's own visibility, unlike its sibling _public_types(). A graph

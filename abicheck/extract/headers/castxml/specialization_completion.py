@@ -35,8 +35,9 @@ from pathlib import Path
 from xml.etree.ElementTree import Element
 
 from ....errors import SnapshotError
+from ....storage.ast_handoff import current_ast_handoff
 from ...castxml_header_compat import AGGREGATE_DIR_PREFIX
-from ..specialization_nesting import followed_names
+from ..specialization_nesting import CompletedNames, followed_names
 
 __all__ = [
     "complete_named_specializations",
@@ -167,6 +168,8 @@ def complete_named_specializations(
     # The driver file holds the preamble include, then one line per header.
     first_line = len(headers) + 2
     trial_xml = out_xml.with_suffix(".completed.xml")
+    # The header graph's clang, which runs beside this parse.
+    graph = current_ast_handoff()
     try:
         for _ in range(_MAX_ROUNDS):
             found = [
@@ -180,6 +183,8 @@ def complete_named_specializations(
             if not found:
                 break
             wanted = (*accepted, *found)
+            if graph is not None:
+                graph.completing(headers)
             lines = tuple(
                 f'_Static_assert(sizeof({name}) > 0, "");\n' for name in wanted
             )
@@ -197,7 +202,15 @@ def complete_named_specializations(
             accepted = wanted
             root = completed
             os.replace(trial_xml, out_xml)
+            if graph is not None:
+                # A later round seldom adds a name. When one does, the join
+                # parses again with it.
+                graph.completed(
+                    CompletedNames(accepted, complete_specializations(root, headers))
+                )
     finally:
+        if graph is not None:
+            graph.completed()
         trial_xml.unlink(missing_ok=True)
     if accepted_out is not None:
         accepted_out.extend(accepted)

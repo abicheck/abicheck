@@ -565,6 +565,7 @@ EXTRACTION_BUG_CLASSES: tuple[BugClass, ...] = (
             "tests/test_dump_extraction_scope.py",
             "tests/test_abiforge_public_dump_scope.py",
             "tests/test_dependency_exclusion_scope.py",
+            "tests/test_castxml_dependency_function_skip.py",
             "tests/test_family_f2_route_parity.py",
         ),
         public_surfaces=("python-api",),

@@ -25,7 +25,12 @@ from .declarations import Function, Variable
 from .entities import EnumType, RecordType
 from .fact import Fact
 from .header_spelling import SpellingChoice
-from .header_surface_inputs import CxxFileEvidence, ExportLookup, ParseClass
+from .header_surface_inputs import (
+    CxxFileEvidence,
+    ExportLookup,
+    ParseClass,
+    SpellingLookup,
+)
 from .identity import EntityId
 from .inline_reach import InlineReach
 from .semantic_ir import SemanticIR
@@ -66,6 +71,8 @@ class ClangAstTables:
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
     resolved_slot_types: dict[str, str] | None = None
+    #: header -> {linker name: name} of dependency functions the parse left out.
+    skipped_dependency_functions: dict[str, dict[str, str]] | None = None
 
     def clang_ast_tables(self) -> dict[str, Any]:
         """Project supplemental header evidence to snapshot constructor keywords."""
@@ -93,6 +100,7 @@ class ClangAstTables:
             "module_reexports": self.module_reexports,
             "public_record_reexports": self.public_record_reexports,
             "resolved_slot_types": self.resolved_slot_types,
+            "skipped_dependency_functions": self.skipped_dependency_functions,
         }
 
 
@@ -149,6 +157,11 @@ class HeaderAstFields(ClangAstTables):
     function_dependencies: tuple[bool | None, ...] = field(default=(), kw_only=True)
     #: The header evidence the spelling rule reads (castxml only).
     cxx_file_evidence: CxxFileEvidence | None = field(default=None, kw_only=True)
+    #: ``(header, lookup)`` for each entry of ``skipped_dependency_functions``
+    #: whose linker name binding has yet to choose.
+    skipped_spelling_lookups: tuple[tuple[str, SpellingLookup], ...] = field(
+        default=(), kw_only=True
+    )
 
 
 @dataclass(frozen=True)
