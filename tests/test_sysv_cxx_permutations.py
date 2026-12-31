@@ -310,6 +310,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
         )
     )
     overrides = {
+        "virtual-base-offsets": "L0",
         EXPORTED: "L0",
         EXPORTED_CATCH: "L0",
         DELETED_MOVES[1]: "frozen-client",
@@ -409,7 +410,10 @@ def test_cxx_permutation_replay(tmp_path: Path, family: str, compiler: str) -> N
         assert row["other_branch"] == (
             VALUES if family == "virtual-diamond-offsets" else None
         )
-        assert row["l0"] == "UNCONFIRMED"
+        binary_break = family == "virtual-base-offsets" and label != "".join(
+            map(str, POSITIONS)
+        )
+        assert row["l0"] == ("BREAKING" if binary_break else "UNCONFIRMED")
         if label == "".join(map(str, POSITIONS)):
             assert row["l2"] == "NO_CHANGE"
         else:

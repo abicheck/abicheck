@@ -8,11 +8,19 @@ import json
 import subprocess
 from pathlib import Path
 
-from abiforge.model.calibration import Source
+from abiforge.checkers.abicheck import CHECKER, snapshot
+from abiforge.checkers.protocol import Judgement
 from abiforge.model.calibration_evidence import PROFILES
-from abiforge.model.sysv_call_allocation import GP_LIMIT, SSE_LIMIT
+from abiforge.model.sysv_call_allocation import (
+    GP_LIMIT,
+    SSE_LIMIT,
+    Classified,
+    State,
+    allocate,
+)
 from abiforge.model.sysv_cxx_invisible_call import Fixture, certified_fixtures
-from abiforge.run.linux_calibration import _build, _scan
+from abiforge.model.sysv_x87_transport import Shape, place
+from abiforge.run.linux_calibration import _scan
 from abiforge.run.mixed_transport import _double, _entry
 from abiforge.run.sysv_aggregate_return import _GNU_STACK
 from abiforge.run.sysv_call_allocation import _coordinates
@@ -56,12 +64,14 @@ static_assert(alignof(Output<false>) == 8 && alignof(Output<true>) == 8);
 """
 
 
-def _case(f: Fixture, i: int) -> tuple[str, str, str]:
+def _case(f: Fixture, i: int, spill_words: int, extended: bool) -> tuple[str, str, str]:
     copy, destructor = str(f.copy).lower(), str(f.destructor).lower()
     payload, returned = f"Input<{copy}>", f"Output<{destructor}>"
     call_name = f"observe_{i}"
     params = ", ".join(
         [
+            *(["struct Earlier"] if spill_words else []),
+            *(["long double"] if extended else []),
             *(["unsigned long"] * f.gp),
             *(["double"] * f.sse),
             payload,
@@ -83,6 +93,8 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
     fps = list(range(201, 201 + f.sse))
     args = ", ".join(
         [
+            *(["Earlier{{301UL, 302UL, 303UL}}"] if spill_words else []),
+            *(["1.0L"] if extended else []),
             *(f"{n}UL" for n in gps),
             *(f"{n}.5" for n in fps),
             "argument",
@@ -91,11 +103,15 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
             "padding",
         ]
     )
-    markers: list[tuple[str, ...]] = []
+    markers: list[tuple[str | None, ...]] = []
     if f.destructor:
         markers.append(("result_address",))
     if f.receiver:
         markers.append(("(uintptr_t)&owner",))
+    if spill_words:
+        markers.append(("301", "302", "303", *("0" for _ in range(spill_words - 3))))
+    if extended:
+        markers.append(("0x8000000000000000UL", None))
     markers.extend((str(n),) for n in gps)
     markers.extend((f"{_double(n + 0.5)}UL",) for n in fps)
     markers.extend(
@@ -105,12 +121,16 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
             (f"{_double(41.5)}UL",),
         )
     )
-    locations, _ = f.trace()
+    locations, _ = _trace(f, spill_words, extended)
     checks = [
         f"saved[{_coordinates(slot)}] == {marker}"
         for slots, group in zip(locations, markers, strict=True)
         for slot, marker in zip(slots, group, strict=True)
+        if marker is not None
     ]
+    if extended:
+        _, exponent = locations[len(f.hidden()) + bool(spill_words)]
+        checks.append(f"(saved[{_coordinates(exponent)}] & 0xffffUL) == 0x3fffUL")
     checks.extend(
         (
             "word == 71",
@@ -146,12 +166,34 @@ def _case(f: Fixture, i: int) -> tuple[str, str, str]:
     return declaration, source, f".globl {call_name}\n.set {call_name}, {route}\n"
 
 
-def replay(root: Path, compiler: str, *, compact: bool = False) -> dict[str, object]:
+def _trace(
+    f: Fixture, spill_words: int, extended: bool
+) -> tuple[tuple[tuple[str, ...], ...], State]:
+    earlier = (Classified(None, spill_words),) if spill_words else ()
+    prefix, state = allocate((*f.hidden(), *earlier))
+    if extended:
+        wide, state = place(state, Shape.SCALAR)
+        prefix += (wide,)
+    tail, after = allocate((*f.prefix(), *f.suffix()), initial=state)
+    return prefix + tail, after
+
+
+def replay(
+    root: Path,
+    compiler: str,
+    *,
+    compact: bool = False,
+    spill_words: int = 0,
+    extended: bool = False,
+) -> dict[str, object]:
+    if spill_words and spill_words < 3:
+        raise ValueError("an ordinary MEMORY argument needs at least three eightbytes")
     fixtures = certified_fixtures(compact=compact)
     root.mkdir()
-    words = max(f.trace()[1].stack for f in fixtures)
+    words = max(_trace(f, spill_words, extended)[1].stack for f in fixtures)
     declarations, functions, aliases = zip(
-        *(_case(f, i) for i, f in enumerate(fixtures)), strict=True
+        *(_case(f, i, spill_words, extended) for i, f in enumerate(fixtures)),
+        strict=True,
     )
     source = root / "client.cpp"
     source.write_text(
@@ -159,6 +201,9 @@ def replay(root: Path, compiler: str, *, compact: bool = False) -> dict[str, obj
             (
                 _TYPES,
                 f'extern "C" {{ unsigned long saved[{GP_LIMIT + SSE_LIMIT + words}]; }}',
+                f"struct Earlier {{ unsigned long words[{spill_words}]; }};"
+                if spill_words
+                else "",
                 f"struct Padding {{ unsigned long words[{words}]; }};",
                 *declarations,
                 *functions,
@@ -200,12 +245,18 @@ def replay(root: Path, compiler: str, *, compact: bool = False) -> dict[str, obj
     )
     executable = root / "observe"
     subprocess.run(
-        [compiler, "-std=c++17", "-O1", source, assembly, "-o", executable],
+        [compiler, "-std=c++20", "-O1", source, assembly, "-o", executable],
         check=True,
         timeout=180,
     )
     subprocess.run([executable], check=True, timeout=20)
-    return {"compiler": compiler, "compiled": len(fixtures), "checks": len(fixtures)}
+    return {
+        "compiler": compiler,
+        "compiled": len(fixtures),
+        "checks": len(fixtures),
+        "earlier_stack_eightbytes": spill_words,
+        "x87_prefix": extended,
+    }
 
 
 def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object]:
@@ -226,16 +277,35 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
             'extern "C" int receive(Input value);\n'
         )
         storage = "volatile int" if provider == control else "int"
-        _build(
-            provider,
-            Source(
-                header,
-                '#include "api.h"\n'
-                "static_assert(sizeof(Input) == 16 && alignof(Input) == 8);\n"
-                f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n",
-                is_cxx=True,
-            ),
-            compiler=compiler,
+        provider.mkdir()
+        (provider / "api.h").write_text(header, encoding="utf-8")
+        (provider / "pilot.cpp").write_text(
+            '#include "api.h"\n'
+            "static_assert(sizeof(Input) == 16 && alignof(Input) == 8);\n"
+            f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n",
+            encoding="utf-8",
+        )
+        subprocess.run(
+            [
+                compiler,
+                "-std=c++20",
+                "-O2",
+                "-g",
+                "-shared",
+                "-fPIC",
+                "pilot.cpp",
+                "-o",
+                "debug.so",
+            ],
+            cwd=provider,
+            check=True,
+            timeout=30,
+        )
+        subprocess.run(
+            ["strip", "--strip-all", "-o", "libpilot.so", "debug.so"],
+            cwd=provider,
+            check=True,
+            timeout=30,
         )
     if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
         raise ValueError("invisible argument control did not change provider bytes")
@@ -249,7 +319,7 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
     subprocess.run(
         [
             compiler,
-            "-std=c++17",
+            "-std=c++20",
             "-O1",
             "client.cpp",
             "./libpilot.so",
@@ -268,22 +338,69 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
         raise ValueError(f"unexpected frozen nested ABI client outcomes: {exits}")
     l0 = _scan(old, replacement, frontend, PROFILES["L0"], True)
     l0_control = _scan(old, control, frontend, PROFILES["L0"], True)
+
+    def binary_snapshot(side: Path, *, debug: bool):
+        return snapshot(
+            side / ("debug.so" if debug else "libpilot.so"),
+            (),
+            version=side.name,
+            is_cxx=True,
+            backend=frontend,
+            gcc_options=None,
+            public_dump=True,
+        )
+
+    debug_old, debug_new, debug_control = (
+        binary_snapshot(side, debug=True) for side in (old, replacement, control)
+    )
+    l1 = CHECKER.judge(debug_old, debug_new)
+    l1_control = CHECKER.judge(debug_old, debug_control)
+    one_sided = (
+        CHECKER.judge(debug_old, binary_snapshot(replacement, debug=False)),
+        CHECKER.judge(binary_snapshot(old, debug=False), debug_new),
+    )
     broken = _scan(old, replacement, frontend, PROFILES["L2"], True)
     neutral = _scan(old, control, frontend, PROFILES["L2"], True)
-    trait = any(
-        f.kind == "VALUE_ABI_TRAIT_CHANGED"
-        and f.symbol == "receive"
-        and (f.old_value, f.new_value) == ("p0:trivial", "p0:nontrivial")
-        for f in broken.findings
-    )
-    if broken.verdict != "BREAKING" or l0.findings or l0 != l0_control or not trait:
+
+    def trait(judgement: Judgement) -> tuple[tuple[str | None, str | None, str], ...]:
+        return tuple(
+            (f.old_value, f.new_value, f.text)
+            for f in judgement.findings
+            if f.kind == "VALUE_ABI_TRAIT_CHANGED" and f.symbol == "receive"
+        )
+
+    reference = trait(broken)
+    dwarf_trait = trait(l1)
+    if (
+        broken.verdict != "BREAKING"
+        or l0.findings
+        or l0 != l0_control
+        or len(reference) != 1
+        or reference[0][:2] != ("p0:trivial", "p0:nontrivial")
+    ):
         raise ValueError(
             f"unexpected invisible-reference evidence: {l0}, {l0_control}, {broken}"
         )
     if neutral.verdict != "NO_CHANGE" or neutral.findings:
         raise ValueError(f"unexpected invisible-reference control evidence: {neutral}")
+    if (
+        l1.verdict != "BREAKING"
+        or l1_control.verdict != "NO_CHANGE"
+        or len(dwarf_trait) != 1
+        or dwarf_trait[0][:2] != reference[0][:2]
+        or not dwarf_trait[0][2]
+        or any(trait(judgement) for judgement in one_sided)
+    ):
+        raise ValueError(
+            f"unexpected invisible-reference DWARF evidence: {dwarf_trait}, {reference}, {one_sided}"
+        )
     return {
         "L0": l0.verdict,
+        "L1": l1.verdict,
+        "L1_control": l1_control.verdict,
+        "L1_one_sided": [judgement.verdict for judgement in one_sided],
+        "L1_trait_diagnostic": dwarf_trait[0][2],
+        "L2_trait_diagnostic": reference[0][2],
         "L2": broken.verdict,
         "control": neutral.verdict,
         "frozen_exits": exits,
@@ -298,10 +415,28 @@ def main() -> None:
     parser.add_argument(
         "--compact", action="store_true", help="replay the certified representatives"
     )
+    parser.add_argument(
+        "--spill-words",
+        type=int,
+        default=0,
+        help="preceding MEMORY argument size in eightbytes",
+    )
+    parser.add_argument(
+        "--x87-prefix",
+        action="store_true",
+        help="insert a long double after the MEMORY argument",
+    )
     args = parser.parse_args()
     print(
         json.dumps(
-            replay(args.directory, args.compiler, compact=args.compact), indent=2
+            replay(
+                args.directory,
+                args.compiler,
+                compact=args.compact,
+                spill_words=args.spill_words,
+                extended=args.x87_prefix,
+            ),
+            indent=2,
         )
     )
 

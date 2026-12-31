@@ -152,6 +152,7 @@ version_script_missing writable_executable_segment x86_isa_baseline_raised
                 "func_removed_elf_only",
                 "rtti_inheritance_changed",
                 "secondary_destructor_entry_effect_changed",
+                "virtual_base_offset_changed",
                 "vtable_slot_count_changed",
                 "vtable_thunk_offset_changed",
                 "vtable_thunk_set_changed",

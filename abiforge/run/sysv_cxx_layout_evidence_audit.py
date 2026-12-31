@@ -20,6 +20,7 @@ class Claim:
     observation: str
     diagnostic: str
     verdict: str = "BREAKING"
+    floor: str = "L2"
 
 
 _PERMUTATIONS = {
@@ -160,11 +161,17 @@ def _verdict(row: dict[str, Any], level: str) -> str:
 
 def _verify(rows: dict[str, Any], claim: Claim, route: str) -> dict[str, Any]:
     control, changed = rows[claim.control], rows[claim.changed]
-    for row in (control, changed):
-        if _verdict(row, "L0") != "UNCONFIRMED" or (
-            "L0" in row and row["L0"]["diagnostics"]
-        ):
-            raise ValueError(f"{claim.name}: expected an unchanged ELF surface")
+    for row, breaking in ((control, False), (changed, claim.floor == "L0")):
+        expected = "BREAKING" if breaking else "UNCONFIRMED"
+        if _verdict(row, "L0") != expected:
+            raise ValueError(f"{claim.name}: expected {expected} from ELF")
+        kinds = (
+            {item["kind"] for item in row["L0"]["diagnostics"]}
+            if "L0" in row
+            else set(row.get("l0_kinds", ()))
+        )
+        if (breaking and claim.diagnostic not in kinds) or (not breaking and kinds):
+            raise ValueError(f"{claim.name}: unexpected L0 diagnostics {kinds}")
         if route in _ROUTES and row["L2"]["frontends"] != dict.fromkeys(
             ("old", "new"), route.rsplit("-", 1)[1]
         ):
@@ -202,10 +209,12 @@ def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
     entries = {}
 
     def add(claim: Claim, routes: dict[str, Any]) -> None:
-        if floors.get(claim.name) != "L2":
-            raise ValueError(f"{claim.name}: expected L2 in the Lean inventory")
+        if floors.get(claim.name) != claim.floor:
+            raise ValueError(
+                f"{claim.name}: expected {claim.floor} in the Lean inventory"
+            )
         entries[claim.name] = {
-            "lean_floor": "L2",
+            "lean_floor": claim.floor,
             "contract": "source" if claim.verdict == "API_BREAK" else "binary",
             "native_observation": claim.observation,
             "diagnostic_kind": claim.diagnostic,
@@ -217,7 +226,14 @@ def audit(inventory: Path, receipts: Path) -> dict[str, Any]:
     for family, diagnostic in _PERMUTATIONS.items():
         compilers = ("g++", "clang++") if family == "empty-base-addresses" else ("g++",)
         add(
-            Claim(family, "012", "102", "decoded", diagnostic),
+            Claim(
+                family,
+                "012",
+                "102",
+                "decoded",
+                diagnostic,
+                floor="L0" if family == "virtual-base-offsets" else "L2",
+            ),
             {
                 compiler: _load(receipts, f"{family}-{compiler}")["rows"]
                 for compiler in compilers

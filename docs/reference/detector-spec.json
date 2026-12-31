@@ -4462,7 +4462,7 @@
       "category": "breaking",
       "default_verdict": "BREAKING",
       "severity": "error",
-      "min_evidence": "L1",
+      "min_evidence": "L0",
       "doc_slug": "virtual_base_offset_changed",
       "examples": ""
     },

@@ -501,7 +501,7 @@ One row per `ChangeKind` (512 total). Columns fuse the verdict partition (`check
 | `vector_abi_changed` | breaking | `BREAKING` | `error` | L1 | `vector_abi_changed` | — |
 | `version_script_missing` | quality | `COMPATIBLE` | `warning` | L0 | `version_script_missing` | — |
 | `versioned_symbol_scheme_detected` | risk | `COMPATIBLE_WITH_RISK` | `warning` | L0 | `versioned_symbol_scheme_detected` | [case141](examples/case141_versioned_symbol_scheme.md) |
-| `virtual_base_offset_changed` | breaking | `BREAKING` | `error` | L1 | `virtual_base_offset_changed` | — |
+| `virtual_base_offset_changed` | breaking | `BREAKING` | `error` | L0 | `virtual_base_offset_changed` | — |
 | `virtual_method_added` | breaking | `BREAKING` | `error` | L1 | `virtual_method_added` | — |
 | `visibility_leak` | quality | `COMPATIBLE` | `warning` | L0 | `visibility_leak` | — |
 | `vptr_introduced` | breaking | `BREAKING` | `error` | L1 | `vptr_introduced` | [case203](examples/case203_class_gained_vtable_pointer.md) |

@@ -22,8 +22,8 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
-| L0 | 201 | 0 |
-| L1 | 102 | 0 |
+| L0 | 202 | 0 |
+| L1 | 101 | 0 |
 | L2 | 149 | 0 |
 | L3 | 22 | 0 |
 | L4 | 18 | 0 |
@@ -227,6 +227,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_visibility_changed` | BREAKING | 0 | 0 | 1 |
 | `version_script_missing` | COMPATIBLE | 0 | 0 | 1 |
 | `versioned_symbol_scheme_detected` | RISK | 1 | 0 | 0 |
+| `virtual_base_offset_changed` | BREAKING | 0 | 0 | 1 |
 | `visibility_leak` | COMPATIBLE | 0 | 0 | 2 |
 | `vtable_slot_count_changed` | BREAKING | 1 | 0 | 3 |
 | `vtable_symbol_identity_changed` | RISK | 0 | 0 | 1 |
@@ -342,7 +343,6 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `var_lost_const` | BREAKING | 0 | 0 | 1 |
 | `var_type_changed` | BREAKING | 1 | 0 | 9 |
 | `vector_abi_changed` | BREAKING | 0 | 0 | 1 |
-| `virtual_base_offset_changed` | BREAKING | 0 | 0 | 1 |
 | `virtual_method_added` | BREAKING | 0 | 0 | 1 |
 | `vptr_introduced` | BREAKING | 1 | 0 | 0 |
 | `wchar_model_changed` | RISK | 0 | 0 | 2 |

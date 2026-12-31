@@ -57,7 +57,6 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
     "B:MACHO": ((("B",),), "", ("macho",), "_OBS_B_MACHO"),
     "B:PE": ((("B",),), "", ("pe",), "_OBS_B_PE"),
     "B:ELF_MACHO": ((("B",),), "", ("elf", "macho"), "_OBS_B_ELF_MACHO"),
-    "B:ELF_X86_64": ((("B",),), "", ("elf",), "_OBS_B_ELF_X86_64"),
     "BHDOC": (
         (("B", "H"),),
         "the ratio counts exports against public-header declarations; a binary alone has no header records to compare with",
@@ -99,12 +98,6 @@ FORMS: dict[str, tuple[tuple[tuple[str, ...], ...], str, tuple[str, ...], str]] 
         "compiler-flag fact: the header never carries it; DWARF and build data do",
         (),
         "_OBS_DBD",
-    ),
-    "DH:ELF_X86_64": (
-        (("B", "D"), ("B", "H")),
-        "layout or type fact: DWARF and the public header both carry it",
-        ("elf",),
-        "_OBS_DH_ELF_X86_64",
     ),
     "BBD_PROBE": (
         (("B", "BD"),),
@@ -220,6 +213,7 @@ FORM_CODES = frozenset(FORMS)
 FORM_LANGUAGES: dict[str, tuple[str, ...]] = {"DH:C": ("c",), "B:CXX": ("cxx",)}
 FORM_ARCHES: dict[str, tuple[str, ...]] = {
     "DH:ELF_X86_64": ("x86_64",),
+    "DH:ELF_AARCH64": ("aarch64",),
     "B:ELF_X86_64": ("x86_64",),
     "DBDH:ELF_X86_64": ("x86_64",),
     "DBD:ELF_AARCH64": ("aarch64",),

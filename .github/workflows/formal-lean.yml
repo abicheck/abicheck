@@ -96,6 +96,7 @@ on:
       - 'tests/test_sysv_cxx_tls_reentrant.py'
       - 'tests/test_sysv_cxx_permutations.py'
       - 'tests/test_sysv_cxx_virtual_diamond.py'
+      - 'tests/test_sysv_cxx_virtual_subobjects.py'
       - 'tests/test_sysv_cxx_tail_padding.py'
       - 'tests/test_sysv_cxx_empty_members.py'
       - 'tests/test_sysv_cxx_mixed_bases.py'
@@ -399,6 +400,12 @@ jobs:
           diff -u ../fixtures/sysv_cxx_mixed_bases.csv "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
           lake env lean --run SysvCxxNestedPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
           diff -u ../fixtures/sysv_cxx_nested_padding.csv "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
+          lake env lean --run SysvCxxNestedPaddingExport.lean chains > "$RUNNER_TEMP/sysv_cxx_nested_padding_chains.csv"
+          diff -u ../fixtures/sysv_cxx_nested_padding_chains.csv "$RUNNER_TEMP/sysv_cxx_nested_padding_chains.csv"
+          lake env lean --run SysvCxxNestedPaddingExport.lean basis > "$RUNNER_TEMP/sysv_cxx_nested_padding_basis.csv"
+          diff -u ../fixtures/sysv_cxx_nested_padding_basis.csv "$RUNNER_TEMP/sysv_cxx_nested_padding_basis.csv"
+          lake env lean --run SysvCxxMixedAlignmentExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_alignment.csv"
+          diff -u ../fixtures/sysv_cxx_mixed_alignment.csv "$RUNNER_TEMP/sysv_cxx_mixed_alignment.csv"
           lake env lean --run SysvCxxUniqueStaticExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
           diff -u ../fixtures/sysv_cxx_unique_static.csv "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
           lake env lean --run SysvCxxGuardRetryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
@@ -579,6 +586,14 @@ jobs:
           diff -u ../fixtures/sysv_cxx_covariant_returns.csv "$RUNNER_TEMP/sysv_cxx_covariant_returns.csv"
           lake env lean --run SysvCxxVirtualDiamondExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
           diff -u ../fixtures/sysv_cxx_virtual_diamond.csv "$RUNNER_TEMP/sysv_cxx_virtual_diamond.csv"
+          lake env lean --run SysvCxxVirtualSubobjectsExport.lean > "$RUNNER_TEMP/sysv_cxx_virtual_subobjects.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_subobjects.csv "$RUNNER_TEMP/sysv_cxx_virtual_subobjects.csv"
+          lake env lean --run SysvCxxVirtualSubobjectsExport.lean nested > "$RUNNER_TEMP/sysv_cxx_nested_virtual_subobjects.csv"
+          diff -u ../fixtures/sysv_cxx_nested_virtual_subobjects.csv "$RUNNER_TEMP/sysv_cxx_nested_virtual_subobjects.csv"
+          lake env lean --run SysvCxxVirtualSubobjectsExport.lean nested-slots > "$RUNNER_TEMP/sysv_cxx_nested_virtual_slots.csv"
+          diff -u ../fixtures/sysv_cxx_nested_virtual_slots.csv "$RUNNER_TEMP/sysv_cxx_nested_virtual_slots.csv"
+          lake env lean --run SysvCxxVirtualSubobjectsExport.lean slots > "$RUNNER_TEMP/sysv_cxx_virtual_subobject_slots.csv"
+          diff -u ../fixtures/sysv_cxx_virtual_subobject_slots.csv "$RUNNER_TEMP/sysv_cxx_virtual_subobject_slots.csv"
           lake env lean --run SysvCxxVttDispatchExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
           diff -u ../fixtures/sysv_cxx_vtt_dispatch.csv "$RUNNER_TEMP/sysv_cxx_vtt_dispatch.csv"
           lake env lean --run SysvCxxVttLifetimeExport.lean > "$RUNNER_TEMP/sysv_cxx_vtt_lifetime.csv"
@@ -1758,7 +1773,7 @@ jobs:
           ABICHECK_WARM_CLI: "1"
         run: |
           python -m pytest -n 3 --dist worksteal -q --basetemp "$RUNNER_TEMP/cxx-layout-evidence" \
-            tests/test_sysv_cxx_permutations.py tests/test_sysv_cxx_virtual_diamond.py \
+            tests/test_sysv_cxx_permutations.py tests/test_sysv_cxx_virtual_diamond.py tests/test_sysv_cxx_virtual_subobjects.py \
             tests/test_sysv_cxx_tail_padding.py tests/test_sysv_cxx_empty_members.py \
             tests/test_sysv_cxx_mixed_bases.py tests/test_sysv_cxx_nested_padding.py \
             tests/test_sysv_cxx_virtual_membership.py tests/test_sysv_cxx_indirect_membership.py

@@ -35,7 +35,9 @@ pytestmark = pytest.mark.usefixtures("persistent_cache")
 
 
 def _entries() -> list[Path]:
-    return list(backend_cache_dir("header-observation-v5").glob("*.pickle"))
+    return list(
+        backend_cache_dir(header_observation_cache._CACHE_BACKEND).glob("*.pickle")
+    )
 
 
 @pytest.mark.integration
@@ -192,11 +194,49 @@ def test_observation_rebuilds_invalid_field_shapes(
     acquire = partial(load_or_observe, key, cacheable=lambda: True)
     acquire(lambda: original)
     (entry,) = _entries()
-    entry.write_bytes(pickle.dumps(replace(original, **{field: invalid})))
+    entry.write_bytes(
+        b"".join(
+            header_observation_cache._encode_observation(
+                replace(original, **{field: invalid})
+            )
+        )
+    )
 
     replacement = replace(original, functions=())
     assert acquire(lambda: replacement) == replacement
     assert acquire(lambda: original) == replacement
+
+
+def test_observation_rebuilds_after_a_decodable_byte_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    symbol = "observation_integrity_canary"
+    expected = HeaderAstFields(
+        functions=(Function(name=symbol, mangled=symbol, return_type="int"),),
+        variables=(),
+        types=(),
+        enums=(),
+        typedefs={},
+        typedefs_qualified={},
+        constants={},
+        typedef_entity_ids={},
+        constant_entity_ids={},
+        semantic_ir=SemanticIR(),
+    )
+    acquire = partial(load_or_observe, "c" * 64, cacheable=lambda: True)
+    acquire(lambda: expected)
+    (entry,) = _entries()
+    damaged = bytearray(entry.read_bytes())
+    damaged[damaged.index(symbol.encode())] ^= 1
+    assert (
+        header_observation_cache._decode_observation(bytes(damaged)).functions[0].name
+        != symbol
+    )
+    entry.write_bytes(damaged)
+    assert acquire(lambda: expected) == expected
+    assert acquire(lambda: pytest.fail("rebuilt entry was not reused")) == expected
 
 
 class _Payload:
@@ -250,7 +290,9 @@ def test_waiting_observer_uses_the_entry_published_by_another_worker(
     @contextmanager
     def wait_for_worker(lock_key: str):
         assert lock_key == f"ast:{backend}:{key}"
-        entry.write_bytes(header_observation_cache._encode_observation(expected))
+        entry.write_bytes(
+            b"".join(header_observation_cache._encode_observation(expected))
+        )
         yield
 
     monkeypatch.setattr(header_observation_cache, "single_flight", wait_for_worker)

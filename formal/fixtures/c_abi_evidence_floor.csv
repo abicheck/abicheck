@@ -29,7 +29,7 @@ cxx-stripped-vtt-lifetime-dispatch,frozen-client
 cxx-exported-nested-vtt-routes,L0
 cxx-local-nested-vtt-routes,frozen-client
 base-offsets,L2
-virtual-base-offsets,L2
+virtual-base-offsets,L0
 virtual-diamond-offsets,L2
 empty-base-addresses,L2
 base-tail-padding-address,L2
