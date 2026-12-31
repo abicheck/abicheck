@@ -21,11 +21,10 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from .compare.debug_type_scope import debug_layout_scope
 from .compare.edge_query import export_table_covered
 from .compare.elf_alias_pairs import pair_elf_aliases
-from .compare.exported_by_mangled import (
-    dual_abi_function_churn,
-)
+from .compare.exported_by_mangled import dual_abi_function_churn
 from .compare.inline_namespace_move import inline_namespace_moves
 from .compare.named_inline_members import respelled_members
+from .compare.pe_covariant import pe_covariant_slots
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,
     declared_export_names as _declared_export_names,
@@ -339,6 +338,7 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes.extend(_diff_pe_import_functions(o, n))
     changes.extend(_diff_pe_hardening(o, n))
     changes.extend(_diff_pe_versions(o, n))
+    changes.extend(pe_covariant_slots(old, new))
 
     return changes
 
