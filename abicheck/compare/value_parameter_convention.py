@@ -23,11 +23,11 @@ def _debug_parameter(snap: AbiSnapshot, symbol: str, index: int) -> bool | None:
     debug = snap.declarations.debug_advanced
     if debug is None:
         return None
-    prefix = f"p{index}:"
+    entries = debug.value_abi_traits.get(symbol, "").split("|")
     parts = [
-        part.removeprefix(prefix)
-        for part in debug.value_abi_traits.get(symbol, "").split("|")
-        if part.startswith(prefix)
+        value
+        for slot, separator, value in (entry.partition(":") for entry in entries)
+        if separator and slot == f"p{index}"
     ]
     if len(parts) != 1:
         return None

@@ -37,6 +37,11 @@ def test_sysv_return_state_decode(body: str, expected: ReturnState | None) -> No
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
+        ("41", None),  # REX without opcode.
+        ("41 57 41 5f c3", ReturnState(0)),
+        ("41 5f c3", None),  # Would consume the return address.
+        ("41 90 c3", None),  # XCHG with an untracked register.
+        ("45 31 c0 c3", None),  # R8 is caller-saved.
         ("41 31 e4 c3", None),  # REX.B alone does not extend the source.
         ("4d 31 ec c3", None),
         ("41 54 41 5d c3", None),

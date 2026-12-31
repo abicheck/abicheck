@@ -165,23 +165,7 @@ def test_castxml_constructor_only_record_argument(tmp_path, monkeypatch):
     assert result.exit_code == 4
 
 
-@pytest.mark.parametrize("reverse", [False, True])
-@pytest.mark.parametrize(
-    ("trait", "identity", "convention", "changed"),
-    [
-        ("p1:nontrivial", "Input", "normal", True),
-        ("p1:trivial", "Input", "normal", False),
-        ("p1:unknown", "Input", "normal", False),
-        ("p1:trivial|p1:nontrivial", "Input", "normal", False),
-        ("ret:nontrivial|p0:nontrivial|p10:nontrivial", "Input", "normal", False),
-        ("p1:nontrivial", "Unrelated", "normal", False),
-        ("p1:nontrivial", "Input", "LLVM_Win64", False),
-    ],
-)
-def test_mixed_parameter_requires_same_known_slot(
-    reverse, trait, identity, convention, changed
-):
-    from abicheck.compare.value_parameter_convention import asymmetric_parameter_changes
+def _mixed_pair(trait="p1:nontrivial", identity="Input", convention="normal"):
     from abicheck.model import AbiSnapshot, Fact, Function, Param, Visibility
     from abicheck.model.dwarf_facts import AdvancedDwarfMetadata
     from abicheck.model.elf_facts import ElfMetadata, ElfSymbol
@@ -217,7 +201,28 @@ def test_mixed_parameter_requires_same_known_slot(
             )
         return snap
 
-    h, d = side(True), side(False)
+    return side(True), side(False)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    ("trait", "identity", "convention", "changed"),
+    [
+        ("p1:nontrivial", "Input", "normal", True),
+        ("p1:trivial", "Input", "normal", False),
+        ("p1:unknown", "Input", "normal", False),
+        ("p1:trivial|p1:nontrivial", "Input", "normal", False),
+        ("ret:nontrivial|p0:nontrivial|p10:nontrivial", "Input", "normal", False),
+        ("p1:nontrivial", "Unrelated", "normal", False),
+        ("p1:nontrivial", "Input", "LLVM_Win64", False),
+    ],
+)
+def test_mixed_parameter_requires_same_known_slot(
+    reverse, trait, identity, convention, changed
+):
+    from abicheck.compare.value_parameter_convention import asymmetric_parameter_changes
+
+    h, d = _mixed_pair(trait, identity, convention)
     findings = (
         asymmetric_parameter_changes(d, h)
         if reverse
@@ -226,3 +231,47 @@ def test_mixed_parameter_requires_same_known_slot(
     operands = ("p1:trivial", "p1:nontrivial")
     expected = [operands[::-1] if reverse else operands] if changed else []
     assert [(c.old_value, c.new_value) for c in findings] == expected
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "language",
+        "abi",
+        "incomplete",
+        "paired-debug",
+        "paired-header",
+        "unknown",
+        "both-recorded",
+    ],
+)
+def test_mixed_slot_respects_evidence_ownership(reverse, gap):
+    from abicheck.compare.value_parameter_convention import asymmetric_parameter_changes
+    from abicheck.model import Fact
+    from abicheck.model.dwarf_facts import AdvancedDwarfMetadata
+
+    h, d = _mixed_pair()
+    if gap == "language":
+        h.language_profile = "c"
+    elif gap == "abi":
+        d.elf.elf_class = 32
+    elif gap == "incomplete":
+        d.unreadable_sections = ((".debug_info", "truncated"),)
+    elif gap == "paired-debug":
+        h.declarations.debug_advanced = AdvancedDwarfMetadata(
+            value_abi_traits={"send": "p1:trivial"}
+        )
+    elif gap == "paired-header":
+        d.from_headers = True
+    elif gap == "unknown":
+        h.declarations.functions[0].params[1].trivial_for_calls_fact = Fact.present(
+            "unknown"
+        )
+    else:
+        d.declarations.functions[0].params[1].trivial_for_calls_fact = Fact.present(
+            False
+        )
+
+    left, right = (d, h) if reverse else (h, d)
+    assert not asymmetric_parameter_changes(left, right)

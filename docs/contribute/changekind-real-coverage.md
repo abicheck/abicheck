@@ -75,7 +75,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `evidence_required_missing` | API_BREAK | 0 | 0 | 1 |
 | `executable_stack` | COMPATIBLE | 0 | 0 | 1 |
 | `executable_stack_removed` | COMPATIBLE | 2 | 0 | 0 |
-| `exported_object_alias_changed` | BREAKING | 0 | 0 | 2 |
+| `exported_object_alias_changed` | BREAKING | 0 | 0 | 3 |
 | `exported_object_alignment_reduced` | RISK | 0 | 0 | 7 |
 | `fortify_source_weakened` | RISK | 0 | 0 | 1 |
 | `fortran_module_generic_members_changed` | RISK | 0 | 0 | 1 |
