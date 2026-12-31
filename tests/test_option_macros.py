@@ -84,7 +84,7 @@ def _predefined(cc: str, words: tuple[str, ...]) -> dict[str, str] | None:
 
 def _mingw_thread_profile(cc: str) -> tuple[str, str | None]:
     # The effective driver may load additional specs after its built-ins.
-    # Observe the three possible configurations independently of -dM.
+    # Probe the driver independently of the -dM oracle used for every pair.
     source = "#ifdef _REENTRANT\nthread_mode _REENTRANT\n#else\nno_threads\n#endif\n"
     profile = []
     for options in ([], ["-pthread"], ["-fopenmp"]):
@@ -98,11 +98,28 @@ def _mingw_thread_profile(cc: str) -> tuple[str, str | None]:
         tokens = run.stdout.split()
         assert tokens in (["thread_mode", "1"], ["no_threads"]), (cc, options, tokens)
         profile.append(tokens[0] == "thread_mode")
+    return _thread_driver(cc, tuple(profile))
+
+
+def _thread_driver(cc: str, profile: tuple[bool, ...]) -> tuple[str, str | None]:
+    # Bare MinGW g++ on windows-latest defines _REENTRANT by default
+    # and drops it under -pthread and -fopenmp. Neither named driver
+    # represents that policy. The comparison still checks all option pairs.
     return {
+        (True, False, False): (cc, None),
         (True, True, True): (cc + "-posix", "1"),
         (False, True, True): (cc + "-win32", "1"),
         (False, False, False): (cc, None),
     }[tuple(profile)]
+
+
+def test_mingw_driver_that_drops_reentrant_on_thread_flags():
+    driver, value = _thread_driver("g++", (True, False, False))
+    assert driver == "g++" and value is None
+    for flag in ("-pthread", "-fopenmp"):
+        assert "_REENTRANT" not in option_macros(
+            [driver, flag], target_triple="x86_64-w64-mingw32"
+        )
 
 
 def _check(
