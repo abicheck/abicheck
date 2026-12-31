@@ -7,6 +7,7 @@ level: intermediate
 depends_on:
   - actions/fetch-base-artifact/action.yml
   - actions/fetch-base-artifact/run.sh
+  - action/stack-chain.sh
   - abicheck/frontends/action/base_artifact.py
   - abicheck/frontends/action/cli_base_artifact.py
   - abicheck/frontends/action/main_snapshot.py
@@ -26,7 +27,9 @@ package to an ordinary `compare` as the old side.
 It reuses `fetch-main-snapshot`'s two decisions unchanged:
 
 - **Base commit.** The first parent of the PR merge commit (`mode:
-  merge-commit`, the default for `pull_request`); the unique merge-base with
+  merge-commit`, the default for `pull_request`), or for a
+  [stacked pull request](#stacked-pull-requests) the commit the whole stack is
+  merged onto; the unique merge-base with
   the base branch for a head checkout (`mode: head`); `base_sha` for a
   merge-queue entry; or the commit the caller passes as `base-sha` (push,
   `workflow_dispatch`). Never a nearby commit.
@@ -58,6 +61,19 @@ start. By default a run that has *finished* must have succeeded; set
 ```
 
 The job needs `permissions: actions: read`.
+
+### Stacked pull requests
+
+In a [GitHub stack](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests),
+the merge commit of each pull request is built on the merge commit of the one
+below it, which is on no branch and has no build of its own. The Action follows
+first parents down to the first commit on the branch the stack targets, and
+uses that commit as the base. The comparison therefore covers the pull request
+**and those below it**. The bottom pull request is compared as usual.
+
+`fetch-depth: 2` is still enough: the Action reads the lower commits from the
+GitHub API, which needs `permissions: contents: read`. If that lookup fails,
+the outcome is `lookup_failed`.
 
 ### Merge queues
 
@@ -187,7 +203,7 @@ and `download_failed` (whose `message` names the run number without a link).
 | `outcome` | Meaning |
 |---|---|
 | `resolved` | The artifact was downloaded and unpacked. |
-| `base_unknown` / `base_ambiguous` | No exact base could be chosen from the checkout (shallow history, not a merge commit and no `base-sha`, several merge-bases, all-zero `base-sha`). |
+| `base_unknown` / `base_ambiguous` | No exact base could be chosen from the checkout (shallow history, not a merge commit and no `base-sha`, several merge-bases, all-zero `base-sha`, a stack that does not reach its target branch). |
 | `base_pending` | The producer run for the base has not uploaded the artifact yet and `wait-timeout` ran out: still waiting for publication. |
 | `base_failed` | The producer run failed, or a required publisher job or step failed or is missing. |
 | `base_not_snapshotted` | The producer workflow never ran for the base. |

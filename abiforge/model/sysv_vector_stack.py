@@ -22,11 +22,17 @@ class Fixture:
     first: int
     second: int
 
-    def trace(self) -> tuple[tuple[tuple[str, ...], ...], int, State]:
+    def trace(
+        self, *, mixed_x87: bool = False
+    ) -> tuple[tuple[tuple[str, ...], ...], int, State]:
         state = State(GP_LIMIT, self.sse, self.stack)
         alignment = 16
         placements: list[tuple[str, ...]] = []
-        for width in (self.first, self.second):
+        for index, width in enumerate((self.first, self.second)):
+            if index == 1 and mixed_x87:
+                start = state.stack + state.stack % 2
+                placements.append((f"m{start}", f"m{start + 1}"))
+                state = replace(state, stack=start + 2)
             if state.sse < SSE_LIMIT:
                 placements.append((f"x{state.sse}",))
                 state = replace(state, sse=state.sse + 1)
@@ -43,13 +49,17 @@ class Fixture:
         return tuple(placements), alignment, state
 
 
-def certified_fixtures(path: Path = EXPORT) -> tuple[Fixture, ...]:
+def certified_fixtures(
+    path: Path = EXPORT, *, mixed_x87: bool = False
+) -> tuple[Fixture, ...]:
+    if mixed_x87 and path == EXPORT:
+        path = path.with_stem("sysv_vector_x87_stack")
     fixtures = tuple(
         Fixture(*row) for row in product((6, 7, 8), range(8), WIDTHS, WIDTHS)
     )
     expected = []
     for f in fixtures:
-        locations, alignment, _ = f.trace()
+        locations, alignment, _ = f.trace(mixed_x87=mixed_x87)
         expected.append(
             [
                 str(f.sse),

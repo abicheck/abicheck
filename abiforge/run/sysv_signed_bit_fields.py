@@ -48,10 +48,19 @@ def certified_probes() -> list[tuple[int, int, int, int]]:
 
 
 def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
-    if language not in {"c17", "c++17"}:
+    if language not in {"c17", "c++17", "c++20"}:
         raise ValueError(f"uncertified signed bit-field language: {language}")
     root.mkdir()
     probes = certified_probes()
+    window_path = EXPORT.with_stem("sysv_positioned_bit_fields")
+    with window_path.open(newline="", encoding="utf-8") as stream:
+        windows = [tuple(map(int, row)) for row in csv.reader(stream)]
+    if windows != [
+        (width, raw, fill, signed, unsigned)
+        for width, raw, signed, unsigned in probes
+        for fill in (0, 255)
+    ]:
+        raise ValueError("positioned bit-field probes disagree with Lean")
     header = [
         "#ifdef __cplusplus",
         "#define CHECK static_assert",
@@ -75,6 +84,9 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
                     f"struct {tag} make_{tag}(long);",
                     f"unsigned int raw_arg_{tag}(struct {tag});",
                     f"struct {tag} raw_result_{tag}(unsigned int);",
+                    f"struct __attribute__((packed)) positioned_{tag} "
+                    f"{{ unsigned long low : 61; {sign} int value : {width}; unsigned int high : 3; }};",
+                    f"long read_positioned_{tag}(struct positioned_{tag});",
                 )
             )
             providers.extend(
@@ -82,13 +94,28 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
                     f"long read_{tag}(struct {tag} arg) {{ return (long)arg.value; }}",
                     f"struct {tag} make_{tag}(long value) {{ "
                     f"struct {tag} out = {{0}}; out.value = value; return out; }}",
+                    f"long read_positioned_{tag}(struct positioned_{tag} arg) {{ return (long)arg.value; }}",
                 )
             )
             for name in (f"raw_arg_{tag}", f"raw_result_{tag}"):
                 instructions.extend((f".globl {name}", f".set {name}, integer_carrier"))
     header.extend(("#ifdef __cplusplus", "}", "#endif"))
     (root / "api.h").write_text("\n".join(header) + "\n", encoding="utf-8")
-    calls = ['#include "api.h"', "#include <string.h>", "int main(void) {"]
+    calls = [
+        '#include "api.h"',
+        "#include <string.h>",
+        "static void write_window(void *out, unsigned size, unsigned long raw, unsigned w, unsigned fill) {",
+        "  unsigned char *bytes = (unsigned char *)out;",
+        "  memset(bytes, fill, size);",
+        "  for (unsigned i = 0; i < w; ++i) {",
+        "    unsigned bit = 61 + i;",
+        "    unsigned char mask = (unsigned char)(1U << (bit % 8));",
+        "    if ((raw >> i) & 1UL) bytes[bit / 8] |= mask;",
+        "    else bytes[bit / 8] &= (unsigned char)~mask;",
+        "  }",
+        "}",
+        "int main(void) {",
+    ]
     for index, (width, raw, signed, unsigned) in enumerate(probes, start=1):
         for sign, value in (("signed", signed), ("unsigned", unsigned)):
             tag = f"{sign}{width}"
@@ -104,8 +131,18 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
                     f"|| (long)raw_result_{tag}({raw}U).value != {value}L) return {index}; }}",
                 )
             )
+    for width, raw, fill, signed, unsigned in windows:
+        for sign, value in (("signed", signed), ("unsigned", unsigned)):
+            tag = f"positioned_{sign}{width}"
+            calls.extend(
+                (
+                    f"{{ struct {tag} input;",
+                    f"write_window(&input, sizeof(input), {raw}UL, {width}, {fill});",
+                    f"if (read_{tag}(input) != {value}L) return 90; }}",
+                )
+            )
     calls.append("return 0; }")
-    suffix = ".cpp" if language == "c++17" else ".c"
+    suffix = ".cpp" if language.startswith("c++") else ".c"
     client = root / f"client{suffix}"
     provider = root / f"provider{suffix}"
     client.write_text("\n".join(calls) + "\n", encoding="utf-8")
@@ -137,6 +174,7 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
         "payloads": len(probes),
         "argument_checks": 2 * len(probes),
         "result_checks": 2 * len(probes),
+        "positioned_checks": 2 * len(windows),
     }
 
 

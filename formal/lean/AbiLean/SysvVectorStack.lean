@@ -1,4 +1,5 @@
 import AbiLean.SysvCallAllocation
+import AbiLean.SysvX87Transport
 
 namespace AbiLean.SysvVectorStack
 open SysvCallAllocation
@@ -74,6 +75,85 @@ theorem allocate_shift (f : Frame) (xs : List Input) (blocks : Nat) :
   induction xs generalizing f with
   | nil => rfl
   | cons a rest ih => simp [allocate, put_shift, ih]
+
+inductive MixedInput
+  | packed (input : Input)
+  | extended (shape : SysvX87Transport.Shape)
+
+def putMixed (f : Frame) : MixedInput → List Slot × Frame
+  | .packed input => put f input
+  | .extended shape =>
+    let (slots, after) := SysvX87Transport.place f.args shape
+    (slots, ⟨after, max f.alignment 2⟩)
+
+def allocateMixed (f : Frame) : List MixedInput → List (List Slot) × Frame
+  | [] => ([], f)
+  | input :: tail =>
+    let (slots, next) := putMixed f input
+    let (rest, after) := allocateMixed next tail
+    (slots :: rest, after)
+
+theorem putMixed_shift (f : Frame) (input : MixedInput) (blocks : Nat) :
+    putMixed (f.shift (8 * blocks)) input =
+      ((putMixed f input).1.map (Slot.shift (8 * blocks)),
+       (putMixed f input).2.shift (8 * blocks)) := by
+  cases input with
+  | packed arg => exact put_shift f arg blocks
+  | extended shape =>
+    have equal : 2 * (4 * blocks) = 8 * blocks := by omega
+    have placed := SysvX87Transport.place_even_translation f.args shape (4 * blocks)
+    rw [equal] at placed
+    simp [putMixed, Frame.shift, placed]
+
+theorem allocateMixed_shift (f : Frame) (inputs : List MixedInput) (blocks : Nat) :
+    allocateMixed (f.shift (8 * blocks)) inputs =
+      ((allocateMixed f inputs).1.map (List.map (Slot.shift (8 * blocks))),
+       (allocateMixed f inputs).2.shift (8 * blocks)) := by
+  induction inputs generalizing f with
+  | nil => rfl
+  | cons input tail ih => simp [allocateMixed, putMixed_shift, ih]
+
+/-- Arbitrary cursors and finite input sequences need only eight stack
+    phases, including when a long double changes the next vector spill. -/
+theorem allocateMixed_phase (f : Frame) (inputs : List MixedInput) :
+    let origin := { f with args := { f.args with stack := f.args.stack % 8 } }
+    let delta := 8 * (f.args.stack / 8)
+    allocateMixed f inputs =
+      ((allocateMixed origin inputs).1.map (List.map (Slot.shift delta)),
+       (allocateMixed origin inputs).2.shift delta) := by
+  dsimp only
+  have restored :
+      ({ f with args := { f.args with stack := f.args.stack % 8 } } : Frame).shift
+        (8 * (f.args.stack / 8)) = f := by
+    cases f with
+    | mk s alignment =>
+      cases s
+      simp [Frame.shift, State.shift]
+      omega
+  simpa only [restored] using
+    allocateMixed_shift { f with args := { f.args with stack := f.args.stack % 8 } }
+      inputs (f.args.stack / 8)
+
+/-- A spilled ZMM argument distinguishes all eight cursor phases by its
+    relative padding. Thus a normalized table preserving exact placement
+    across this mixed fragment cannot merge any of those phases. -/
+theorem spill_padding_distinguishes_phases (left right : Nat)
+    (l : left < 8) (r : right < 8)
+    (same : align .v64 left - left = align .v64 right - right) : left = right := by
+  simp only [align, lanes] at same
+  omega
+
+def x87ResultFrame (shape : SysvX87Transport.Shape) : Frame :=
+  ⟨⟨SysvX87Transport.hidden (SysvX87Transport.result shape), 0, 0⟩, 2⟩
+
+/-- A tagged MEMORY result advances the INTEGER bank once. A scalar or
+    complex x87 result has no effect on the vector or argument banks. -/
+theorem mixed_x87_result_prefix (shape : SysvX87Transport.Shape) :
+    x87ResultFrame shape =
+      if SysvX87Transport.result shape = .indirect then
+        (putMixed ⟨⟨0, 0, 0⟩, 2⟩ (.packed (.scalar .int))).2
+      else ⟨⟨0, 0, 0⟩, 2⟩ := by
+  cases shape <;> rfl
 
 theorem register_vector_keeps_alignment (f : Frame) (w : Width) (free : f.args.sse < 8) :
     (put f (.vector w)).2.alignment = f.alignment := by simp [put, free]
@@ -191,6 +271,14 @@ theorem basis_minimum (selected : List Fixture)
 
 def row (f : Fixture) : String :=
   let (slots, after) := trace f
+  String.intercalate "," ([toString f.sse, toString f.stack, toString (8 * lanes f.first),
+    toString (8 * lanes f.second), toString (8 * after.alignment)] ++
+    slots.map fun group => String.intercalate "+" (group.map slotLabel))
+
+def mixedRow (f : Fixture) : String :=
+  let (slots, after) := allocateMixed ⟨⟨6, f.sse, f.stack⟩, 2⟩
+    [.packed (.vector f.first), .extended .scalar, .packed (.vector f.second),
+      .packed (.scalar .int), .packed (.scalar .fp)]
   String.intercalate "," ([toString f.sse, toString f.stack, toString (8 * lanes f.first),
     toString (8 * lanes f.second), toString (8 * after.alignment)] ++
     slots.map fun group => String.intercalate "+" (group.map slotLabel))

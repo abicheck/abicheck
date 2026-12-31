@@ -10,6 +10,7 @@ depends_on:
   - abicheck/frontends/action/main_snapshot.py
   - abicheck/frontends/action/delta_base_dump.py
   - action/build-delta-base.sh
+  - action/stack-chain.sh
   - abicheck/frontends/action/main_snapshot_cache.py
   - abicheck/frontends/action/main_snapshot_ancestor.py
   - action.yml
@@ -62,6 +63,7 @@ Chooses the base commit by an exact rule, then finds the snapshot uploaded
 | Checkout | Base | Required `fetch-depth` |
 |---|---|---|
 | PR merge commit (the `pull_request` default) — mode `merge-commit` | first parent of HEAD | `2` |
+| Merge commit of a [stacked PR](fetch-base-artifact.md#stacked-pull-requests) above the bottom — mode `merge-commit` | the commit of the stack's target branch that the whole stack is merged onto | `2` |
 | PR head — mode `head` | unique merge-base with the default branch | `0` |
 | `merge_group` — mode `merge-group` (chosen by `auto`) | `merge_group.base_sha` | any |
 

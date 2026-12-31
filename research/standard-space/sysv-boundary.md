@@ -163,13 +163,22 @@ of the evidence level of its ELF finding.
 | C++ dispatch | Phase and selected slot resolve the normalized target and adjustments. These observations determine dispatch for arbitrary receiver coordinates and nullable results. A missing displacement stays missing for the path that reads it. The VTT export exercises the construction and complete-object entries separately. | **L0** for the named VTT and virtual method vcall-word findings. A verified symbol companion can restore local names at L0. The covariant result-vbase fixture uses **L2** with headers. |
 | Loader and runtime | The event interpreter preserves eager relocations across a later global load and computes the guard owners at every admitted ordering. The TLS interpreter separates namespace and provider identity from per-thread values and reproduces all 54 modeled namespace traces. | **L0** ELF for binding and timing findings, plus the paired DSO closure and a chosen loader scope/order. The fresh public-call route uses paired **L2** headers to compile the probe. ELF flags alone leave both shared and isolated namespace outcomes possible. |
 
-The type classification fragment excludes vector, x87, bit-field and
-nontrivial C++ call lowering. The layout replay covers disjoint fields
-and nested arrays. The dispatch proof takes resolved table entries and
-displacement words as input. The loader proof covers the specified
-preemption and TLS machines. A compiler- and loader-wide upper bound
-also requires proofs that their native extraction and execution project
-to the appropriate machine for every operation admitted by P0.
+## Wide transport, positioned bit-fields and runtime composition
+
+| Fragment | Lean and native check | Lowest demonstrated inputs |
+| --- | --- | --- |
+| Vectors and x87 inputs | For any finite sequence of the modeled inputs, an integral number of 64-byte stack blocks translates the complete placement without changing register decisions. The relative padding of a spilled ZMM distinguishes all eight cursor phases. GCC and Clang replay the 216 vector pairs with an intervening `long double`, checking payloads when the host supports the required ISA. | The mixed replacement fixture produces **BREAKING at L1** with paired DWARF and identical allocated sections. The exact header-route diagnostics, including operands, are reproduced at **L2** and differ at L1. The separate target-option fixtures still need **L3**. |
+| x87 results | The mixed-frame model separates ST0 and ST0/ST1 from MEMORY, which reserves one INTEGER argument register. Separate native caller and callee probes exercise all four x87 shapes at both stack phases. | **L1** with paired DWARF for the x87 transport fixture. The bounded machine return-state diagnostic for a changed x87 control word uses **L0**. |
+| Positioned bit-fields | A signed or unsigned window at any modeled bit offset depends only on the window contents. Prefix and suffix bits can vary independently. Native GNU packed structs replay fields beginning at bit 61 with zero and nonzero surrounding bits, including fields crossing the eightbyte boundary. | **L1** with paired DWARF for the measured named, nested, packed and signedness diagnostics. The positioned payload itself is a native observation. |
+| Overlapping subobjects | The nested layout uses separate data and complete extents. The empty-member placement checks conflicts on type identity and address, including cases with unchanged size and alignment. Both generated tables retain the GCC and Clang offsets. | **L1** with paired DWARF for the measured address and nested tail-padding findings. The empty-member designated-initializer diagnostic uses **L2**. |
+| Versioned lazy relocation and guard retry | A first call resolves the PLT slot. Aborting initialization clears the value and retains that slot for the retry. The event interpreter matches all 32 native profiles. Dropping any one of requested-version eligibility, visibility or binding mode merges a preserving and a breaking case in this profile. | **L0** ELF for the version and binding findings, plus the paired scope and timing of the load and call. The fresh caller uses the public **L2** declaration and the fixture's seed hook. |
+
+A compiler- and loader-wide upper bound still requires a refinement from
+the concrete implementations for every admitted rule and composition.
+These proofs cover their stated classifiers, placements, byte windows and
+loader event machines. The remaining P0 obligation is to show that the
+native extraction and execution project to those machines for the full
+pinned profile, including combinations beyond these campaigns.
 
 ## Completion criterion
 

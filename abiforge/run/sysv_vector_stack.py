@@ -61,13 +61,16 @@ def _words(locations: tuple[str, ...], count: int) -> list[str]:
     return [f"memory[{location[1:]}]" for location in locations]
 
 
-def _case(f: Fixture, index: int) -> tuple[str, str, list[int], int]:
-    places, alignment, _ = f.trace()
+def _case(
+    f: Fixture, index: int, *, mixed_x87: bool
+) -> tuple[str, str, list[int], int]:
+    places, alignment, _ = f.trace(mixed_x87=mixed_x87)
     ints = GP_LIMIT + f.stack
     operands = [
         *(["unsigned long"] * ints),
         *(["double"] * f.sse),
         f"V{f.first}",
+        *(["long double"] if mixed_x87 else []),
         f"V{f.second}",
         "unsigned long",
         "double",
@@ -85,18 +88,25 @@ def _case(f: Fixture, index: int) -> tuple[str, str, list[int], int]:
         *(f"{i}UL" for i in range(301, 301 + f.stack)),
         *(["2.5"] * f.sse),
         "first",
+        *(["1.0L"] if mixed_x87 else []),
         "second",
         "401UL",
         "17.5",
         "padding",
     ]
+    first, *middle, second, tail_int, tail_fp = places
+    extended = _words(middle[0], 2) if middle else []
+    if extended:
+        # The upper six bytes of the second eightbyte are padding.
+        extended[-1] = f"({extended[-1]} & 0xffffUL)"
     observed = [
         "stack_base",
         *(f"memory[{i}]" for i in range(f.stack)),
-        *_words(places[0], len(a)),
-        *_words(places[1], len(b)),
-        *_words(places[2], 1),
-        *_words(places[3], 1),
+        *_words(first, len(a)),
+        *extended,
+        *_words(second, len(b)),
+        *_words(tail_int, 1),
+        *_words(tail_fp, 1),
     ]
     output = "%lx " * len(observed) + r"\n"
     body = (
@@ -109,6 +119,7 @@ def _case(f: Fixture, index: int) -> tuple[str, str, list[int], int]:
         [
             *range(301, 301 + f.stack),
             *a,
+            *([1 << 63, 0x3FFF] if mixed_x87 else []),
             *b,
             401,
             _double(17.5),
@@ -128,10 +139,16 @@ def _compiler_alignment(executable: Path) -> int:
 
 
 def _replay_width(
-    root: Path, compiler: str, language: str, width: int, fixtures: tuple[Fixture, ...]
+    root: Path,
+    compiler: str,
+    language: str,
+    width: int,
+    fixtures: tuple[Fixture, ...],
+    *,
+    mixed_x87: bool,
 ) -> tuple[int, int | None]:
-    capture = max(f.trace()[2].stack for f in fixtures)
-    cases = [_case(f, i) for i, f in enumerate(fixtures)]
+    capture = max(f.trace(mixed_x87=mixed_x87)[2].stack for f in fixtures)
+    cases = [_case(f, i, mixed_x87=mixed_x87) for i, f in enumerate(fixtures)]
     types = "\n".join(
         f"typedef unsigned long V{w} __attribute__((vector_size({w})));"
         for w in WIDTHS
@@ -139,7 +156,7 @@ def _replay_width(
     )
     declarations = "\n".join(case[0] for case in cases)
     calls = "\n".join(case[1] for case in cases)
-    suffix = "cpp" if language == "c++17" else "c"
+    suffix = "cpp" if language.startswith("c++") else "c"
     source = root / f"calls-{width}.{suffix}"
     source.write_text(
         "#include <stdio.h>\n"
@@ -191,17 +208,21 @@ def _replay_width(
     return len(cases), None
 
 
-def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
-    if language not in {"c17", "c++17"}:
+def replay(
+    root: Path, compiler: str, language: str, *, mixed_x87: bool = False
+) -> dict[str, object]:
+    if language not in {"c17", "c++17", "c++20"}:
         raise ValueError(f"unsupported language: {language}")
-    fixtures = certified_fixtures()
+    fixtures = certified_fixtures(mixed_x87=mixed_x87)
     root.mkdir()
     by_width = {
         width: tuple(f for f in fixtures if max(f.first, f.second) == width)
         for width in WIDTHS
     }
     receipts = {
-        str(width): _replay_width(root, compiler, language, width, cases)
+        str(width): _replay_width(
+            root, compiler, language, width, cases, mixed_x87=mixed_x87
+        )
         for width, cases in by_width.items()
     }
     return {
@@ -217,7 +238,57 @@ def replay(root: Path, compiler: str, language: str) -> dict[str, object]:
     }
 
 
-def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object]:
+def _mixed_evidence(root: Path, old: Path, new: Path, compiler: str) -> dict[str, str]:
+    from abiforge.run.sysv_cxx_layout_input_profiles import _allocated, _compare_profile
+
+    for provider in (old, new):
+        debug = provider / "debug.so"
+        subprocess.run(
+            [
+                compiler,
+                "-std=c17",
+                "-O2",
+                "-g",
+                "-shared",
+                "-fPIC",
+                "-mavx",
+                "-nostdlib",
+                "-fcf-protection=none",
+                "pilot.c",
+                "-o",
+                debug.name,
+            ],
+            cwd=provider,
+            check=True,
+            timeout=30,
+        )
+        if _allocated(debug) != _allocated(provider / "libpilot.so"):
+            raise ValueError("mixed vector/x87 debug build changed loaded sections")
+    levels = {
+        level: _compare_profile(
+            root / level,
+            "c17",
+            (old, []),
+            (new, []),
+            flags,
+            stripped_name="libpilot.so",
+        )
+        for level, flags in (
+            ("L1", (True, False, True, False)),
+            ("L2", (False, True, False, True)),
+        )
+    }
+    l1, l2 = levels["L1"], levels["L2"]
+    if any(row.get("verdict") != "BREAKING" for row in levels.values()) or (
+        l1["findings"] == l2["findings"]
+    ):
+        raise ValueError(f"mixed vector/x87 evidence floors changed: {levels}")
+    return {"verdict_floor": "L1", "exact_header_diagnostic_floor": "L2"}
+
+
+def compare_vector(
+    root: Path, compiler: str, frontend: str, *, mixed_x87: bool = False
+) -> dict[str, object]:
     """Replace a register vector with a stack-only record of the same layout."""
     root.mkdir()
     old, replacement, control = (
@@ -230,19 +301,21 @@ def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object
             if provider == replacement
             else "typedef unsigned long Value __attribute__((vector_size(32)));"
         )
-        signature = "int receive(Value value, struct Padding padding)"
+        tail = ", long double wide, struct Padding cushion" if mixed_x87 else ""
+        signature = f"int receive(Value value, struct Padding padding{tail})"
         header = (
             f"{shape}\nstruct Padding {{ unsigned long words[8]; }};\n{signature};\n"
         )
         word = "value.words[0]" if provider == replacement else "value[0]"
         storage = "volatile int" if provider == control else "int"
+        check = "if (wide != 1.0L) return 37; " if mixed_x87 else ""
         _build(
             provider,
             Source(
                 header,
                 '#include "api.h"\n'
                 '_Static_assert(sizeof(Value) == 32 && _Alignof(Value) == 32, "same layout");\n'
-                f"{signature} {{ {storage} result = (int){word}; return result; }}\n",
+                f"{signature} {{ {check}{storage} result = (int){word}; return result; }}\n",
             ),
             compiler=control_compiler if provider == control else compiler,
             # Keep CRT dependencies and default CET flags out of the
@@ -251,10 +324,12 @@ def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object
         )
     if (old / "libpilot.so").read_bytes() == (control / "libpilot.so").read_bytes():
         raise ValueError("vector control did not change provider bytes")
+    tail = ", 1.0L, cushion" if mixed_x87 else ""
+    cushion = "struct Padding cushion = {{0}}; " if mixed_x87 else ""
     (old / "client.c").write_text(
         '#include "api.h"\n'
         "int main(void) { Value value = {11, 0, 0, 0}; "
-        "struct Padding sentinel = {{23}}; return receive(value, sentinel); }\n",
+        f"struct Padding sentinel = {{{{23}}}}; {cushion}return receive(value, sentinel{tail}); }}\n",
         encoding="utf-8",
     )
     executable = (old / "client").resolve()
@@ -281,7 +356,7 @@ def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object
         if _host_supports(32)
         else None
     )
-    if exits is not None and exits != [11, 23, 11]:
+    if exits is not None and exits != [11, 37 if mixed_x87 else 23, 11]:
         raise ValueError(f"unexpected frozen vector client outcomes: {exits}")
     l0 = _scan(old, replacement, frontend, PROFILES["L0"], False)
     l0_control = _scan(old, control, frontend, PROFILES["L0"], False)
@@ -304,4 +379,5 @@ def compare_vector(root: Path, compiler: str, frontend: str) -> dict[str, object
         "control_compiler": control_compiler,
         "frozen_exits": exits,
         "findings": sorted(broken.kinds),
+        **(_mixed_evidence(root, old, replacement, compiler) if mixed_x87 else {}),
     }

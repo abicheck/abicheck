@@ -366,6 +366,7 @@ def _gh_stub(bin_dir: Path, data: Path) -> None:
     stub.write_text(
         "#!/usr/bin/env bash\n"
         'for a in "$@"; do case "$a" in\n'
+        '  */compare/*|*/commits/*) exec bash "$STACK_API" "$a" ;;\n'
         f'  */actions/artifacts/*/zip) cat "{data}/snapshot.zip"; exit 0 ;;\n'
         f'  */actions/artifacts) cat "{data}/artifacts.json"; exit 0 ;;\n'
         f'  */runs) cat "{data}/runs.json"; exit 0 ;;\n'

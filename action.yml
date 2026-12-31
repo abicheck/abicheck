@@ -1817,6 +1817,8 @@ runs:
         REPO: ${{ github.repository }}
         EVENT_NAME: ${{ github.event_name }}
         MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        PULL_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        STACK_BASE_REF: ${{ github.event.pull_request.stack.base.ref }}
         PR_BASE_REF: ${{ github.base_ref }}
         INPUT_WORKFLOW: ${{ inputs.delta-snapshot-workflow }}
         INPUT_STORAGE: ${{ inputs.delta-storage }}

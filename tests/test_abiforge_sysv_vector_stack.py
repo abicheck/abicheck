@@ -189,11 +189,15 @@ def test_sysv_vector_stack_replay(tmp_path: Path, compiler: str, frontend: str) 
     native = [
         replay(tmp_path / standard, compiler, standard) for standard in ("c17", "c++17")
     ]
+    mixed = [
+        replay(tmp_path / f"mixed-{standard}", compiler, standard, mixed_x87=True)
+        for standard in ("c17", "c++20")
+    ]
     expected = {
         str(width): count if _host_supports(width) else 0
         for width, count in ((16, 24), (32, 72), (64, 120))
     }
-    for capture in native:
+    for capture in [*native, *mixed]:
         assert capture["compiled"] == 216
         assert capture["checks"] == expected
     # Verify the fallback oracle on hosts that can also run the wide cases.
@@ -202,9 +206,27 @@ def test_sysv_vector_stack_replay(tmp_path: Path, compiler: str, frontend: str) 
     boundary = compare_vector(tmp_path / "compare", compiler, frontend)
     assert boundary["frozen_exits"] == ([11, 23, 11] if _host_supports(32) else None)
     assert boundary["control_compiler"] != compiler
+    mixed_boundary = compare_vector(
+        tmp_path / "mixed-compare", compiler, frontend, mixed_x87=True
+    )
+    assert mixed_boundary["frozen_exits"] == (
+        [11, 37, 11] if _host_supports(32) else None
+    )
+    assert mixed_boundary["L0"] == "NO_CHANGE"
+    assert mixed_boundary["L2"] == "BREAKING"
+    assert mixed_boundary["control"] == "NO_CHANGE"
+    assert mixed_boundary["verdict_floor"] == "L1"
+    assert mixed_boundary["exact_header_diagnostic_floor"] == "L2"
     (tmp_path / "sysv-vector-stack-summary.json").write_text(
         json.dumps(
-            {"frontend": frontend, "captures": native, "boundary": boundary}, indent=2
+            {
+                "frontend": frontend,
+                "captures": native,
+                "mixed_x87": mixed,
+                "boundary": boundary,
+                "mixed_boundary": mixed_boundary,
+            },
+            indent=2,
         )
         + "\n",
         encoding="utf-8",
