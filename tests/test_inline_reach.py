@@ -596,17 +596,6 @@ def test_a_failed_collection_is_an_explicit_partial_fact(
     assert reach.unresolved[0].startswith("<inline-reach collection failed")
 
 
-def test_header_observation_cache_rejects_a_malformed_inline_reach() -> None:
-    from abicheck.storage.header_observation_cache import _decode, _encode
-
-    reach = InlineReach({"lib::f": "lib::g"}, ("x",))
-    assert _decode(_encode(reach)) == reach
-    malformed = _encode(reach)
-    malformed["record"][1][0] = {"tuple": ["lib::f"]}
-    with pytest.raises(TypeError):
-        _decode(malformed)
-
-
 # -- Declaration identity, lookup and provenance -------------------------------
 
 

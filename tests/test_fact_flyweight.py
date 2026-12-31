@@ -40,10 +40,12 @@ def test_shared_iff_equal_by_independent_oracle():
     assert Fact.present(False) is Fact.present(False)
     assert Fact.not_collected() is Fact.not_collected()
     assert Fact.present(()) is Fact.present(())
+    assert Fact.not_collected("why") is Fact.not_collected("why")
     # Must-not-merge: hash-equal but distinct values, and diagnostics.
     assert Fact.present(False) is not Fact.present(0)
     assert Fact.present(True) is not Fact.present(1)
-    assert Fact.not_collected("why") is not Fact.not_collected("why")
+    assert Fact.not_collected("why") is not Fact.not_collected("other")
+    assert Fact.not_collected("why") is not Fact.not_collected()
 
 
 def test_every_made_fact_round_trips_fields():

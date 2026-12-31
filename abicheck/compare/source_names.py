@@ -473,20 +473,26 @@ def _read(side: SourceNameSide, name: str, signature: Signature) -> Signature:
 def _inherited(name: str, family: str, new: SourceNameSide) -> bool:
     """Whether a class template's member moved to one of its bases."""
     owner, _, leaf = name.rpartition("::")
-    raw = new.table.get(keys.TEMPLATE_CLASS + owner)
-    if raw is None or leaf == CONSTRUCTOR:
+    if leaf == CONSTRUCTOR:
         return False
-    scope = owner.rpartition("::")[0]
-    for spelled in template_pattern(raw)[0]:
-        base = spelled.partition("<")[0]
-        for candidate in {base, f"{scope}::{base}" if scope else base}:
-            member = f"{candidate}::{leaf}"
-            if (
-                family + member in new.table
-                or new.declares(member)
-                or _inherited(member, family, new)
-            ):
-                return True
+    # A base has only its template's name here, so ``Pack<T, Ts...>``, which
+    # derives from ``Pack<Ts...>``, leads back to itself.
+    queued = [owner]
+    seen = {owner}
+    while queued:
+        owner = queued.pop()
+        raw = new.table.get(keys.TEMPLATE_CLASS + owner)
+        if raw is None:
+            continue
+        scope = owner.rpartition("::")[0]
+        for spelled in template_pattern(raw)[0]:
+            base = spelled.partition("<")[0]
+            for candidate in {base, f"{scope}::{base}" if scope else base} - seen:
+                member = f"{candidate}::{leaf}"
+                if family + member in new.table or new.declares(member):
+                    return True
+                seen.add(candidate)
+                queued.append(candidate)
     return False
 
 

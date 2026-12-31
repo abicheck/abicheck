@@ -14,8 +14,9 @@ from typing import Any
 import pytest
 
 from abicheck.compare import macro_environment, namespace_alias_reach
+from abicheck.compare.finding_identity import ctor_respelling
 from abicheck.compare.reexported_names import _members_by_scope
-from abicheck.model import AbiSnapshot, Function
+from abicheck.model import AbiSnapshot, Function, Param
 from abicheck.model.comparison_memo import (
     comparison_memo_scope,
     comparison_memoized_pair,
@@ -216,3 +217,40 @@ def test_handle_aliases_share_one_reading_of_the_records(aliases: int) -> None:
     # An opaque record or an unknown name is a token; a complete record is not.
     assert set(tagged) == {f"H{i}" for i in range(aliases) if i % 2 == 0 or i >= 30}
     assert _CountedName.split <= 2 * len(names)
+
+
+def _constructors(spelling: str, count: int) -> dict[str, Function]:
+    return {
+        f"__abicheck_ctor__n::C{i}({spelling})": Function(
+            name=f"C{i}",
+            mangled=f"__abicheck_ctor__n::C{i}({spelling})",
+            return_type="",
+            params=[Param(name="x", type=spelling)],
+        )
+        for i in range(count)
+    }
+
+
+@pytest.mark.parametrize("askers", [1, 5])
+@pytest.mark.parametrize("new_spelling", ["unsigned int", "unsigned", "long"])
+def test_constructor_pairing_reads_each_side_once(
+    monkeypatch: pytest.MonkeyPatch, askers: int, new_spelling: str
+) -> None:
+    built = _counting(monkeypatch, ctor_respelling, "SlotTypes")
+    old_map = _constructors("unsigned int", 3)
+    new_map = _constructors(new_spelling, 3)
+    old = AbiSnapshot(library="l", version="1", functions=list(old_map.values()))
+    new = AbiSnapshot(library="l", version="2", functions=list(new_map.values()))
+
+    def ask() -> list[tuple[str, str]]:
+        return ctor_respelling.respelled_constructor_pairs(old_map, new_map, old, new)
+
+    with comparison_memo_scope():
+        answers = [ask() for _ in range(askers)]
+    assert built[0] == 1
+    # Position i on one side is the same constructor as position i on the other.
+    expected = (
+        [] if new_spelling == "long" else list(zip(old_map, new_map, strict=True))
+    )
+    assert all(sorted(answer) == expected for answer in answers)
+    assert sorted(ask()) == expected

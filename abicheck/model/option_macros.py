@@ -33,7 +33,13 @@ from collections.abc import Sequence
 from .intel_options import compiler_name, is_llvm_driver, openmp_option
 from .macro_options import options_only, own_macros
 
-__all__ = ["DEFAULT_MACROS", "OPTION_MACROS", "macro_flag", "option_macros"]
+__all__ = [
+    "DEFAULT_MACROS",
+    "OPTION_MACROS",
+    "gcc_sized_deallocation",
+    "macro_flag",
+    "option_macros",
+]
 
 #: Every macro :func:`option_macros` can answer for.
 OPTION_MACROS = (
@@ -67,6 +73,14 @@ _BASELINE_CPU = re.compile(r"-march=(?:x86-64|k8|nocona|core2)")
 _BEFORE_CXX14 = re.compile(r"(?:c|gnu)\+\+(?:98|03|0x|11)")
 #: Intel's compiler optimizes unless it is asked for debug information.
 _INTEL_DEBUG = re.compile(r"-g(?:\d|gdb\d?|dwarf(?:-\d)?|line-tables-only)?|-debug")
+#: Options whose file fixes the language settings of the parse that reads it.
+_DECIDED_ELSEWHERE = (
+    "@",
+    "-fmodule-file=",
+    "-fprebuilt-module-path",
+    "-include-pch",
+    "--include-pch",
+)
 
 
 def _last(argv: Sequence[str], on: str, off: str) -> bool | None:
@@ -112,6 +126,22 @@ def _sized_deallocation(argv: Sequence[str]) -> str | None:
     if asked is None:
         asked = _BEFORE_CXX14.fullmatch(_standard(argv)) is None
     return "201309L" if asked else None
+
+
+def gcc_sized_deallocation(argv: Sequence[str]) -> list[str]:
+    """What a Clang reading GCC's C++ headers must add to declare what GCC does.
+
+    Before version 19 Clang has no ``operator delete(void*, size_t, align_val_t)``
+    unless asked, so a header that calls it did not parse: 73 of the 78 public
+    headers of Intel SVS. A response file may hold an option that decides it, and
+    Clang rejects a module or PCH file built under the other setting.
+    """
+    if any(
+        arg.startswith(_DECIDED_ELSEWHERE) or arg.endswith("sized-deallocation")
+        for arg in argv
+    ):
+        return []
+    return ["-fsized-deallocation"] if _sized_deallocation(argv) else []
 
 
 def _gcc_macros(argv: Sequence[str]) -> dict[str, str | None]:

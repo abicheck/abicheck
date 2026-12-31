@@ -12,6 +12,7 @@ renderer lives beside its only caller rather than in the compile-invocation mode
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from ..._compiler_options import (
     split_gcc_options,
 )
 from ...header_utils import drop_include_tokens_duplicating_paths
+from ...model.option_macros import gcc_sized_deallocation
 from ..compiler_driver import needs_sycl_host_only, sycl_host_selector
 from ..openmp_header import with_omp_header
 from ..target_cpu import known_target_cpu
@@ -47,6 +49,25 @@ class HeaderCompileContext:
     system_includes: tuple[str, ...] = ()
     dpcpp_multi_context: bool = False
     dpcpp_host_context: bool = False
+
+
+def _reads_a_pch(cmd: list[str]) -> bool:
+    """Whether Clang loads its own PCH file for an ``-include`` of *cmd*.
+
+    ``-include a.h`` reads ``a.h.pch`` or ``a.h.gch`` when there is one. That
+    file fixes the language settings of the parse; GCC's own is ignored.
+    """
+    for option, header in zip(cmd, cmd[1:]):
+        if option != "-include":
+            continue
+        for suffix in (".pch", ".gch"):
+            pch = Path(header + suffix)
+            if pch.is_dir():
+                return True
+            with suppress(OSError), pch.open("rb") as stream:
+                if stream.read(4) == b"CPCH":
+                    return True
+    return False
 
 
 def _forwarded_language_selected(tokens: list[str]) -> bool:
@@ -144,6 +165,8 @@ def render_clang_header_argv(
             cmd += ["-x", "c++"]
         if not explicit_std and context.force_cpp20:
             cmd += ["-std=gnu++20"]
+        if "clang-cl" not in Path(context.cc_bin).name and not _reads_a_pch(cmd):
+            cmd += gcc_sized_deallocation(cmd)
     if context.dpcpp_multi_context:
         cmd += ["-fsycl", "-v"]
     cmd = known_target_cpu(cmd, context.cc_bin)

@@ -1081,6 +1081,10 @@ class TestEveryKeyTakingDoorIsGuarded:
                 for fn in node.body:
                     if not isinstance(fn, ast.FunctionDef) or fn.name.startswith("_"):
                         continue
+                    # pickle's own hook: it names a class to import, checked
+                    # against an allowlist, and never a stored entry.
+                    if fn.name == "find_class":
+                        continue
                     # A pure stub -- a docstring followed by nothing but `...`
                     # or `pass`, the shape a `Protocol` method (or an ABC's)
                     # is declared with -- reads nothing itself, so there is no

@@ -226,3 +226,71 @@ def test_mem_cap_non_positive_budget_returns_none(monkeypatch) -> None:
     monkeypatch.setattr(pr, "available_mem_gib", lambda: 6.0)
     assert pr.mem_cap(0.0) is None
     assert pr.mem_cap(-1.0) is None
+
+
+@pytest.mark.parametrize("prefix", ["", "total_"])
+@pytest.mark.parametrize("cached", [0, 1, 3, 5])
+def test_cached_file_pages_are_not_used_memory(
+    monkeypatch, tmp_path: Path, prefix: str, cached: int
+) -> None:
+    """8 GiB limit, 6 GiB charged: what the page cache holds is available, and
+    never more than the whole limit."""
+    v1, v2 = tmp_path / "v1", tmp_path / "v2"
+    proc = tmp_path / "self_cgroup"
+    proc.write_text("0::/pod\n4:memory:/pod\n")
+    monkeypatch.setattr(pr, "_PROC_SELF_CGROUP", str(proc))
+    monkeypatch.setattr(pr, "_CGROUP_V2_ROOT", str(v2))
+    monkeypatch.setattr(pr, "_CGROUP_V1_ROOT", str(v1))
+    gib = 1024**3
+    if prefix:
+        pod, names = v1 / "pod", ("memory.limit_in_bytes", "memory.usage_in_bytes")
+    else:
+        pod, names = v2 / "pod", ("memory.max", "memory.current")
+    _write_cg(pod, *names, 8 * gib, 6 * gib)
+    # v1 lists the group's own pages next to the totals, which include children.
+    own = "inactive_file 7\nactive_file 7\n" if prefix else ""
+    (pod / "memory.stat").write_text(
+        f"{own}anon 5\n{prefix}inactive_file {cached * gib // 4}\n"
+        f"{prefix}active_file {cached * gib * 3 // 4}\nmalformed\n"
+    )
+    expected = min(8.0, 2.0 + cached)
+    assert pr.cgroup_available_mem_gib() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("keeps", "available"),
+    [
+        # Nothing protected: all 5 GiB of cache can go.
+        ([], 6.0),
+        ([("0", 5)], 6.0),
+        ([(str(2 * 1024**3), 5)], 4.0),
+        ([(str(5 * 1024**3), 5)], 1.0),
+        # Protection beyond the child's cache holds other pages, not more cache.
+        ([(str(9 * 1024**3), 2)], 4.0),
+        ([("max", 5)], 1.0),
+        ([(str(5 * 1024**3), 0), ("0", 5)], 6.0),
+        ([(str(1024**3), 2), (str(2 * 1024**3), 3)], 3.0),
+    ],
+)
+def test_cache_a_child_protects_is_used_memory(
+    monkeypatch, tmp_path: Path, keeps: list[tuple[str, int]], available: float
+) -> None:
+    """8 GiB limit, 7 GiB charged, 5 of them cache. The limited group's own
+    ``memory.min`` holds only against its ancestors. *keeps* lists each child's
+    ``memory.min`` and its cache in GiB."""
+    proc = tmp_path / "self_cgroup"
+    proc.write_text("0::/pod\n")
+    monkeypatch.setattr(pr, "_PROC_SELF_CGROUP", str(proc))
+    monkeypatch.setattr(pr, "_CGROUP_V2_ROOT", str(tmp_path / "v2"))
+    monkeypatch.setattr(pr, "_CGROUP_V1_ROOT", str(tmp_path / "v1"))
+    gib = 1024**3
+    pod = tmp_path / "v2" / "pod"
+    _write_cg(pod, "memory.max", "memory.current", 8 * gib, 7 * gib)
+    (pod / "memory.min").write_text("max\n")
+    (pod / "memory.stat").write_text(f"inactive_file {5 * gib}\nactive_file 0\n")
+    for number, (keep, cached) in enumerate(keeps):
+        child = pod / f"c{number}"
+        child.mkdir()
+        (child / "memory.min").write_text(f"{keep}\n")
+        (child / "memory.stat").write_text(f"active_file {cached * gib}\n")
+    assert pr.cgroup_available_mem_gib() == pytest.approx(available)

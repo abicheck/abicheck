@@ -150,6 +150,7 @@ NON_SHAPING_MODULES: dict[str, str] = {
     "abicheck.extract.headers.clang.c_typeof_probe": "replays C typeof evidence after raw AST cache IO",
     "abicheck.extract.headers.clang.explicit_instantiation": "records facts after AST acquisition; its gap constant is only re-exported by the backend",
     "abicheck.extract.headers.clang_header_argv": "the body of that keyed builder, rendering the same argv",
+    "abicheck.model.option_macros": "names a flag for that keyed builder",
     "abicheck.extract.openmp_header": "adds the omp.h directory in that keyed builder, so the key holds the result",
     "abicheck.extract.target_cpu": "substitutes a processor in that keyed builder, so the key holds the result",
     "abicheck.dumper_clang": "command-line helpers of that keyed builder",

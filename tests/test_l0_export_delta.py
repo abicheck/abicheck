@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import itertools
+import random
 import shutil
 import subprocess
 import sys
@@ -316,3 +317,57 @@ def test_view_declines_without_a_captured_elf_table():
         ),
     ):
         assert symbols_only_view(snap, "c") is None
+
+
+def _view(rows):
+    from abicheck.l0_export_delta import symbols_only_view
+    from abicheck.model.elf_facts import ElfMetadata
+
+    return symbols_only_view(
+        SimpleNamespace(
+            elf=ElfMetadata(machine="EM_X86_64", symbols=rows), source_path="/x.so"
+        ),
+        "c++",
+    )
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_dropping_unchanged_c_names_changes_no_reported_removal(seed):
+    """Oracle: the probe over both whole tables. The random tables mix C names,
+    versioned rows of one name, and C++ overloads and template instantiations,
+    whose pairing counts the ones that did not change."""
+    from abicheck.l0_export_delta import (
+        _hard_removals,
+        collect_l0_export_delta_from_snapshots,
+    )
+
+    rng = random.Random(seed)
+    names = [f"c_{i}" for i in range(12)] + [
+        "_Z1fi",
+        "_Z1fl",
+        "_Z1fd",
+        "_ZN2ns1gEi",
+        "_ZN2ns1gEl",
+        "_ZN2ns1gEd",
+        "_Z1hIiEvT_",
+        "_Z1hIiEvPT_",
+        "_Z1hIlEvT_",
+        "_ZN1AC1Ev",
+        "_ZN1AD1Ev",
+    ]
+    keep = rng.choice([0.0, 0.3, 0.7, 0.95])
+
+    def side():
+        rows = []
+        for name in names:
+            changed = rng.random() > keep
+            if changed and rng.random() < 0.5:
+                continue
+            version = rng.choice(["", "V1", "V2"]) if changed else ""
+            rows.append(ElfSymbol(name=name, version=version))
+        return rows or [ElfSymbol(name="only")]
+
+    old, new = _view(side()), _view(side())
+    assert collect_l0_export_delta_from_snapshots(old, new, "c++") == _hard_removals(
+        old, new
+    )

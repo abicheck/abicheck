@@ -180,8 +180,8 @@ from .launcher_env import effective_directory
 #: 0.32 records the resolved record target of qualified type aliases.
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
-#: 0.40 records bounded C++ pointer-to-member selections.
-CLANG_EXTRACTOR_VERSION = "0.42"
+#: 0.40 records bounded C++ pointer-to-member selections. 0.43 has GCC's sized delete.
+CLANG_EXTRACTOR_VERSION = "0.43"
 
 
 @memoized(maxsize=8, witness=path_witness)

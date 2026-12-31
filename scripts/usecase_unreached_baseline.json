@@ -4,7 +4,7 @@
   "scenarios"
  ],
  "revision": "89640ac63f468a3afc719e4b48cd0e0d2221aeb6",
- "count": 12814,
+ "count": 12811,
  "unreached": [
   "abicheck/_compiler_options.py::_forwarded_driver_mode_override",
   "abicheck/_compiler_options.py::_opaque_option_source_tokens",
@@ -11503,10 +11503,7 @@
   "abicheck/storage/header_ast_cache.py::run_ast_acquisition_offering_entry",
   "abicheck/storage/header_ast_cache.py::run_ast_acquisition_offering_entry.<locals>._tracked",
   "abicheck/storage/header_ast_cache.py::store_cached_ast",
-  "abicheck/storage/header_observation_cache.py::_decode",
   "abicheck/storage/header_observation_cache.py::_decode_observation",
-  "abicheck/storage/header_observation_cache.py::_encode",
-  "abicheck/storage/header_observation_cache.py::_encode_field",
   "abicheck/storage/header_observation_cache.py::_encode_observation",
   "abicheck/storage/header_observation_cache.py::load_or_observe",
   "abicheck/storage/header_observation_cache.py::load_or_observe.<locals>.lookup",

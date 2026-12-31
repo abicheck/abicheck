@@ -193,6 +193,9 @@ def _allowlisted_argv(cu: CompileUnit) -> list[str]:
     for inc in cu.system_include_paths:
         out += ["-isystem", inc]
     out += [f for f in cu.abi_relevant_flags if f.startswith(_ALLOWLIST_PREFIXES)]
+    if cxx:
+        # Both units are g++'s, which declares the sized operator delete.
+        out.append("-fsized-deallocation")
     return out
 
 

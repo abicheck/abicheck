@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import importlib
+import os
+import pickle
 import shutil
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
@@ -17,17 +20,22 @@ from abicheck.extract.headers.castxml import backend as castxml_backend
 from abicheck.extract.headers.castxml.backend import CastxmlBackend
 from abicheck.model import Function
 from abicheck.model.declaration_headers import declaring_header
+from abicheck.model.frozen_mapping import FrozenMapping
 from abicheck.model.header_observation import HeaderAstFields
 from abicheck.model.header_surface_inputs import ExportTable
+from abicheck.model.inline_reach import InlineReach
 from abicheck.model.semantic_ir import SemanticIR
 from abicheck.storage import header_observation_cache
-from abicheck.storage.ast_cache_location import backend_cache_dir
+from abicheck.storage.ast_cache_location import ast_cache_entry_path, backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
 from abicheck.storage.header_observation_cache import load_or_observe
-from abicheck.storage.tu_parse_store import TuParseStore
 
 #: What a stored entry does, so the store is kept (it is off by default).
 pytestmark = pytest.mark.usefixtures("persistent_cache")
+
+
+def _entries() -> list[Path]:
+    return list(backend_cache_dir("header-observation-v5").glob("*.pickle"))
 
 
 @pytest.mark.integration
@@ -88,12 +96,8 @@ def test_warm_castxml_observation_preserves_binding_and_repairs_invalid_cache(
     entry = next(fn for fn in bound.functions if fn.name == "c_entry")
     assert entry.binary_exported_fact.value is True
 
-    cache = backend_cache_dir("header-observation-v4")
-    (entry_path,) = cache.glob("*.json")
-    store = TuParseStore(cache)
-    payload = store.lookup(entry_path.stem)
-    payload["fields"]["functions"] = {"tuple": [{"record": ["UnknownRecord", []]}]}
-    store.publish(entry_path.stem, payload, ())
+    (entry_path,) = _entries()
+    entry_path.write_bytes(entry_path.read_bytes()[:-20])
 
     assert observe().fields == cold.fields
     assert reads == 2
@@ -130,8 +134,7 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
     context = ast_acquisition_scope() if shared else nullcontext()
     with context:
         first = member()
-        cache = backend_cache_dir("header-observation-v4")
-        assert bool(list(cache.glob("*.json"))) is shared
+        assert bool(_entries()) is shared
         exports = ExportTable.of({"api"}, ())
         surface = header_surface.observe(backend.parse(request), producer=backend.name)
         oracle = header_surface.bind(surface, exports)
@@ -145,16 +148,27 @@ def test_bound_castxml_members_keep_their_own_mutable_fields(
     assert second.functions[0].params[0].name == "value"
 
 
+def _malformed_ir(occurrences: object) -> SemanticIR:
+    """An IR as damaged bytes restore it, past ``__post_init__``."""
+    ir = SemanticIR()
+    object.__setattr__(ir, "occurrences", occurrences)
+    return ir
+
+
 @pytest.mark.parametrize(
     ("field", "invalid"),
     [
         ("functions", None),
-        ("functions", {"tuple": [None]}),
-        ("function_export_lookups", {"tuple": [None, None]}),
-        # an inline-reach slot that bypassed the record decoder
+        ("functions", (None,)),
+        ("function_export_lookups", (None, None)),
+        ("semantic_ir", {}),
+        ("semantic_ir", _malformed_ir(None)),
+        ("semantic_ir", _malformed_ir({})),
+        ("semantic_ir", _malformed_ir(FrozenMapping({"key": None}))),
         ("cxx_inline_reach", []),
-        ("cxx_inline_reach", {"map": []}),
         ("cxx_inline_reach", "lib::f"),
+        # a value of the right type whose own fields are malformed
+        ("cxx_inline_reach", InlineReach(("lib::f",), ())),
     ],
 )
 def test_observation_rebuilds_invalid_field_shapes(
@@ -177,15 +191,39 @@ def test_observation_rebuilds_invalid_field_shapes(
     key = "a" * 64
     acquire = partial(load_or_observe, key, cacheable=lambda: True)
     acquire(lambda: original)
-    store = TuParseStore(backend_cache_dir("header-observation-v4"))
-    payload = store.lookup(key)
-    assert payload is not None
-    payload["fields"][field] = invalid
-    store.publish(key, payload, ())
+    (entry,) = _entries()
+    entry.write_bytes(pickle.dumps(replace(original, **{field: invalid})))
 
     replacement = replace(original, functions=())
     assert acquire(lambda: replacement) == replacement
     assert acquire(lambda: original) == replacement
+
+
+class _Payload:
+    def __init__(self, function: object, *args: object) -> None:
+        self.call = (function, args)
+
+    def __reduce__(self) -> tuple[object, ...]:
+        return self.call
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _Payload(os.mkdir, "PROOF"),
+        _Payload(eval, "__import__('os').mkdir('PROOF')"),
+        # a function of the model layer is no value type either
+        _Payload(importlib.import_module("abicheck.model.identity").replace, 1),
+    ],
+)
+def test_an_entry_can_name_model_values_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: object
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    data = pickle.dumps(payload)
+    with pytest.raises(pickle.UnpicklingError, match="not a model value type"):
+        header_observation_cache._decode_observation(data)
+    assert not (tmp_path / "PROOF").exists()
 
 
 def test_waiting_observer_uses_the_entry_published_by_another_worker(
@@ -207,17 +245,12 @@ def test_waiting_observer_uses_the_entry_published_by_another_worker(
     )
     key = "b" * 64
     backend = header_observation_cache._CACHE_BACKEND
-    store = TuParseStore(backend_cache_dir(backend))
+    entry = ast_cache_entry_path(key, backend, ".pickle")
 
     @contextmanager
     def wait_for_worker(lock_key: str):
         assert lock_key == f"ast:{backend}:{key}"
-        store.publish(
-            key,
-            header_observation_cache._encode_observation(expected),
-            (),
-            compact=True,
-        )
+        entry.write_bytes(header_observation_cache._encode_observation(expected))
         yield
 
     monkeypatch.setattr(header_observation_cache, "single_flight", wait_for_worker)

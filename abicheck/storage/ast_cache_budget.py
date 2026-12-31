@@ -54,7 +54,7 @@ log = logging.getLogger(__name__)
 DEFAULT_MAX_BYTES: int = 16 * 1024**3
 MIN_AGE_SECONDS: float = 3600.0
 _ENV = "ABICHECK_AST_CACHE_MAX_BYTES"
-_ENTRY_SUFFIXES = (".xml", ".json")
+_ENTRY_SUFFIXES = (".xml", ".json", ".pickle")
 
 RECHECK_INTERVAL_SECONDS: float = 300.0
 

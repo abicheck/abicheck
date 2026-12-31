@@ -273,6 +273,8 @@ _HEADER_TAIL = [
     "-ast-dump=json",
     "<abicheck-aggregate>.h",
 ]
+#: A C++ parse also declares what GCC's own C++ headers may call.
+_CXX_HEADER_TAIL = ["-fsized-deallocation", *_HEADER_TAIL]
 
 
 @pytest.mark.parametrize(
@@ -298,7 +300,7 @@ _HEADER_TAIL = [
                 "force_cpp": True,
                 "gcc_options": "-std=c++17",
             },
-            ["clang", "-std=c++17", "-x", "c++", *_HEADER_TAIL],
+            ["clang", "-std=c++17", "-x", "c++", *_CXX_HEADER_TAIL],
             id="c-driver-cxx-build-std-still-selects-cxx",
         ),
         # A language the build forwards itself, with its own -std, is kept:
@@ -310,7 +312,7 @@ _HEADER_TAIL = [
                 "force_cpp": True,
                 "gcc_options": "-std=c++17 -x objective-c++",
             },
-            ["clang++", "-std=c++17", "-x", "objective-c++", *_HEADER_TAIL],
+            ["clang++", "-std=c++17", "-x", "objective-c++", *_CXX_HEADER_TAIL],
             id="forwarded-language-kept-with-explicit-std",
         ),
         pytest.param(
@@ -329,13 +331,13 @@ _HEADER_TAIL = [
                 "none",
                 "-x",
                 "c++",
-                *_HEADER_TAIL,
+                *_CXX_HEADER_TAIL,
             ],
             id="forwarded-x-none-resets-the-selection",
         ),
         pytest.param(
             {"clang_bin": "clang++", "cc_id": "gnu", "force_cpp": True},
-            ["clang++", "-x", "c++", *_HEADER_TAIL],
+            ["clang++", "-x", "c++", *_CXX_HEADER_TAIL],
             id="cxx-forced-without-cpp20-leaves-default-dialect",
         ),
         pytest.param(

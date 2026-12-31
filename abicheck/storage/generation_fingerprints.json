@@ -35,7 +35,7 @@
       "abicheck/extract/compile_header_inputs.py": "38655d35c5309694ebf12be60e5e4fcd3fa5c8ea7eb8a73a9b4ab2fcf46338b9",
       "abicheck/extract/compiler_driver.py": "e710c883d4eeba1a5b4fa662e78225b7683ce7d5277df6133665e3fcd5fb90ea",
       "abicheck/extract/consumer_imports.py": "c50971a1e5790e87a74604e73d6ac102a35b9427d69da985533dbc0cca9082c5",
-      "abicheck/extract/cpp20_header_prep.py": "bfc43b5382a9e60e83a022979b25e91dce311813b06b592ede31e099889228fe",
+      "abicheck/extract/cpp20_header_prep.py": "8f59fa08ae0d863d140ba28606c6b942ee3e542c50163e24599edbb4b185b107",
       "abicheck/extract/ctf_gnu.py": "52d7926c0dc7e53e8293663d9ea113e921402df33095d57122ef26186e823c18",
       "abicheck/extract/ctf_section.py": "c6797ab91dcfdeceba8e2d3ef9497786a91163f92d16ac13d1f54882d4299d2c",
       "abicheck/extract/cxx_digit_separator.py": "04956886d39b50304096a99c11b434fa7f3edd648efb3a3be3cb8b6d12480bfd",
@@ -131,7 +131,7 @@
       "abicheck/extract/fortran_module.py": "80e2d08e8a287f242ee1cc04dd233a3657585d00cdfc86b8a8e3d502a248123a",
       "abicheck/extract/fortran_record_layout.py": "12994b2f536ef405020565559c887b00061c21fd2c96a1ea52d8c3e53c132b1a",
       "abicheck/extract/header_ast_backend.py": "35c7cf2b9bd46fa0979828280db91a8912d753b0ede27f271213160bd5131934",
-      "abicheck/extract/header_ast_cache_producers.py": "ea9e935c674db3bfc8542ac3eaf65ed229f9820d200b84404339b9dbe6ebc9f2",
+      "abicheck/extract/header_ast_cache_producers.py": "9f9b1034b349684e19f4feb7a668653a50edf8dac9dade7ceda10c429d233c21",
       "abicheck/extract/header_ast_fields.py": "0d30c54329b41a4f1094d0ebc770a1b6f69a7522ab609d576a11fc1cc1214bf6",
       "abicheck/extract/header_binary_purity.py": "c737ff3550693314b46b29490c3a4b1b7604131f6ec646ab9c3e582e9f2970b8",
       "abicheck/extract/header_binding.py": "f3f1c4c6a0a37c359c39342e97cc170485930c248afc5910e57e18024a7fa4bb",
@@ -151,12 +151,12 @@
       "abicheck/extract/headers/castxml/__init__.py": "cebb319d35840200904dde9fe4ad16489124b02327a50d8351b086844ee19943",
       "abicheck/extract/headers/castxml/abi_fundamental.py": "709d10b2219dce625ef3237b15483c8ce3a1b8bc5da5e12e1112a90482840a29",
       "abicheck/extract/headers/castxml/aggregate_rows.py": "30d4158f68f372aeb2573526f65a6ecd798fb69cb61850170f976de7dc36ea91",
-      "abicheck/extract/headers/castxml/backend.py": "10277495bf562777f3413be6f5ae7158deaaaaa2a90eb576019d470751937fe9",
+      "abicheck/extract/headers/castxml/backend.py": "3b2b1d2650ecb35e2959870716981620801761223649226d839394c9f64c3df4",
       "abicheck/extract/headers/castxml/callable_alias_suffixes.py": "d54975efa173ca3c28d42b4a584dda33f6088a3f2a7794cf32052dd7d49d4108",
       "abicheck/extract/headers/castxml/callback_noexcept.py": "317c2a8acd15a17cdc6fca78f49af2fc8871f890c41a9f50b5dde2051f3cc665",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "5df67678491f21bb1f538e58e34c16fe977ac97e59a4efafd0516c8f54147979",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "b5357380520ce0726d41f54c7fe27501f13d3011414c9cb9dfd0ab797155808c",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "1cad57b92416b125bf22d1a55234cb176c3510c3f80d6c8348db3b03b7b95c25",
       "abicheck/extract/headers/castxml/context.py": "c46ff410af321e43eb6d45b247642c33bc59e8af0c3258fdb3842006a1ddcf05",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "60a39e0ff55b5101fd8c06e32ad1af802343b83875a8befca5b6e451f40ced08",
@@ -186,7 +186,7 @@
       "abicheck/extract/headers/castxml/out_of_line_inline.py": "ed6c55cc6ecb815e94a8e7c0fb76d531aa2da9f628e4fff4adc0b2fbd18ac097",
       "abicheck/extract/headers/castxml/pack_index_parameters.py": "a9c3b0ab2669a5e1334b452ff6c820cf2317c0142c69c50ade2a361e241f0116",
       "abicheck/extract/headers/castxml/policy.py": "b27a307ee46d795782c19935581f69cda9f092e89225e2a2582043147967daa5",
-      "abicheck/extract/headers/castxml/preprocessed_text.py": "ffface28165d76da27098d95fc088839f06dccb2b627aadbfb578ba03c10206b",
+      "abicheck/extract/headers/castxml/preprocessed_text.py": "cd0cd9f8ef0d8f30cf47bc76b5ac59ac7b27ca89dbd8b3dd89a4d6bbd18c9b92",
       "abicheck/extract/headers/castxml/probe.py": "a58a35095a48c325401c1341abe590b7b0d77b94788297d298fff5ca59783871",
       "abicheck/extract/headers/castxml/record_traits.py": "b66b6d4e498d80499dc20facc1c97d0de9f96cacb4d4750530b14fb2b05e5c46",
       "abicheck/extract/headers/castxml/records.py": "bd135556f90298a4e7dc9ec49001efa4a68c6673a78576e20503d0a5debb27c0",
@@ -218,7 +218,7 @@
       "abicheck/extract/headers/clang/aggregate_designators.py": "e585d028054ec81a5c784abf433fa97d45262efa9ddedb6b2f9dc9501484d025",
       "abicheck/extract/headers/clang/ast_inner.py": "575cf24c083c60fa93ca3adad3cfdd81edb66127a62f6bda3029aad093f87a1f",
       "abicheck/extract/headers/clang/attributes.py": "91ee411000477c4d247d1a1abb50ff89d6b99ea80cea9562bb73073f47521e59",
-      "abicheck/extract/headers/clang/backend.py": "a73b3e89e0603998a5703518dd6bb2ea1acae9537baec021044189b4f4a07cd2",
+      "abicheck/extract/headers/clang/backend.py": "32090575f7c1a3b5e6c1bddf8f42d4b8fdc7776548df5dd8c452abc35e35b7e9",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
       "abicheck/extract/headers/clang/c_target_vector_probe.py": "ea19cb24a6f801992c32dc1ab166046b8be90cb7d6fb9e759c917780a78cbc50",
       "abicheck/extract/headers/clang/c_typeof_probe.py": "e324776d2807fadff544367c79e2df6212ee56a3e57855cc50c0754e37317787",
@@ -338,7 +338,7 @@
       "abicheck/extract/headers/clang/vtable.py": "3138e5de7d6bfcd34b27d8cdf3ff5fcab0f2d306e37237d6bef8e8f0b7001eea",
       "abicheck/extract/headers/clang/written_parameters.py": "cb6513139312d0428e7e5f565db61f01daf34e75222932264cb71a0cddf70337",
       "abicheck/extract/headers/clang/written_types.py": "419b4d8bc11083537b13dafb782e152af4911b5315bd25ed120a945764d41890",
-      "abicheck/extract/headers/clang_header_argv.py": "195e665bf9abe33b165fbb3bc39e41f97a2dbbf43c704a927b692404568884d0",
+      "abicheck/extract/headers/clang_header_argv.py": "0906199dd732fd774a7f855fbd50355d920e205eb38a6b2d70ca618269de164e",
       "abicheck/extract/headers/compile_provenance.py": "e4a6bcf30627807081f38f909cd136e5203132c099ea225971ef1d4cf849d82a",
       "abicheck/extract/headers/concept_scan.py": "7a167192c477da03874aede4cc3384f29945bc8fefb1372a48ea190d019eabbe",
       "abicheck/extract/headers/convention_macros.py": "c26b26fa9232c8a02bd99a246c80219e7911e699f6396c1ba4b3bea52985f48b",
@@ -388,6 +388,7 @@
       "abicheck/extract/manifest_semantic_ir.py": "618d95d4da3a60c3f60ffd9f22e59d0f51a7cc4bbca045daa8086e2fbe459211",
       "abicheck/extract/member_identity.py": "9045a480f6715aa8e3242b147c88eed503566487a49b7ecc6c57209aabbab102",
       "abicheck/extract/metadata_attach.py": "fcea138c0a27ff6bffdc1f6e64f6c308e0d307814452993b1c2ed64f38123d5c",
+      "abicheck/extract/missing_include_probe.py": "55bdbf40ffd9da8825d968d962e248c01bf4af7fd10aad1733403aa8e7ebd41b",
       "abicheck/extract/module_private_types.py": "c35e51edfdecf130f8e02319f621efe407bc608bb1e1f78da48f5b0045210188",
       "abicheck/extract/nested_aggregate.py": "2905e63c61cf697f978b806c4fa1df32322f23cfd6fe1f0b88907abc4c426bcd",
       "abicheck/extract/occurrence_dependency_scope.py": "d28ca573fecaecec3c67b784c9d44d516d039824e744179f852f5a89dc135d8e",
@@ -471,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "7fb8baede376f4ae53244fcf5fa4806754301d7360de6ffc6aa3effbe0688b4b",
+    "fingerprint": "4680db6041c7783e6c77cbcd1a206b196b03a679aa3792720cfcf98f1f6e9dff",
     "generation": 150,
     "pending_release": true,
-    "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences"
+    "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"
   },
   "resolver": {
     "files": {
@@ -526,8 +527,8 @@
       "abicheck/buildsource/source_extractors/base.py": "67ee459b28a8cc15ac66d219407857d61b5fb3c42c6d9118e81b8cd73bcf5584",
       "abicheck/buildsource/source_extractors/castxml.py": "e0893a91b3c25e084d041db64a1e824d04b5eeeaa3d1fd583c6350107cca3df3",
       "abicheck/buildsource/source_extractors/castxml_evidence.py": "ce69b014d43f98e1b0229a892ed12dad2acfc583e3ddedf23df1f8e87b13932f",
-      "abicheck/buildsource/source_extractors/clang.py": "32279b5653e70e48cd11e4e1a6261e8ef2082ba33cc52135b1e3746a1ac254bd",
-      "abicheck/buildsource/source_extractors/clang_command.py": "05b8a88d65ae21f6b68adb34136fcd9e556d12fc4c5bc9772a297ccb8af21fdb",
+      "abicheck/buildsource/source_extractors/clang.py": "97bb43fc07480ba687e8910a11b52b89b223b1348aaf3b9c53f3823c77146e7c",
+      "abicheck/buildsource/source_extractors/clang_command.py": "9b6b7fe5ced549aea9f14f3a3a314a92ec095deb2049bf7fa40bbdfd97a0d1ab",
       "abicheck/buildsource/source_extractors/clang_dump_errors.py": "ddb47a07d6258b83da0986248ece68fc6e737eb25dc7d90a141d4e1833dc1dd7",
       "abicheck/buildsource/source_extractors/clang_fingerprint_norm.py": "45919e82987cf5df5398b7d741d6c5d2c59c5b3a667a7d5e099712cf0273df2f",
       "abicheck/buildsource/source_extractors/clang_inline_asm.py": "ec530d3c83e98da282689c7e41f433c6a513b4c8647f9de66791038c321343d9",
@@ -572,9 +573,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "89f3439aa2ddf8190031a0c7bfcc0a623f4c4f2acf83ce46813417a85db38665",
+    "fingerprint": "a79b7680db35965bac299f232da2c3225e1c8d4307963a17db586b9e278b521c",
     "generation": 26,
     "pending_release": true,
-    "reason": "Extract bounded AST validation steps while preserving accepted source patterns."
+    "reason": "Extract bounded AST validation steps while preserving accepted source patterns. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"
   }
 }

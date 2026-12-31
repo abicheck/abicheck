@@ -39,6 +39,7 @@ from pathlib import Path
 import pytest
 
 from abicheck.elf_metadata import ElfMetadata, ElfSymbol
+from abicheck.storage.ast_size_observer import sole_observer
 
 
 @dataclass
@@ -117,6 +118,7 @@ class TestTheResolvedCompileContextReachesTheParse:
 
         def _spy(**kwargs: object):
             seen.update(kwargs)
+            seen["sole_observer"] = sole_observer()
             raise RuntimeError("parse not attempted in this test")
 
         monkeypatch.setattr(header_only_dump, "build_header_only_snapshot", _spy)
@@ -162,6 +164,15 @@ class TestTheResolvedCompileContextReachesTheParse:
         base = context.gcc_option_tokens
         assert got.gcc_option_tokens[: len(base)] == base
         assert str(tmp_path) in got.gcc_option_tokens[len(base) :]
+
+    def test_the_parse_is_taken_over_not_copied(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """Only the surface outlives the parse, so nobody else can borrow it;
+        the claim ends with the acquisition."""
+        seen, _ = self._acquire_with(monkeypatch, self._context(), tmp_path)
+        assert seen["sole_observer"] is True
+        assert not sole_observer()
 
     def test_the_backend_comes_from_the_resolved_context(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

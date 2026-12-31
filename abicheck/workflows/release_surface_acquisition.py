@@ -322,6 +322,7 @@ def acquire_release_surface(
 
     def _produce() -> ReleasePublicSurface:
         from ..header_only_dump import build_header_only_snapshot
+        from ..storage.ast_size_observer import sole_observer_scope
 
         if not headers:
             return unresolved_surface(
@@ -333,20 +334,23 @@ def acquire_release_surface(
             header_inputs, includes, compile_context
         )
         try:
-            snapshot = build_header_only_snapshot(
-                library_hint=headers[0],
-                version="unknown",
-                headers=list(headers),
-                extra_includes=parse_includes,
-                dump_manifest=None,
-                backend=backend,
-                compile=parse_compile,  # type: ignore[arg-type]
-                lang=identity.lang,
-                lang_explicit=identity.lang_explicit,
-                public_headers=list(public_headers),
-                public_header_dirs=list(public_header_dirs),
-                frontend_context=identity.frontend_context,
-            )
+            # The ledger keeps the surface, not the parse: nobody else borrows it,
+            # so it is taken over rather than copied (10 s a side on oneMKL).
+            with sole_observer_scope():
+                snapshot = build_header_only_snapshot(
+                    library_hint=headers[0],
+                    version="unknown",
+                    headers=list(headers),
+                    extra_includes=parse_includes,
+                    dump_manifest=None,
+                    backend=backend,
+                    compile=parse_compile,  # type: ignore[arg-type]
+                    lang=identity.lang,
+                    lang_explicit=identity.lang_explicit,
+                    public_headers=list(public_headers),
+                    public_header_dirs=list(public_header_dirs),
+                    frontend_context=identity.frontend_context,
+                )
         except Exception as exc:  # noqa: BLE001 -- an extractor failure is a fact
             return unresolved_surface(
                 acquisition_key=identity.key(),

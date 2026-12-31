@@ -431,16 +431,12 @@ def _acquire_header_graph_ast(
     eff_includes: list[Path] = list(includes)
     eff_tokens: tuple[str, ...] = cc.gcc_option_tokens
     deferred_dirs: tuple[Path, ...] = ()
-    # Bound before the try, not by the `with` below: every path out of that
-    # block has to be able to ask whether a cached projection was used, and
-    # the block does not run at all when there are no resolved headers or
-    # when the clang acquisition raises. An empty artifact reads as "no
-    # cache, nothing to store", which is exactly right for both.
+    # Bound before the try: every path out of it asks whether a cached
+    # projection was used, also when there are no resolved headers or the clang
+    # acquisition raises. An empty artifact reads as "nothing to store".
     derived_projection = DerivedAstArtifact()
-    # Set when the projection below was *streamed* from an AST document, not
-    # read from a sidecar: the one case that still owes a cache write. `derived_projection.used` cannot say which
-    # of the two happened, and storing unconditionally would rewrite an
-    # identical sidecar on every warm run.
+    # Set when the projection was *streamed* from a document, not read from a
+    # sidecar: the one case that still owes a cache write.
     streamed_paths: list[Path] = []
     handoff = current_ast_handoff()  # shares clang's AST with the dump
 
@@ -490,7 +486,9 @@ def _acquire_header_graph_ast(
         streamed_paths.append(ast_path)
         return projection
 
-    def _clang(group: list[Path], probe: bool = False) -> tuple[Any, Any, bool]:
+    def _clang(
+        group: list[Path], probe: bool = False, keys: list[str] | None = None
+    ) -> tuple[Any, Any, bool]:
         return clang_header_dump(
             group,
             eff_includes,
@@ -517,6 +515,7 @@ def _acquire_header_graph_ast(
             # wrote there is still read (and popped).
             memoize=False,
             _probe_only=probe,
+            _surface_key_out=keys,
         )
 
     def _acquire(group: list[Path]) -> tuple[Any, bool]:
@@ -534,9 +533,10 @@ def _acquire_header_graph_ast(
             memory_trace.phase("dump.header_graph.clang_ast"),
             derived_ast_scope(_projection_for) as derived_projection,
         ):
-            root, _resolved_kind, force_cpp = _clang(group)
+            keys: list[str] = []
+            root, _resolved_kind, force_cpp = _clang(group, keys=keys)
             if handoff is not None and derived_projection.value is DEFERRED:
-                handoff.hand_over(derived_projection, store_tree_projection)
+                handoff.hand_over(derived_projection, store_tree_projection, keys)
                 root, _resolved_kind, force_cpp = _clang(group)
         return root, force_cpp
 

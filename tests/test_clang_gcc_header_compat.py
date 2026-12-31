@@ -116,3 +116,130 @@ def test_real_gcc_omp_h_parses_and_keeps_declarations(
 
     walk(json.loads(fixed.stdout))
     assert {"omp_alloc", "omp_free", "malloc"} <= names
+
+
+_SIZED = "-fsized-deallocation"
+
+
+@pytest.mark.parametrize(
+    ("cc", "options", "cpp", "expected"),
+    [
+        ("clang", (), True, [_SIZED]),
+        ("clang", ("-std=c++14",), True, [_SIZED]),
+        ("clang", ("-std=gnu++20",), True, [_SIZED]),
+        ("clang", ("-std=c++11",), True, []),
+        ("clang", ("-std=gnu++98",), True, []),
+        ("clang", ("-fno-sized-deallocation",), True, ["-fno-sized-deallocation"]),
+        ("clang", (_SIZED,), True, [_SIZED]),
+        # What a response file holds is unknown, so it is not overridden.
+        ("clang", ("-std=c++17", "@flags.rsp"), True, []),
+        # Clang rejects a module or PCH file built under the other setting.
+        ("clang", ("-fmodule-file=m=m.pcm",), True, []),
+        ("clang", ("-fmodule-file=m.pcm",), True, []),
+        ("clang", ("-fprebuilt-module-path=pcms",), True, []),
+        ("clang", ("-include-pch", "a.pch"), True, []),
+        ("clang", ("-Xclang", "-include-pch", "-Xclang", "a.pch"), True, []),
+        # A module map, or the switch alone, reads no file built before.
+        ("clang", ("-fmodules", "-fmodule-map-file=m"), True, [_SIZED]),
+        ("clang", (), False, []),
+        ("clang-cl", (), True, []),
+    ],
+)
+def test_l2_declares_the_sized_deallocation_gcc_does(
+    cc: str, options: tuple[str, ...], cpp: bool, expected: list[str]
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    cmd = _build_clang_header_command(
+        cc, "gnu", [], Path("agg.h"), force_cpp=cpp, gcc_option_tokens=options
+    )
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+    assert cmd[-1] == "agg.h"
+
+
+@pytest.mark.parametrize("suffix", ["pch", "gch"])
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [(b"CPCH\1", []), (b"gpchC014", [_SIZED]), (None, [_SIZED])],
+    ids=["clang", "gcc", "absent"],
+)
+def test_a_pch_clang_loads_for_an_include_keeps_its_settings(
+    tmp_path: Path, suffix: str, content: bytes | None, expected: list[str]
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    prefix = tmp_path / "prefix.h"
+    prefix.write_text("int a;\n")
+    if content is not None:
+        (tmp_path / f"prefix.h.{suffix}").write_bytes(content)
+    options = ("-include", str(prefix))
+    cmd = _build_clang_header_command(
+        "clang", "gnu", [], Path("a.h"), force_cpp=True, gcc_option_tokens=options
+    )
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+
+
+@pytest.mark.skipif(shutil.which("clang++") is None, reason="clang not installed")
+@pytest.mark.parametrize("suffix", ["pch", "gch"])
+def test_a_header_parses_with_the_pch_of_its_forced_include(
+    tmp_path: Path, suffix: str
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    prefix, header = tmp_path / "prefix.h", tmp_path / "a.hpp"
+    prefix.write_text("struct P {};\n")
+    header.write_text("P make();\n")
+    pch = f"{prefix}.{suffix}"
+    make = ["clang++", "-std=c++17", "-x", "c++-header", str(prefix), "-o", pch]
+    subprocess.run(make, check=True)
+    options = ("-std=c++17", "-include", str(prefix))
+    cmd = _build_clang_header_command(
+        "clang++", "gnu", [], header, force_cpp=True, gcc_option_tokens=options
+    )
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    assert "in PCH file" not in done.stderr
+
+
+@pytest.mark.parametrize(
+    ("argv", "language", "expected"),
+    [
+        (["g++", "-c", "a.cpp"], "CXX", [_SIZED]),
+        (["g++", "-std=c++11", "-c", "a.cpp"], "CXX", []),
+        # A clang that built the unit answered for itself.
+        (["clang++", "-c", "a.cpp"], "CXX", []),
+        (["gcc", "-c", "a.c"], "C", []),
+    ],
+)
+def test_l4_declares_the_sized_deallocation_the_unit_had(
+    argv: list[str], language: str, expected: list[str]
+) -> None:
+    from abicheck.buildsource.source_extractors.clang_command import (
+        build_clang_command,
+    )
+
+    unit = CompileUnit(id="u", source=argv[-1], argv=argv, language=language)
+    unit.compiler = argv[0]
+    unit.standard = "c++11" if "-std=c++11" in argv else ""
+    cmd = build_clang_command(unit, Path(argv[-1]))
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("clang") is None, reason="clang not installed")
+@pytest.mark.skipif(shutil.which("g++") is None, reason="g++ not installed")
+def test_a_header_gcc_accepts_for_its_sized_delete_parses(tmp_path: Path) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    hdr = tmp_path / "t.hpp"
+    hdr.write_text(
+        "#include <new>\n"
+        "inline void release(void* p, std::size_t n) {\n"
+        "  ::operator delete(p, n, std::align_val_t{64});\n}\n"
+    )
+    gcc = ["g++", "-std=c++17", "-fsyntax-only", "-x", "c++", str(hdr)]
+    assert subprocess.run(gcc, capture_output=True).returncode == 0
+    cmd = _build_clang_header_command(
+        "clang", "gnu", [], hdr, force_cpp=True, gcc_option_tokens=("-std=c++17",)
+    )
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[:2000]

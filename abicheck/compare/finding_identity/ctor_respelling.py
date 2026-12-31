@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from ...model.comparison_memo import comparison_memoized_pair
 from ...model.synthetic_key import synthetic_ctor_owner
 from ..cxx_type_identity import Scope
 from ..slot_types import SlotPair, SlotTypes, written_param
@@ -54,7 +55,11 @@ def respelled_constructor_pairs(
     """``(old key, new key)`` of each constructor that only got respelled."""
     added = _by_owner(new_unmatched)
     pairs: list[tuple[str, str]] = []
-    types = SlotTypes(old, new)
+    # Every per-pair detector asks, and a template library has thousands of
+    # constructors: 70 s of an Intel SVS comparison went into five answers.
+    types = comparison_memoized_pair(
+        "ctor_respelling.types", old, new, lambda: SlotTypes(old, new)
+    )
     for owner, keys in _by_owner(old_unmatched).items():
         candidates = added.get(owner, [])
         found = [

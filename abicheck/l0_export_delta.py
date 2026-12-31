@@ -51,6 +51,7 @@ against).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -60,6 +61,19 @@ from .model.change import Change
 
 if TYPE_CHECKING:
     from .model import AbiSnapshot
+    from .model.elf_facts import ElfMetadata, ElfSymbol
+
+
+def _symbol_identity(sym: ElfSymbol) -> tuple[object, ...]:
+    return (
+        sym.name,
+        getattr(sym.binding, "value", sym.binding),
+        getattr(sym.sym_type, "value", sym.sym_type),
+        sym.version,
+        sym.is_default,
+        sym.visibility,
+        sym.origin_lib,
+    )
 
 
 def _elf_symbol_identities(snapshot: object) -> frozenset[tuple[object, ...]] | None:
@@ -67,18 +81,7 @@ def _elf_symbol_identities(snapshot: object) -> frozenset[tuple[object, ...]] | 
     symbols = getattr(elf, "symbols", None) if elf is not None else None
     if not symbols:
         return None
-    return frozenset(
-        (
-            sym.name,
-            getattr(sym.binding, "value", sym.binding),
-            getattr(sym.sym_type, "value", sym.sym_type),
-            sym.version,
-            sym.is_default,
-            sym.visibility,
-            sym.origin_lib,
-        )
-        for sym in symbols
-    )
+    return frozenset(_symbol_identity(sym) for sym in symbols)
 
 
 def elf_exports_cannot_lose_symbol(old: object, new: object) -> bool:
@@ -101,7 +104,9 @@ def elf_exports_cannot_lose_symbol(old: object, new: object) -> bool:
     return old_ids <= new_ids
 
 
-def symbols_only_view(snapshot: object, lang: str) -> AbiSnapshot | None:
+def symbols_only_view(
+    snapshot: object, lang: str, elf: ElfMetadata | None = None
+) -> AbiSnapshot | None:
     """The symbols-only snapshot a re-resolve of *snapshot*'s binary builds,
     assembled from the ELF table *snapshot* already carries.
 
@@ -116,14 +121,15 @@ def symbols_only_view(snapshot: object, lang: str) -> AbiSnapshot | None:
 
     ``None`` when there is no captured ELF table to build from (a PE/Mach-O
     snapshot, a parse failure, a table that is legitimately empty); the
-    caller then re-resolves from the path, as before.
+    caller then re-resolves from the path, as before. *elf* replaces the
+    snapshot's own table when the caller has narrowed it.
     """
     from .extract.elf_symbol_classify import _elf_classify_symbols
     from .extract.header_ast_backend import lang_to_profile
     from .model.dwarf_facts import AdvancedDwarfMetadata, DwarfMetadata
     from .workflows.dump.elf_fallback import _build_symbol_only_snapshot
 
-    elf = getattr(snapshot, "elf", None)
+    elf = elf or getattr(snapshot, "elf", None)
     source_path = getattr(snapshot, "source_path", None)
     if (
         elf is None
@@ -148,6 +154,39 @@ def symbols_only_view(snapshot: object, lang: str) -> AbiSnapshot | None:
     )
 
 
+def without_unchanged_c_symbols(
+    old: ElfMetadata, new: ElfMetadata
+) -> tuple[ElfMetadata, ElfMetadata]:
+    """Both tables without the plain C names whose every row is on both sides.
+
+    Such a name is neither removed nor added, and nothing reads it to judge a
+    name that is: a C name has no overloads. A mangled name stays, because the
+    pairing of a removal with its replacement counts the overloads that did
+    not change. One unchanged name stays per side, so a side that only lost
+    names is not mistaken for one whose table is empty.
+
+    On ``libmkl_rt`` this leaves 335 of 64,985 names (25 s of compare to 0.5).
+    """
+    changed = {
+        str(identity[0])
+        for identity in {_symbol_identity(s) for s in old.symbols}
+        ^ {_symbol_identity(s) for s in new.symbols}
+    }
+    witness = next((s.name for s in old.symbols if s.name not in changed), None)
+
+    def kept(table: ElfMetadata) -> ElfMetadata:
+        return replace(
+            table,
+            symbols=[
+                s
+                for s in table.symbols
+                if s.name in changed or s.name == witness or s.name.startswith("_")
+            ],
+        )
+
+    return kept(old), kept(new)
+
+
 def collect_l0_export_delta_from_snapshots(
     old: object, new: object, lang: str
 ) -> tuple[Change, ...]:
@@ -158,8 +197,11 @@ def collect_l0_export_delta_from_snapshots(
     has none. The caller owns the precondition that each snapshot still
     describes the file at its ``source_path``.
     """
-    old_view = symbols_only_view(old, lang)
-    new_view = symbols_only_view(new, lang)
+    old_elf, new_elf = getattr(old, "elf", None), getattr(new, "elf", None)
+    if old_elf is not None and new_elf is not None:
+        old_elf, new_elf = without_unchanged_c_symbols(old_elf, new_elf)
+    old_view = symbols_only_view(old, lang, old_elf)
+    new_view = symbols_only_view(new, lang, new_elf)
     if old_view is None or new_view is None:
         return collect_l0_export_delta(
             Path(getattr(old, "source_path", "")),

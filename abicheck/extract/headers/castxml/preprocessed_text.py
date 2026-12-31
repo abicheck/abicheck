@@ -87,7 +87,9 @@ _DEFINE_RE = re.compile(r"^#define\s+(?P<name>[A-Za-z_]\w*)")
 _XML_UNSAFE_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
-def preprocess_command(castxml_cmd: list[str], out_path: Path) -> list[str] | None:
+def preprocess_command(
+    castxml_cmd: list[str], out_path: Path = Path(os.devnull)
+) -> list[str] | None:
     """*castxml_cmd* turned into a ``-E -dD`` run writing *out_path*.
 
     ``None`` when the command does not have the shape

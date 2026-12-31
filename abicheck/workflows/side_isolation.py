@@ -275,8 +275,9 @@ _SIDE_WAIT = "a side-resolution child process"
 
 
 #: Peak resident bytes one side needs per byte of its stored AST document,
-#: beyond the interpreter: measured 9-10x on re2 and glog, 6x on protobuf.
-_PEAK_PER_AST_BYTE = 9.0
+#: beyond the interpreter: measured 4.6-7.2x on oneDAL, oneMKL and SVS, whose
+#: tree is freed before the declarations are bound.
+_PEAK_PER_AST_BYTE = 7.5
 #: What a side holds before it reads an AST.
 _SIDE_FLOOR_BYTES = 256 << 20
 #: The part of the available memory two concurrent sides may plan for.

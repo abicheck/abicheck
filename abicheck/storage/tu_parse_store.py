@@ -22,10 +22,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .atomic_file import atomic_write, atomic_write_chunks
+from .atomic_file import atomic_write
 from .cache_integrity import DEPS_SUFFIX
 from .guards import decision_key as _decision_key
-from .json_stream import iter_json_compact
 
 __all__ = ["TuParseStore", "content_key", "digest_file", "dep_digest"]
 
@@ -76,8 +75,7 @@ class TuParseStore:
     """An on-disk ``key -> payload`` map that refuses entries whose inputs changed.
 
     Each entry is ``{"deps": {path: digest}, "payload": ...}``. The payload is
-    opaque to this module; it must be JSON-serializable. Compact publication
-    also supports the lazy containers in :mod:`.json_stream`.
+    opaque to this module; it must be JSON-serializable.
     """
 
     def __init__(self, cache_dir: Path | str) -> None:
@@ -134,8 +132,6 @@ class TuParseStore:
         payload: Any,
         dep_paths: Iterable[str],
         memo: dict[str, str | None] | None = None,
-        *,
-        compact: bool = False,
     ) -> None:
         """Write *payload* under *key*, recording the digest of every dependency.
 
@@ -159,16 +155,7 @@ class TuParseStore:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
             # Atomic publish: a concurrent reader sees the old entry or the new
             # one, never a partial file. atomic_write removes its own temp file.
-            if compact:
-                atomic_write_chunks(
-                    final,
-                    (
-                        part.encode("utf-8")
-                        for part in iter_json_compact(entry, depth=4)
-                    ),
-                )
-            else:
-                text = json.dumps(entry, indent=2, sort_keys=True) + "\n"
-                atomic_write(final, text.encode("utf-8"))
+            text = json.dumps(entry, indent=2, sort_keys=True) + "\n"
+            atomic_write(final, text.encode("utf-8"))
         except OSError:
             pass
