@@ -28,6 +28,7 @@ from .expr import _initializer_value
 from .instance_members import enumerators, instance_members
 from .module_exports import module_export_rows
 from .return_type import return_type
+from .skipped_subtree import file_after_children
 from .source_scopes import scope_entries
 from .special_members import handed_out_classes, own_constructors, special_members
 from .template_default_entries import positional_spelling
@@ -182,9 +183,7 @@ class _Collector:
         if file and not is_builtin_file(file):
             self.entries.append((key, value, file))
 
-    # -- traversal: every node, in order, because clang writes ``loc.file`` only
-    # where it changes; *mode* says what a node's children may record.
-
+    # -- traversal; *mode* says what a node's children may record.
     def _walk(
         self,
         node: Any,
@@ -208,6 +207,8 @@ class _Collector:
             child_scope, child_mode, child_levels = self._declaration(
                 node, kind, name, children, scope, file, access, mode, levels
             )
+        if child_mode == "off":  # nothing below records: only the file moves on
+            return file_after_children(node, file, node_file)
         running = access
         if kind in _RECORDS and child_mode == "record":
             running = "private" if node.get("tagUsed") == "class" else "public"

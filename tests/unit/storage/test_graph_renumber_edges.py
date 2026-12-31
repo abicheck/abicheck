@@ -254,3 +254,51 @@ def test_a_factory_with_nothing_to_rewrite_keeps_the_graph() -> None:
     assert renumber_graph(graph, factory) is graph
     assert seen == [[n.id for n in graph.nodes]]
     assert "(lambda" in seen[0][0]
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_entities_that_meet_after_renumbering_merge(seed: int) -> None:
+    """A copied entity whose key is already taken, or is an alias of another
+    one, is merged as a rebuild from the document merges it."""
+    import random
+
+    rng = random.Random(seed)
+    numbered = "(lambda:a.h#1)"  # what `_STRIPPED` and `_RAW` become
+    ids = [f"decl://f<{s}>" for s in (_RAW, _STRIPPED, numbered, "int", "long")]
+    rng.shuffle(ids)
+    nodes = [
+        GraphNode(
+            id=i, kind="source_decl", label=f"n{k}", provenance=f"p{k}", attrs={"k": k}
+        )
+        for k, i in enumerate(ids)
+    ]
+    edges = [
+        GraphEdge(
+            src=rng.choice(ids),
+            dst=rng.choice(ids),
+            kind="decl_uses_type",
+            provenance=f"e{k}",
+            attrs={"k": k},
+        )
+        for k in range(8)
+    ]
+    graph = SourceGraphSummary()
+    if seed % 2:
+        graph.add_identity_alias("decl://g", f"decl://f<{_STRIPPED}>")
+    for node in nodes:
+        graph.add_node(node)
+    for edge in edges:
+        graph.add_edge(edge)
+    if seed % 4 > 1:
+        # Written over since its facts were resolved.
+        graph.nodes[0].attrs = {"k": "stale"}
+        graph.edges[0].attrs = {"k": "stale"}
+    before = graph.to_dict()
+
+    got = renumber_graph(graph, graph_rewrite_factory({}))
+
+    want = _reference_renumber(graph, graph_rewrite_factory({}))
+    assert got.to_dict() == want.to_dict()
+    assert len(got.nodes) < len(ids)
+    assert len({n.id for n in got.nodes}) == len(got.nodes)
+    assert graph.to_dict() == before

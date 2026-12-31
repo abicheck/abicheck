@@ -34,10 +34,7 @@ from ....errors import SnapshotError, UnsupportedCastxmlVersionError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
 from ....storage.ast_cache_location import ast_cache_store
 from ....storage.castxml_xml import parse_castxml_text, read_cached_castxml
-from ....storage.header_ast_cache import (
-    ast_acquisition_active,
-    run_ast_acquisition,
-)
+from ....storage.header_ast_cache import ast_acquisition_active, run_ast_acquisition
 from ....storage.scratch_dir import process_scratch_dir
 from ....storage.tu_parse_store import TuParseStore
 from ... import cache_dep_manifest
@@ -92,6 +89,7 @@ from .probe import (
     record_unparseable_headers,
     run_castxml,
 )
+from .shared_clang_tree import SharedClangTree
 from .source_contracts import mark_source_contracts, native_options as _native_options
 from .specialization_completion import (
     complete_named_specializations,
@@ -356,6 +354,7 @@ def castxml_dump(
             )
             if parsed_cpp and clang_module_input(headers) is None
             else None,
+            "clang_tree": SharedClangTree(),
         }
         joined = join_vector_spellings(root, sidecar_key, **clang_inputs)
         joined = join_variable_templates(joined, sidecar_key, **clang_inputs)

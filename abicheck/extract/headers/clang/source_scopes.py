@@ -18,6 +18,7 @@ from typing import Any
 from ....model import source_name_table as keys
 from .ast_inner import ast_inner
 from .context import node_file, undecorated_symbol
+from .skipped_subtree import file_after_children
 
 __all__ = ["scope_entries"]
 
@@ -396,10 +397,7 @@ def _can_name(place: str, owner: str, friends: set[str]) -> bool:
 
 def _last_file(node: dict[str, Any], file: str) -> str:
     """The file clang's writer was at after *node*."""
-    for child in ast_inner(node):
-        if isinstance(child, dict):
-            file = _last_file(child, node_file(child, file))
-    return file
+    return file_after_children(node, file, node_file)
 
 
 class _References:

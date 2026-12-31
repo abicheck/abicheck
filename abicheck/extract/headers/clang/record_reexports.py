@@ -8,6 +8,7 @@ from typing import Any
 
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
+from .skipped_subtree import file_after_children
 
 _RECORDS = frozenset({"ClassTemplateDecl", "CXXRecordDecl", "RecordDecl"})
 _TRANSPARENT = frozenset(
@@ -52,6 +53,8 @@ def record_reexports(
             scope = (*scope, name) if isinstance(name, str) and name else None
         elif kind not in _TRANSPARENT:
             scope = None
+        if scope is None:  # nothing below is recorded
+            return file_after_children(node, file, _loc_file)
         for child in ast_inner(node):
             if isinstance(child, dict):
                 file = walk(child, scope, file)

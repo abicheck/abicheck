@@ -213,6 +213,7 @@ class CastxmlParserContext:
         # this context's lifetime.
         self.type_name_cache: dict[str, str] = {}
         self.pointer_depth_cache: dict[str, int] = {}
+        self.type_identity_cache: dict[str, tuple[str, ...]] = {}
         # method element id -> canonical vtable-slot key, resolved through any
         # `overrides` chain. Populated lazily by ``collect_virtual_methods``
         # (still in ``dumper_castxml.py``); see its docstring for why this is

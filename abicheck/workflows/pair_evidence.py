@@ -63,6 +63,18 @@ def load_probe_matrix_changes(
     )
 
 
+#: Exports on both sides from which the L0 fold is worth a process of its own:
+#: below it takes about as long as the fork.
+_FORK_EXPORTS = 10_000
+
+
+def _many_exports(old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    return all(
+        len(getattr(getattr(side, "elf", None), "symbols", None) or ()) >= _FORK_EXPORTS
+        for side in (old, new)
+    )
+
+
 @dataclass(frozen=True)
 class FoldedEvidence:
     """:func:`fold_pair_evidence`'s result: the change set to classify, plus
@@ -103,25 +115,37 @@ def fold_pair_evidence(
     from ..buildsource.evidence_report import prepare_embedded_build_source
     from ..l0_export_delta import fold_l0_hard_removals
     from . import abi3_audit
+    from .side_isolation import beside
 
-    if getattr(old, "from_headers", False) or getattr(new, "from_headers", False):
-        extra_changes = fold_l0_hard_removals(
+    def l0_removals() -> list[Change] | None:
+        if not (
+            getattr(old, "from_headers", False) or getattr(new, "from_headers", False)
+        ):
+            return extra_changes
+        return fold_l0_hard_removals(
             old, new, lang, extra_changes, exports_promised=contract == "exports"
         )
-    extra_changes, layer_coverage_rows, evidence_metrics, _ev_changes = (
-        prepare_embedded_build_source(
-            old,
-            new,
-            collect_mode,
-            extra_changes,
-            None,
-            None,
-            None,
-            None,
-            policy_file=policy_file,
-            on_output=on_output,
+
+    # Neither step reads the other's findings, and each is a comparison of its
+    # own (17 s and 20 s of an Intel SVS pair).
+    with beside(l0_removals, worth_it=_many_exports(old, new)) as l0_result:
+        ev_changes, layer_coverage_rows, evidence_metrics, _ = (
+            prepare_embedded_build_source(
+                old,
+                new,
+                collect_mode,
+                None,
+                None,
+                None,
+                None,
+                None,
+                policy_file=policy_file,
+                on_output=on_output,
+            )
         )
-    )
+        extra_changes = l0_result()
+    if ev_changes:
+        extra_changes = [*(extra_changes or []), *ev_changes]
     extra_changes, abi3_failure = abi3_audit.fold(
         extra_changes, new, abi3_floor, candidate_name=candidate_name
     )

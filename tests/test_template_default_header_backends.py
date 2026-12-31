@@ -306,6 +306,18 @@ def _no_clang(*_a: object, **_k: object) -> object:
     raise SnapshotError("clang not available (simulated)")
 
 
+def _without_clang_joins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The joins share one tree, so a clang that is not there fails them all."""
+    from abicheck.extract.headers.castxml import (
+        clang_semantics_join,
+        variable_template_join,
+        vector_join,
+    )
+
+    for join in (vector_join, variable_template_join, clang_semantics_join):
+        monkeypatch.setattr(join, "clang_header_dump", _no_clang)
+
+
 @pytest.mark.integration
 @_needs_toolchain
 @pytest.mark.parametrize(
@@ -326,10 +338,8 @@ def test_castxml_without_its_clang_join_reports_the_defaults_unobserved(
     """Weaker evidence narrows the conclusion: no clang for the join means the
     defaults are *not observed* -- no finding and a ``partial`` rollup naming
     the dimension -- never a clean pass."""
-    import abicheck.extract.headers.castxml.clang_semantics_join as join
-
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setattr(join, "clang_header_dump", _no_clang)
+    _without_clang_joins(monkeypatch)
     old, new, _old_h, _new_h = _dumps(tmp_path, shape, "castxml")
     assert (old.cxx_template_defaults, new.cxx_template_defaults) == (None, None)
     result = compare(old, new)
@@ -564,10 +574,8 @@ def test_castxml_without_clang_misses_a_macro_spelled_default(
     clang for the join, castxml falls back to the header text scan, which does
     not expand macros, so a default spelled by one is neither reported nor
     named as a gap. With clang the AST reads it (the oracle test above)."""
-    import abicheck.extract.headers.castxml.clang_semantics_join as join
-
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setattr(join, "clang_header_dump", _no_clang)
+    _without_clang_joins(monkeypatch)
     by_name = {s.name: s for s in _SHAPES}
     old, new, _old_h, _new_h = _dumps(
         tmp_path, by_name["alias_macro_default_changed"], "castxml"

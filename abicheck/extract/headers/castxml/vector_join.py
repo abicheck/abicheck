@@ -39,6 +39,7 @@ from .function_type_cc import (
     resolve_function_type_cc,
     with_function_type_cc,
 )
+from .shared_clang_tree import SharedClangTree
 from .vector_spellings import (
     has_owned_unary_transforms,
     has_vector_nodes,
@@ -146,6 +147,7 @@ def join_vector_spellings(
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
     completed_names: CompletedNames | None = None,
+    clang_tree: SharedClangTree | None = None,
 ) -> Element:
     """Return *root* carrying the clang-derived type spellings and function-type
     calling conventions, using the sidecar.
@@ -179,7 +181,8 @@ def join_vector_spellings(
         return _with_joined_types(root, *cached)
     try:
         with cache_dep_manifest.recording() as clang_parse:
-            clang_root, _kind, _force_cpp = clang_header_dump(
+            clang_root, _kind, _force_cpp = (clang_tree or SharedClangTree()).acquire(
+                clang_header_dump,
                 headers,
                 extra_includes,
                 compiler,
