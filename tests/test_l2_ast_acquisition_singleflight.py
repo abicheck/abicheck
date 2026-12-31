@@ -799,21 +799,14 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     # Per thread: the release fan-out runs two workers, and one worker's
     # sidecar read must not hide the other's raw decode.
     in_sidecar = threading.local()
-    # ``json`` is the process-wide ``json`` module, so a bare
-    # wrapper would also count every unrelated ``json.loads`` -- notably each
-    # whole-snapshot cache hit deserializing a member's snapshot, which a
-    # warm ``compare`` now serves (the cache keys on the ``CompileContext``
-    # ``compare`` threads). Count only calls made *from* ``dumper_cache``'s
-    # own AST decode, identified by the calling frame's module.
-    original_loads = json.loads
+    original_ast_load = dumper_cache.load_compact_ast
 
-    def _counting_loads(*args: object, **kwargs: object) -> object:
-        caller = sys._getframe(1).f_globals.get("__name__")
-        if caller == dumper_cache.__name__ and not getattr(in_sidecar, "depth", 0):
+    def _counting_ast_load(path: Path) -> object:
+        if not getattr(in_sidecar, "depth", 0):
             counters.raw_decodes.append("json")
-        return original_loads(*args, **kwargs)  # type: ignore[arg-type]
+        return original_ast_load(path)
 
-    monkeypatch.setattr(json, "loads", _counting_loads)
+    monkeypatch.setattr(dumper_cache, "load_compact_ast", _counting_ast_load)
     from abicheck.buildsource import header_graph_projection_cache as _proj
 
     original_load = _proj.load_cached_projection

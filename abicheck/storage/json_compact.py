@@ -75,16 +75,23 @@ def _decode_records(fh: TextIO) -> Any:
         return json.loads(head)
     # Every group but the last ends in the comma that followed its last record.
     root = json.loads(_without_comma(head) + "]}")
-    decls = root["inner"]
+    decls = _some(root["inner"])
     del head
     for group in groups:
         # perf-ok: each pass decodes another run of the document, once
-        decls.extend(json.loads(f"[{_without_comma(following)}]"))
+        decls.extend(_some(json.loads(f"[{_without_comma(following)}]")))
         following = group
     tail = json.loads('{"inner": [' + following)
-    decls.extend(tail.pop("inner"))
+    decls.extend(_some(tail.pop("inner")))
     root.update(tail)
     return root
+
+
+def _some(decls: list[Any]) -> list[Any]:
+    """*decls*, refused when empty: a mark stands between two declarations."""
+    if not decls:
+        raise ValueError("no declaration beside a record mark")
+    return decls
 
 
 def _without_comma(group: str) -> str:
@@ -122,6 +129,8 @@ def _compact_elsewhere(source: Path, target: Path) -> bool:
     if not sys.executable or not script or not os.path.isfile(script):
         return False
     count = max(1, min(_OWN_PROCESSES, (os.cpu_count() or 1) - 1))
+    if os.name != "posix":
+        count = 1  # an expired deadline stops only the direct child there
     command = [sys.executable, "-I", "-S", script, str(source), str(target), str(count)]
     try:
         return (

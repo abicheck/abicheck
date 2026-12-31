@@ -191,6 +191,11 @@ def test_a_damaged_document_is_refused_as_the_decoder_refuses_it(
     damaged = [whole[:cut] for cut in range(0, len(whole), 97)]
     damaged += [whole[: at - 1] + whole[at:] for at in marks[::7]]  # a lost comma
     damaged += [whole + b"x", whole[: marks[5]] + b"," + whole[marks[5] :]]
+    damaged += [
+        b'{"inner": [{},\r]}',
+        b'{"inner": [,\r{}]}',
+        b'{"inner": [{},\r,\r{}]}',
+    ]
     for text in damaged:
         stored.write_bytes(text)
         with pytest.raises(json.JSONDecodeError):
