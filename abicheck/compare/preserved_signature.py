@@ -223,7 +223,9 @@ def _proven_by_headers(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> dict[str, ChangeKind]:
     if old.pe is not None and new.pe is not None:
-        signature_counts = Counter(c.symbol for c in changes if c.kind in SIGNATURE_KINDS)
+        signature_counts = Counter(
+            c.symbol for c in changes if c.kind in SIGNATURE_KINDS
+        )
         return {
             c.symbol: c.kind
             for c in changes
