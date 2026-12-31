@@ -83,6 +83,39 @@ def test_otherwise_the_sides_overlap(
     assert seen[0], "the second side was held until the first ended"
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "gib", "waits"),
+    [
+        (5 * _GIB // 4, 786_080_951, 13.0, True),  # the second alone would fit twice
+        (_GIB // 8, _GIB, 10.0, False),  # twice the second would not fit
+        (_GIB, _GIB // 8, 10.0, False),
+        (_GIB, _GIB, 10.0, True),
+    ],
+)
+def test_the_second_side_counts_the_first_sides_own_tree(
+    monkeypatch: pytest.MonkeyPatch, first: int, second: int, gib: float, waits: bool
+) -> None:
+    monkeypatch.setattr(side_isolation, "isolation_supported", lambda: True)
+    monkeypatch.setattr(process_resources, "available_mem_gib", lambda: gib)
+    fork = multiprocessing.get_context("fork")
+    first_known, second_admitted = fork.Event(), fork.Event()
+
+    def one() -> bool:
+        mark_ast_intake("ast.intake:start", first, backend="clang")
+        # A later, smaller document does not hide the largest one.
+        mark_ast_intake("ast.intake:start", 1, backend="castxml")
+        first_known.set()
+        return second_admitted.wait(1.5 if waits else 30)
+
+    def two() -> None:
+        assert first_known.wait(30)
+        mark_ast_intake("ast.intake:start", second, backend="clang")
+        second_admitted.set()
+
+    overlapped = side_isolation.run_isolated([one, two], concurrent=True, may_wait=True)
+    assert overlapped[0] is not waits
+
+
 def test_only_separate_header_sets_may_wait(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
