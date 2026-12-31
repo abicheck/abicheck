@@ -109,11 +109,14 @@ def _parts(names: set[str], groups: set[str]) -> set[str]:
     return {n for n in names if any(part.fullmatch(n) for part in known)}
 
 
-def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
+def effective_sanitizers(
+    flags: Iterable[str], *, separate_vptr: bool = False
+) -> tuple[str, str] | None:
     """The enabled sanitizers and the last option about them, ``None`` for none.
 
     A part taken away from a group stays visible: ``-fsanitize=undefined
-    -fno-sanitize=vptr`` is ``undefined,-vptr``.
+    -fno-sanitize=vptr`` is ``undefined,-vptr``. With separate_vptr, the
+    undefined group itself leaves vptr disabled (Clang 22).
     """
     enabled: set[str] = set()
     without: set[str] = set()
@@ -134,6 +137,11 @@ def effective_sanitizers(flags: Iterable[str]) -> tuple[str, str] | None:
         without = _parts(without, enabled)
     if last is None:
         return None
+    if separate_vptr and "undefined" in enabled:
+        if "vptr" in enabled:
+            enabled.remove("vptr")
+        else:
+            without.add("vptr")
     parts = [*sorted(enabled), *(f"-{name}" for name in sorted(without))]
     return ",".join(parts) or "none", last
 

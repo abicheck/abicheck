@@ -1024,7 +1024,9 @@ def derive_build_options(compile_units: list[CompileUnit]) -> list[BuildOption]:
         # survives cancellation of the independent bare packing switch.
         mode_values: dict[str, tuple[str, str]] = {}  # key -> (value, raw)
         cap = None
-        sanitizers = effective_sanitizers(cu.abi_relevant_flags)
+        sanitizers = effective_sanitizers(
+            cu.abi_relevant_flags, separate_vptr=(clang_major(cu) or 0) >= 22
+        )
         if sanitizers is not None:
             mode_values["sanitizer"] = sanitizers
         for flag in without_overridden(cu.abi_relevant_flags):

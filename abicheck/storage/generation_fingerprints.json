@@ -546,7 +546,7 @@
       "abicheck/buildsource/source_extractors/clang_scalar_history.py": "c81405af14a5217f98b7697668e983f0e7e5e0d34c63f3d601ba1c7a3e2919fb",
       "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
       "abicheck/buildsource/source_extractors/clang_tls_first_return.py": "9f5f0c90fffb4b6491126fb9c9d27849da2f2834d3ed920a5790b9e25052989b",
-      "abicheck/buildsource/source_extractors/clang_tls_teardown.py": "357a5ba4d9f4bc6cef01410009c5eae9ab9f093c04e117c6eed5fc911756bccb",
+      "abicheck/buildsource/source_extractors/clang_tls_teardown.py": "3a0df97ee3fdeb482c2baf83fc27ca423750a46819cc0a1945a2b383b1b7880b",
       "abicheck/buildsource/source_extractors/clang_typedefs.py": "587f6303a6395e5409bbe75586a2a2e28d77a4758d2efb9d9fc057203d5ddf5d",
       "abicheck/buildsource/source_extractors/clang_variadic.py": "a04253e1e68f2806d9590e98375b85024959abdc945b45643e56b91563b9007d",
       "abicheck/buildsource/source_extractors/clang_variadic_selectors.py": "886cf35a825458ca71382a04c508ff8dd0a9a318cd8e1bb5ce43bd04acee0476",
@@ -573,9 +573,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "d5356f05207cc04be832c202abf6823cc6b148b601f17b5e4931dc2a1e7a3b1c",
+    "fingerprint": "44b8ebdb5f2e6b7dd090e6043cc63fc09e63f5d163150a37676490d028ea5b59",
     "generation": 26,
     "pending_release": true,
-    "reason": "Normalize separators introduced by Windows home expansion when matching source graph edges."
+    "reason": "Account for Windows home separators, unique TLS records, and separate vptr sanitizer in Clang 22."
   }
 }
