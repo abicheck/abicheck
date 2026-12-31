@@ -209,8 +209,35 @@ def test_a_lost_macro_is_noticed(tmp_path, monkeypatch):
     """The run is a test of the checker only if a broken one fails it."""
     from abicheck.buildsource import per_file_options
 
-    monkeypatch.setattr(per_file_options, "option_macros", lambda argv, cxx: {})
     driver = shutil.which("g++")
-    runner._build(tmp_path / "released", driver, ())
-    answers = runner.measure(tmp_path, driver, "gcc", "clang", False, 4)["answers"]
-    assert "header parse misses ['size']" in answers["forward"]["problems"]
+    released = tmp_path / "released"
+    runner._build(released, driver, ())
+    control = runner.measure(tmp_path, driver, "gcc", "clang", False, 4)
+    assert "size" in control["fields"]
+    for direction in ("forward", "reversed"):
+        assert control["answers"][direction]["problems"] == []
+
+    # Replay the same binaries and compile commands, losing exactly one
+    # inferred macro. A stub with an obsolete signature can instead throw
+    # during option recovery and silently lose the whole command line.
+    infer = per_file_options.option_macros
+
+    def lose_size(*args, **kwargs):
+        macros = infer(*args, **kwargs)
+        macros.pop("__OPTIMIZE_SIZE__", None)
+        return macros
+
+    monkeypatch.setattr(per_file_options, "option_macros", lose_size)
+    answers = runner.ask(
+        released,
+        tmp_path / "row-4",
+        driver,
+        row(4, "gcc"),
+        frozenset(control["fields"]),
+        "clang",
+    )
+    for direction in ("forward", "reversed"):
+        problems = answers[direction]["problems"]
+        assert [p for p in problems if p.startswith("header parse")] == [
+            "header parse misses ['size']"
+        ]

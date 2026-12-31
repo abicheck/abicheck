@@ -6874,7 +6874,7 @@
    "id": "run_dump(lang)",
    "owner": "run_dump",
    "name": "lang",
-   "annotation": "str",
+   "annotation": "str | None",
    "choices": null,
    "default": "'c++'"
   },
