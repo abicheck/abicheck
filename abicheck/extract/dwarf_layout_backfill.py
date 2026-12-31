@@ -32,8 +32,9 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from ..model import Function, RecordType, TypeField, replace_with_fact_sync
+from ..model.abi_fundamental import FundamentalEncoding
 from ..model.debug_type_match import DebugRecordFacts, match_header_records
-from ..model.fact import legacy_view
+from ..model.fact import Fact, legacy_view
 from ..model.graph_join import JoinState
 from .dwarf_declaration_signatures import (
     capture_dwarf_function_signatures,
@@ -515,6 +516,71 @@ def _packs_bitfields_unlike_the_header_compiler(
     return False
 
 
+def _unsigned_fields(
+    record: RecordType, layout: StructLayout
+) -> list[TypeField] | None:
+    """Only restate a sign when the entire named member sequence agrees."""
+    if (
+        record.kind != "struct"
+        or layout.is_union
+        or not layout.byte_size
+        or record.size_bits != 8 * layout.byte_size
+        or len(record.fields) != len(layout.fields)
+    ):
+        return None
+    fields = []
+    for h, d in zip(record.fields, layout.fields, strict=True):
+        if (
+            not h.name
+            or h.name != d.name
+            or h.is_bitfield != bool(d.bit_size)
+            or (h.bitfield_bits or 0) != d.bit_size
+            or d.byte_offset is None
+            or h.offset_bits != 8 * d.byte_offset + d.bit_offset
+        ):
+            return None
+        if h.type == d.type_name:
+            fields.append(h)
+            continue
+        fact = d.type_abi_fact
+        if (
+            h.type != "int"
+            or d.type_name != "unsigned int"
+            or not 1 <= d.bit_size <= 32
+            or fact is None
+            or fact.encoding != FundamentalEncoding.UNSIGNED
+            or fact.size != 4
+        ):
+            return None
+        fields.append(replace(h, type=d.type_name, type_abi_fact=Fact.present(fact)))
+    return fields
+
+
+def compiled_unsigned_bitfields(
+    records: list[RecordType], metadata: DwarfMetadata
+) -> list[RecordType]:
+    """Recover GCC's effective plain int sign from an unambiguous C definition.
+
+    Both header parsers can render a plain int field as signed even when
+    -funsigned-bitfields governed the DSO. The switch alone cannot decide
+    this: explicitly signed fields in the same unit remain signed.
+    """
+    from collections import Counter
+
+    counts = Counter(record.qualified_name or record.name for record in records)
+    result = list(records)
+    for i, record in enumerate(records):
+        key = record.qualified_name or record.name
+        if counts[key] != 1 or key in metadata.struct_odr_conflicts:
+            continue
+        layout = metadata.structs.get(key)
+        if layout is not None:
+            fields = _unsigned_fields(record, layout)
+            if fields is not None and fields != record.fields:
+                result[i] = replace(record, fields=fields)
+    return result
+
+
 def reconcile_packed_c_layout(
     ast_result: ElfHeaderAstResult,
     records: list[RecordType],
@@ -540,3 +606,45 @@ def reconcile_packed_c_layout(
 
         header_ir = with_restated_record_layout(header_ir, ast_result.types, records)
     return records, header_ir
+
+
+def reconcile_c_bitfields(
+    ast_result: ElfHeaderAstResult,
+    records: list[RecordType],
+    dwarf_meta: DwarfMetadata,
+    dwarf_adv: AdvancedDwarfMetadata | None,
+    lang: str | None,
+    debug_format: str | None,
+) -> tuple[ElfHeaderAstResult, list[RecordType]]:
+    """Keep the resolved slot and the field used for comparison in sync."""
+    from ..model.resolved_type import FIELD_SLOT, slot_key
+
+    records, header_ir = reconcile_packed_c_layout(
+        ast_result, records, dwarf_meta, dwarf_adv, lang, debug_format
+    )
+    if header_ir is not ast_result.semantic_ir:
+        ast_result = replace(ast_result, semantic_ir=header_ir)
+    if (
+        lang in (None, "c", "C")
+        and ast_result.frontend_context_kind != "device"
+        and debug_format not in ("btf", "ctf")
+        and dwarf_adv is not None
+        and dwarf_adv.toolchain.compiler == "GCC"
+        and dwarf_adv.toolchain.producer_string.startswith("GNU C")
+        and not dwarf_adv.toolchain.producer_string.startswith("GNU C++")
+        and "-funsigned-bitfields" in dwarf_adv.toolchain.producer_string.split()
+    ):
+        compiled = compiled_unsigned_bitfields(records, dwarf_meta)
+        if ast_result.resolved_slot_types:
+            slots = dict(ast_result.resolved_slot_types)
+            for before, after in zip(records, compiled, strict=True):
+                if before is after:
+                    continue
+                owner = after.qualified_name or after.name
+                for old, new in zip(before.fields, after.fields, strict=True):
+                    key = slot_key(FIELD_SLOT, owner, new.name)
+                    if old.type != new.type and key in slots:
+                        slots[key] = new.type
+            ast_result = replace(ast_result, resolved_slot_types=slots)
+        return ast_result, compiled
+    return ast_result, records

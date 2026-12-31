@@ -313,6 +313,7 @@ No complete family or unrestricted interaction is certified yet.
 | Rule dependencies and MMX mode | 52 | 62 | 9 | 9 | 9 | 9 |
 | [DF and MMX byte sequences](sysv-mode-bytes.md) | 52 | 63 | 10 | 10 | 10 | 10 |
 | [AMD64 clause review](sysv-amd64-clauses.md) | 52 | 99 | 10 | 10 | 10 | 10 |
+| [Effective C bit-field sign](sysv-bit-sign.md) | 52 | 99 | 11 | 11 | 11 | 11 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.

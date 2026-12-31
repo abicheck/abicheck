@@ -3,7 +3,7 @@
     "files": {
       "abicheck/btf_metadata.py": "b06d284fa0c02eb054bd240cacc01356bed592fd2eb9d9d25b08cd5e33fdb12c",
       "abicheck/ctf_metadata.py": "f8343acc02714aea39a6c278a4560189831352d9e6d9fdd49e7c4c33b0284f25",
-      "abicheck/dumper.py": "3b62daf5217101fd2f8636f0e7ab5b70a6f8dbd3d282e56b6fe91944fdc76844",
+      "abicheck/dumper.py": "d4985a1f5618416413789ce51cc282995cb81bf37381c409894fc8fd63989a92",
       "abicheck/dumper_clang.py": "5306d4fc7353dc0789e8c5ff9bb1d31047cc9a209ad5cf4a0e1a4da4a846b320",
       "abicheck/dwarf_advanced.py": "c50328341368fcf9930f3a3bbd8a40e5c381d600d00db0e0097ec7827174f609",
       "abicheck/dwarf_metadata.py": "161cc3adda32eeaf2d0f1ed36f6771a9f90a64b5708e400e4226cfe4f9b4d810",
@@ -67,7 +67,7 @@
       "abicheck/extract/dwarf_export_bindings.py": "f5129df9bb9618c462a674940ed1d7510793bd9282ef09c9012ca68b625c6c25",
       "abicheck/extract/dwarf_export_gaps.py": "1df26393d9ecb1e50c2244efbe3bce0129efa1687af1a6feacf40b598de6df15",
       "abicheck/extract/dwarf_from_sections.py": "100658af17c4ac86a56eef1b55f57950f389571dab7070557486caa630390f8d",
-      "abicheck/extract/dwarf_layout_backfill.py": "a32c8e35570baeb362a9aa628ffb71e370749b491d75573592e85822c3ae6891",
+      "abicheck/extract/dwarf_layout_backfill.py": "3a2b9f535ca5e79d275366db7ab11c96475578cb8e1a2dcb29f8a9398345068c",
       "abicheck/extract/dwarf_linked.py": "e490a6347259534e8b7decd003464af94ed8e985a35a0631dc59bd7538d7a267",
       "abicheck/extract/dwarf_linked_forms.py": "a7027bc1e75655e6747df2f46531d024b6d9e35835467488584cdfb48d8e19ed",
       "abicheck/extract/dwarf_location.py": "c914fce3d7e0a121b5ea610179f5541afeaa6cb8f9ff813c09c4d01e018559f4",
@@ -474,10 +474,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "970b54765a51d6f096ce14fbce098d7b5716e9e3e925222c8204f20b6449597a",
+    "fingerprint": "dc363b30955fa2f93d895e9b9562179944d3bd1fad869aafc12dff7ac705a69b",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 register losses and x87 mode after PXOR or MOVQ, shared Clang traversal, template arguments, MinGW aliases, C definitions and cross-target layouts."
+    "reason": "Track GCC compiled C bit-field signs, AMD64 register losses and x87 mode after PXOR or MOVQ, shared Clang traversal, template arguments, MinGW aliases, C definitions and cross-target layouts."
   },
   "resolver": {
     "files": {

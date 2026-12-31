@@ -5,5 +5,7 @@
 
 ### Fixed
 
+- **GCC C bit-fields** retain their compiled unsigned representation when a matching public header is added to DWARF. A producer flag alone cannot override an explicitly signed field.
+
 - Normalize nested value parameters emitted by Clang 22 and recognize time aliases in MinGW-w64 system headers. Source graph edges now match Windows project paths after home-directory expansion.
 - **MinGW x86-64** comparisons now use direct exports and matching header and debug evidence for C data definitions and ignored integer results. C++ checks account for fixed covariant return adjustments and distinguish MinGW layout rules from MSVC. Windows thread macros respect the compiler target and known MinGW thread model.

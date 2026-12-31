@@ -176,6 +176,22 @@ def bounded_fragments(
             "remaining": "prove correspondence of the Python implementation and hardware to the byte semantics",
         }
     )
+    result.append(
+        {
+            "rule": "L3×L1 C int bit-field sign at fixed width and position",
+            "anchors": "AMD64 §3.1.2 bit-width and bit-plain, GCC -funsigned-bitfields",
+            "effect": "an unchanged high payload bit changes the integer decoded by receive",
+            "slots": "representation",
+            "theorem": "SysvBitSign.widths_cover + object_break_iff + same_machine_transport + report_reduction + minimum_reports + evidence_iff",
+            "native": "tests/test_sysv_bit_sign.py::test_bitfield_sign_two_builds + tests/test_sysv_bit_sign_native.py::test_sysv_bit_sign_native",
+            "diagnostic": "type_field_type_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "verify compilation to the effective sign and DWARF, reconcile the plain-field specification across producers",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result
