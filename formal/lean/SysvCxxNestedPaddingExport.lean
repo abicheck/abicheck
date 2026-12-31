@@ -5,4 +5,4 @@ open AbiLean.SysvCxxNestedPadding
 def main : IO Unit :=
   profiles.forM fun p =>
     IO.println (String.intercalate "," (caseName p :: toString (breaks p) ::
-      (geometry p).map toString))
+      (geometryFromPlacement p).map toString))

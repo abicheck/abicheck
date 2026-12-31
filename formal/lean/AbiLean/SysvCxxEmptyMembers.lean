@@ -26,6 +26,32 @@ def geometry : List Nat := [4, 4, 0]
 def addresses (p : Profile) : Nat × Nat :=
   if p.1 then if p.2 then (1, 0) else (0, 1) else (0, 0)
 
+/-- Candidate byte addresses in layout order. A live empty subobject
+    excludes that address for its own type, even though it uses no bytes. -/
+def emptyAddress (kind : Nat) (occupied : List (Nat × Nat)) (candidates : List Nat) :
+    Option Nat :=
+  candidates.find? fun offset => !(occupied.contains (kind, offset))
+
+theorem emptyAddress_no_conflict (kind offset : Nat) (occupied : List (Nat × Nat))
+    (candidates : List Nat) (found : emptyAddress kind occupied candidates = some offset) :
+    (kind, offset) ∉ occupied := by
+  have valid := List.find?_some (p := fun x => !(occupied.contains (kind, x))) found
+  simpa using valid
+
+def addressesFromPlacement (p : Profile) : Option (Nat × Nat) := do
+  let rightKind := if p.1 then 0 else 1
+  if p.2 then
+    let left ← emptyAddress 0 [(rightKind, 0)] [0, 1]
+    return (left, 0)
+  else
+    let right ← emptyAddress rightKind [(0, 0)] [0, 1]
+    return (0, right)
+
+theorem empty_placement_refines_addresses (p : Profile) :
+    addressesFromPlacement p = some (addresses p) := by
+  rcases p with ⟨repeated, swapped⟩
+  cases repeated <;> cases swapped <;> decide
+
 def releasedAddresses (p : Profile) : Nat × Nat := addresses (p.1, false)
 
 def binaryBreak (p : Profile) : Bool := releasedAddresses p != addresses p

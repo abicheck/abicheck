@@ -1,5 +1,6 @@
 import AbiLean.HiddenContracts
 import AbiLean.PackIndexing
+import AbiLean.Layout
 
 namespace AbiLean.SysvCxxNestedPadding
 
@@ -37,6 +38,39 @@ def offset (p : Profile) (query : Query) : Nat :=
 
 def geometry (p : Profile) : List Nat :=
   [16, 16, offset p .middle, 32, 32, offset p .outerBase, 32, 32, offset p .outerMember]
+
+structure Extent where
+  data : Nat
+  complete : Nat
+  fits : data ≤ complete
+
+/-- The profile supplies the ABI decision on whether this subobject's
+    tail padding is reusable. A following field starts after the data
+    extent in that case and otherwise after the complete object. -/
+def Extent.following (extent : Extent) (reuse : Bool) (alignment : Nat) : Nat :=
+  Layout.alignUp (if reuse then extent.data else extent.complete) alignment
+
+theorem Extent.following_clears_data (extent : Extent) (reuse : Bool)
+    (alignment : Nat) (valid : 0 < alignment) :
+    extent.data ≤ extent.following reuse alignment := by
+  cases reuse <;>
+    simp only [Extent.following, Bool.false_eq_true, if_false, if_true] <;>
+    first | exact Layout.le_alignUp _ _ valid
+          | exact Nat.le_trans extent.fits (Layout.le_alignUp _ _ valid)
+
+def middlePayload (p : Profile) : Nat :=
+  (Extent.mk 1 8 (by decide)).following p.1 1
+
+def geometryFromPlacement (p : Profile) : List Nat :=
+  let payload := middlePayload p
+  let middle : Extent := ⟨payload + 1, 16, by
+    unfold payload middlePayload
+    cases p.1 <;> decide⟩
+  [16, 16, payload, 32, 32, middle.following true 1, 32, 32, middle.following p.2 1]
+
+theorem placement_refines_geometry (p : Profile) : geometryFromPlacement p = geometry p := by
+  rcases p with ⟨reuse, overlap⟩
+  cases reuse <;> cases overlap <;> decide
 
 def breaks (p : Profile) : Bool := p != released
 

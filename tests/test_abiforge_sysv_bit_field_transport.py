@@ -266,11 +266,12 @@ def test_sysv_bit_field_transport_replay_signed(
         pytest.skip(f"requires {compiler} and its {frontend} frontend")
     captures = [
         replay_signed(tmp_path / language, compiler, language)
-        for language in ("c17", "c++17")
+        for language in ("c17", "c++17", "c++20")
     ]
     assert [(row["argument_checks"], row["result_checks"]) for row in captures] == [
         (22, 22)
-    ] * 2
+    ] * 3
+    assert [row["positioned_checks"] for row in captures] == [44] * 3
     boundary = compare_signedness(tmp_path / "frozen", compiler, frontend)
     assert boundary["L0"] == "NO_CHANGE"
     assert boundary["L2"] == "BREAKING"

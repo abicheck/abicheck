@@ -42,6 +42,28 @@ def decode (width : Nat) (signed : Bool) (raw : Nat) : Int :=
   if signed && decide (signBit width ≤ raw) then Int.ofNat raw - Int.ofNat (2 ^ width)
   else Int.ofNat raw
 
+/-- The little-endian window may cross an eightbyte boundary. The value
+    observation is independent of all payload outside that window. -/
+def window (start width object : Nat) : Nat :=
+  object / 2 ^ start % 2 ^ width
+
+theorem window_splice (start width low payload suffix : Nat)
+    (lowFits : low < 2 ^ start) (payloadFits : payload < 2 ^ width) :
+    window start width (low + 2 ^ start * (payload + 2 ^ width * suffix)) = payload := by
+  have positive : 0 < (2 : Nat) ^ start := Nat.pow_pos (by decide)
+  unfold window
+  rw [Nat.add_mul_div_left _ _ positive, Nat.div_eq_of_lt lowFits]
+  simp [Nat.add_mod, Nat.mod_eq_of_lt payloadFits]
+
+def decodeWindow (start width : Nat) (signed : Bool) (object : Nat) : Int :=
+  decode width signed (window start width object)
+
+theorem decode_window_splice (start width low payload suffix : Nat) (signed : Bool)
+    (lowFits : low < 2 ^ start) (payloadFits : payload < 2 ^ width) :
+    decodeWindow start width signed (low + 2 ^ start * (payload + 2 ^ width * suffix)) =
+      decode width signed payload := by
+  simp [decodeWindow, window_splice _ _ _ _ _ lowFits payloadFits]
+
 def changed (width raw : Nat) : Bool := decide (signBit width ≤ raw)
 
 /-- For every bit pattern, the sign bit alone decides whether changing
@@ -75,5 +97,12 @@ theorem basis_minimum (schedule : List Nat)
 def csvRow (width raw : Nat) : String :=
   ",".intercalate [toString width, toString raw, toString (decode width true raw),
     toString (decode width false raw)]
+
+def windowRow (width raw : Nat) (background : Bool) : String :=
+  let low := if background then 2 ^ 61 - 1 else 0
+  let suffix := if background then 7 else 0
+  let object := low + 2 ^ 61 * (raw + 2 ^ width * suffix)
+  ",".intercalate [toString width, toString raw, toString (if background then 255 else 0 : Nat),
+    toString (decodeWindow 61 width true object), toString (decodeWindow 61 width false object)]
 
 end AbiLean.SysvSignedBitFields
