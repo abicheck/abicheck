@@ -807,6 +807,23 @@ A GCC 14 MinGW cross-build confirmed that a client linked to the old DLL's expor
 `false-positive` — `void f(std::span<V>)` or `void g(const vec<V>&)` with `V` retargeted is reported as `func_removed` + `func_added`, unless the two resolved parameter identities differ. Closing it means resolving each typedef named inside the written spelling, not only the whole spelling.
 <!-- canary: tests/test_known_gap_canaries_extraction.py::test_typedef_retarget_inside_template_argument_reads_removed_plus_added -->
 
+#### PE edit corpus diverges from its declared expectations with MinGW (2026-12-31)
+
+**Status (2026-12-31): OPEN.** The [Windows integration run](https://github.com/abicheck/abicheck/actions/runs/52927549938/job/163862361630)
+on `d87e27f0d` had 50 GCC and CastXML edit cells with an unexpected verdict or missing diagnostic.
+The historical receipt in `research/standard-space/pe-mingw-d87e27f0d.csv` lists every cell.
+Reproduce with `ABICHECK_TEST_MATRIX=full` on the Windows runner and select the cell
+by its ID in `tests/test_abi_edit_corpus.py::test_edit_produces_declared_ground_truth`.
+
+A mismatch still needs an independent Windows oracle. For instance, an explicit
+`ms_abi` can name the default convention, and changing `int` to `long` can leave
+the width unchanged. On the other hand, loss of a MinGW auto-export can
+invalidate a PE import. Check the actual export and header facts for each
+case before changing the detector or its expected result. The full suite
+continues to assert each expectation. These rows are outside the Linux
+ELF profile.
+<!-- no-canary: the full Windows edit matrix directly asserts the expected outcome for each recorded cell -->
+
 #### On PE/COFF a header-only dependency's exported template instances stay in contract (2026-10-26)
 
 **Status (2026-10-26): OPEN.** A PE export directory records no coalesced (COMDAT) definition, so `workflows/dump/dependency_internals.py` reads every PE export as the library's own; ELF `WEAK` and Mach-O weak definitions are read (ADR-089's PE limit).
