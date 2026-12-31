@@ -526,3 +526,44 @@ def test_mingw_time_alias_requires_matching_crt_declarations(
     assert len(collapse_benign_duplicates(candidates, lambda _: False)) == 2
     for different in (pair(header, "__time32_t"), pair("/usr/include/time.h", public)):
         assert len(collapse_benign_duplicates(different, lambda _: True)) == 2
+
+
+@pytest.mark.parametrize(
+    ("header", "public", "count"),
+    [
+        (r"C:/mingw64/x86_64-w64-mingw32/include\time.h", "C:/src/lib/api.h", 1),
+        (r"C:/mingw64/x86_64-w64-mingw32/include\time.h", None, 2),
+        ("C:/src/lib/time.h", "C:/src/lib/api.h", 2),
+    ],
+)
+def test_time_alias_is_decided_before_dump_provenance(header, public, count):
+    """At CastXML parsing time only the location carries the source filename."""
+    from abicheck.extract.headers.castxml.dumper import _CastxmlParser
+
+    root = Element("CastXML", format="1.4.0")
+    SubElement(root, "File", id="f1", name=header)
+    SubElement(root, "Namespace", id="_1", name="::")
+    SubElement(root, "FundamentalType", id="_2", name="long long int", size="64")
+    for i, name, spelling, attrs in (
+        (3, "_time64", "__time64_t", {"attributes": "dllimport"}),
+        (4, "time", "time_t", {"mangled": "_time64", "asm_label": "1"}),
+    ):
+        SubElement(root, "Typedef", id=f"_t{i}", name=spelling, type="_2", context="_1")
+        SubElement(root, "PointerType", id=f"_p{i}", type=f"_t{i}", size="64")
+        function = SubElement(
+            root,
+            "Function",
+            id=f"_{i}",
+            name=name,
+            context="_1",
+            file="f1",
+            line=str(i),
+            returns=f"_t{i}",
+            **attrs,
+        )
+        SubElement(function, "Argument", type=f"_p{i}")
+    parser = _CastxmlParser(
+        root, set(), set(), public_header_paths=[public] if public else None
+    )
+    parsed = parser.parse_functions()
+    assert [f.mangled for f in parsed] == ["_time64"] * count

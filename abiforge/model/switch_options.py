@@ -129,6 +129,8 @@ class Option:
     setting: tuple[str, str] | None = None
     #: An option of the same row that this one cannot stand without.
     needs: str = ""
+    #: Exact operand when the target pins this setting in the released build.
+    released_operand: str | None = None
 
     @property
     def slots(self) -> frozenset[str]:

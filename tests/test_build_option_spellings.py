@@ -622,15 +622,24 @@ def test_openmp_state_matches_icpx():
 )
 def test_a_cpu_newer_than_the_header_compiler_keeps_its_vector_width(cpu):
     """The stand-in is accepted, and defines nothing the real processor lacks."""
+    original = [f"-march={cpu}", "-mno-avx512vnni", "-mno-aes"]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        command = known_target_cpu([f"-march={cpu}", "-mno-avx512vnni"], "g++")
+        command = known_target_cpu(original.copy(), "g++")
     macros = _macros("g++", *command)
     if command[0] != f"-march={cpu}":
         assert [f"-march={cpu}" in str(w.message) for w in caught] == [True]
     has = {m.split()[1] for m in macros}
     assert ("__AVX512F__" in has) is (cpu != "arrowlake")
-    assert "__AVX2__" in has and "__AVX512VNNI__" not in has
+    assert "__AVX2__" in has and "__AES__" not in has
+    assert command[-2:] == original[-2:]
+    if command[0] == original[0]:
+        # A compiler accepting Diamond Rapids can enable VNNI through AVX10.
+        # Preserve its exact driver semantics for a natively known CPU.
+        assert command == original
+        assert macros == _macros("g++", *original)
+    else:
+        assert "__AVX512VNNI__" not in has
 
 
 def test_a_known_cpu_is_never_replaced():

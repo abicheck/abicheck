@@ -54,6 +54,7 @@ from collections.abc import Callable, Sequence
 from xml.etree.ElementTree import Element
 
 from ....model import Function
+from ...declaration_provenance import header_from_location
 
 _CV = re.compile(r"\b(?:const|volatile)\b")
 
@@ -98,7 +99,14 @@ def _mingw_time_pair(funcs: Sequence[Function]) -> bool:
     key = funcs[0].mangled
     if key not in _TIME64 or {f.name for f in funcs} != {key, _TIME64[key]}:
         return False
-    headers = {(f.source_header or "").replace("\\", "/").lower() for f in funcs}
+    # CastXML resolves duplicates before the dump attaches source_header.
+    # During that pass only the declaration's file:line is available.
+    headers = {
+        (f.source_header or header_from_location(f.source_location) or "")
+        .replace("\\", "/")
+        .lower()
+        for f in funcs
+    }
     return len(headers) == 1 and bool(
         re.search(
             r"/(?:x86_64|i686)-w64-mingw32/include/(?:time|sys/timeb)\.h$",

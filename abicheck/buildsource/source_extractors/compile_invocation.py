@@ -30,6 +30,7 @@ castxml emulation) stays with its backend.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Collection
 from dataclasses import dataclass
 
@@ -700,7 +701,12 @@ def _implied_macros(compile_unit: CompileUnit, msvc: bool) -> dict[str, str | No
     if msvc:
         return {}
     # Not cxx: sized deallocation travels as its own option here.
-    return option_macros(compile_unit.argv, cxx=False)
+    return option_macros(
+        compile_unit.argv,
+        cxx=False,
+        target_triple=compile_unit.target_triple,
+        native_windows=sys.platform == "win32",
+    )
 
 
 def _probe_operand_tokens(

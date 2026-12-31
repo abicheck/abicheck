@@ -241,7 +241,11 @@ def _names(finding: Finding, option: Option, *, reverse: bool) -> bool:
     return (
         symbol == key
         and (new or "") in (value, option.text)
-        and (old or "") in _RELEASED.get(key, ("",))
+        and (
+            old == option.released_operand
+            if option.released_operand is not None
+            else (old or "") in _RELEASED.get(key, ("",))
+        )
     )
 
 

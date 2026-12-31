@@ -176,7 +176,45 @@ def _optimization_macros(argv: Sequence[str], *, intel: bool) -> dict[str, str |
     }
 
 
-def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | None]:
+def _windows_target(
+    argv: Sequence[str], driver: str, target_triple: str, native_windows: bool
+) -> bool:
+    for arg, operand in zip(argv, [*argv[1:], ""]):
+        if arg in ("-target", "--target"):
+            target_triple = operand
+        elif arg.startswith(("--target=", "-target=")):
+            target_triple = arg.partition("=")[2]
+    target = (target_triple or driver).lower().split("-")
+    if any(part.startswith(("mingw", "windows", "win32")) for part in target):
+        return True
+    return not target_triple and "linux" not in target and native_windows
+
+
+def _thread_macros(
+    argv: Sequence[str], driver: str, *, gcc: bool, openmp: bool, windows: bool
+) -> dict[str, str | None]:
+    pthread = "-pthread" in argv or (gcc and openmp)
+    if windows:
+        if not gcc:
+            return {"_REENTRANT": None} if pthread else {}
+        # MinGW GCC's *cpp specs vary with its configured thread model.
+        # A bare g++ does not identify those specs. Never run a recorded
+        # compiler to guess them.
+        name = driver.removesuffix(".exe")
+        if name.endswith("-posix"):
+            return {"_REENTRANT": None if "-no-pthread" in argv else "1"}
+        if not name.endswith("-win32"):
+            return {}
+    return {"_REENTRANT": "1"} if pthread else {}
+
+
+def option_macros(
+    argv: Sequence[str],
+    *,
+    cxx: bool = True,
+    target_triple: str = "",
+    native_windows: bool = False,
+) -> dict[str, str | None]:
     """What the options of a GNU-style *argv* say about :data:`OPTION_MACROS`.
 
     A value means defined, ``None`` undefined. A macro the options do not decide,
@@ -189,8 +227,8 @@ def option_macros(argv: Sequence[str], *, cxx: bool = True) -> dict[str, str | N
     intel = _INTEL_DRIVER.search(driver) is not None
     gcc = not is_llvm_driver(driver)
     macros = _optimization_macros(argv, intel=intel)
-    if "-pthread" in argv or (gcc and openmp):
-        macros["_REENTRANT"] = "1"
+    windows = _windows_target(argv, driver, target_triple, native_windows)
+    macros.update(_thread_macros(argv, driver, gcc=gcc, openmp=openmp, windows=windows))
     if not _hosted(argv, gxx=gcc and cxx):
         macros["__STDC_HOSTED__"] = "0"
     if (gcc or intel) and any("-fsanitize=" in a for a in argv):

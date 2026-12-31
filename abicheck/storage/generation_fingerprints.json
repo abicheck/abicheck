@@ -165,7 +165,7 @@
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "8d99e75bbcea9ad98cb0e1e51febbbb196fec44d34964fd66e0f1bc342c076d0",
       "abicheck/extract/headers/castxml/document_evidence.py": "364c69c8ea83ff84e680d3031b4d3b5c76b633e3c0acd2661a1f58c4a8ab7cfa",
       "abicheck/extract/headers/castxml/dumper.py": "542aa76fa1139a38d8435a379a549d493210127b50afbb98b97305a760d60ce3",
-      "abicheck/extract/headers/castxml/duplicate_declarations.py": "7abe2b1171a86631e80e0b50954cd26341235a7e75c1ce8381a0f6474d0abec0",
+      "abicheck/extract/headers/castxml/duplicate_declarations.py": "8615bb127b9b65868a5206b9a3ea0b047146da6df9fe10a3a40152ed267ff44c",
       "abicheck/extract/headers/castxml/enum_using.py": "9a54ffa4a4970b5aa7f25f0db8b963fddf40ea3fc57242614c60be1d8d8197b5",
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
@@ -433,7 +433,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
-      "abicheck/extract/sysv_return_instructions.py": "503edf31b2c3facc759794188deb4d632c030c345dd0927fcc89e0bcca12f277",
+      "abicheck/extract/sysv_return_instructions.py": "5ec7c523b27aa6fbd27a686f8ba0d2dfe56c4a5d7b3349a9cc676f0fb788ce5e",
       "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_cpu.py": "975324baefca4194275c6d1fc71ebddf87a3e80f241f9e4b12729714d20f0158",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "3ecc12ad0c1e471d6a1f0b812fb05bd998eb7be6fd6f78302892a9da2e90241c",
+    "fingerprint": "16a7dff6e5ca49c2dbf6311ce3bd3ec00bce58b466565f0c72e1c80ca7db02e6",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 saved registers, normalize Clang value arguments and verified MinGW time aliases, and recover layouts from Windows diagnostics."
+    "reason": "Track AMD64 saved registers and x87 mode after MMX, normalize Clang value arguments and MinGW time aliases, and recover layouts from Windows diagnostics."
   },
   "resolver": {
     "files": {
@@ -551,7 +551,7 @@
       "abicheck/buildsource/source_extractors/clang_variadic.py": "a04253e1e68f2806d9590e98375b85024959abdc945b45643e56b91563b9007d",
       "abicheck/buildsource/source_extractors/clang_variadic_selectors.py": "886cf35a825458ca71382a04c508ff8dd0a9a318cd8e1bb5ce43bd04acee0476",
       "abicheck/buildsource/source_extractors/compile_action.py": "1ff73dabbc5eb58f910a766f3d87b2d13961c18233f6b9415607e2ac0ed92593",
-      "abicheck/buildsource/source_extractors/compile_invocation.py": "0781f5b77d7663171fef8b22d181a2a879fb0b5a817064dfa51b39ba20636b8d",
+      "abicheck/buildsource/source_extractors/compile_invocation.py": "62187a13a2ef787a9bdc5181727ff62d1c1cb2d30c8ff4fb3644846aaec5be30",
       "abicheck/buildsource/source_extractors/concept_constraints.py": "0f88fccdde860b7f7c717468b3940b9b93f6e39711682cad4452fbe2a7ea0127",
       "abicheck/buildsource/source_extractors/launcher_env.py": "d9d190682bb9be61bc99dd85e275e54d0e8dcc2c5ce3a0a82bb106f07e051827",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
@@ -573,9 +573,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "44b8ebdb5f2e6b7dd090e6043cc63fc09e63f5d163150a37676490d028ea5b59",
+    "fingerprint": "23dc3c1dd099736e986767ac86c5a94b8f4a3cff5b7fb0f97279cd3b4f687952",
     "generation": 26,
     "pending_release": true,
-    "reason": "Account for Windows home separators, unique TLS records, and separate vptr sanitizer in Clang 22."
+    "reason": "Account for Windows thread macros and home separators, unique TLS records and separate vptr sanitizer in Clang 22."
   }
 }

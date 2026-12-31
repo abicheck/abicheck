@@ -72,6 +72,12 @@ _ARM64 = (
     (_plain("-mbranch-protection=standard", "note", "bti"),),
     (_plain("-ffixed-x18", "risk"),),
 )
+_ARM_FPU = "-mfpu=vfpv3-d16"
+_ARMV8 = _cpu("-march=armv8-a", "arch8")
+_NEON = Option("-mfpu=neon", 0, "risk", ("neon",), released_operand=_ARM_FPU)
+_NEON_VFPV4 = Option(
+    "-mfpu=neon-vfpv4", 0, "risk", ("neon", "fma"), released_operand=_ARM_FPU
+)
 _FP64 = _plain("-mfp64", "risk", "fp64")
 _NO_FIT = "-fno-sycl-id-queries-fit-in-int"
 _LONG_IDS = Option(_NO_FIT, 0, "risk", ("long_ids",), setting=(_NO_FIT, _NO_FIT))
@@ -103,7 +109,8 @@ TARGETS: tuple[Target, ...] = (
         *(
             "arm-clang",
             "clang++",
-            ("--target=armv7-linux-gnueabihf", "-mcpu=generic"),
+            # Some Clang builds default to NEON even for the generic CPU.
+            ("--target=armv7-linux-gnueabihf", "-mcpu=generic", _ARM_FPU),
         ),
         gates={
             "neon": "defined(__ARM_NEON)",
@@ -112,10 +119,11 @@ TARGETS: tuple[Target, ...] = (
             "arch8": "__ARM_ARCH >= 8",
         },
         builds=(
-            (_plain("-mfpu=neon", "risk", "neon"),),
-            (_plain("-mfpu=neon-vfpv4", "risk", "neon", "fma"),),
+            (_NEON,),
+            (_NEON_VFPV4,),
             (_plain("-mthumb", "risk", "thumb"),),
-            (_cpu("-march=armv8-a", "neon", "fma", "arch8"),),
+            (_ARMV8,),
+            (_ARMV8, _NEON_VFPV4),
         ),
         machine="ARM",
     ),

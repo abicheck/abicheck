@@ -24,6 +24,7 @@ each for its own processor, and OpenMP is often on for a few files only.
 from __future__ import annotations
 
 import re
+import sys
 import warnings
 from collections.abc import Sequence
 from dataclasses import replace
@@ -275,7 +276,12 @@ def _implied_macros(
     implied = [
         {}
         if _is_msvc_command(u.argv)
-        else option_macros(u.argv, cxx=u.language.lower() != "c")
+        else option_macros(
+            u.argv,
+            cxx=u.language.lower() != "c",
+            target_triple=u.target_triple,
+            native_windows=sys.platform == "win32",
+        )
         for u in units
     ]
     names = {name for macros in implied for name in macros}
