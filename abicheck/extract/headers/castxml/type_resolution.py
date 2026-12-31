@@ -388,28 +388,30 @@ def type_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     the slot's id leads, through pointer/reference/cv/array/typedef wrapper
     nodes, to one concrete ``Struct``/``Class``/``Union``/``Enumeration``
     element, whose qualified name is computed by the same
-    :func:`qualified_type_name` the record/enum parsers stamp on
-    ``RecordType.qualified_name``/``EnumType.qualified_name`` -- so the
-    identity matches that model entry exactly, by construction.
+    :func:`qualified_type_name` the record/enum parsers stamp on the model
+    entry, so the identity matches it exactly, by construction.
 
     Returns ``()`` when the slot names no record/enum (a fundamental type,
-    a function type, an unresolved id, the depth cap), which is a captured
-    answer, distinct from the ``None`` a backend that never looked records.
+    a function type, an unresolved id, the depth cap): a captured answer,
+    not the ``None`` of a backend that never looked.
     A global-scope record has no qualified name; its bare name *is* its
     identity, matching ``_record_exact_identities``'s ``qualified_name or
     name``. An anonymous record reached through a ``typedef`` takes the
     nearest crossed alias's name -- the ``override_name`` ``records.
     parse_types`` builds that record under (``typedef struct { ... } Foo``);
-    with no alias crossed it has no stable name, and yields nothing rather
-    than a location-bearing placeholder. Should the two ever pick different
-    aliases of one anonymous body, the identity names no record and the
-    consumer simply finds nothing to confirm -- a miss, never a wrong match.
+    with no alias crossed it yields nothing rather than a location-bearing
+    placeholder. Should the two ever pick different aliases, the consumer
+    finds nothing to confirm -- a miss, never a wrong match.
 
-    Deliberately does not descend into template arguments: an
-    instantiation's own element is the identity this slot names; its
-    arguments are reached through that record's own fields and bases, which
-    carry identities of their own.
+    Does not descend into template arguments: an instantiation's own element
+    is the identity; its record's own fields and bases reach the arguments.
     """
+    if (known := ctx.type_identity_cache.get(id_)) is None:
+        known = ctx.type_identity_cache[id_] = _slot_identities(ctx, id_)
+    return known
+
+
+def _slot_identities(ctx: CastxmlParserContext, id_: str) -> tuple[str, ...]:
     cur = ctx.resolve(id_) if id_ else None
     alias = ""
     for _ in range(16):

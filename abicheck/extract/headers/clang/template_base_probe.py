@@ -39,6 +39,7 @@ from .instantiated_bases import (
     _base_alias_ids,
 )
 from .record_reexports import record_reexports
+from .skipped_subtree import file_after_children
 from .specialization_arguments import _SAFE_NONTYPE_INT_TYPES
 
 log = logging.getLogger(__name__)
@@ -80,6 +81,8 @@ def _namespace_declarations(
             scope = None
         elif kind not in ("TranslationUnitDecl", "LinkageSpecDecl"):
             scope = None
+        if scope is None:  # nothing below is recorded
+            return file_after_children(node, file, _loc_file)
         for child in ast_inner(node):
             if isinstance(child, dict):
                 file = walk(child, scope, file)

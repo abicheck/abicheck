@@ -33,6 +33,7 @@ from ..clang.ast_inner import ast_inner
 from ..clang.backend import clang_header_dump
 from ..clang.expr import _initializer_value
 from ..specialization_nesting import CompletedNames
+from .shared_clang_tree import SharedClangTree
 
 log = logging.getLogger(__name__)
 
@@ -388,6 +389,7 @@ def join_variable_templates(
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
     completed_names: CompletedNames | None = None,
+    clang_tree: SharedClangTree | None = None,
 ) -> Element:
     """Return *root* with the clang-derived const variable templates written in.
 
@@ -411,7 +413,8 @@ def join_variable_templates(
         return with_variable_templates(root, cached)
     try:
         with cache_dep_manifest.recording() as clang_parse:
-            clang_root, _kind, _force_cpp = clang_header_dump(
+            clang_root, _kind, _force_cpp = (clang_tree or SharedClangTree()).acquire(
+                clang_header_dump,
                 headers,
                 extra_includes,
                 compiler,

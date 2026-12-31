@@ -12,6 +12,7 @@ from ....model.declarations import Function
 from ..ast_config import MODULE_INTERFACE_SUFFIXES
 from .ast_inner import ast_inner
 from .context import node_file, undecorated_symbol
+from .skipped_subtree import file_after_children
 
 #: ``{key: {module: exported}}``.
 _Rows = dict[str, dict[str, bool]]
@@ -161,13 +162,7 @@ def _visibility(root: Any) -> tuple[_Rows, _Rows]:
                 file = visit(child, scope, file, exported or kind == "ExportDecl")
             return file
         # Clang writes a file only where it changes, so nested nodes count too.
-        stack = list(reversed(ast_inner(node)))
-        while stack:
-            child = stack.pop()
-            if isinstance(child, dict):
-                file = node_file(child, file)
-                stack.extend(reversed(ast_inner(child)))
-        return file
+        return file_after_children(node, file, node_file)
 
     # Clang names a file where it first appears, so an interface shows up here.
     if isinstance(root, dict) and any(

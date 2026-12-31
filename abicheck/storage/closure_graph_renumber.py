@@ -131,9 +131,43 @@ class _Marked:
 def _own_copy(entity: Any) -> Any:
     """*entity* for another graph, which may merge a second registration into
     it: that rebinds its fields and appends to ``facts``."""
-    clone = copy.copy(entity)
+    kind = type(entity)
+    clone = object.__new__(kind)
+    for name in kind.__slots__:  # copy.copy's own protocol took 4x as long
+        setattr(clone, name, getattr(entity, name))
     clone.facts = list(entity.facts)
     return clone
+
+
+def _register_copy(graph: Any, entity: Any) -> None:
+    """``add_node``/``add_edge`` for the copy of a registered entity.
+
+    Its registration in the graph it comes from resolved its facts and
+    normalized its ids, so all that is left is to index it. It goes the whole
+    way when *graph* already has its key, spells it by an alias, or its
+    attributes no longer are what its facts resolve to."""
+    is_node = hasattr(entity, "id")
+    settled = entity.facts and entity.attrs == entity.resolved
+    if is_node:
+        if settled and entity.id == graph.resolve_node_id(entity.id):
+            if entity.id not in graph._node_ids:
+                graph.nodes.append(entity)
+                graph._node_ids.add(entity.id)
+                graph._node_by_id[entity.id] = entity
+                return
+        graph.add_node(entity)
+        return
+    if (
+        settled
+        and entity.src == graph.resolve_node_id(entity.src)
+        and entity.dst == graph.resolve_node_id(entity.dst)
+        and (key := entity.relation_key()) not in graph._edge_keys
+    ):
+        graph.edges.append(entity)
+        graph._edge_keys.add(key)
+        graph._edge_by_key[key] = entity
+        return
+    graph.add_edge(entity)
 
 
 def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
@@ -165,19 +199,22 @@ def renumber_graph(graph: Any, make_rewrite: RewriteFactory) -> Any:
     if not changed:
         return graph
 
-    def rebuilt(entities: list[Any]) -> Iterator[Any]:
-        for entity in entities:
-            part = marked.pop(id(entity), None)
-            document = None if part is None else part.rewritten(changed)
-            if document is None:
-                yield _own_copy(entity)
-            else:
-                yield type(entity).from_dict(document)
-
     fields = head.rewritten(changed) or json.loads(head.text)
     # Content-derived: recomputed from the renumbered nodes and edges.
     fields.pop("graph_id", None)
-    return type(graph).from_parts(fields, rebuilt(graph.nodes), rebuilt(graph.edges))
+    new = type(graph).from_parts(fields, (), ())
+    for entity in (*graph.nodes, *graph.edges):
+        part = marked.pop(id(entity), None)
+        document = None if part is None else part.rewritten(changed)
+        if document is None:
+            _register_copy(new, _own_copy(entity))
+        elif hasattr(entity, "id"):
+            new.add_node(type(entity).from_dict(document))
+        else:
+            new.add_edge(type(entity).from_dict(document))
+    if fields.get("entity_resolver"):
+        new.resolve_entities()
+    return new.finalize()
 
 
 def _wire_markers(value: Any) -> Iterator[str]:

@@ -50,14 +50,16 @@ import pickle
 import sys
 import threading
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from ..errors import SnapshotError
 from ..model.performance import ExecutionTuning
 
 __all__ = [
+    "beside",
     "concurrent_children_apply",
     "fork_child",
     "fork_is_safe",
@@ -434,6 +436,49 @@ def _run_children(
     if error is not None:
         raise error
     return results
+
+
+@contextmanager
+def beside(fn: Callable[[], _T], *, worth_it: bool) -> Iterator[Callable[[], _T]]:
+    """Run *fn* in a forked child while the ``with`` body does other work.
+
+    Yields a function that returns what *fn* returned, or raises what it
+    raised. Without *worth_it*, or where this process may not fork a child
+    (:func:`fork_is_safe`, a daemonic worker, ``ABICHECK_SIDE_PROCESSES=0``),
+    *fn* runs here when that function is called. So it does when the child
+    ended without an answer. *fn* must not matter for anything but its result.
+    """
+    from .run_deadline import recv_bounded
+
+    if not (
+        worth_it
+        and side_processes_enabled()
+        and fork_is_safe()
+        and not multiprocessing.current_process().daemon
+    ):
+        yield fn
+        return
+    proc, recv = fork_child(multiprocessing.get_context("fork"), fn)
+    answered = False
+
+    def result() -> _T:
+        nonlocal answered
+        try:
+            status, value = recv_bounded(recv, _SIDE_WAIT)
+        except (EOFError, OSError):
+            return fn()
+        answered = True
+        if status == "err":
+            raise value
+        return cast("_T", value)
+
+    try:
+        yield result
+    finally:
+        if not answered and proc.is_alive():
+            proc.terminate()
+        recv.close()
+        reap_child(proc, escalate=not answered)
 
 
 #: How long an abandoned child gets to act on SIGTERM before SIGKILL.

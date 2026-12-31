@@ -87,6 +87,7 @@ from .preprocessed_text import (
     read_preprocessed_text,
     spelled_locally,
 )
+from .shared_clang_tree import SharedClangTree
 from .transfer_constructors import clang_transfer_key
 from .variable_alignment import natural_alignment_candidates
 from .vector_spellings import deferred_type_spellings, restore_deferred_type_spellings
@@ -440,6 +441,7 @@ def join_clang_semantics(
     extra_hash_dirs: tuple[Path, ...],
     resolved_lang_mode: str | None = None,
     completed_names: CompletedNames | None = None,
+    clang_tree: SharedClangTree | None = None,
     inline_scope: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
 ) -> Element:
     """Attach Clang's declaration facts. In C++20 and later an observed empty
@@ -577,12 +579,13 @@ def join_clang_semantics(
         return _with_semantics(root, mention_files, *cached)
     # The header graph's clang may be parsing these headers right now.
     handoff = current_ast_handoff()
-    stored_as: list[str] = []
+    tree = clang_tree or SharedClangTree()
     try:
         if handoff is not None:
             handoff.wait_stored()
         with cache_dep_manifest.recording() as clang_parse:
-            clang_root, _kind, _force_cpp = clang_header_dump(
+            clang_root, _kind, _force_cpp = tree.acquire(
+                clang_header_dump,
                 headers,
                 extra_includes,
                 compiler,
@@ -600,7 +603,6 @@ def join_clang_semantics(
                 # auxiliary AST in the primary backend's graph handoff
                 # retains a second compiler tree through CastXML binding.
                 memoize=False,
-                _surface_key_out=stored_as,
             )
     except (SnapshotError, OSError) as exc:
         log.warning(
@@ -680,18 +682,21 @@ def join_clang_semantics(
     )
     deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
     links = declaration_rows(clang_root, cxx=cxx)
-    if handoff is not None and stored_as and not _streaming_prune_enabled():
+    if handoff is not None and tree.stored_as and not _streaming_prune_enabled():
         handoff.offer(
-            ast_cache_store(stored_as[0], "clang").path(stored_as[0]), clang_root
+            ast_cache_store(tree.stored_as[0], "clang").path(tree.stored_as[0]),
+            clang_root,
         )
         # The graph has its projection, so no reader is left for a tree of up
         # to several GB, which the request's table would keep to its end. The
         # scope indexes above point into it and at each other: only the cycle
         # collector frees them, and it seldom runs on a heap of this size.
+        tree.drop()
         release_ast_root(clang_root)
         del clang_root
         gc.collect()
     else:
+        tree.drop()
         del clang_root
     root = restore_deferred_type_spellings(root, deferred_types)
     root = with_declaration_rows(root, links)
