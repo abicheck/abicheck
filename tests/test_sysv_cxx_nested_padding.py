@@ -13,9 +13,11 @@ import pytest
 from abiforge.model.sysv_cxx_nested_padding import PROFILES, RELEASED
 from abiforge.run.c_abi_l2 import native_glibc_version
 from abiforge.run.sysv_cxx_nested_padding import (
+    MIXED_CHAINS,
     compare_deep_chain,
     replay,
     replay_chains,
+    replay_mixed_chains,
 )
 
 
@@ -45,25 +47,42 @@ def test_sysv_cxx_nested_padding_chains(tmp_path: Path, compiler: str) -> None:
 
 @pytest.mark.integration
 @pytest.mark.parametrize("compiler", ["g++", "clang++"])
-def test_sysv_cxx_deep_padding_two_builds(tmp_path: Path, compiler: str) -> None:
+def test_sysv_cxx_mixed_alignment_native(tmp_path: Path, compiler: str) -> None:
+    if not native_glibc_version() or not which(compiler):
+        pytest.skip(f"requires glibc SysV AMD64 and {compiler}")
+    assert replay_mixed_chains(tmp_path / "mixed-chains", compiler) == {
+        "chains": 4240,
+        "placement_checks": 4322,
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+@pytest.mark.parametrize("mixed", [False, True], ids=["uniform", "mixed"])
+def test_sysv_cxx_deep_padding_two_builds(
+    tmp_path: Path, compiler: str, mixed: bool
+) -> None:
     if not native_glibc_version() or not all(which(t) for t in (compiler, "strip")):
         pytest.skip(f"requires glibc SysV AMD64, {compiler} and strip")
     fixture = (
-        Path(__file__).parents[1] / "formal/fixtures/sysv_cxx_nested_padding_chains.csv"
+        MIXED_CHAINS
+        if mixed
+        else (
+            Path(__file__).parents[1]
+            / "formal/fixtures/sysv_cxx_nested_padding_chains.csv"
+        )
     )
     with fixture.open(encoding="utf-8", newline="") as stream:
         fixture_rows = list(csv.reader(stream))[-2:]
     before, after = [
-        [int(row.split(":")[0]) for row in trace.split("+")]
-        for _, _, trace in fixture_rows
+        [int(cell.split(":")[0]) for cell in row[-1].split("+")] for row in fixture_rows
     ]
-    assert fixture_rows[1][1].split("+")[10] == "ordinary"
     expected = [
         (f"Deep{i}", str(old * 8), str(new * 8))
         for i, (old, new) in enumerate(zip(before, after, strict=True), 1)
         if old != new
     ]
-    report = compare_deep_chain(tmp_path / "deep", compiler)
+    report = compare_deep_chain(tmp_path / "deep", compiler, mixed=mixed)
     assert report["L0"] == {
         "change": "NO_CHANGE",
         "control": "NO_CHANGE",

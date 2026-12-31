@@ -147,6 +147,7 @@ import AbiLean.SysvCxxTailPadding
 import AbiLean.SysvCxxEmptyMembers
 import AbiLean.SysvCxxMixedBases
 import AbiLean.SysvCxxNestedPadding
+import AbiLean.SysvCxxMixedAlignment
 import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary

@@ -80,14 +80,17 @@ _CHAINS = (
     Path(__file__).resolve().parents[2]
     / "formal/fixtures/sysv_cxx_nested_padding_chains.csv"
 )
+MIXED_CHAINS = _CHAINS.with_name("sysv_cxx_mixed_alignment.csv")
 
 
-def _chain_types(prefix: str, extent: int, modes: list[str]) -> list[str]:
+def _chain_types(
+    prefix: str, extent: int, alignment: int, steps: list[tuple[str, int, int]]
+) -> list[str]:
     seed = f"{prefix}0"
     declarations = [
-        f"struct alignas(8) {seed} {{ unsigned char tag[{extent}]{{}}; constexpr {seed}() {{}} }};"
+        f"struct alignas({alignment}) {seed} {{ unsigned char tag[{extent}]{{}}; constexpr {seed}() {{}} }};"
     ]
-    for i, mode in enumerate(modes, 1):
+    for i, (mode, field_alignment, field_size) in enumerate(steps, 1):
         name, inner = f"{prefix}{i}", f"{prefix}{i - 1}"
         base = f" : {inner}" if mode == "base" else ""
         member = ""
@@ -97,35 +100,34 @@ def _chain_types(prefix: str, extent: int, modes: list[str]) -> list[str]:
             member = f"{inner} inner;"
         elif mode != "base":
             raise ValueError(f"unknown containment mode {mode!r}")
+        field = "marker" if field_size == 1 else f"marker[{field_size}]"
         declarations.append(
-            f"struct {name}{base} {{ {member} unsigned char marker{{}}; constexpr {name}() {{}} }};"
+            f"struct {name}{base} {{ {member} alignas({field_alignment}) unsigned char {field}{{}};"
+            f" constexpr {name}() {{}} }};"
         )
     return declarations
 
 
-def replay_chains(root: Path, compiler: str) -> dict[str, int]:
-    """Observe the Lean transition table and its compositions in native types."""
+def _observe_chains(
+    root: Path, compiler: str, cases: list[tuple[int, int, list[tuple[str, int, int]]]]
+) -> list[list[str]]:
     root.mkdir()
-    with _CHAINS.open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.reader(stream))
     source = root / "chains.cpp"
     executable = root / "chains"
     program = [
         "#include <cstdio>",
         "#include <cstdint>",
         "template<class T> void measure() {",
-        "  static_assert(alignof(T) == 8);",
         "  T object{};",
         "  auto offset = reinterpret_cast<std::uintptr_t>(&object.marker)"
         " - reinterpret_cast<std::uintptr_t>(&object);",
-        '  std::printf("%zu:%zu ", static_cast<std::size_t>(offset), sizeof(T));',
+        '  std::printf("%zu:%zu:%zu ", static_cast<std::size_t>(offset), sizeof(T), alignof(T));',
         "}",
     ]
     calls = []
-    for i, (extent, modes, _) in enumerate(rows):
+    for i, (extent, alignment, steps) in enumerate(cases):
         prefix = f"Chain{i}Layer"
-        steps = modes.split("+")
-        program.extend(_chain_types(prefix, int(extent), steps))
+        program.extend(_chain_types(prefix, extent, alignment, steps))
         calls.extend(f"measure<{prefix}{j}>();" for j in range(1, len(steps) + 1))
         calls.append('std::puts("");')
     source.write_text(
@@ -134,22 +136,34 @@ def replay_chains(root: Path, compiler: str) -> dict[str, int]:
     subprocess.run(
         [compiler, "-std=c++20", "-O1", source, "-o", executable],
         check=True,
-        timeout=90,
+        timeout=180,
     )
     output = subprocess.check_output([executable.resolve()], text=True, timeout=20)
+    return [line.split() for line in output.splitlines()]
+
+
+def replay_chains(root: Path, compiler: str) -> dict[str, int]:
+    """Observe the uniform-alignment table and its compositions in native types."""
+    with _CHAINS.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    actual = _observe_chains(
+        root,
+        compiler,
+        [
+            (int(extent), 8, [(mode, 1, 1) for mode in modes.split("+")])
+            for extent, modes, _ in rows
+        ],
+    )
     observations = 0
     relative = {}
-    for (extent, modes, expected), actual in zip(
-        rows, output.splitlines(), strict=True
-    ):
-        placements = actual.split()
-        if "+".join(placements) != expected:
+    for (extent, modes, expected), placements in zip(rows, actual, strict=True):
+        if placements != [f"{item}:8" for item in expected.split("+")]:
             raise ValueError(
-                f"{compiler}, extent {extent}, {modes}: {actual!r}, expected {expected}"
+                f"{compiler}, extent {extent}, {modes}: {placements!r}, expected {expected}"
             )
         observations += len(placements)
         if len(placements) == 1:
-            offset, size = map(int, placements[0].split(":"))
+            offset, size, _ = map(int, placements[0].split(":"))
             relative[extent, modes] = offset - int(extent), size - int(extent)
     basis_path = _CHAINS.with_name("sysv_cxx_nested_padding_basis.csv")
     with basis_path.open(encoding="utf-8", newline="") as stream:
@@ -173,19 +187,51 @@ def replay_chains(root: Path, compiler: str) -> dict[str, int]:
     }
 
 
-def compare_deep_chain(root: Path, compiler: str) -> dict[str, Any]:
+def _aligned_steps(schedule: str) -> list[tuple[str, int, int]]:
+    return [
+        (mode, int(alignment), int(size))
+        for mode, alignment, size in (step.split(":") for step in schedule.split("+"))
+    ]
+
+
+def replay_mixed_chains(root: Path, compiler: str) -> dict[str, int]:
+    """Verify each alignment pair's full local period and the deeper chains."""
+    with MIXED_CHAINS.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    cases = [
+        (int(extent), int(alignment), _aligned_steps(steps))
+        for extent, alignment, steps, _ in rows
+    ]
+    output = _observe_chains(root, compiler, cases)
+    for case, (_, _, _, expected), placements in zip(cases, rows, output, strict=True):
+        if placements != expected.split("+"):
+            raise ValueError(f"{compiler}, {case}: {placements!r}, expected {expected}")
+    return {"chains": len(rows), "placement_checks": sum(map(len, output))}
+
+
+def compare_deep_chain(
+    root: Path, compiler: str, *, mixed: bool = False
+) -> dict[str, Any]:
     """Compare two builds with unchanged outer size and a shifted live field."""
     root.mkdir()
-    modes = ["overlap"] * 17
-    replacement = modes.copy()
-    replacement[10] = "ordinary"
+    if mixed:
+        with MIXED_CHAINS.open(encoding="utf-8", newline="") as stream:
+            old, new = list(csv.reader(stream))[-2:]
+        extent, inner = int(old[0]), int(old[1])
+        modes, replacement = _aligned_steps(old[2]), _aligned_steps(new[2])
+        _, size, alignment = old[3].split("+")[-1].split(":")
+    else:
+        extent, inner, size, alignment = 1, 8, "24", "8"
+        modes = [("overlap", 1, 1)] * 17
+        replacement = modes.copy()
+        replacement[10] = ("ordinary", 1, 1)
     for name, chain in (("old", modes), ("new", replacement), ("control", modes)):
         unit = root / f"{name}.cpp"
         unit.write_text(
             "\n".join(
                 (
-                    *_chain_types("Deep", 1, chain),
-                    "static_assert(sizeof(Deep17) == 24 && alignof(Deep17) == 8);",
+                    *_chain_types("Deep", extent, inner, chain),
+                    f"static_assert(sizeof(Deep17) == {size} && alignof(Deep17) == {alignment});",
                     "const Deep17& layout_shape() {",
                     "  static constexpr Deep17 value{};",
                     '  asm volatile("nop");' if name == "control" else "",

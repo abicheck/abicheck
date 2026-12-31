@@ -403,6 +403,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_nested_padding_chains.csv "$RUNNER_TEMP/sysv_cxx_nested_padding_chains.csv"
           lake env lean --run SysvCxxNestedPaddingExport.lean basis > "$RUNNER_TEMP/sysv_cxx_nested_padding_basis.csv"
           diff -u ../fixtures/sysv_cxx_nested_padding_basis.csv "$RUNNER_TEMP/sysv_cxx_nested_padding_basis.csv"
+          lake env lean --run SysvCxxMixedAlignmentExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_alignment.csv"
+          diff -u ../fixtures/sysv_cxx_mixed_alignment.csv "$RUNNER_TEMP/sysv_cxx_mixed_alignment.csv"
           lake env lean --run SysvCxxUniqueStaticExport.lean > "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
           diff -u ../fixtures/sysv_cxx_unique_static.csv "$RUNNER_TEMP/sysv_cxx_unique_static.csv"
           lake env lean --run SysvCxxGuardRetryExport.lean > "$RUNNER_TEMP/sysv_cxx_guard_retry.csv"
