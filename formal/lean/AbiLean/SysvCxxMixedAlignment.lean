@@ -43,7 +43,7 @@ def Placement.shift (p : Placement) (delta : Nat) : Placement :=
 
 /-- A nonvirtual subobject is followed by one byte whose field alignment
     can differ from the subobject's own alignment. The wrappers are nonempty
-    and admit tail-padding reuse in base and overlapping-member mode. -/
+    and permit tail-padding reuse in base and overlapping-member mode. -/
 def place (data : Nat) (inner : Alignment) (step : Step) : Placement :=
   let occupied := match step.mode with
     | .ordinary => alignUp data (bytes inner)
