@@ -310,6 +310,7 @@ def test_cxx_obligations_own_the_evidence_floor() -> None:
         )
     )
     overrides = {
+        "virtual-base-offsets": "L0",
         EXPORTED: "L0",
         EXPORTED_CATCH: "L0",
         DELETED_MOVES[1]: "frozen-client",

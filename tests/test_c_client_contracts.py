@@ -282,9 +282,14 @@ def test_lean_evidence_floor_names_match_runtime_witnesses() -> None:
         UNANCHORED_RESULT: "frozen-client",
         UNNAMED_THUNK: "frozen-client",
         HIDDEN: "frozen-client",
+        "virtual-base-offsets": "L0",
         **dict.fromkeys(
             (
-                *CXX_PERMUTATION_FAMILIES,
+                *(
+                    family
+                    for family in CXX_PERMUTATION_FAMILIES
+                    if family != "virtual-base-offsets"
+                ),
                 *CXX_MEMBERSHIP_WITNESSES,
                 *INDIRECT_MEMBERSHIP,
                 *MEMBER_TRANSPORT,
