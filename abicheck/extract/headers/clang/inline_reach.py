@@ -61,6 +61,7 @@ from ....model.symbol_ownership import DEFAULT_INTERNAL_NAMESPACES
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
 from .initializer_nodes import destructor_subobjects, initializer_nodes
+from .skipped_subtree import file_after_children
 
 __all__ = ["collect_inline_reach"]
 
@@ -146,14 +147,9 @@ def _advance(node: _Node, file: str, *, own: bool = True) -> str:
     """The file clang's location encoding names after *node*'s subtree:
     a file is written only where it changes, so a skipped subtree must
     still be read for it."""
-    stack = (
-        [node] if own else [c for c in reversed(ast_inner(node)) if isinstance(c, dict)]
-    )
-    while stack:
-        current = stack.pop()
-        file = _loc_file(current, file)
-        stack.extend(c for c in reversed(ast_inner(current)) if isinstance(c, dict))
-    return file
+    if own:
+        file = _loc_file(node, file)
+    return file_after_children(node, file, _loc_file)
 
 
 #: (file, enclosing scope, nodes) of one definition: its body and, for a

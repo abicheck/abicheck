@@ -458,9 +458,11 @@ def collect_and_flag(
         if collect:
             out.append(value)
         return pred(value)
-    fields = _flag_plan(tp)
+    fields = _FLAG_PLAN.get(tp, _MISSING)
+    if fields is _MISSING:
+        fields = _flag_plan(tp)
     if fields is not None:
-        return _flag_fields(value, fields, out, pred, collect)
+        return _flag_fields(value, fields, out, pred, collect)  # type: ignore[arg-type]
     hit = False
     if tp is list or tp is tuple or isinstance(value, (list, tuple)):
         for item in value:  # type: ignore[attr-defined]
@@ -487,6 +489,7 @@ def collect_and_flag(
 #: ``_OTHER`` otherwise. All truthy, so a lookup can fall back with ``or``.
 _STR, _LEAF, _OTHER = 1, 2, 3
 _NODE_KIND: dict[type, int] = {str: _STR}
+_BUILTIN_CONTAINERS = frozenset({tuple, list, dict})
 
 
 def _node_kind(tp: type) -> int:
@@ -529,11 +532,15 @@ def _flag_fields(
             if not hit and pred(child):
                 hit = True
             continue
-        if kind == _LEAF:
+        # An empty built-in container (a ``Fact``'s ``diagnostics``, on nearly
+        # every node) holds nothing to collect or to flag.
+        if kind == _LEAF or (ctp in _BUILTIN_CONTAINERS and not child):
             continue
-        sub = _flag_plan(ctp) if expand else None
+        sub = _FLAG_PLAN.get(ctp, _MISSING) if expand else None
+        if sub is _MISSING:
+            sub = _flag_plan(ctp)
         if sub is not None:
-            hit = _flag_fields(child, sub, out, pred, keep, hit, expand=False)
+            hit = _flag_fields(child, sub, out, pred, keep, hit, expand=False)  # type: ignore[arg-type]
         elif collect_and_flag(child, out, pred, collect=keep):
             hit = True
     return hit

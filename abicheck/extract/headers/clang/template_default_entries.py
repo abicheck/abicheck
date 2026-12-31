@@ -41,6 +41,7 @@ from .concept_constraints import (
 from .constant_arguments import with_constant_values
 from .context import is_builtin_file, node_file
 from .return_type import return_type
+from .skipped_subtree import file_after_children
 from .specialization_arguments import (
     _specialization_spelling,
     positional_specialization_name,
@@ -203,14 +204,16 @@ class _Collector:
         mode: str,
         namespace_scope: bool,
     ) -> str:
-        # Every node is visited, in order, because clang writes ``loc.file``
-        # only where it changes; recording is limited to declaration contexts.
+        # Clang writes ``loc.file`` only where it changes, so a subtree that
+        # records nothing is still asked for its last file.
         if not isinstance(node, dict):
             return file
         file = node_file(node, file)
+        if mode == _OFF:  # nothing below is recorded
+            return file_after_children(node, file, node_file)
         kind = node.get("kind")
         children = ast_inner(node)
-        if mode != _OFF and kind in _FAMILIES and not node.get("isImplicit"):
+        if kind in _FAMILIES and not node.get("isImplicit"):
             self._template(
                 node, str(kind), children, scope, outer, file, mode, namespace_scope
             )
@@ -228,7 +231,7 @@ class _Collector:
                 child_scope = scope  # a class template's own pattern record
             else:
                 child_scope = (*scope, name)
-        if kind in _SPECIALIZATION_KINDS and mode != _OFF:
+        if kind in _SPECIALIZATION_KINDS:
             name = str(node.get("name") or "")
             spelling = _specialization_spelling(node, name, None)
             if not spelling or any(_constraint_expression(n) for n in children):

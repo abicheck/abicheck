@@ -39,6 +39,7 @@ from xml.etree.ElementTree import Element
 from ...model.vocabulary import ScopeOrigin
 from ..declaration_provenance import classify_origin
 from .clang.ast_inner import ast_inner
+from .clang.skipped_subtree import file_after_children
 
 __all__ = [
     "castxml_std_reexports",
@@ -243,6 +244,8 @@ def clang_std_reexports(
             child_scope = None if not name or scope is None else (*scope, name)
         elif kind != "TranslationUnitDecl" and kind != "LinkageSpecDecl":
             child_scope = None  # below a record or function: not namespace scope
+        if child_scope is None:  # nothing below is recorded
+            return file_after_children(node, file, _loc_file)
         for child in ast_inner(node):
             file = walk(child, child_scope, file)
         return file

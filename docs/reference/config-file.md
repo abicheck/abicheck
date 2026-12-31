@@ -882,7 +882,9 @@ performance:
   whole is loaded in the parent instead of a child. With
   `ABICHECK_SIDE_PROCESSES=0`, and for any other pair, the `compare` CLI
   resolves one side after the other and the typed API uses two threads of
-  one process. A directory/package comparison sizes its worker
+  one process. When both libraries have 10,000 exports or more, the search for
+  exports the headers hide also runs in a child process, under the same
+  conditions. A directory/package comparison sizes its worker
   pool to the host. The existing relaxed cyclic-collector thresholds also
   remain active through the complete CLI comparison and final report rendering.
   Measured on a cold compare of two 60-module C++
