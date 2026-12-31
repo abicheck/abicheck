@@ -46,6 +46,12 @@ COMPILERS: dict[str, tuple[str, str]] = {
     "clang": ("clang", "clang++"),
 }
 
+# The corpus counts a class with only deleted copy/move constructors as
+# non-trivial for calls (Itanium §1.1). Darwin Clang compatibility modes
+# predating that rule pass it directly. Choose the current ABI for all
+# Clang participants, including the header reader of a GCC-produced image.
+_DARWIN_CXX_ABI = "-fclang-abi-compat=latest"
+
 LIB_NAME = "libedit.so"
 #: A ``build_data`` config's L3 record of the library build.
 COMPILE_DB = "compile_commands.json"
@@ -120,6 +126,12 @@ def compile_cmd(
     """Driver + standard + ABI flags shared by library, consumer and probe builds."""
     spelling = std_flag(tc, std) or std.name
     cmd = [tc.driver(std.lang), f"-std={spelling}", *flags.render(tc, std.lang)]
+    if (
+        sys.platform == "darwin"
+        and std.lang == "c++"
+        and tc.family in ("clang", "apple-clang")
+    ):
+        cmd.append(_DARWIN_CXX_ABI)
     if debug:
         cmd.append("-g")
     return cmd
@@ -459,6 +471,13 @@ def build_library(
         f for f in seed.build_args(overrides).cflags if f.startswith(("-D", "-U"))
     ]
     options = [f"-std={std}", f"-I{out_dir}", *defines]
+    if (
+        headers
+        and seed.lang == "c++"
+        and config.objfmt == "macho"
+        and config.header_backend in ("castxml", "clang")
+    ):
+        options.append(_DARWIN_CXX_ABI)
     # A plain C export cannot tell Clang to switch its Windows default
     # from MSVC to MinGW. Use the PE lane's toolchain for the header too,
     # including CastXML's Clang passes that read attributes and alignment.

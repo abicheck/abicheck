@@ -571,7 +571,7 @@ def test_time_alias_is_decided_before_dump_provenance(header, public, count):
 
 def test_c_label_does_not_overwrite_same_named_union_members() -> None:
     """Darwin's union wait and C wait(int *) can occur in the same AST."""
-    from xml.etree.ElementTree import fromstring
+    from defusedxml.ElementTree import fromstring
 
     from abicheck.extract.headers.castxml.declaration_links import with_declaration_rows
 
@@ -596,7 +596,7 @@ def test_c_label_does_not_overwrite_same_named_union_members() -> None:
 
 @pytest.mark.parametrize("duplicate", ["none", "clang", "castxml"])
 def test_only_an_unambiguous_ellipsis_constructor_is_completed(duplicate: str) -> None:
-    from xml.etree.ElementTree import fromstring
+    from defusedxml.ElementTree import fromstring
 
     from abicheck.extract.headers.castxml.declaration_links import (
         declaration_rows,
@@ -641,7 +641,7 @@ def test_only_an_unambiguous_ellipsis_constructor_is_completed(duplicate: str) -
 
 
 def test_local_semantic_join_keeps_transitive_sdk_symbols_stable() -> None:
-    from xml.etree.ElementTree import fromstring
+    from defusedxml.ElementTree import fromstring
 
     from abicheck.extract.headers.castxml.declaration_links import with_declaration_rows
 

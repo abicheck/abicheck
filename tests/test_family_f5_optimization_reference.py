@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from _family_f5_coverage import COVERAGE, B, D, F, H, L, R
+from _family_f5_coverage import COVERAGE, B, D, F, H, L, M, R
 from _family_f5_support import (
     VOLATILE_FIELDS,
     DiskCacheSpy,
@@ -54,7 +54,8 @@ from abicheck.model import (
     TypeField,
     Visibility,
 )
-from abicheck.serialization import snapshot_to_json
+from abicheck.model.macho_facts import MachoExport, MachoMetadata
+from abicheck.serialization import save_snapshot, snapshot_to_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import example_catalog  # noqa: E402
@@ -93,7 +94,7 @@ def test_inventory_has_no_stale_entry() -> None:
 
 
 def test_every_coverage_value_is_a_known_cell_or_a_reasoned_gap() -> None:
-    cells = {R, B, H, D, L, F, "release.threads", "binary.sides"}
+    cells = {R, B, H, D, L, F, M, "release.threads", "binary.sides"}
     bad = {
         k: v
         for k, v in COVERAGE.items()
@@ -350,6 +351,42 @@ def test_single_pair_memo_bypass_matches_default(
     # Single-pair path shares the release memos; reference mode bypasses the comparison-scoped ones.
     assert ref.calls.get("abicheck.model.comparison_memo::scoped_cache::_MEMO")
     _assert_same(optimized, reference, "single_pair.memo")
+
+
+def test_macho_storage_memo_bypass_matches_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two retained exports cease to alias. Compare complete snapshot reports."""
+    from abicheck.model.execution_cache import cache_stats, reset_cache_stats
+
+    paths = []
+    for version, groups in (("1", (("a", "b"),)), ("2", (("a",), ("b",)))):
+        meta = MachoMetadata(
+            cpu_type="ARM64",
+            filetype="MH_DYLIB",
+            exports=[MachoExport(name, is_data=True) for name in ("a", "b")],
+            data_export_groups=groups,
+        )
+        path = tmp_path / f"{version}.json"
+        save_snapshot(
+            AbiSnapshot(
+                library="lib.dylib", version=version, platform="macho", macho=meta
+            ),
+            path,
+        )
+        paths.append(str(path))
+    reset_cache_stats()
+    optimized = _run(*paths)
+    optimized_stats = cache_stats()
+    assert "exported_object_alias_changed" in optimized
+    ref = ReferenceMode()
+    ref.install(monkeypatch, _memo_sites())
+    reference = _run(*paths)
+    assert _cell_sites(M)
+    for site in _cell_sites(M):
+        assert optimized_stats[ref.names[site]]["stores"] >= 2, site
+        assert ref.calls.get(site, 0) >= 2, site
+    _assert_same(optimized, reference, M)
 
 
 def test_same_content_digest_memo_bypass_matches_default(

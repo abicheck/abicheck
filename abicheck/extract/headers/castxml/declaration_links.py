@@ -66,6 +66,16 @@ def _joined_attributes(node: dict[str, Any]) -> set[str]:
     }
 
 
+def _nullary_constructor(child: dict[str, Any], scope: tuple[str, ...]) -> bool:
+    return (
+        child.get("kind") == "CXXConstructorDecl"
+        and bool(scope)
+        and all(scope)
+        and child.get("name") == scope[-1]
+        and not any(p.get("kind") == "ParmVarDecl" for p in ast_inner(child))
+    )
+
+
 def declaration_rows(clang_root: dict[str, Any], *, cxx: bool) -> DeclarationRows:
     """``{"labels": {key: [symbol, linkage]}, "attributes": {key: tokens}}``.
 
@@ -100,15 +110,7 @@ def declaration_rows(clang_root: dict[str, Any], *, cxx: bool) -> DeclarationRow
                 record(child, c_linkage, bool(scope))
                 # CastXML 0.8 writes both A() and A(...) with no arguments.
                 # Do not infer an ellipsis from the absence of an export.
-                if (
-                    kind == "CXXConstructorDecl"
-                    and scope
-                    and all(scope)
-                    and child.get("name") == scope[-1]
-                    and not any(
-                        p.get("kind") == "ParmVarDecl" for p in ast_inner(child)
-                    )
-                ):
+                if _nullary_constructor(child, scope):
                     key = "::".join(scope)
                     ellipses[key] = (
                         child.get("variadic") is True and key not in ellipses

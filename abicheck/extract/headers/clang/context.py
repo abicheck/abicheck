@@ -54,11 +54,14 @@ from ....model.c_typeof import direct_typeof_desugaring
 from ....model.export_index import ExportMatch
 from ....model.header_surface_inputs import ExportLookup, ExportTable
 from ....model.identity import ScopePath
-from ....model.name_decoration.macho_underscore import decode_itanium, encode
 from ....name_classification import strip_anonymous_type_location
 from ...declaration_provenance import classify_origin, header_from_location
 from .ast_inner import ast_inner
 from .base_resolution import BaseLookupIndex
+from .symbol_spelling import (
+    has_explicit_asm_label as has_explicit_asm_label,
+    undecorated_symbol as undecorated_symbol,
+)
 from .template_param_indexes import TemplateParamIndex
 from .templates import build_specialization_index
 from .vtable import build_vtable, is_record_definition
@@ -338,36 +341,6 @@ def symbol_candidates(mangled: str) -> tuple[str, ...]:
     if mangled.startswith("_"):
         return (mangled, mangled[1:])
     return (mangled,)
-
-
-def has_explicit_asm_label(node: dict[str, Any]) -> bool:
-    """Whether *node* (a clang ``FunctionDecl``/``VarDecl``) carries an
-    explicit ``asm("...")`` label -- clang emits a distinct ``AsmLabelAttr``
-    child under the declaration's own ``"inner"`` list (verified against a
-    real Clang 18 install: ``void f() asm("__Zfake");`` compiled with
-    ``--target=x86_64-apple-darwin`` reports both a literal, unmangled
-    ``mangledName`` of ``"__Zfake"`` AND this attribute, distinguishing it
-    structurally from an ordinary function's compiler-computed, genuinely
-    decorated ``mangledName`` -- unlike ``DeprecatedAttr``
-    (:func:`clang_deprecated_message`), which carries an optional message
-    key, this attribute carries no useful payload; its mere presence is
-    the whole signal.
-    """
-    return any(
-        isinstance(child, dict) and child.get("kind") == "AsmLabelAttr"
-        for child in ast_inner(node)
-    )
-
-
-def undecorated_symbol(node: dict[str, Any]) -> str:
-    """*node*'s mangled name without the ``_`` a Mach-O target puts before it.
-
-    An ``asm`` label is the programmer's own spelling and is kept."""
-    symbol = str(node.get("mangledName") or "")
-    if has_explicit_asm_label(node):
-        return symbol
-    name = str(node.get("name") or "")
-    return name if name and symbol == encode(name) else decode_itanium(symbol)
 
 
 def export_lookup(

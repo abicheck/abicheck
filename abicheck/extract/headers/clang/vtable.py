@@ -200,6 +200,7 @@ from typing import Any
 from ....model.signature_normalization import canonicalize_function_signature_param_type
 from .ast_inner import ast_inner
 from .base_resolution import BaseResolver, resolver_for
+from .symbol_spelling import undecorated_symbol
 from .trailing_return import trailing_return_arrow_end
 
 
@@ -527,10 +528,6 @@ def _collect_virtual_slots(
     # own claim that an unresolved-base override is "never a false
     # positive" was true only for an IMPLICIT override -- an explicit one
     # WAS reachable as a false positive before this fix).
-    # The AST context builds vtables itself. Import here to share its
-    # declaration spelling without creating a module import cycle.
-    from .context import undecorated_symbol
-
     any_base_unresolved = own_base_unresolved
 
     for child in ast_inner(node):

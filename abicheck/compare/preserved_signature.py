@@ -176,6 +176,38 @@ def _ordinary_entry(side: AbiSnapshot, symbol: str) -> bool:
     )
 
 
+def _compiled_result_matches(
+    side: AbiSnapshot, symbol: str, result: str, fn: Function
+) -> bool:
+    layout = side.declarations.debug_layout
+    if side.macho and (
+        not layout or not (layout.has_dwarf or layout.function_signatures)
+    ):
+        return True
+    if (
+        not layout
+        or not layout.function_signatures
+        or layout.base_types.get("int") != 4
+    ):
+        return False
+    die = layout.function_signatures.get(symbol)
+    if (
+        not die
+        or die.name != symbol
+        or die.is_variadic is not False
+        or die.return_type != result
+        or die.return_pointer_depth
+        or len(fn.params) != len(die.params)
+        or any(
+            p.pointer_depth != arg.pointer_depth
+            or (arg.pointer_depth == 0 and p.type_name != arg.type)
+            for p, arg in zip(die.params, fn.params)
+        )
+    ):
+        return False
+    return True
+
+
 def _ignored_integer_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
     """A C void caller ignores a new status in volatile EAX (Win64) or W0 (Darwin arm64).
 
@@ -208,30 +240,7 @@ def _ignored_integer_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> 
         ):
             return False
         params.append(slots)
-        layout = side.declarations.debug_layout
-        if side.macho and (
-            not layout or not (layout.has_dwarf or layout.function_signatures)
-        ):
-            continue
-        if (
-            not layout
-            or not layout.function_signatures
-            or layout.base_types.get("int") != 4
-        ):
-            return False
-        die = layout.function_signatures.get(symbol)
-        if (
-            not die
-            or die.name != symbol
-            or die.is_variadic is not False
-            or die.return_type != result
-            or die.return_pointer_depth
-            or len(fn.params) != len(die.params)
-            or any(
-                p.pointer_depth != depth or (depth == 0 and p.type_name != name)
-                for p, (_, name, depth) in zip(die.params, slots)
-            )
-        ):
+        if not _compiled_result_matches(side, symbol, result, fn):
             return False
     return params[0] == params[1]
 

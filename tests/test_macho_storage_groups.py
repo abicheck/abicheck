@@ -15,8 +15,7 @@ from abicheck.model.macho_facts import MachoSymbolType
 from abicheck.serialization import load_snapshot, save_snapshot
 from abicheck.storage.extension_fact_catalog import MACHO_DATA_EXPORT_GROUPS
 from abicheck.storage.extension_facts import read_extension_fact
-from abicheck.storage.snapshot_codec import snapshot_evidence_digest
-from abicheck.storage.snapshot_encode import snapshot_to_dict
+from abicheck.storage.snapshot_codec import snapshot_evidence_digest, snapshot_to_dict
 from tests._macho_synthetic import N_EXT, N_SECT, MachoSymbol, write_dylib
 
 

@@ -146,16 +146,16 @@ def test_dumps_of_one_header_set_never_wait_in_a_circle(dumps: int) -> None:
 def _parse_context(library: Path) -> tuple[str, CompileContext | None]:
     # A Windows Clang cannot prefetch until its target is known. The
     # handoff tests know it from the producer, before the export scan.
-    driver = freestanding_dso_driver()
-    target = tuple(flag for flag in driver if flag.startswith("--target="))
-    if not target:
-        return "elf", None
     magic = library.read_bytes()[:4]
     if magic == b"\xcf\xfa\xed\xfe":
         return "macho", None
     if magic[:2] == b"MZ":
         triple = subprocess.check_output(["g++", "-dumpmachine"], text=True).strip()
         return "pe", CompileContext(gcc_option_tokens=(f"--target={triple}",))
+    if sys.platform != "win32":
+        return "elf", None
+    driver = freestanding_dso_driver()
+    target = tuple(flag for flag in driver if flag.startswith("--target="))
     return "elf", CompileContext(gcc_path=driver[0], gcc_option_tokens=target)
 
 
@@ -202,7 +202,13 @@ def _library(tmp_path: Path, name: str) -> tuple[Path, Path]:
     source = tmp_path / "api.cpp"
     source.write_text('#include "api.hpp"\nint exported() { return 0; }\n')
     library = tmp_path / "libapi.so"
-    driver = ["g++"] if name == "templates" else freestanding_dso_driver()
+    # Exercise the host parser, including Mach-O on Apple silicon. Only
+    # Windows uses freestanding ELF for headers without a standard library.
+    driver = (
+        freestanding_dso_driver()
+        if sys.platform == "win32" and name != "templates"
+        else ["g++"]
+    )
     subprocess.run(
         [*driver, "-shared", "-fPIC", "-g", str(source), "-o", str(library)], check=True
     )
@@ -407,10 +413,11 @@ def test_every_dump_takes_the_cache_locks_in_one_order(
     monkeypatch.setenv("ABICHECK_AST_FRONTEND", "castxml")
     monkeypatch.setenv("ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB", stream_mib)
     header, library = _library(tmp_path, name)
+    fmt, context = _parse_context(library)
     for _request in range(2):
         with ast_acquisition_scope():
             for version in ("1.0", "2.0"):
-                run_dump(library, "elf", [header], [], version, "c++")
+                run_dump(library, fmt, [header], [], version, "c++", compile=context)
     kinds = {tuple(lock.split(":")[0] for lock in pair) for pair in waits}
     assert {lock.split(":")[0] for lock in held} >= {"ast", "projection"}
     # A streamed document's projection is locked under the AST's lock.

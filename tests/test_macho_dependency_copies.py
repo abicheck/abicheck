@@ -56,3 +56,19 @@ def test_macho_dependency_copy_keeps_the_finding(
     assert result.verdict is (
         Verdict.COMPATIBLE if compatible else Verdict.COMPATIBLE_WITH_RISK
     )
+
+
+def test_libcxx_template_arguments_do_not_own_the_enclosing_method() -> None:
+    from abicheck.extract.stdlib_local_origin import is_user_specializable_std_symbol
+
+    # Clang 22, arm64-apple-macos13, std::map<int, std::string>::operator[].
+    tree = (
+        "_ZNSt3__16__treeINS_12__value_typeIiNS_12basic_stringIcNS_11char_traitsIcE"
+        "ENS_9allocatorIcEEEEEENS_19__map_value_compareIiNS_4pairIKiS7_EENS_4lessI"
+        "iEEEENS5_ISC_EEE12__find_equalB9nqe220108IiEENSA_IPNS_15__tree_end_nodeIP"
+        "NS_16__tree_node_baseIPvEEEERSN_EERKT_"
+    )
+    assert not is_user_specializable_std_symbol(tree)
+    assert is_user_specializable_std_symbol(
+        "_ZNSt3__111char_traitsI6MyCharE6lengthEPKS1_"
+    )
