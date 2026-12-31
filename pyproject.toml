@@ -378,7 +378,8 @@ source_paths = ["abicheck"]
 # exist is harmless (mutmut skips it), so this is deliberately generous rather
 # than minimal — the failure mode of a missing entry is a dead lane.
 also_copy = [
-    "research/standard-space/single-factors",
+    # The two-build audit joins the SysV ledgers, evidence and measured profiles.
+    "research/standard-space",
     ".github",
     ".pre-commit-config.yaml",
     # ruff's own config, and the reason the lane aborted at *stats collection*
@@ -402,7 +403,6 @@ also_copy = [
     "research/onedal-coverage/product",
     # mutmut copies individual files without creating their parent directories.
     "research/onedal-sycl-usm",
-    "research/standard-space/release-edits",
     # tests/test_adr061_gap_b_facades.py::test_public_root_surfaces_matches_
     # the_reviewed_exception_set reads the real architecture/modules.yaml
     # directly (it's checking the reviewed public_root_surfaces exception

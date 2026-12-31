@@ -24,7 +24,7 @@
       "abicheck/extract/build/compile_db_flags.py": "2ac9bd865c5fef356f92e6012ab27040a3e5b88566b1ad37a09af84704261cb9",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "d342c0ac29ae7a3d6903ee1cc3cd23f8b83a715a3bcdff37f953632ef41d46bc",
-      "abicheck/extract/builtin_abi.py": "d0e3ebec73a16241f3ec4617189905a0a5f30d6ba4857863803c44fa02b66df8",
+      "abicheck/extract/builtin_abi.py": "0ae418499ed343fa10fe31c937a7347e03fd862f06d1e9a7a62c54b7f9fa0bf2",
       "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "446d79bd91151fe1028b24ea207a35c8931d95d48fba6b24f2cb7e7feb0b1912",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "71bca1529c3e40d61c1315096bbb2b1e6dd345a17b6e3bc599cacccdd40130d4",
+    "fingerprint": "21defa5be9a6d08549adbc9486cf5285525390d925a4be1641ec2911234c2289",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 register losses and x87 mode, Clang template arguments, MinGW CRT aliases, C definition evidence and target layouts."
+    "reason": "Track AMD64 register losses and x87 mode, Clang template arguments, MinGW CRT aliases, C definitions and cross-target builtin layouts."
   },
   "resolver": {
     "files": {

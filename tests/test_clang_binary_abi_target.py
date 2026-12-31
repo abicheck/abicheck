@@ -559,3 +559,22 @@ def test_mingw_clang_reads_layout_without_a_windows_crt(
     assert abi.layout["long"] == (4, 4)
     assert abi.layout["long long"] == (8, 8)
     assert ("__int128" in abi.layout) == (bits == 64)
+
+
+@pytest.mark.integration
+def test_linux_lp64_clang_reads_layout_without_a_target_runtime() -> None:
+    from abicheck.extract.builtin_abi import probe_builtin_abi
+    from abicheck.model.abi_fundamental import FundamentalEncoding
+
+    flags = ("-nostdlib", "-nostdinc")
+    abi = probe_builtin_abi("clang", ("--target=x86_64-linux-gnu", *flags))
+    assert abi is not None
+    assert abi.layout["long"] == (8, 8)
+    assert abi.layout["_Bool"] == (1, 1)
+    assert abi.layout["float"] == (4, 4)
+    assert abi.layout["long double"] == (16, 16)
+    assert abi.sysv_long_double_encoding == FundamentalEncoding.X87_EXTENDED
+    assert abi.layout["__float128"] == (16, 16)
+    assert (
+        probe_builtin_abi("clang", ("--target=no-such-cpu-linux-gnu", *flags)) is None
+    )

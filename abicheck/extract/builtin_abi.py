@@ -18,9 +18,9 @@
 Both header frontends need the same fact for a builtin: the clang AST (direct
 frontend, and the castxml<-clang sidecar) names a builtin in its canonical
 spelling (``unsigned int``, ``_Bool``), and gives no size or alignment. Those
-come from the compiler itself: :func:`probe_builtin_abi` compiles and runs a
-program that prints ``sizeof``/``_Alignof`` for each builtin on the target the
-header parse used, and reads ``__CHAR_UNSIGNED__`` for a plain ``char``. The
+come from the compiler itself. :func:`probe_builtin_abi` reads target
+``sizeof``/``_Alignof`` constants from Clang IR or from a compiled program,
+and reads ``__CHAR_UNSIGNED__`` for a plain ``char``. The
 encoding class is the closed set of builtin names below (the C type system's
 own names, never a user spelling).
 
@@ -300,12 +300,22 @@ def plain_char_is_unsigned(cc_bin: str, option_tokens: tuple[str, ...]) -> bool 
     return _plain_char_probe(cc_bin, option_tokens)[0]
 
 
-def _mingw_builtin_layout(
-    cc_bin: str, options: tuple[str, ...], src: Path, plain_char: bool
+def _ir_builtin_layout(
+    cc_bin: str,
+    options: tuple[str, ...],
+    src: Path,
+    plain_char: bool,
+    types: tuple[str, ...],
+    encoding: FundamentalEncoding | None,
 ) -> BuiltinAbi | None:
-    """Read target constants without linking a MinGW CRT or running a PE."""
+    """Read constants for a cross target without its CRT or a target runner."""
+    triple = (
+        r"x86_64-[a-zA-Z0-9_]+-linux-gnu"
+        if encoding is not None
+        else r'[^"]+-windows-gnu[^"]*'
+    )
     rows = []
-    for i, name in enumerate(_PROBED):
+    for i, name in enumerate(types):
         row = f"const int abi_layout_{i}[] = {{sizeof({name}), _Alignof({name})}};"
         if guard := _TARGET_GUARDED.get(name):
             row = f"#ifdef {guard}\n{row}\n#endif"
@@ -315,13 +325,11 @@ def _mingw_builtin_layout(
     if (
         ir is None
         or ir.returncode
-        or not re.search(
-            r'^target triple = "[^"]+-windows-gnu[^"]*"$', ir.stdout, re.MULTILINE
-        )
+        or not re.search(rf'^target triple = "{triple}"$', ir.stdout, re.MULTILINE)
     ):
         return None
     layout = {}
-    for i, name in enumerate(_PROBED):
+    for i, name in enumerate(types):
         match = re.search(
             rf"^@abi_layout_{i} = .*constant \[2 x i32\] \[i32 (\d+), i32 (\d+)\]",
             ir.stdout,
@@ -331,14 +339,14 @@ def _mingw_builtin_layout(
             layout[name] = (int(match[1]), int(match[2]))
         elif name not in _TARGET_GUARDED:
             return None
-    return BuiltinAbi(plain_char, layout)
+    return BuiltinAbi(plain_char, layout, encoding)
 
 
 @memoized(witness=_compiler_witness)
 def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi | None:
     """The builtin layout and plain-char signedness of *cc_bin* under *option_tokens*.
 
-    For explicit MinGW targets read the constants from compiler output.
+    For explicit MinGW or Linux AMD64 LP64 targets read the constants from compiler output.
     Otherwise compile and run the probe with the header parser's compiler
     and options. Return None if neither method can establish the layout.
     """
@@ -351,10 +359,17 @@ def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi
     with tempfile.TemporaryDirectory(prefix="abicheck-builtin-abi-") as tmp:
         src = Path(tmp) / "probe.c"
         if any(
-            t.startswith("--target=") and ("-mingw" in t or "-windows-gnu" in t)
+            t.startswith("--target=")
+            and (
+                "-mingw" in t
+                or "-windows-gnu" in t
+                or (encoding is not None and t.endswith("-linux-gnu"))
+            )
             for t in option_tokens
         ):
-            if target := _mingw_builtin_layout(cc_bin, option_tokens, src, plain_char):
+            if target := _ir_builtin_layout(
+                cc_bin, option_tokens, src, plain_char, types, encoding
+            ):
                 return target
         exe = Path(tmp) / "probe"
         src.write_text(_PROBE_SOURCE.replace("@BODY@", body), encoding="utf-8")

@@ -82,11 +82,43 @@ def _predefined(cc: str, words: tuple[str, ...]) -> dict[str, str] | None:
     return {parts[1]: parts[2] if len(parts) > 2 else "" for parts in lines}
 
 
-def _check(cc: str, words: tuple[str, ...], target: str, driver: str) -> None:
+def _mingw_thread_profile(cc: str) -> tuple[str, str | None]:
+    # The effective driver may load additional specs after its built-ins.
+    # Observe the three possible configurations independently of -dM.
+    source = "#ifdef _REENTRANT\nthread_mode _REENTRANT\n#else\nno_threads\n#endif\n"
+    profile = []
+    for options in ([], ["-pthread"], ["-fopenmp"]):
+        run = subprocess.run(
+            [cc, *options, "-E", "-P", "-xc++", "-"],
+            input=source,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        tokens = run.stdout.split()
+        assert tokens in (["thread_mode", "1"], ["no_threads"]), (cc, options, tokens)
+        profile.append(tokens[0] == "thread_mode")
+    return {
+        (True, True, True): (cc + "-posix", "1"),
+        (False, True, True): (cc + "-win32", "1"),
+        (False, False, False): (cc, None),
+    }[tuple(profile)]
+
+
+def _check(
+    cc: str, words: tuple[str, ...], target: str, driver: str, thread_value: str | None
+) -> None:
     real = _predefined(cc, words)
     if real is None:  # options that cannot stand together
         return
     said = option_macros([driver, *words, "-c", "a.cpp"], target_triple=target)
+    if cc == "g++" and "mingw" in target and "-D_REENTRANT=1" not in words:
+        if "-pthread" in words or "-fopenmp" in words:
+            assert real.get("_REENTRANT") == thread_value, (target, driver, words)
+            if driver == cc:
+                assert "_REENTRANT" not in said
+            else:
+                assert said["_REENTRANT"] == thread_value
     for name, value in said.items():
         assert real.get(name) == value, (cc, words, name)
 
@@ -97,22 +129,12 @@ def test_one_and_two_options_agree_with_the_compiler(cc):
     if shutil.which(cc) is None:
         pytest.skip(f"{cc} not installed")
     target = subprocess.check_output([cc, "-dumpmachine"], text=True).strip()
-    driver = cc
+    driver, thread_value = cc, None
     if cc == "g++" and "mingw" in target:
-        # A distribution can install either driver under the bare g++ name.
-        specs = subprocess.check_output([cc, "-dumpspecs"], text=True)
-        if "%{!no-pthread:-D_REENTRANT}" in specs:
-            driver += "-posix"
-        elif "%{pthread:-D_REENTRANT}" in specs:
-            driver += "-win32"
-        else:
-            assert "-D_REENTRANT" not in specs
-            for words in ((), ("-pthread",), ("-fopenmp",)):
-                real = _predefined(cc, words)
-                assert real is not None and "_REENTRANT" not in real
+        driver, thread_value = _mingw_thread_profile(cc)
     pairs = itertools.permutations(WORDS, 2)
     for words in [(), *((w,) for w in WORDS), *itertools.islice(pairs, 0, None, 3)]:
-        _check(cc, words, target, driver)
+        _check(cc, words, target, driver, thread_value)
 
 
 @pytest.mark.parametrize(

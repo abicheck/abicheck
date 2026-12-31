@@ -502,11 +502,15 @@ CXX_COMMON_STD = Seed(
 
 
 def _swapped_steps() -> tuple[Step, ...]:
+    # Both implementations allocate an integer and move a map. Otherwise a
+    # change in MinGW runtime imports can obscure the private type changes.
     old = Form(
         "int $(int v);",
-        "int $(int v) { std::map<int, int> a, b; a[v] = 1; b = std::move(a); "
-        "std::pair<int, int> p(v, 1), q; q = p; q = std::move(p); "
-        "return (int)b.size() + q.first; }",
+        "int $(int v) { using Entry = std::pair<int, int>; "
+        "std::unique_ptr<int> u(new int(1)); "
+        "std::map<int, int> a, b; a[v] = *u; b = std::move(a); "
+        "Entry p(v, b[v]), q; q = p; q = std::move(p); "
+        "return q.first + q.second; }",
         "r = $(2);",
     )
     return (
@@ -516,8 +520,10 @@ def _swapped_steps() -> tuple[Step, ...]:
             old,
             Form(
                 old.header,
-                "int $(int v) { std::tuple<int, long> p(v, 1), q; q = p; "
-                "q = std::move(p); std::unique_ptr<int> u(new int(1)); "
+                "int $(int v) { using Entry = std::tuple<int, long>; "
+                "std::map<int, long> a, b; a[v] = 1; b = std::move(a); "
+                "Entry p(v, b[v]), q; q = p; q = std::move(p); "
+                "std::unique_ptr<int> u(new int(std::get<1>(q))); "
                 "return std::get<0>(q) + *u; }",
             ),
             "none",
