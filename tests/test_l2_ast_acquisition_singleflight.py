@@ -702,23 +702,7 @@ def six_dso_release(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _is_raw_ast_acquisition(backend: str) -> bool:
-    """Whether an acquisition-table entry is a real raw-AST acquisition.
-
-    The partition here used to be implicit -- "anything whose backend does not
-    end in ``-surface`` is a raw AST key" -- which held only while the
-    shared table carried exactly two kinds of entry. It is a catch-all, so the
-    moment a third kind joined it was silently counted as an AST acquisition:
-    ``dumper_clang``'s template-parameter index bundle (one per raw AST, its
-    own key namespace) is neither an AST nor a normalization, and counting it
-    as a raw key broke "one decode per distinct raw key" below with no decode
-    to match it.
-
-    Stated as an explicit exclusion list rather than an allow-list of AST
-    backends, so a frontend this file does not know about still counts as raw
-    (the conservative direction), and imported from the owning module rather
-    than spelled again here, so renaming the namespace cannot leave this
-    stale.
-    """
+    """Count all frontend keys except known derived surfaces and indexes."""
 
     from abicheck.dumper_clang import _TEMPLATE_PARAM_INDEX_NAMESPACE
 
@@ -798,12 +782,8 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
         "_read_castxml_cache",
         lambda: counters.raw_decodes.append("xml"),
     )
-    # A projection sidecar is a derived artifact, not a raw AST decode: a
-    # retained-table hit offers the cache entry to the header-graph attach
-    # (`run_ast_acquisition_offering_entry`), which then reads the sidecar
-    # instead of re-projecting the tree. Those reads are not counted here.
-    # Per thread: the release fan-out runs two workers, and one worker's
-    # sidecar read must not hide the other's raw decode.
+    # Count raw AST decodes separately from projection sidecar reads. Keep
+    # that distinction per worker so a sidecar read cannot hide a raw decode.
     in_sidecar = threading.local()
     # ``dumper_cache.json`` is the process-wide ``json`` module, so a bare
     # wrapper would also count every unrelated ``json.loads`` -- notably each
