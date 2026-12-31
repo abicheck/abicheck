@@ -16,6 +16,8 @@ from abiforge.run.sysv_boundary_audit import (
     audit,
     obligations,
     saved_gprs,
+    summary,
+    trait_matrix,
     write_records,
     write_table,
 )
@@ -154,7 +156,7 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     archived = [
         row for row in rows if row["native_fixture_floor"] != "fresh-native-probe"
     ]
-    assert len(archived) == 186 and len(rows) == 205
+    assert len(archived) == 186 and len(rows) == 206
     assert len({row["slot"] for row in rows}) == 30
     assert sum(row["checker_coverage"] == "conditional" for row in archived) == 38
     assert all(
@@ -191,10 +193,27 @@ def test_sysv_campaign_and_representative_tables() -> None:
     entries = obligations(audit())
     assert len({r["rule"] for r in entries}) == len(entries)
     assert {"H3×V4", "D2×S4", "L3×C1×C3"} <= {r["rule"] for r in entries}
-    assert all(row["remaining"] for row in entries)
-    for name, records in (("obligations", entries), ("gpr", saved_gprs())):
+    assert all(row["remaining"] and row["anchors"] for row in entries)
+    assert len(entries) == 70
+    assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
+        ("mapped", "open", "open"): 65,
+        ("proved", "proved", "tested"): 5,
+    }
+    for name, records in (
+        ("obligations", entries),
+        ("gpr", saved_gprs()),
+        ("traits", trait_matrix()),
+    ):
         table = StringIO()
         write_records(table, records)
         assert table.getvalue() == (RESEARCH / f"sysv-{name}.csv").read_text(
             encoding="utf-8"
         )
+
+
+def test_summary_distinguishes_conditions_from_minima() -> None:
+    totals = summary(audit())
+    assert list(totals["lowest_listed_level"].values()) == [52, 39, 35, 23, 15, 0]
+    assert sum(totals["condition_only"].values()) == 42
+    assert totals["witnesses"] == 206
+    assert totals["operations"] == 7 and totals["slots"] == 30

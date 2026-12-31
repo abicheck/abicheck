@@ -1,0 +1,17 @@
+old.DWARF,old.headers,new.DWARF,new.headers,route
+0,0,0,0,missing
+0,0,0,1,missing
+0,0,1,0,missing
+0,0,1,1,missing
+0,1,0,0,missing
+0,1,0,1,declaration
+0,1,1,0,declaration
+0,1,1,1,declaration
+1,0,0,0,missing
+1,0,0,1,declaration
+1,0,1,0,debug
+1,0,1,1,debug
+1,1,0,0,missing
+1,1,0,1,declaration
+1,1,1,0,debug
+1,1,1,1,debug

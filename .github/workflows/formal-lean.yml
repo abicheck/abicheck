@@ -398,6 +398,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_empty_members.csv "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
           lake env lean --run SysvCxxMixedBasesExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
           diff -u ../fixtures/sysv_cxx_mixed_bases.csv "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          lake env lean --run SysvCxxMixedBaseReports.lean > "$RUNNER_TEMP/sysv_cxx_mixed_base_reports.tsv"
+          diff -u ../fixtures/sysv_cxx_mixed_base_reports.tsv "$RUNNER_TEMP/sysv_cxx_mixed_base_reports.tsv"
           lake env lean --run SysvCxxNestedPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
           diff -u ../fixtures/sysv_cxx_nested_padding.csv "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
           lake env lean --run SysvCxxNestedPaddingExport.lean chains > "$RUNNER_TEMP/sysv_cxx_nested_padding_chains.csv"

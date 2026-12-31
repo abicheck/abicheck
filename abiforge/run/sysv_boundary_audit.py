@@ -7,6 +7,8 @@ import argparse
 import csv
 import json
 import re
+from collections import Counter
+from itertools import product
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -252,6 +254,42 @@ def _interaction_links(rules: dict[str, int]) -> list[tuple[str, str, str]]:
     return [(a, b, campaigns[f"{a}×{b}"]) for a, b in edges]
 
 
+def trait_matrix() -> list[dict[str, str]]:
+    """One fixed receive(Input) ABI transition, all evidence subsets."""
+    rows = []
+    for ld, lh, rd, rh in product((False, True), repeat=4):
+        route = "missing"
+        if ld and rd:
+            route = "debug"
+        elif (ld or lh) and (rd or rh):
+            route = "declaration"
+        rows.append(
+            {
+                "old.DWARF": str(int(ld)),
+                "old.headers": str(int(lh)),
+                "new.DWARF": str(int(rd)),
+                "new.headers": str(int(rh)),
+                "route": route,
+            }
+        )
+    return rows
+
+
+def _trait_proofs() -> list[str]:
+    # Each example checks a concrete evidence row. The model's reduction
+    # theorem covers arbitrary prefix state, slot index and symbol spelling.
+    checks = []
+    for sample in trait_matrix():
+        ld, lh, rd, rh = (
+            "true" if sample[k] == "1" else "false"
+            for k in ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
+        )
+        checks.append(
+            f"example : AbiLean.SysvCxxInvisibleCall.TraitPair.route ⟨{ld}, {lh}⟩ ⟨{rd}, {rh}⟩ = .{sample['route']} := by decide"
+        )
+    return checks
+
+
 def saved_gprs() -> list[dict[str, str]]:
     registers = ("RBX", "RBP", "R12", "R13", "R14", "R15")
     return [
@@ -273,29 +311,70 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     archived = json.loads(
         (RESEARCH / "two-build-evidence.json").read_text(encoding="utf-8")
     )["classes"]
+    inventory = (ROOT / "docs/contribute/plans/abiforge-abi-inventory.md").read_text(
+        encoding="utf-8"
+    )
+    anchors = {
+        rule: anchor.replace(";", ",")
+        for rule, anchor in re.findall(
+            r"^\| ([A-Z]\d+) \| [^|]+ \| [^|]+ \| ([^|]+) \|$", inventory, re.M
+        )
+    }
+    if anchors.keys() != rules.keys():
+        raise ValueError("missing specification anchors")
+    anchors["R2"] = "Itanium §3.1.1, AMD64 psABI §3.2.3"
+    additional = {
+        "L4×H2": "track empty-type conflicts at reused tail offsets",
+        "R2×C1×C3": "replay changed traits and exact text for all stack phases",
+        "H3×V4×V2": "resolve construction-phase receiver adjustment through the selected VTT entry",
+        "S2×S4×D2×R4": "trace versioned TLS initialization through scope changes and retry",
+    }
+    extra_codes = {
+        "L1": "var_type_changed",
+        "A4": "type_size_changed",
+        "D1": "symbol_size_changed",
+        "V4": "vtt_entry_target_changed",
+        "R3": "array_cookie_changed",
+        "S3": "needed_added",
+        "D4": "glibcxx_dual_abi_changed",
+    }
     campaigns: dict[str, list[str]] = {}
     for command, labels in PROBES.values():
         for label in labels.split():
             if "×" in label:
                 campaigns.setdefault(label, []).append(command)
     result = []
-    for label in [*rules, *sorted(campaigns)]:
+    for label in [*rules, *sorted(campaigns.keys() | additional.keys())]:
         parts = label.split("×")
         name = rules[label]["representative"] if label in rules else ""
         witness = witnesses.get(name, {})
-        diagnostic = archived.get(name, {}).get("diagnostic")
+        sample = archived.get(name, {})
+        diagnostic = (
+            sample.get("diagnostic")
+            or sample.get("diagnostics")
+            or extra_codes.get(label)
+        )
         result.append(
             {
                 "rule": label,
+                "anchors": " + ".join(dict.fromkeys(anchors[part] for part in parts)),
+                "effect": " × ".join(rules[part]["scope"] for part in parts),
                 "slots": "+".join(rules[part]["slot"] for part in parts),
                 "theorem": "slot_complete",
-                "native": witness.get("evidence") or " | ".join(campaigns[label]),
-                "diagnostic": json.dumps(diagnostic) if diagnostic else "unknown",
+                "native": witness.get("evidence")
+                or " | ".join(campaigns.get(label, []))
+                or "pending",
+                "diagnostic": diagnostic
+                if isinstance(diagnostic, str)
+                else json.dumps(diagnostic)
+                if diagnostic
+                else "unknown",
                 "profiles_old_new": witness.get("minimal_profiles") or "unknown",
                 "model": "mapped",
                 "generator": "open",
                 "checker": "open",
-                "remaining": witness.get("external_fact")
+                "remaining": additional.get(label)
+                or witness.get("external_fact")
                 or (
                     "prove joint transition and replay paired minima"
                     if len(parts) > 1
@@ -306,6 +385,8 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     result.append(
         {
             "rule": "AMD64 §3.2.1 PUSH×XOR×POP",
+            "anchors": "AMD64 psABI §3.2.1",
+            "effect": "caller resumes with clobbered GPRs",
             "slots": "savedRegisters",
             "theorem": "SavedGpr.regression + complete + exactDiagnostic + needBoth",
             "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
@@ -317,7 +398,104 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "remaining": "machine-code refinement outside the abstract push/clear/restore semantics",
         }
     )
+    result.append(
+        {
+            "rule": "R2×C1 receive(Input)",
+            "anchors": anchors["R2"],
+            "effect": "two eightbytes become one invisible pointer",
+            "slots": "argument",
+            "theorem": "SysvCxxInvisibleCall.TraitPair.visible + reduction + requires_both",
+            "native": "tests/test_sysv_cxx_invisible_call.py::test_sysv_cxx_invisible_call_replay",
+            "diagnostic": "value_abi_trait_changed",
+            "profiles_old_new": json.dumps(
+                {
+                    "DWARF text": [["old.DWARF", "new.DWARF"]],
+                    "declaration text": [
+                        ["old.headers", "new.DWARF"],
+                        ["old.DWARF", "new.headers"],
+                        ["old.headers", "new.headers"],
+                    ],
+                },
+                separators=(",", ":"),
+            ),
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove extraction of the parameter identity and call trait from compiler output",
+        }
+    )
+    result.append(
+        {
+            "rule": "S2×S4×D2×R4 local V1 alias split",
+            "anchors": "ELF gABI symbol table, GNU dlvsym and dlmopen, AMD64 psABI §10.3",
+            "effect": "first-use TLS write stops reaching the second name",
+            "slots": "version+bindingIdentity+tlsAddress+aliasIdentity+guard",
+            "theorem": "VersionedTls.first_use + isolated + retry + reduction + needBoth",
+            "native": witnesses["versioned-tls-alias-first-use"]["evidence"],
+            "diagnostic": "exported_object_alias_changed",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "loader refinement with interposition and competing definitions",
+        }
+    )
+    result.append(
+        {
+            "rule": "H3×V4×V2 V-in-L-in-D",
+            "anchors": "Itanium §2.5–2.6 and §3.2",
+            "effect": "construction receiver changes with constant return value",
+            "slots": "constructionTable+adjustment",
+            "theorem": "SysvCxxVttDispatch.receiver_break + entryReport_exact + stripped_insufficient",
+            "native": "tests/test_sysv_vtt_virtual_thunk.py::test_vtt_virtual_thunk_receiver",
+            "diagnostic": "vtt_entry_target_changed",
+            "profiles_old_new": '[["old.namedELF","new.namedELF"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "derive the receiver path from arbitrary table groups and linker relocations",
+        }
+    )
+    result.append(
+        {
+            "rule": "L4×H2 shared Tag in Layout",
+            "anchors": "Itanium §2.4, AMD64 psABI §3.1",
+            "effect": "same-type empty subobject displaces the carrier and tail",
+            "slots": "address+extent",
+            "theorem": "SysvCxxMixedBases.placement_exact + exact_report + minimum_reports + shape_insufficient",
+            "native": "tests/test_sysv_cxx_mixed_bases.py::test_sysv_cxx_mixed_bases_native",
+            "diagnostic": "base_class_offset_changed + type_field_offset_changed + base_class_position_changed + optional tail_padding_reuse_changed",
+            "profiles_old_new": '{"offsets":[["old.DWARF","new.DWARF"]],"with data size":[["old.headers","new.headers"]]}',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "generalize identity conflicts beyond two bases with a common empty ancestor",
+        }
+    )
     return result
+
+
+def summary(rows: list[dict[str, str]]) -> dict[str, Any]:
+    """Count recorded observations. A conditional level never certifies a verdict."""
+    ledger = obligations(rows)
+    levels = Counter()
+    conditional = Counter()
+    for row in rows:
+        if row["checker_coverage"] == "conditional":
+            conditional[row["condition_levels"]] += 1
+        else:
+            levels[row["condition_levels"].split(" | ")[0]] += 1
+    return {
+        "witnesses": len(rows),
+        "slots": len({r["slot"] for r in rows}),
+        "operations": len({r["operation"] for r in rows}),
+        "lowest_listed_level": {f"L{i}": levels[f"L{i}"] for i in range(6)},
+        "condition_only": dict(sorted(conditional.items())),
+        "obligations": len(ledger),
+        "model_proved": sum(r["model"] == "proved" for r in ledger),
+        "generator_proved": sum(r["generator"] == "proved" for r in ledger),
+        "checker_tested": sum(r["checker"] == "tested" for r in ledger),
+    }
 
 
 def write_records(stream: TextIO, records: list[dict[str, str]]) -> None:
@@ -366,7 +544,7 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         ),
         "direction-flag-on-return": ("fd c3", "directionFlag := true"),
     }
-    machine_proofs = []
+    machine_proofs = _trait_proofs()
     for name, (code, effect) in machine_cases.items():
         row = rows[indices[name]]
         if (row["condition_levels"], row["checker_coverage"]) != ("L0", "binary"):
@@ -403,6 +581,7 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
     return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor
+import AbiLean.SysvCxxInvisibleCall
 
 open AbiLean.SysvBoundary
 set_option maxRecDepth 4096
@@ -465,11 +644,15 @@ def main() -> None:
     output.add_argument("--lean", action="store_true")
     output.add_argument("--l2-blockers", action="store_true")
     output.add_argument("--obligations", action="store_true")
+    output.add_argument("--summary", action="store_true")
+    output.add_argument("--traits", action="store_true")
     output.add_argument("--gpr", action="store_true")
     args = parser.parse_args()
     rows = audit()
     if args.lean:
         print(lean_checks(rows))
+    elif args.summary:
+        print(json.dumps(summary(rows), indent=2))
     elif args.l2_blockers:
         print(json.dumps(l2_blockers(rows), indent=2))
     else:
@@ -477,6 +660,8 @@ def main() -> None:
 
         if args.obligations:
             write_records(sys.stdout, obligations(rows))
+        elif args.traits:
+            write_records(sys.stdout, trait_matrix())
         elif args.gpr:
             write_records(sys.stdout, saved_gprs())
         else:

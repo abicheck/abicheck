@@ -425,3 +425,82 @@ theorem needBoth :
 
 end SavedGpr
 end AbiLean.SysvBoundary
+
+namespace AbiLean.SysvBoundary.VersionedTls
+
+/- The two V1 definitions are resolved through the same local handle.
+   A block is indexed by namespace and thread. The version and spelling
+   are fixed, while the offset and initial value may vary across builds. -/
+structure Build where
+  counter : Nat
+  mirror : Nat
+  seed : Nat
+
+abbrev Block := Nat × Nat
+abbrev Address := Block × Nat
+abbrev Store := Address → Nat
+
+def same (b : Build) := decide (b.counter = b.mirror)
+
+def write (m : Store) (a : Address) (v : Nat) : Store :=
+  fun x => if x = a then v else m x
+
+structure State where
+  memory : Store
+  ready : Block → Bool
+
+def touch (b : Build) (k : Block) (s : State) : State :=
+  if s.ready k then s else
+    ⟨write s.memory (k, b.counter) b.seed, fun x => decide (x = k) || s.ready x⟩
+
+theorem isolated (b : Build) (s : State) (k j : Block) (ne : j ≠ k) (i : Nat) :
+    (touch b k s).memory (j, i) = s.memory (j, i) ∧
+    (touch b k s).ready j = s.ready j := by
+  unfold touch
+  split <;> simp [write, ne]
+
+theorem first_use (b : Build) (s : State) (k : Block) (fresh : s.ready k = false) :
+    (touch b k s).memory (k, b.mirror) =
+      if same b then b.seed else s.memory (k, b.mirror) := by
+  simp [touch, fresh, write, same, eq_comm]
+
+theorem retry (b : Build) (s : State) (k : Block) (value : Nat) :
+    let ready := touch b k s
+    let changed := { ready with memory := write ready.memory (k, b.counter) value }
+    touch b k changed = changed := by
+  have h : (touch b k s).ready k = true := by
+    unfold touch
+    split <;> simp_all
+  dsimp only
+  rw [touch]
+  exact if_pos h
+
+def sample (shared : Bool) : Build := ⟨0, if shared then 0 else 4, 7⟩
+
+theorem normal (b : Build) : same (sample (same b)) = same b := by
+  generalize same b = k
+  cases k <;> decide
+
+abbrev Finding := String × String × String × String × String
+
+def finding (symbol : String) (l r : Bool) : Finding :=
+  let group := "counter@V1, mirror@V1"
+  let x := if l then group else symbol
+  let y := if r then group else symbol
+  ("exported_object_alias_changed", symbol, x, y,
+    s!"Exported object storage aliases changed for {symbol} ({x} → {y})")
+
+def report (a b : Build) : Bool × List Finding :=
+  if same a = same b then (false, [])
+  else (true, ["counter@V1", "mirror@V1"].map fun n => finding n (same a) (same b))
+
+theorem reduction (a b : Build) :
+    report (sample (same a)) (sample (same b)) = report a b := by
+  simp only [report, normal]
+
+theorem needBoth :
+    let a := sample true
+    let b := sample false
+    (report a b).1 ≠ (report a a).1 ∧ (report a b).1 ≠ (report b b).1 := by decide
+
+end AbiLean.SysvBoundary.VersionedTls

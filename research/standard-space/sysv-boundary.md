@@ -64,7 +64,7 @@ decision procedure for eventual termination or equivalence. [P0 rule inventory](
 ## Crosswalk and minimum evidence
 
 [The evidence table](sysv-boundary-evidence.csv) contains a row for each
-of the **186 original fixtures plus 19 added native witnesses**. Every
+of the **186 original fixtures plus 20 added native witnesses**. Every
 one of the 30 model slots has at least one witness mapped to it. A row
 uses the primary observable part of the operation. A composed fixture
 can exercise other parts as well. The Lean check proves exact agreement
@@ -236,11 +236,29 @@ both sides. A symmetric profile applies to both. Unknown means there is
 no linked result for that field. A campaign command nominates a probe,
 without certifying its result.
 
-For the additional saved-register row, the model and generator are proved
-and the checker was tested, each for 1 of 62 rows under this stronger
-criterion. The other 61 require family-wide proofs and checker replay.
-This denominator measures the current ledger. It cannot bound the
-number of rules in the specifications.
+| Iteration | Ledger | Model proved | Exact generator proved | Checker tested on minimal profiles |
+| --- | ---: | ---: | ---: | ---: |
+| Initial 40 rules and 21 campaign combinations | 61 | 0 | 0 | 0 |
+| Saved-register experiment | 62 | 1 | 1 | 1 |
+| Four cross-family obligations, matched parameter and local TLS experiments | 68 | 3 | 3 | 3 |
+| Named VTT receiver experiment | 69 | 4 | 4 | 4 |
+| Mixed empty and nonempty bases | 70 | 5 | 5 | 5 |
+
+These counts apply a family-wide criterion to each row. Earlier proofs for
+parts of those families remain useful. The 65 open rows include the wider
+versions of the new C++ experiments. No count bounds the number of
+rules in the specifications. The additional `pending` interactions track
+overlapping subobjects with tail reuse, invisible arguments after spills,
+construction thunks and versioned TLS with retry. The bounded
+experiments below constrain these interactions further.
+
+The 206 witness rows include 164 unconditional sample profiles. Grouped
+by the lowest **listed** level, 52 use L0, 39 L1 (36 also list L2), 35 L2,
+23 L3, 15 L4 and zero L5. This statistic can understate a multi-case
+fixture's maximum requirement. Among 42 conditional rows, 21 observe the
+condition at L0, one at L1 or L2, 18 at L4 and two at L4 with L5. The
+deployment fact is separate. These are inventory counts. The historical
+receipts were not all rerun at this revision.
 
 ### Saved-register experiment
 
@@ -281,5 +299,122 @@ restores its own caller's registers. Only the two DSOs enter the checker.
 python -m pytest tests/unit/extract/test_elf_sysv_return.py -k masks --durations=0 -vv
 python -m pytest -m integration tests/test_sysv_boundary_witnesses.py -k saved_register_matrix
 python -m abiforge.run.sysv_boundary_audit --lean > /tmp/SysvBoundaryChecks.lean
-(cd formal/lean && lake build AbiLean.SysvBoundary AbiLean.CAbiEvidenceFloor && lake env lean /tmp/SysvBoundaryChecks.lean)
+(cd formal/lean && lake build AbiLean.SysvBoundary AbiLean.CAbiEvidenceFloor AbiLean.SysvCxxInvisibleCall && lake env lean /tmp/SysvBoundaryChecks.lean)
 ```
+
+### Mixed evidence for receive(Input)
+
+The [16 profiles](sysv-traits.csv) cross absence, DWARF, headers and both
+on each side. Regenerate with `python -m abiforge.run.sysv_boundary_audit --traits`.
+Lean checks the route on every row. The native test compares kind, symbol,
+field, old and new operands and text in every cell, with a second changed
+build as the preserving control. GCC 14.2 and Clang 19.1.7 used C++20,
+`-O2 -g -shared -fPIC`, binutils 2.44 strip and the Itanium C++ ABI on
+x86-64. The record contains a one-word leaf and a double, with unchanged
+size and alignment. A user-provided copy constructor in the leaf makes
+the wrapper nontrivial for calls. The generated caller returned 11, 23,
+11 for released, replacement and control providers respectively.
+
+The declaration path reads the header backend's parameter call trait.
+The debug path reads the named DWARF subprogram's positional trait.
+Both require the same record identity in the mixed comparison. A concrete
+paired debug trait takes precedence. In the default workflow only matching
+slots are compared before the common binary projection. It still drops
+unmatched declarations. Explicit binary depth excludes this join.
+Contradictory or missing slot identity, unknown traits and nonstandard
+recorded conventions cannot justify a mixed finding.
+
+| Projected result for the changed slot | Cells | Minimal old/new inputs in addition to ELF |
+| --- | ---: | --- |
+| DWARF wording | 4 | DWARF / DWARF |
+| Declaration wording | 5 | headers / headers, headers / DWARF, DWARF / headers |
+| No trait finding | 7 | one or both sides lack the trait |
+
+This 16-to-3 reduction preserves the slot's contribution to the verdict.
+An unrelated finding, including loss of debug information, can still
+change the overall report. The proof is parameterized by symbol spelling
+and parameter index. It assumes comparable complete facts. It proves that
+the two transport widths differ regardless of prior register pressure.
+It does not establish that any particular compiler emits the required
+facts. In the earlier 504-to-52 transport campaign, relative positions
+and stack translation are proved independently of this evidence reduction.
+
+### Versioned TLS and first use
+
+The local V1 experiment uses g++ 14.2 and clang++ 19.1.7, C++17, baseline
+AMD64, GNU ld 2.44 version scripts, stripped DSOs, libstdc++.so.6.0.33
+and glibc 2.41. It excludes preload, auditing, competing definitions and
+version fallback. The generated probe uses explicit V1 lookup through
+one local handle in the base namespace and another in a fresh namespace.
+In each of two threads, the first call initializes an exported TLS cell.
+A later call must preserve an intervening write. With separate cells the
+second name no longer sees either write. Changing the seed from 7 to 19
+affects behavior while retaining alias identity.
+
+ELF supplies STT_TLS, section, module-relative offset, binding and GNU
+version. The checker compares the retained version keys and alias groups.
+It needs neither the probe nor the initializer body. Removing the offset
+relation from otherwise identical name, size, version and type facts
+merges a split with a preserving build. The model normalizes each build
+to shared or distinct. Four abstract pairs suffice for the alias report.
+The native campaign fixes the old pair as shared and tests both outcomes.
+Only this direction counts toward the ledger. The per-thread and namespace
+observations test the selected loader, without proving a loader simulation.
+
+```sh
+python -m pytest -q tests/test_two_build_profiles.py tests/test_header_value_parameter_convention.py
+python -m pytest -q -m integration tests/test_sysv_cxx_invisible_call.py tests/test_sysv_boundary_witnesses.py
+```
+
+### VTT receiver adjustment
+
+The bounded H3×V4×V2 test keeps every phase method's return value zero.
+It records the actual receiver during L construction and again after D
+construction. With GCC 14.2 and Clang 19.1.7 at C++17, PIC, O0, V is 16
+bytes after the start of D. The original VTT entry selects the construction
+table at +56. Its virtual thunk reads the vcall displacement of −16.
+Retargeting just this entry to V's address point at +16 selects a method
+without an adjustment. The measured triples (V, construction receiver,
+complete receiver) relative to D are (16, 0, 0) and (16, 16, 0). Linking
+with `-Bsymbolic` changes relocations and keeps (16, 0, 0).
+
+`SysvCxxVttDispatch.receiver_break` proves the difference for any base
+address. `entryReport_exact` gives an equal diagnostic for one of three
+representatives, including the reverse transition. This uses the named
+L0 projection. Removing local names collapses the construction table in
+the model's stripped projection. The existing stripped-DSO control checks
+that the checker declines that conclusion. A control with no VTT finding
+may still be UNCONFIRMED overall. Reproduce with
+`python -m pytest -q tests/test_sysv_vtt_virtual_thunk.py -k virtual_thunk_receiver`.
+
+### Empty-subobject conflicts and tail padding
+
+The mixed-base experiment fixes a 16-byte aligned Layout containing a
+Carrier with an int, an Empty base and a final int. When the bases share
+a Tag ancestor, the second Tag must have a different address. Placing
+Empty first moves Carrier by four bytes and the final int from byte
+four to eight. Distinct ancestors permit co-location. Both variants
+keep their complete size. GCC 14.2 and Clang 19.1.7 were exercised with
+C++17, O2 and PIC. A changed implementation with the original order is
+a separate control. A modified order with distinct ancestors is also
+ABI preserving.
+
+The [Lean export](../../formal/fixtures/sysv_cxx_mixed_base_reports.tsv)
+contains four profiles at two levels. The full layout diagnostic has
+four distinguishable outcomes, proved necessary and sufficient by
+`minimum_reports` and `exact_report`. A preserving reorder has one order
+finding. A breaking reorder has two base offsets, one field offset and
+the order finding at L1. At L2 it also has the data-size change from
+64 to 96 bits. ELF only and the two single-DWARF subsets cannot recover
+the offset reports. The original and replacement probes establish
+concrete byte offsets independently of the recorded bit operands.
+These observations do not rule out a different extractor using less
+information.
+
+Run `python -m pytest -q tests/test_sysv_cxx_mixed_bases.py` to compare the
+emitted text and operands to the two routes. The full native run took
+112.46 s here, including three compiler/frontend combinations and all
+weaker controls. The four representatives are a diagnostic reduction.
+The test deliberately replays all eight rows to check refinement.
+Run `python -m abiforge.run.sysv_boundary_audit --summary` for the current
+ledger counts and evidence distribution.

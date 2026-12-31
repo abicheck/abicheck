@@ -167,6 +167,7 @@ def classify_resolved_pair(
     ``--budget``. A front end maps them onto its own error surface.
     """
     from ..buildsource.evidence_report import attach_evidence_metrics
+    from ..compare.value_parameter_convention import asymmetric_parameter_changes
     from ..deadline import check as check_deadline
     from ..model.comparison_memo import comparison_memo_scope
     from ..policy.depth_evidence_contract import record_depth_evidence_contract_error
@@ -218,6 +219,11 @@ def classify_resolved_pair(
         candidate_name=operands.candidate_name,
         on_output=on_output,
     )
+    # A common binary view drops one-sided declarations. A matching DWARF
+    # slot can still establish the same parameter fact on the other side.
+    mixed = (
+        asymmetric_parameter_changes(pair.old, pair.new) if asymmetry_warning else []
+    )
     extra_changes = folded.extra_changes
     # The report fields read the same per-snapshot facts the comparison derived.
     with comparison_memo_scope():
@@ -233,7 +239,7 @@ def classify_resolved_pair(
             force_public_symbols=(
                 set(request.public_symbols) if request.public_symbols else None
             ),
-            extra_changes=extra_changes,
+            extra_changes=[*(extra_changes or ()), *mixed] if mixed else extra_changes,
             public_surface_allowlist=(
                 set(request.public_surface_allowlist)
                 if request.public_surface_allowlist is not None

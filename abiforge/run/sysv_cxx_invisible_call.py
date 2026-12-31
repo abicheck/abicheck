@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+from itertools import product
 from pathlib import Path
 
 from abiforge.checkers.abicheck import CHECKER, snapshot
@@ -24,6 +25,7 @@ from abiforge.run.linux_calibration import _scan
 from abiforge.run.mixed_transport import _double, _entry
 from abiforge.run.sysv_aggregate_return import _GNU_STACK
 from abiforge.run.sysv_call_allocation import _coordinates
+from abiforge.run.two_build_profiles import classify_profiles
 
 _TYPES = """\
 #include <stdint.h>
@@ -259,6 +261,85 @@ def replay(
     }
 
 
+def paired_profiles(root: Path, frontend: str) -> dict[str, object]:
+    """Classify exact diagnostic minima separately for each producer route."""
+    axes = ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
+    builds = {}
+    for name in ("released", "replacement", "control"):
+        directory = root / name
+        for debug, header in product((False, True), repeat=2):
+            builds[name, debug, header] = snapshot(
+                directory / ("debug.so" if debug else "libpilot.so"),
+                [directory / "api.h"] if header else [],
+                version=name,
+                is_cxx=True,
+                compiler="g++",
+                backend=frontend,
+                gcc_options=None,
+                public_dump=True,
+            )
+
+    def reports(name):
+        rows = []
+        for flags in product((False, True), repeat=4):
+            result = CHECKER.judge(
+                builds["released", *flags[:2]], builds[name, *flags[2:]]
+            )
+            rows.append(
+                {
+                    "flags": flags,
+                    "status": "compared",
+                    "verdict": result.verdict,
+                    "findings": [
+                        {
+                            "kind": f.kind,
+                            "symbol": f.symbol,
+                            "old_value": f.old_value,
+                            "new_value": f.new_value,
+                            "description": f.text,
+                            "field_name": f.field_name,
+                        }
+                        for f in result.findings
+                    ],
+                }
+            )
+        return rows
+
+    controls, breaks = reports("control"), reports("replacement")
+    kind = "VALUE_ABI_TRAIT_CHANGED"
+
+    def slot(row):
+        return [
+            f for f in row["findings"] if f["kind"] == kind and f["symbol"] == "receive"
+        ]
+
+    # Check the complete table, including unsupported and asymmetric cells.
+    for before, after in zip(controls, breaks, strict=True):
+        if slot(before) or before["verdict"] not in {
+            "NO_CHANGE",
+            "COMPATIBLE",
+            "COMPATIBLE_WITH_RISK",
+        }:
+            raise ValueError(f"Unexpected control: {before}")
+        if (after["verdict"] == "BREAKING") != bool(slot(after)):
+            raise ValueError(f"Trait finding and verdict disagree: {after}")
+    return {
+        "observations": [slot(row) for row in breaks],
+        "profiles": {
+            axis: classify_profiles(
+                axes,
+                controls,
+                breaks,
+                frozenset((f"old.{axis}", f"new.{axis}")),
+                "VALUE_ABI_TRAIT_CHANGED",
+                "BREAKING",
+                symbol="receive",
+            )
+            for axis in ("DWARF", "headers")
+        },
+    }
+
+
 def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object]:
     """Freeze the released direct caller, then make a contained copy nontrivial."""
     root.mkdir()
@@ -395,6 +476,7 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
             f"unexpected invisible-reference DWARF evidence: {dwarf_trait}, {reference}, {one_sided}"
         )
     return {
+        "minimal_profiles": paired_profiles(root, frontend),
         "L0": l0.verdict,
         "L1": l1.verdict,
         "L1_control": l1_control.verdict,

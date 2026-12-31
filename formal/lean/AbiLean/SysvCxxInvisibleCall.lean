@@ -345,3 +345,90 @@ def row (f : Fixture) : String :=
     locations.map (fun words => String.intercalate "+" (words.map slotLabel)))
 
 end AbiLean.SysvCxxInvisibleCall
+
+namespace AbiLean.SysvCxxInvisibleCall
+open SysvCallAllocation
+
+/- A matched SysV by-value slot with the same record identity, under
+   consistent header and complete DWARF facts. Trivial means the two
+   eightbytes of mixed. Nontrivial means one invisible address. -/
+namespace TraitPair
+
+structure Side where
+  dwarf : Bool
+  header : Bool
+  deriving DecidableEq
+
+def observed (e : Side) := e.dwarf || e.header
+
+def width (s : State) (indirect : Bool) :=
+  (step s (parameter indirect mixed)).1.length
+
+theorem width_exact (s : State) (indirect : Bool) :
+    width s indirect = if indirect then 1 else 2 := by
+  cases indirect <;> simp [width, parameter, mixed_classification, step] <;>
+    split <;> simp [registers, words, stackSlots]
+
+theorem visible (s t : State) (a b : Bool) :
+    width s a ≠ width t b ↔ a ≠ b := by
+  rw [width_exact, width_exact]
+  cases a <;> cases b <;> decide
+
+inductive Route
+  | missing | debug | declaration
+  deriving DecidableEq
+
+def route (l r : Side) : Route :=
+  if l.dwarf && r.dwarf then .debug
+  else if observed l && observed r then .declaration
+  else .missing
+
+def sample : Route → Side × Side
+  | .missing => (⟨false, false⟩, ⟨false, false⟩)
+  | .debug => (⟨true, false⟩, ⟨true, false⟩)
+  | .declaration => (⟨false, true⟩, ⟨false, true⟩)
+
+theorem covers (l r : Side) :
+    let pair := sample (route l r)
+    route pair.1 pair.2 = route l r := by
+  generalize route l r = k
+  cases k <;> rfl
+
+def operand (i : Nat) (indirect : Bool) :=
+  s!"p{i}:" ++ if indirect then "nontrivial" else "trivial"
+
+abbrev Finding := String × String × String × String × String
+
+/-- The verdict contributed by this slot. Other changes in the same
+    report (including missing DWARF) are outside this projection. -/
+def report (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) : Bool × Option Finding :=
+  let x := operand i a
+  let y := operand i b
+  if width s a = width t b then (false, none)
+  else match route l r with
+    | .missing => (false, none)
+    | .debug => (true, some ("value_abi_trait_changed", sym, x, y,
+        s!"DWARF value-ABI trait changed: {sym} ({x} → {y})"))
+    | .declaration => (true, some ("value_abi_trait_changed", sym, x, y,
+        s!"C++ by-value parameter passing changed for {name}: {x} → {y}"))
+
+theorem reduction (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) :
+    let pair := sample (route l r)
+    report sym name i s t a b l r =
+      report sym name i (entry false false) (entry false false) a b pair.1 pair.2 := by
+  simp only [report, width_exact, covers]
+
+theorem requires_both (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) :
+    (report sym name i s t a b l r).1 = true ↔
+      a ≠ b ∧ observed l = true ∧ observed r = true := by
+  simp only [report, width_exact]
+  rcases l with ⟨ld, lh⟩
+  rcases r with ⟨rd, rh⟩
+  cases a <;> cases b <;> cases ld <;> cases lh <;> cases rd <;> cases rh <;>
+    simp [route, observed]
+
+end TraitPair
+end AbiLean.SysvCxxInvisibleCall

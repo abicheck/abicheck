@@ -287,7 +287,11 @@ def _projected(old: AbiSnapshot, new: AbiSnapshot) -> tuple[AbiSnapshot, AbiSnap
 
 
 def _judge(
-    old: AbiSnapshot, new: AbiSnapshot, contract: str | None = None
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    contract: str | None = None,
+    *,
+    mixed: list[Change] | None = None,
 ) -> DiffResult:
     """abicheck's own result for projected operands; raises ``AbicheckError`` on
     refusal, which the callers decide on. *contract* (``public``) judges as
@@ -301,6 +305,8 @@ def _judge(
     # OPAQUE_INVARIANT_BROKEN and every newly-introduced anti-pattern
     # finding can never be reported, whatever the snapshots say.
     extra = _build_data_changes(old, new)
+    if mixed:
+        extra = [*(extra or ()), *mixed]
     if contract is not None:
         # ``--contract`` runs through the CLI's own chokepoint, which resolves
         # each side's public surface and evaluates the contract.
@@ -336,12 +342,14 @@ def _judge_pair(
     ``REFUSED`` plus the error type, with nothing disclosed and no findings.
     """
     from abicheck.compare.debug_declarations import DEBUG_DECLARATION_RULE
+    from abicheck.compare.value_parameter_convention import asymmetric_parameter_changes
     from abicheck.errors import AbicheckError
     from abicheck.policy.binary_gate_marker import BINARY_GATE_RULE_ID
 
+    mixed = asymmetric_parameter_changes(old, new)
     old, new = _projected(old, new)
     try:
-        result = _judge(old, new, contract)
+        result = _judge(old, new, contract, mixed=mixed)
     except AbicheckError as exc:
         return Judgement(REFUSED, frozenset({type(exc).__name__}), frozenset(), ())
     kinds = frozenset(ch.kind.name for ch in result.changes)

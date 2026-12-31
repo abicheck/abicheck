@@ -18,3 +18,4 @@ enclosing-tail-rounding-stride,extent,L1,L1,artifact-diagnostic,test_enclosing_t
 cross-dso-rtti-identity,rtti,L0,L0+lookup-scope+identity-use,conditional,test_rtti_identity_is_shared_only_for_the_exported_type,Whether the consumer uses the coalesced typeinfo address under its lookup scope.,"[[""elf""]]"
 glibcxx-string-capacity,representation,L0,L0+old-allocation-contract,conditional,test_glibcxx_string_capacity_across_the_boundary,Whether the consumer allocates using the old string representation in the probed dual-ABI configuration.,"[[""elf""]]"
 callee-saved-gpr-combinations,savedRegisters,L0,L0,binary,test_saved_register_matrix,,"[[""elf""]]"
+versioned-tls-alias-first-use,tlsAddress,L0,L0,binary,test_versioned_tls_alias_initialization,,"[[""elf""]]"

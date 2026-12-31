@@ -1057,3 +1057,116 @@ def test_saved_register_matrix(tmp_path: Path, compiler: str) -> None:
                     )
                 )
         assert sorted(actual) == sorted(expected)
+
+
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+def test_versioned_tls_alias_initialization(tmp_path: Path, compiler: str) -> None:
+    """A write at first use must reach both public names in each TLS block."""
+    if not which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    version = tmp_path / "exports.map"
+    version.write_text(
+        "V1 { global: counter; mirror; touch; local: *; };\n", encoding="utf-8"
+    )
+    providers = []
+    for name, declaration, seed in (
+        ("old", 'extern __thread int mirror __attribute__((alias("counter")));', 7),
+        (
+            "control",
+            'extern __thread int mirror __attribute__((alias("counter")));',
+            19,
+        ),
+        ("new", "__thread int mirror;", 7),
+    ):
+        directory = tmp_path / name
+        directory.mkdir()
+        unit = directory / "pilot.cpp"
+        unit.write_text(
+            'extern "C" {\n__thread int counter;\n'
+            + declaration
+            + "\nint touch() { static thread_local int once = (counter = "
+            + str(seed)
+            + "); return once; }\n}\n",
+            encoding="utf-8",
+        )
+        provider = directory / "libpilot.so"
+        run(
+            [
+                compiler,
+                "-std=c++17",
+                "-O1",
+                "-fPIC",
+                "-shared",
+                "-s",
+                str(unit),
+                f"-Wl,--version-script={version}",
+                "-Wl,-soname,libpilot.so",
+                "-o",
+                str(provider),
+            ],
+            check=True,
+            timeout=30,
+        )
+        providers.append(provider)
+    old, control, new = providers
+    assert old.read_bytes() != control.read_bytes()
+    probe = _build(
+        tmp_path / "probe",
+        r"""
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <link.h>
+#include <pthread.h>
+static void *handles[2];
+static int check(void) {
+    int fail = 0;
+    for (int i=0; i<2; ++i) {
+        int *a = dlvsym(handles[i], "counter", "V1");
+        int *b = dlvsym(handles[i], "mirror", "V1");
+        int (*touch)(void) = dlvsym(handles[i], "touch", "V1");
+        if (!a || !b || !touch || *a || *b) return 2;
+        int seed = touch();
+        if (!seed || *a != seed) return 3;
+        if (a != b || *b != seed) fail = 1;
+        *a = 42;
+        if (touch() != seed || *a != 42) return 4;
+        if (*b != 42) fail = 1;
+    }
+    return fail;
+}
+static void *worker(void *p) { *(int *)p = check(); return 0; }
+int main(void) {
+    handles[0] = dlopen("libpilot.so", RTLD_NOW|RTLD_LOCAL);
+    handles[1] = dlmopen(LM_ID_NEWLM,"libpilot.so", RTLD_NOW|RTLD_LOCAL);
+    if (!handles[0] || !handles[1]) return 5;
+    int main_result = check(), other = -1;
+    pthread_t t;
+    if (pthread_create(&t,0,worker,&other) || pthread_join(t,0)) return 6;
+    return main_result == other ? other : 7;
+}
+""",
+        "-ldl",
+        "-pthread",
+    )
+    assert [_run(probe, p).returncode for p in providers] == [0, 0, 1]
+    broken = _compare(tmp_path, old, new, "--depth", "binary")
+    preserved = _compare(tmp_path, old, control, "--depth", "binary")
+    assert broken["verdict"] == "BREAKING"
+    assert preserved["verdict"] != "BREAKING"
+    assert not any(
+        c["kind"] == "exported_object_alias_changed" for c in preserved["changes"]
+    )
+    changes = [
+        (c["symbol"], c["old_value"], c["new_value"], c["description"])
+        for c in broken["changes"]
+        if c["kind"] == "exported_object_alias_changed"
+    ]
+    assert sorted(changes) == [
+        (
+            name,
+            "counter@V1, mirror@V1",
+            name,
+            f"Exported object storage aliases changed for {name} (counter@V1, mirror@V1 → {name})",
+        )
+        for name in ("counter@V1", "mirror@V1")
+    ]
