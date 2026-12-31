@@ -433,7 +433,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
-      "abicheck/extract/sysv_return_instructions.py": "5d3f4cb5326db6c3bbb7bff3d555d59629db33235ee5ffa9f09e067ca477a95f",
+      "abicheck/extract/sysv_return_instructions.py": "503edf31b2c3facc759794188deb4d632c030c345dd0927fcc89e0bcca12f277",
       "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_cpu.py": "975324baefca4194275c6d1fc71ebddf87a3e80f241f9e4b12729714d20f0158",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "ac26fa332a8cc76f64a100d5e8e0b9f48a5ff759623454332b4d4c418af64f95",
+    "fingerprint": "df94ed05143935246af5bf431ba230caa1bf4ddad67735f53797df0adc9e0acf",
     "generation": 150,
     "pending_release": true,
-    "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"
+    "reason": "Track RBP and R12 through R15 in the SysV ELF return-state mask and respect matched PUSH and POP restores."
   },
   "resolver": {
     "files": {
