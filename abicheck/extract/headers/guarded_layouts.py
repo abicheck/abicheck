@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_right
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from itertools import combinations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -46,7 +46,7 @@ from ...model.guarded_layout import (
     setting_of,
 )
 from ..extraction_limitations import add_snapshot_limitation
-from .layout_prober import Containers, Prober
+from .layout_prober import Containers, Prober, Replies
 from .record_heads import PARENS
 
 if TYPE_CHECKING:
@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "LAYOUT",
+    "KnownLayouts",
     "attach_guarded_layouts",
     "attach_unit_layouts",
     "guarded_layouts",
@@ -439,11 +440,21 @@ def _find(name: str, header: Path, includes: Sequence[Path]) -> Path | None:
     return None
 
 
+class KnownLayouts:
+    """What :func:`attach_guarded_layouts` read of one header set and its options."""
+
+    def __init__(self) -> None:
+        self.replies = Replies()
+        self.project: _Project | None = None
+        self.guarded: dict[str, list[str]] = {}
+
+
 def _guarded_records(
-    snap: AbiSnapshot, headers: Sequence[_Header]
+    snap: AbiSnapshot, found: Mapping[str, list[str]]
 ) -> dict[str, list[str]]:
-    """Registry name of a record to the macros in the way of its layout."""
-    found = _guarded(headers)
+    """Registry name of a record to the macros in the way of its layout.
+
+    *found* is what :func:`_guarded` says of the headers."""
     guarded: dict[str, list[str]] = {}
     for key, record in layout_keys(snap).items():
         # ``ns::Tr<a::T>``: the scope before the arguments goes.
@@ -461,18 +472,24 @@ def attach_guarded_layouts(
     *,
     includes: Sequence[Path] = (),
     compile_ctx: CompileContext | None = None,
+    known: KnownLayouts | None = None,
 ) -> None:
     """Record what the layouts of the records in *snap* depend on.
 
     For a header parse without a compile database. Each layout is also measured
     with the macro the other way round, so that a comparison sees both. An entry
     never settles a finding: it is marked ambiguous, which the reconciler leaves
-    alone.
+    alone. *known* holds what an earlier call for the same headers read and
+    measured, and gets what this one does.
     """
     if not snap.from_headers or snap.conditional_fields:
         return
-    project = _Project(headers, includes, compile_ctx)
-    guarded = _guarded_records(snap, project.headers)
+    known = KnownLayouts() if known is None else known
+    if known.project is None:
+        known.project = _Project(headers, includes, compile_ctx)
+        known.guarded = _guarded(known.project.headers)
+    project = known.project
+    guarded = _guarded_records(snap, known.guarded)
     for record, macros in guarded.items():
         entry: dict[str, object] = {"guard": " ".join(macros), "ambiguous": True}
         snap.conditional_fields[record] = {LAYOUT: entry}
@@ -495,7 +512,10 @@ def attach_guarded_layouts(
     if not macros:
         return
     names = set().union(*(scan["depends"][macro] for macro in macros))
-    prober = Prober(snap, project.given, includes, compile_ctx, names, macros)
+    prober = Prober(
+        *(snap, project.given, includes, compile_ctx, names, macros),
+        replies=known.replies,
+    )
     (plain,) = prober.measure([()])
     if not plain:
         return
@@ -519,9 +539,9 @@ def attach_guarded_layouts(
             if not layout_change(plain[record], layouts[record]):
                 scan["same"].setdefault(macro, []).append(record)
                 continue
-            known = _entry(snap, record, macro)
-            known.setdefault("layouts", {})[macro] = layouts[record]
-            known["plain"] = {"": plain[record]}
+            measured = _entry(snap, record, macro)
+            measured.setdefault("layouts", {})[macro] = layouts[record]
+            measured["plain"] = {"": plain[record]}
 
 
 def _entry(snap: AbiSnapshot, record: str, macro: str = "") -> dict[str, Any]:
@@ -564,7 +584,9 @@ def attach_unit_layouts(
     project = _Project(headers, includes, compile_ctx)
     # Every record: ``alignas(__BIGGEST_ALIGNMENT__)`` has no condition around it.
     records = layout_keys(snap)
-    first = Containers(records).around(_guarded_records(snap, project.headers))
+    first = Containers(records).around(
+        _guarded_records(snap, _guarded(project.headers))
+    )
     # An include guard is the same for every source, and costs a line.
     tested = sorted(
         {m for h in project.headers for at in h.tests for g in at for m in g}

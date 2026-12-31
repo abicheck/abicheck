@@ -50,6 +50,7 @@ from ...errors import (
 )
 from ...extract.binary_dialect import binary_dialect_compile, record_implied_options
 from ...extract.headers.clang.layout_tool import attach_clang_layout
+from ...extract.headers.early_layouts import headers_parsed
 from ...extract.metadata_attach import (
     try_attach_numpy_capi_surface,
     try_attach_python_api_surface,
@@ -382,6 +383,7 @@ def _extract_and_finish(
             header_graph_suppressed(),
         ):
             snap = adapter.extract(request)
+        headers_parsed(snap)
         try_attach_sycl_metadata(snap, path)
         try_attach_python_ext_metadata(snap)
         try_attach_python_api_surface(snap)
