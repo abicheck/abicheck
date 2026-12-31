@@ -112,6 +112,8 @@ CLICK_ROUTING: dict[str, tuple[str, Any]] = {
     ),  # -o json=... is the CLI/release oracle channel itself
     "help": (_RS, "Click help flag; no analysis meaning"),
     "help_all": (_RS, "Click help flag; no analysis meaning"),
+    "help_json": (_RS, "Print the CLI catalog and exit before analysis"),
+    "help_topic": (_RS, "Print focused help and exit before analysis"),
     "old_input": ("covered", ("default",)),
     "new_input": ("covered", ("default",)),
     "no_baseline": (
@@ -358,6 +360,8 @@ DEFAULT_UNMAPPED: dict[str, str] = {
     "config_overrides": "a PATH=VALUE mapping with no request default; empty means none",
     "help": "Click help flag",
     "help_all": "Click help flag",
+    "help_json": "CLI discovery only, no request field",
+    "help_topic": "CLI discovery only, no request field",
     "old_input": "required operand, no default",
     "new_input": "operand; InputSpec.path is required",
     "no_baseline": "no typed-API equivalent (audit mode)",

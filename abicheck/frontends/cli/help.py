@@ -356,15 +356,17 @@ COMPARE_COMMON_OPTION_NAMES: frozenset[str] = frozenset(
 )
 
 
-_COMPARE_QUICK_START = f"""Compare OLD and NEW libraries or saved snapshots.
+_COMPARE_QUICK_START = f"""Compare two ABI surfaces from libraries or saved snapshots.
 
 \b
 abicheck compare old/libfoo.so new/libfoo.so \\
   --header old=old/foo.h --header new=new/foo.h -o summary-json=-
+abicheck compare baseline.json new/libfoo.so --header new=new/foo.h
 
 Add -o json=report.json for the full report.
 A nonzero exit code can still produce valid JSON. Read gate.exit_code
-separately from compatibility_verdict.
+separately from compatibility_verdict. Incomplete contract coverage
+contributes exit 1 without changing the verdict.
 
 \b
 {pair_exit_help()}

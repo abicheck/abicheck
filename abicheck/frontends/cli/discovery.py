@@ -45,7 +45,7 @@ COMPARE_BRIEF = {
     "suppress": "Apply suppression rules from a YAML file.",
     "severity_preset": "Gate on finding severity. See --help-all for exit codes.",
     "used_by_apps": "Show impact on this client without changing the library gate. Repeat for more clients.",
-    "depth": "Defaults to headers. For build or source, supply --sources or --build-info.",
+    "depth": "binary=symbols + metadata + DWARF when present, headers=default. For build or source, supply --sources or --build-info.",
     "sources": "Source checkout or collected evidence pack.",
     "build_info": "Supply build evidence for the selected side.",
     "contract_mode": "Evaluate public declarations, binary exports or all findings. Auto uses config and available evidence.",
