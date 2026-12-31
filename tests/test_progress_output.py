@@ -169,19 +169,24 @@ def test_the_switch_is_a_registered_env_flag() -> None:
 
 
 @pytest.mark.parametrize(
-    ("env", "verbose", "expected"),
+    ("env", "verbose", "compact", "expected"),
     [
-        (None, False, True),
-        ("1", False, True),
-        ("0", False, False),
-        ("off", False, False),
-        ("0", True, True),
+        (None, False, False, True),
+        ("1", False, False, True),
+        ("0", False, False, False),
+        ("off", False, False, False),
+        ("0", True, False, True),
+        (None, False, True, False),
+        ("1", False, True, True),
+        ("0", False, True, False),
+        (None, True, True, True),
     ],
 )
 def test_cli_setup_routes_progress_to_stderr_only(
     monkeypatch: pytest.MonkeyPatch,
     env: str | None,
     verbose: bool,
+    compact: bool,
     expected: bool,
 ) -> None:
     from abicheck.frontends.cli.runtime import _setup_verbosity
@@ -196,7 +201,7 @@ def test_cli_setup_routes_progress_to_stderr_only(
     logger = logging.getLogger(progress.LOGGER_NAME)
     saved = (list(logger.handlers), logger.level, logger.propagate)
     try:
-        _setup_verbosity(verbose)
+        _setup_verbosity(verbose, compact=compact)
         list(progress.track(range(3), "L4 source replay", 3))
     finally:
         logger.handlers[:] = saved[0]

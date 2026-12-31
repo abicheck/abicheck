@@ -98,6 +98,7 @@ def fold_pair_evidence(
     abi3_floor: tuple[int, int] | None,
     candidate_name: str | None = None,
     on_output: Callable[[str], None] | None = None,
+    compact_evidence: bool = False,
 ) -> FoldedEvidence:
     """Fold a header-scoped pair's hidden ELF-only removals, diff embedded
     build/source facts into *extra_changes*, then fold the abi3 audit.
@@ -141,6 +142,7 @@ def fold_pair_evidence(
                 None,
                 policy_file=policy_file,
                 on_output=on_output,
+                compact_evidence=compact_evidence,
             )
         )
         extra_changes = l0_result()

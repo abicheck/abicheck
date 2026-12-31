@@ -3,6 +3,10 @@
 **Verdict:** ✅ `COMPATIBLE` — backward-compatible — safe to merge
 **Policy:** `strict_abi` · **Gate:** PASS (exit 0)
 
+**Next steps**
+
+- Confirm that the additions are intentional and document the new public API before release. `abicheck compare --help-topic policy`
+
 > ⚠️ No binary metadata available; verdict is based on header analysis only
 
 **Evidence:** recorded snapshot facts; no debug-derived layout verification, no source replay.

@@ -57,6 +57,10 @@ HISTORICAL_PREFIXES: tuple[str, ...] = (
 #: (repo-relative path, removed spelling) -> why the old spelling must stay.
 ALLOWED: dict[tuple[str, str], str] = {
     (
+        "abicheck/frontends/cli/corrections.py",
+        "compare --abi3",
+    ): "The retry parser recognizes the retired spelling only to replace it with --abi3-floor",
+    (
         "docs/use/python-api.md",
         "run_compare(policy_file_path)",
     ): "documents load_suppression_and_policy(), which keeps its own policy_file_path keyword",

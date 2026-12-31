@@ -94,6 +94,7 @@ COMPARE = main.commands["compare"]
 
 _RS = "route_specific"
 _UC = "uncovered"
+_HELP_FLAGS = ("help", "help_all", "help_json", "help_topic")
 
 CLICK_ROUTING: dict[str, tuple[str, Any]] = {
     "config_overrides": ("covered", ("required_symbols_file",)),
@@ -110,8 +111,7 @@ CLICK_ROUTING: dict[str, tuple[str, Any]] = {
         "covered",
         ("default",),
     ),  # -o json=... is the CLI/release oracle channel itself
-    "help": (_RS, "Click help flag; no analysis meaning"),
-    "help_all": (_RS, "Click help flag; no analysis meaning"),
+    **{flag: (_RS, "Click help exits before analysis") for flag in _HELP_FLAGS},
     "old_input": ("covered", ("default",)),
     "new_input": ("covered", ("default",)),
     "no_baseline": (
@@ -356,8 +356,7 @@ DEFAULT_MAP: dict[str, tuple[str, str]] = {
 #: compared, each with the reason.
 DEFAULT_UNMAPPED: dict[str, str] = {
     "config_overrides": "a PATH=VALUE mapping with no request default; empty means none",
-    "help": "Click help flag",
-    "help_all": "Click help flag",
+    **dict.fromkeys(_HELP_FLAGS, "CLI help only, no request field"),
     "old_input": "required operand, no default",
     "new_input": "operand; InputSpec.path is required",
     "no_baseline": "no typed-API equivalent (audit mode)",

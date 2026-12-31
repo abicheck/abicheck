@@ -436,3 +436,19 @@ class TestDumpAndScanHelpAllDisclosure:
         # the point is that Click accepts the (curated-hidden)
         # --dump-manifest flag at all, rather than "no such option".
         assert "no such option" not in result.output.lower()
+
+
+def test_compare_help_is_compact_and_preserves_full_reference() -> None:
+    runner = CliRunner()
+    full = runner.invoke(main, ["compare", "--help-all"], terminal_width=80)
+    brief = runner.invoke(main, ["compare", "--help"], terminal_width=80)
+    again = runner.invoke(main, ["compare", "--help-all"], terminal_width=80)
+    assert full.exit_code == brief.exit_code == again.exit_code == 0
+    assert full.stdout == again.stdout
+    assert "AUDIT_GATE_EXIT_CODE" in full.stdout
+    assert "AUDIT_GATE_EXIT_CODE" not in brief.stdout
+    assert len(brief.stdout.splitlines()) <= 100
+    intro = " ".join(brief.stdout.split("See --help-all for severity", 1)[0].split())
+    assert "1 Incomplete required evidence" in intro
+    assert "64 Invalid invocation or input" in intro
+    assert "gate.exit_code" in intro and "compatibility_verdict" in intro

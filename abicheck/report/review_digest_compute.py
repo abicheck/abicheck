@@ -38,6 +38,7 @@ from . import (
 )
 from .analysis_caveats import analysis_caveats_for
 from .disposition_audit import disposition_audit_reusing_document
+from .next_steps import published_steps
 from .outcome_summary import project_outcome
 from .policy_facts import (
     release_recommendation_for,
@@ -140,6 +141,7 @@ def compute_review_digest(
     ]
 
     return _review.ReviewDigest(
+        next_steps=tuple(published_steps(envelope.document)),
         library=result.library,
         old_version=result.old_version,
         new_version=result.new_version,

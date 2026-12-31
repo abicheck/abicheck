@@ -352,13 +352,12 @@ def compare_cmd(ctx: click.Context, /, **kwargs: Any) -> None:
       2  Error-level findings in potential_breaking (but not abi_breaking)
       4  Error-level findings in abi_breaking
     \b
-    Orthogonal to both tables: with --contract,
-    incomplete contract coverage of the selected --contract domain
-    contributes exit 1. It is folded with max, so it raises a clean 0 to 1
-    and never lowers a 2/4 — under the legacy scheme, 1 can only mean this.
-    Without --contract there is no domain to be short of evidence
-    for and the tables above are exhaustive. Set contract.unresolved=warn
-    (via a `kind: contract` --pack) to accept incomplete coverage.
+    Incomplete coverage of the selected contract contributes exit 1.
+    The contract can come from --contract, project configuration or
+    automatic selection based on available evidence. The highest exit
+    contribution wins, so incomplete coverage never lowers a 2 or 4.
+    Set contract.unresolved=warn (via a `kind: contract` --pack) to
+    accept incomplete coverage.
     \b
     A second, independent orthogonal axis (P0.4): with a project's
     `.abicheck.yml` setting `assurance.require_complete: true` (config-only

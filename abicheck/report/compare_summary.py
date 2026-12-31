@@ -10,6 +10,7 @@ from collections import Counter
 from typing import cast
 
 from .document import FrozenObject, ReportDocument
+from .next_steps import published_steps
 
 SUMMARY_SCHEMA_VERSION = "abicheck.compare-summary.v1"
 _SYMBOL_LIMIT = 20
@@ -38,6 +39,7 @@ def render_compare_summary(document: ReportDocument) -> str:
             if severity is None
             else dict(cast(FrozenObject, severity).items)["blocking"],
             "gate": {"passed": code == 0, "exit_code": code},
+            "next_steps": published_steps(document),
             "change_counts": dict(sorted(counts.items())),
             "disposition_counts": {
                 "detected": audit["detected_total"],

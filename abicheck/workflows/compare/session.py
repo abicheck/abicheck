@@ -451,6 +451,7 @@ def _evaluate_and_classify(
             pair,
             RequestPolicyInputs(suppression, pf, evaluation_config, acks),
             on_output=notify,
+            compact_evidence=host.compact_evidence,
         )
     except ValidationError as exc:  # a one-sided --build-info probe matrix
         raise RunInputError.usage(str(exc)) from exc

@@ -49,9 +49,11 @@ from typing import TYPE_CHECKING
 
 from ..model.debug_evidence import debug_info_evidence
 from .coverage_confidence import (
+    LAYER_NAMES,
+    compact_coverage,
+    compare_side_coverage_lines,
     header_layer_coverage,
     read_headers,
-    side_status_label,
 )
 from .evidence_policy import (
     apply_evidence_policy,
@@ -249,18 +251,6 @@ def optional_coverage(
     ]
 
 
-# Human-readable layer names, ordered shallow->deep, shared by the coverage
-# table and the asymmetry finding so both speak the same vocabulary.
-LAYER_NAMES: dict[str, str] = {
-    "L0": "L0 binary metadata",
-    "L1": "L1 debug info",
-    "L2": "L2 public header AST",
-    "L3_build": "L3 build context",
-    "L4_source_abi": "L4 source ABI replay",
-    "L5_source_graph": "L5 source graph summary",
-}
-
-
 def coverage_lines(
     intrinsic: list[LayerCoverage], optional: list[LayerCoverage]
 ) -> list[str]:
@@ -275,26 +265,6 @@ def coverage_lines(
         lines.append(
             f"  {LAYER_NAMES.get(cov.layer, cov.layer):<26} {cov.status.value}{extra}"
         )
-    return lines
-
-
-def compare_side_coverage_lines(
-    old_intrinsic: list[LayerCoverage],
-    old_optional: list[LayerCoverage],
-    new_intrinsic: list[LayerCoverage],
-    new_optional: list[LayerCoverage],
-) -> list[str]:
-    """Render old/new layer coverage so mixed-evidence compares are explicit."""
-    old_by_layer = {c.layer: c for c in (*old_intrinsic, *old_optional)}
-    new_by_layer = {c.layer: c for c in (*new_intrinsic, *new_optional)}
-    lines = ["Evidence coverage by side:"]
-    for layer, name in LAYER_NAMES.items():
-        old = old_by_layer.get(layer)
-        new = new_by_layer.get(layer)
-        old_status = side_status_label(old)
-        new_status = side_status_label(new)
-        marker = " (asymmetric)" if old_status != new_status else ""
-        lines.append(f"  {name:<26} old={old_status:<13} new={new_status}{marker}")
     return lines
 
 
@@ -504,6 +474,7 @@ def diff_embedded_build_source(
     policy_file: PolicyFile | None = None,
     *,
     on_output: EvidenceEmit | None = None,
+    compact_evidence: bool = False,
 ) -> tuple[list[Change], list[dict[str, object]], dict[str, object]]:
     """Diff each side's build-info + source facts, report coverage, return findings.
 
@@ -684,7 +655,12 @@ def diff_embedded_build_source(
         if on_output is not None:
             _emit(on_output, [f"Warning: {graph_not_compared}"])
     intrinsic = intrinsic_coverage(new_snapshot)
-    if on_output is not None:
+    if on_output is not None and compact_evidence and old_snapshot is not None:
+        before = intrinsic_coverage(old_snapshot) + optional_coverage(
+            old_pack, old_snapshot
+        )
+        on_output(compact_coverage(before, intrinsic + coverage))
+    elif on_output is not None:
         _emit(on_output, coverage_lines(intrinsic, coverage))
         if old_snapshot is not None:
             _emit(
@@ -716,6 +692,7 @@ def prepare_embedded_build_source(
     policy_file: PolicyFile | None = None,
     *,
     on_output: EvidenceEmit | None = None,
+    compact_evidence: bool = False,
 ) -> tuple[
     list[Change] | None, list[dict[str, object]], dict[str, object], list[Change]
 ]:
@@ -763,6 +740,7 @@ def prepare_embedded_build_source(
         old_snapshot,
         policy_file,
         on_output=on_output,
+        compact_evidence=compact_evidence,
     )
     if metrics:
         metrics["extractor.duration_seconds"] = round(time.perf_counter() - start, 4)

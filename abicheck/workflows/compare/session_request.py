@@ -65,6 +65,8 @@ class SessionHost:
     #: Registers a restoration to run when the invocation closes (the CLI
     #: passes ``ctx.call_on_close``).
     on_close: Callable[[Callable[[], None]], object]
+    #: Summarize coverage without suppressing evidence warnings.
+    compact_evidence: bool = False
 
 
 @dataclass(frozen=True)

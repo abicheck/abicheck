@@ -12,6 +12,7 @@ Options available directly on `abicheck`, before any subcommand (shown by `pytho
 
 | Option | Required | Default | Description |
 |---|:--:|---|---|
+| `--help-json` | no | `False` | Describe this command and its subcommands as JSON and exit. |
 | `--version` | no | `False` | Show the version and exit. |
 
 ## `aggregate`
@@ -51,6 +52,8 @@ Compare two ABI surfaces and report changes.
 |---|:--:|---|---|---|
 | `--help` | no | `False` | Show common options and exit. Use --help-all to see the remaining advanced options. | — |
 | `--help-all` | no | `False` | Show every option, including advanced/less-common ones. | — |
+| `--help-topic` | no | — | Show a topic or flag. Use 'list' for topics. | — |
+| `--help-json` | no | `False` | Describe this command and its subcommands as JSON and exit. | — |
 | `--no-baseline` | no | `False` | Declare that no prior surface exists for this candidate -- an audit, not a comparison. Takes exactly one operand (the candidate build) instead of OLD NEW; a directory/package of libraries is audited per member (--select/--select-required apply) into one report. The OLD side is recorded with the 'declared\_absent' acquisition state. Replaces `scan`'s audit-only mode (no --against): reports candidate-side facts only -- never an addition, a removal, or a compatibility verdict. --severity-preset is the sole switch that arms this audit's own gate: any preset other than 'info-only' contributes exit 3 the first time a finding is BREAKING/API\_BREAK-classified; omit it, or pass 'info-only', to opt out. | — |
 | `--select` | no | — | Declare an optional expected release member. Repeatable -- see --select-required (directory/package inputs only). | — |
 | `--select-required` | no | — | Declare a required expected release member by its canonical release-matching key (e.g. 'libfoo.so', never a raw filename stem; directory/package inputs only). Repeatable. With any --select/--select-required given, only declared members are compared. A missing declared-required member contributes to the .abicheck.yml scope.on\_incomplete completeness gate; a plain --select member does not. | — |
@@ -178,6 +181,8 @@ Dump ABI snapshot of a shared library to JSON.
 |---|:--:|---|---|---|
 | `--help` | no | `False` | Show common options and exit. Use --help-all to see the remaining advanced options. | — |
 | `--help-all` | no | `False` | Show every option, including advanced/less-common ones. | — |
+| `--help-topic` | no | — | Show a topic or flag. Use 'list' for topics. | — |
+| `--help-json` | no | `False` | Describe this command and its subcommands as JSON and exit. | — |
 | `--header`, `-H` | no | — | Public header file or directory (repeat for multiple). | Action: `header`, `old-header`, `new-header`; Reusable workflow: `header` (check-single.yml, check-project.yml), `old-header` (check-single.yml, check-project.yml), `new-header` (check-single.yml, check-project.yml) |
 | `--include`, `-I` | no | — | Extra include directory for castxml. | Action: `include`, `old-include`, `new-include`; Reusable workflow: `include` (check-single.yml, check-project.yml), `old-include` (check-single.yml, check-project.yml), `new-include` (check-single.yml, check-project.yml); .abicheck.yml: `compile.include_dirs` |
 | `--exclude-header` | no | — | Exclude headers matching PATTERN (fnmatch-style) from the parsed surface. Matched against the header's bare name (--exclude-header fftw3.h), its full path, or a glob (--exclude-header '**/detail/*'). Repeatable; applies to both sides. Use it when a header *directory* contains headers that cannot be parsed together -- two vendored copies of a third-party API declaring conflicting typedefs, for example -- which otherwise makes the whole directory unusable as a -H operand. A matching header reached through another header's #include is scoped out like a toolchain header: what only it declares is not observed (reported as reduced evidence, not a removal), while types the library's own API uses are still checked. Requires dependency scoping (off under --include-system-declarations). | .abicheck.yml: `scope.exclude_headers` |
