@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
+import subprocess
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers.abicheck import CHECKER, snapshot
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_nested_padding import PROFILES, RECORDS, RELEASED, Profile
 from abiforge.run.c_abi_l2 import native_glibc_version
@@ -72,6 +75,183 @@ int main() {
     std::puts("");
 }
 """
+
+_CHAINS = (
+    Path(__file__).resolve().parents[2]
+    / "formal/fixtures/sysv_cxx_nested_padding_chains.csv"
+)
+
+
+def _chain_types(prefix: str, extent: int, modes: list[str]) -> list[str]:
+    seed = f"{prefix}0"
+    declarations = [
+        f"struct alignas(8) {seed} {{ unsigned char tag[{extent}]{{}}; constexpr {seed}() {{}} }};"
+    ]
+    for i, mode in enumerate(modes, 1):
+        name, inner = f"{prefix}{i}", f"{prefix}{i - 1}"
+        base = f" : {inner}" if mode == "base" else ""
+        member = ""
+        if mode == "overlap":
+            member = f"[[no_unique_address]] {inner} inner;"
+        elif mode == "ordinary":
+            member = f"{inner} inner;"
+        elif mode != "base":
+            raise ValueError(f"unknown containment mode {mode!r}")
+        declarations.append(
+            f"struct {name}{base} {{ {member} unsigned char marker{{}}; constexpr {name}() {{}} }};"
+        )
+    return declarations
+
+
+def replay_chains(root: Path, compiler: str) -> dict[str, int]:
+    """Observe the Lean transition table and its compositions in native types."""
+    root.mkdir()
+    with _CHAINS.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream))
+    source = root / "chains.cpp"
+    executable = root / "chains"
+    program = [
+        "#include <cstdio>",
+        "#include <cstdint>",
+        "template<class T> void measure() {",
+        "  static_assert(alignof(T) == 8);",
+        "  T object{};",
+        "  auto offset = reinterpret_cast<std::uintptr_t>(&object.marker)"
+        " - reinterpret_cast<std::uintptr_t>(&object);",
+        '  std::printf("%zu:%zu ", static_cast<std::size_t>(offset), sizeof(T));',
+        "}",
+    ]
+    calls = []
+    for i, (extent, modes, _) in enumerate(rows):
+        prefix = f"Chain{i}Layer"
+        steps = modes.split("+")
+        program.extend(_chain_types(prefix, int(extent), steps))
+        calls.extend(f"measure<{prefix}{j}>();" for j in range(1, len(steps) + 1))
+        calls.append('std::puts("");')
+    source.write_text(
+        "\n".join((*program, "int main() {", *calls, "}")), encoding="utf-8"
+    )
+    subprocess.run(
+        [compiler, "-std=c++20", "-O1", source, "-o", executable],
+        check=True,
+        timeout=90,
+    )
+    output = subprocess.check_output([executable.resolve()], text=True, timeout=20)
+    observations = 0
+    relative = {}
+    for (extent, modes, expected), actual in zip(
+        rows, output.splitlines(), strict=True
+    ):
+        placements = actual.split()
+        if "+".join(placements) != expected:
+            raise ValueError(
+                f"{compiler}, extent {extent}, {modes}: {actual!r}, expected {expected}"
+            )
+        observations += len(placements)
+        if len(placements) == 1:
+            offset, size = map(int, placements[0].split(":"))
+            relative[extent, modes] = offset - int(extent), size - int(extent)
+    basis_path = _CHAINS.with_name("sysv_cxx_nested_padding_basis.csv")
+    with basis_path.open(encoding="utf-8", newline="") as stream:
+        basis = {
+            (extent, mode): (int(offset), int(size))
+            for extent, mode, offset, size in csv.reader(stream)
+        }
+    keys = set(basis.values())
+    if (
+        any(relative.get(row) != trace for row, trace in basis.items())
+        or len(basis) != len(keys)
+        or keys != set(relative.values())
+    ):
+        raise ValueError(
+            f"{compiler}: observations disagree with the Lean relative basis"
+        )
+    return {
+        "chains": len(rows),
+        "placement_checks": observations,
+        "relative_basis": len(basis),
+    }
+
+
+def compare_deep_chain(root: Path, compiler: str) -> dict[str, Any]:
+    """Compare two builds with unchanged outer size and a shifted live field."""
+    root.mkdir()
+    modes = ["overlap"] * 17
+    replacement = modes.copy()
+    replacement[10] = "ordinary"
+    for name, chain in (("old", modes), ("new", replacement), ("control", modes)):
+        unit = root / f"{name}.cpp"
+        unit.write_text(
+            "\n".join(
+                (
+                    *_chain_types("Deep", 1, chain),
+                    "static_assert(sizeof(Deep17) == 24 && alignof(Deep17) == 8);",
+                    "const Deep17& layout_shape() {",
+                    "  static constexpr Deep17 value{};",
+                    '  asm volatile("nop");' if name == "control" else "",
+                    "  return value;",
+                    "}",
+                )
+            ),
+            encoding="utf-8",
+        )
+        debug = root / f"{name}.debug.so"
+        subprocess.run(
+            [
+                compiler,
+                "-std=c++20",
+                "-g",
+                "-O1",
+                "-shared",
+                "-fPIC",
+                unit,
+                "-o",
+                debug,
+            ],
+            check=True,
+            timeout=30,
+        )
+        subprocess.run(
+            ["strip", "--strip-all", "-o", root / f"{name}.so", debug],
+            check=True,
+            timeout=30,
+        )
+
+    if (root / "old.so").read_bytes() == (root / "control.so").read_bytes():
+        raise ValueError("deep layout control did not change provider bytes")
+    snapshots = {
+        (name, debug): snapshot(
+            root / (f"{name}.debug.so" if debug else f"{name}.so"),
+            (),
+            version=name,
+            is_cxx=True,
+            backend="clang",
+            gcc_options=None,
+            public_dump=True,
+        )
+        for name in ("old", "new", "control")
+        for debug in (False, True)
+    }
+    verdicts: dict[str, Any] = {}
+    for level, old_debug, new_debug in (
+        ("L0", False, False),
+        ("old.DWARF", True, False),
+        ("new.DWARF", False, True),
+        ("L1", True, True),
+    ):
+        old = snapshots["old", old_debug]
+        changed = CHECKER.judge(old, snapshots["new", new_debug])
+        unchanged = CHECKER.judge(old, snapshots["control", new_debug])
+        verdicts[level] = {
+            "change": changed.verdict,
+            "control": unchanged.verdict,
+            "offsets": sorted(
+                (f.symbol, f.old_value, f.new_value)
+                for f in changed.findings
+                if f.kind == "TYPE_FIELD_OFFSET_CHANGED"
+            ),
+        }
+    return verdicts
 
 
 def _provider(
