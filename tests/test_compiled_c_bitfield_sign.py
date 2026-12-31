@@ -199,3 +199,67 @@ def test_multiple_candidates_are_reconciled_together() -> None:
     ]
     layout.fields[2].type_abi_fact = None
     _unchanged([record], _metadata(layout))
+
+
+@pytest.mark.parametrize(
+    ("producer", "arch", "tag", "encoding", "size", "width", "expected"),
+    [
+        (
+            "GNU C17 13.3 -funsigned-bitfields",
+            "x64",
+            "base_type",
+            7,
+            4,
+            3,
+            "unsigned int",
+        ),
+        ("GNU C17 -fno-signed-bitfields", "x64", "base_type", 7, 4, 3, "unsigned int"),
+        (
+            "GNU C17 -funsigned-bitfields -fsigned-bitfields",
+            "x64",
+            "base_type",
+            7,
+            4,
+            3,
+            "__unknown__",
+        ),
+        ("GNU C17 13.3", "x64", "base_type", 7, 4, 3, "__unknown__"),
+        ("GNU C++17 -funsigned-bitfields", "x64", "base_type", 7, 4, 3, "__unknown__"),
+        ("GNU C17 -funsigned-bitfields", "ARM", "base_type", 7, 4, 3, "__unknown__"),
+        ("GNU C17 -funsigned-bitfields", "x64", "typedef", 7, 4, 3, "__unknown__"),
+        ("GNU C17 -funsigned-bitfields", "x64", "base_type", 5, 4, 3, "__unknown__"),
+        ("GNU C17 -funsigned-bitfields", "x64", "base_type", 7, 8, 3, "__unknown__"),
+        ("GNU C17 -funsigned-bitfields", "x64", "base_type", 7, 4, 0, "__unknown__"),
+    ],
+)
+def test_gcc13_unnamed_unsigned_base(
+    monkeypatch: pytest.MonkeyPatch,
+    producer: str,
+    arch: str,
+    tag: str,
+    encoding: int,
+    size: int,
+    width: int,
+    expected: str,
+) -> None:
+    from types import SimpleNamespace as Node
+
+    from abicheck.extract import dwarf_records
+
+    base = Node(
+        tag=f"DW_TAG_{tag}",
+        attributes={
+            "DW_AT_encoding": Node(value=encoding),
+            "DW_AT_byte_size": Node(value=size),
+        },
+    )
+    field = Node(attributes={"DW_AT_bit_size": Node(value=width)})
+    cu = Node(
+        dwarfinfo=Node(config=Node(machine_arch=arch, default_address_size=8)),
+        get_top_DIE=lambda: Node(
+            attributes={"DW_AT_producer": Node(value=producer.encode())}
+        ),
+    )
+    monkeypatch.setattr(dwarf_records, "_resolve_type_die", lambda *_: base)
+    assert dwarf_records.bitfield_type_name(field, cu, "__unknown__") == expected
+    assert dwarf_records.bitfield_type_name(field, cu, "int") == "int"

@@ -58,6 +58,25 @@ assumes the two effective signs, not a verified compiler or DWARF reader.
   complete CLI test took 16.33 s locally. Timings include compilation and
   controls. They do not estimate the cost of enumerating arbitrary clients.
 
+The matrix replay builds both signs of both versions with DWARF, calls
+the public dump and compare APIs and verifies every report against the
+Lean export. Every equal-sign control has changed stripped bytes.
+The timings are elapsed seconds under concurrent local test load, including
+compilation, stripping and extraction. They are separate from the CLI and
+native call measurements above.
+
+| Compiler | Full (124 comparisons, 124 builds) | Basis (3 comparisons, 4 builds) |
+| --- | ---: | ---: |
+| GCC 14.2.0 | 19.38 | 2.97 |
+| GCC 13.3.0 | 30.20 | 0.78 |
+
+GCC 13.3.0 writes `__unknown__` as the base name in the flag variant.
+The extractor recovers the effective unsigned int carrier only for an
+AMD64 64-bit object with a direct four-byte DW_ATE_unsigned base DIE,
+a 1–32 bit field and a GCC C unit recording the unsigned default
+(`-funsigned-bitfields` or `-fno-signed-bitfields`). The 32-bit case is
+outside the proof of integer promotion. Typedefs retain their names.
+
 The build join requires a GCC C producer recording the option, matching
 record size and all named members, equal positions and widths, and an
 unsigned 4-byte integer encoding for each corrected field. Ambiguity or

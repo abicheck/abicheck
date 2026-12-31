@@ -87,6 +87,7 @@ from .extract.dwarf_atomic import atomic_name
 from .extract.dwarf_definition_view import definition_view
 from .extract.dwarf_records import (
     bitfield_offset_bits,
+    bitfield_type_name,
     is_static_data_member,
     legacy_bitfield_unit_override,
     member_byte_offset,
@@ -484,7 +485,7 @@ def _process_member(
 
     return FieldInfo(
         name=name,
-        type_name=type_name,
+        type_name=bitfield_type_name(die, CU, type_name),
         byte_offset=byte_offset,
         byte_size=field_byte_size,
         legacy_unit_bytes=legacy_bitfield_unit_override(die, bit_size, field_byte_size),

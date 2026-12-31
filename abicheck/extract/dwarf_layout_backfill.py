@@ -41,6 +41,7 @@ from .dwarf_declaration_signatures import (
     capture_dwarf_variable_signatures,
     capture_signature_typedefs,
 )
+from .dwarf_records import gcc_unsigned_bitfields
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -630,9 +631,7 @@ def reconcile_c_bitfields(
         and debug_format not in ("btf", "ctf")
         and dwarf_adv is not None
         and dwarf_adv.toolchain.compiler == "GCC"
-        and dwarf_adv.toolchain.producer_string.startswith("GNU C")
-        and not dwarf_adv.toolchain.producer_string.startswith("GNU C++")
-        and "-funsigned-bitfields" in dwarf_adv.toolchain.producer_string.split()
+        and gcc_unsigned_bitfields(dwarf_adv.toolchain.producer_string)
     ):
         compiled = compiled_unsigned_bitfields(records, dwarf_meta)
         if ast_result.resolved_slot_types:

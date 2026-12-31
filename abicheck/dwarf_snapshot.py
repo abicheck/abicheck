@@ -44,7 +44,6 @@ from .dwarf_utils import (
     attr_int as _attr_int,
     attr_str as _attr_str,
     base_type_name as _base_type_name,
-    decode_member_location as _decode_member_location,
     dwarf_low_memory_mode,
     free_cu_die_cache,
     has_real_dwarf_info,
@@ -79,9 +78,11 @@ from .extract.dwarf_records import (
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
     bitfield_offset_bits,
+    bitfield_type_name,
     format_qualified_type_name as _format_qualified_type_name,
     is_static_data_member,
     local_vptr_member_offset_bits as _local_vptr_member_offset_bits,
+    member_byte_offset,
     record_kind_from_tag as _record_kind_from_tag,
     value_cv,
     variable_is_const as _variable_is_const,
@@ -1172,13 +1173,7 @@ class _DwarfSnapshotBuilder:
         if "DW_AT_type" in die.attributes:
             type_name, type_bytes = self._resolve_type(die, CU)
 
-        # Byte offset
-        byte_offset: int | None = 0
-        if "DW_AT_data_member_location" in die.attributes:
-            byte_offset = _decode_member_location(
-                die.attributes["DW_AT_data_member_location"].value
-            )
-
+        byte_offset = member_byte_offset(die)
         offset_bits: int | None = None if byte_offset is None else byte_offset * 8
 
         # Bitfield
@@ -1201,7 +1196,7 @@ class _DwarfSnapshotBuilder:
         field = [
             TypeField(
                 name=name,
-                type=type_name,
+                type=bitfield_type_name(die, CU, type_name),
                 offset_bits=offset_bits,
                 is_bitfield=is_bitfield,
                 bitfield_bits=bitfield_bits,

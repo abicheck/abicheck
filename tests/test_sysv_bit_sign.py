@@ -30,10 +30,12 @@ def _reports() -> dict[tuple[str, str], list[str]]:
     return reports
 
 
-def _build(root: Path, sign: str, body: str, explicit: str = "") -> Path:
+def _build(
+    root: Path, sign: str, body: str, explicit: str = "", *, width: int = 5
+) -> Path:
     root.mkdir()
     (root / "api.h").write_text(
-        f"struct Datum {{ {explicit}int value:5; }};\nint receive(struct Datum);\n",
+        f"struct Datum {{ {explicit}int value:{width}; }};\nint receive(struct Datum);\n",
         encoding="utf-8",
     )
     (root / "api.c").write_text(
@@ -182,3 +184,55 @@ def test_bitfield_sign_two_builds(tmp_path: Path) -> None:
         True,
         old_stripped=True,
     )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not native_glibc_version(), reason="needs glibc SysV AMD64")
+@pytest.mark.parametrize("reduced", [True, False], ids=["basis", "full"])
+def test_bitfield_report_matrix(tmp_path: Path, reduced: bool) -> None:
+    """Time the same build, extraction and comparison path for both matrices."""
+    from abicheck.checker import compare
+    from abicheck.dumper import dump
+
+    if not (which("gcc") and which("strip")):
+        pytest.skip("requires GCC and strip")
+    reports = _reports()
+    observed = set()
+    count = 0
+    for width in [5] if reduced else range(1, 32):
+        snapshots = {}
+        for sign in _SIGNS:
+            for side, body in (
+                ("old", "return x.value;"),
+                ("new", "volatile int keep=x.value; return keep;"),
+            ):
+                dso = _build(
+                    tmp_path / f"{width}-{sign}-{side}", sign, body, width=width
+                )
+                snapshots[side, sign] = dump(
+                    dso / "lib.so", [], version=side, compiler="gcc", lang="c"
+                )
+            assert (tmp_path / f"{width}-{sign}-old/bare.so").read_bytes() != (
+                tmp_path / f"{width}-{sign}-new/bare.so"
+            ).read_bytes()
+        for a, b in product(_SIGNS, repeat=2):
+            if reduced and a == b == "unsigned":
+                continue
+            result = compare(snapshots["old", a], snapshots["new", b])
+            data = [result.verdict.value]
+            for change in result.changes:
+                data.extend(
+                    [
+                        change.kind.value,
+                        change.symbol,
+                        change.description,
+                        change.old_value,
+                        change.new_value,
+                        change.field_name,
+                    ]
+                )
+                data.extend(change.affected_symbols or ())
+            assert data == reports[a, b], (width, a, b)
+            observed.add(tuple(data))
+            count += 1
+    assert len(observed) == 3 and count == (3 if reduced else 124)
