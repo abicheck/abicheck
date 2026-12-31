@@ -18,6 +18,7 @@ from abiforge.run.sysv_catalog import (
     catalog_counts,
     pair_screen,
     proof_counts,
+    return_combinations,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -536,7 +537,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
             "effect": "a caller compensating for known losses can depend on another preserved component",
             "slots": "savedRegisters+stack+controlState",
-            "theorem": "JointReturn.exists_caller + regression_iff + verdict + table_covers + minimum_reports",
+            "theorem": "JointReturn.exists_caller + regression_iff + verdict + table_covers + minimum_reports + evidence_injective",
             "native": witnesses["partial-return-regression"]["evidence"]
             + " + test_saved_register_matrix",
             "diagnostic": "sysv_return_state_violated",
@@ -759,6 +760,7 @@ def main() -> None:
     output.add_argument("--traits", action="store_true")
     output.add_argument("--gpr", action="store_true")
     output.add_argument("--pairs", action="store_true")
+    output.add_argument("--return-combinations", action="store_true")
     args = parser.parse_args()
     rows = audit()
     if args.lean:
@@ -772,6 +774,8 @@ def main() -> None:
 
         if args.obligations:
             write_records(sys.stdout, obligations(rows))
+        elif args.return_combinations:
+            write_records(sys.stdout, return_combinations())
         elif args.pairs:
             write_records(sys.stdout, pair_screen(obligations(rows)))
         elif args.traits:

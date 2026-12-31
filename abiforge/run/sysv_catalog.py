@@ -97,3 +97,43 @@ def pair_screen(ledger: list[dict[str, str]]) -> list[dict[str, str]]:
         }
         for left, right in combinations(families, 2)
     ]
+
+
+def return_combinations() -> list[dict[str, str]]:
+    """Partition mask pairs by the families of newly lost components."""
+    groups = {
+        "P1": 0b01111100001,  # RBX and RBP, R12 through R15
+        "P2": 2,
+        "P3": 16,
+        "P4": 4,
+        "P5": 8,
+        "P6": 1024,
+    }
+    rows = []
+    for n in range(7):
+        for selected in combinations(groups, n):
+            keys = [
+                k
+                for k in range(2048)
+                if tuple(name for name, bits in groups.items() if bits & k) == selected
+            ]
+            # A newly lost bit forces (0,1). Other bits admit three pairs.
+            pairs = sum(3 ** (11 - k.bit_count()) for k in keys)
+            # Partial and clean outcomes coincide at the two endpoints.
+            reports = sum(1 if k in (0, 2047) else 2 for k in keys)
+            rows.append(
+                {
+                    "new_losses": "×".join(selected) or "none",
+                    "mask_pairs": str(pairs),
+                    "reports": str(reports),
+                    "example_mask": str(keys[0]),
+                    "lean": "JointReturn.table_covers + minimum_reports + evidence_injective",
+                    "native": "tests/test_sysv_boundary_witnesses.py::test_saved_register_matrix",
+                    "diagnostic": "sysv_return_state_violated" if selected else "none",
+                    "old": "L0",
+                    "new": "L0",
+                    "scope": "normal return, eleven preservation bits",
+                    "remaining": "machine-code refinement",
+                }
+            )
+    return rows

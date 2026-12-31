@@ -281,3 +281,38 @@ def test_pinned_profile_records_loaded_dependencies():
         } <= row["runtime"].keys()
         for obj in row["runtime"].values():
             assert len(bytes.fromhex(obj["sha256"])) == 32
+
+
+def test_return_combinations_partition_the_lean_reports():
+    from abiforge.run.sysv_catalog import return_combinations
+
+    rows = return_combinations()
+    table = StringIO()
+    write_records(table, rows)
+    assert table.getvalue() == (RESEARCH / "sysv-return-combinations.csv").read_text(
+        encoding="utf-8"
+    )
+    assert len(rows) == 64
+    assert sum(int(row["mask_pairs"]) for row in rows) == 2048**2
+    assert sum(int(row["reports"]) for row in rows) == 4094
+    # Independently group the rendered operands of both Lean tables.
+    groups = {
+        "RSP": "P2",
+        "direction flag (DF)": "P3",
+        "MXCSR control bits": "P4",
+        "x87 control word": "P5",
+        "x87 mode after MMX": "P6",
+    }
+    outcomes = set()
+    for name in ("return", "partial"):
+        text = (
+            RESEARCH.parents[1] / "formal/fixtures" / f"sysv_joint_{name}.tsv"
+        ).read_text(encoding="utf-8")
+        for line in text.splitlines()[1:]:
+            _, _, _, old, new, _ = line.split("\t")
+            outcomes.add((old, new))
+    counts = Counter(["none"])
+    for _, new in outcomes:
+        selected = {groups.get(label, "P1") for label in new.split(", ")}
+        counts["×".join(sorted(selected))] += 1
+    assert counts == {row["new_losses"]: int(row["reports"]) for row in rows}

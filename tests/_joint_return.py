@@ -175,4 +175,28 @@ def build_matrix(
             timeout=30,
         )
         libraries[name] = library
+    # With either side fixed, the verdict varies even though this projection
+    # of the other side is identical. Include all dynamic symbol operands,
+    # names, versions (when present), dependencies and entry addresses.
+    assert len({_link_facts(lib) for lib in libraries.values()}) == 1
     return libraries, main, masks
+
+
+def _link_facts(library: Path) -> tuple[bytes, ...]:
+    from elftools.elf.elffile import ELFFile
+
+    with library.open("rb") as stream:
+        elf = ELFFile(stream)
+        assert elf.get_section_by_name(".dynsym") is not None
+        assert elf.get_section_by_name(".dynstr") is not None
+        return tuple(
+            section.data() if (section := elf.get_section_by_name(name)) else b""
+            for name in (
+                ".dynsym",
+                ".dynstr",
+                ".dynamic",
+                ".gnu.version",
+                ".gnu.version_d",
+                ".gnu.version_r",
+            )
+        )

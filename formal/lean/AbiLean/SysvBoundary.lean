@@ -988,4 +988,27 @@ theorem minimum_reports (sym : String) (suite : List (Leaf × Leaf))
       (classIndex_representative i (List.mem_range.mp h))⟩
   simpa using PackIndexing.required_length _ _ (List.nodup_range 4094) cover
 
+/-- Even for a yes/no answer, two independently produced summaries must
+    each distinguish every preservation mask. The observer is arbitrary,
+    and may use different representations on the two sides. -/
+theorem evidence_injective {α β : Type} (old : Bits → α) (new : Bits → β)
+    (judge : α → β → Bool)
+    (exactVerdict : ∀ a b, judge (old a) (new b) = true ↔ losses a b ≠ 0) :
+    (∀ a b, old a = old b → a = b) ∧ (∀ a b, new a = new b → a = b) := by
+  have self (a : Bits) : judge (old a) (new a) ≠ true := by
+    simp [exactVerdict]
+    exact (unchanged a a).mpr BitVec.and_self
+  have separate (a b : Bits)
+      (ab : judge (old a) (new b) ≠ true)
+      (ba : judge (old b) (new a) ≠ true) : a = b := by
+    simp [exactVerdict] at ab ba
+    have ab := (unchanged a b).mp ab
+    have ba := (unchanged b a).mp ba
+    exact ba.symm.trans ((BitVec.and_comm ..).trans ab)
+  constructor
+  · intro a b eq
+    exact separate a b (by rw [eq]; exact self b) (by rw [← eq]; exact self a)
+  · intro a b eq
+    exact separate a b (by rw [← eq]; exact self a) (by rw [eq]; exact self b)
+
 end AbiLean.SysvBoundary.JointReturn
