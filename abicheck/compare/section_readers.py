@@ -185,7 +185,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "long_double": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
-    "macho": frozenset(["binary", "layout"]),
+    "macho": frozenset(["binary", "declarations", "layout", "types"]),
     "method_qualifiers": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),

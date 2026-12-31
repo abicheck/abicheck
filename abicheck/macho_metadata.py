@@ -26,6 +26,7 @@ import os
 import platform
 import stat
 import struct
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -643,6 +644,37 @@ def _pointer_fixup_addresses(dylib_path: Path, header: Any) -> frozenset[int] | 
     )
 
 
+def _data_groups(
+    header: Any, defined: list[tuple[int, int, str]], exports: list[MachoExport]
+) -> tuple[tuple[str, ...], ...]:
+    """Relative address identity for unambiguous writable data definitions.
+
+    Keep regular and zero-fill storage, excluding stubs, TLS descriptors,
+    string pools and section-end labels. An export from the trie alone has
+    no measured address here. The final trie filter runs after this pass.
+    """
+    sections = [
+        (int(getattr(cmd, "initprot", 0)), section)
+        for lc, cmd, data in header.commands
+        if lc.cmd in (LC_SEGMENT, LC_SEGMENT_64) and isinstance(data, list)
+        for section in data
+    ]
+    ranges = {
+        index: (int(s.addr), int(s.addr) + int(s.size))
+        for index, (prot, s) in enumerate(sections, 1)
+        if prot & 2 and int(s.flags) & 0xFF in (0, 1)
+    }
+    names = {e.name for e in exports if e.is_data and e.name}
+    counts = Counter(name for _, _, name in defined)
+    groups: dict[int, list[str]] = {}
+    for section, address, name in defined:
+        if name in names and counts[name] == 1 and section in ranges:
+            start, end = ranges[section]
+            if start <= address < end:
+                groups.setdefault(address, []).append(name)
+    return tuple(sorted(tuple(sorted(group)) for group in groups.values()))
+
+
 def _parse_macho_symbols(
     macho: MachO,
     header: Any,
@@ -721,6 +753,7 @@ def _parse_macho_symbols(
                     size_bound_by=sizes[name][1] if name in sizes else None,
                 )
             )
+        meta.data_export_groups = _data_groups(header, defined, meta.exports) or None
         # Set after the whole export loop: a failure part-way leaves the flag
         # unset, so the layout gate refuses the snapshot (MachoMetadata.sizes_derived).
         # Only with decoded fixups: undecodable fixups keep no sizes, so the

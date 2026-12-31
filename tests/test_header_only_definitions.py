@@ -11,6 +11,7 @@ definition of the same shape is a symbol the client binds to.
 from __future__ import annotations
 
 import shutil
+import sys
 
 import pytest
 
@@ -34,6 +35,8 @@ def _build(tmp_path, backend, name, header, impl, *, std="c++17"):
     driver = (
         ["g++"] if "#include <type_traits>" in header else freestanding_dso_driver()
     )
+    if sys.platform == "darwin" and driver == ["g++"]:
+        driver.append("-Wl,-install_name,@rpath/libprobe.so")
     path = tmp_path / name
     path.mkdir()
     (path / "api.hpp").write_text(f'extern "C" int anchor();\n{header}')

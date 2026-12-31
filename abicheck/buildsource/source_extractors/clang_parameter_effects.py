@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .clang_nodes import _c_linkage_name, _has_asm_label
 from .clang_variadic_selectors import _literal, _operand, _parameter
 
 Node = dict[str, Any]
@@ -17,6 +18,16 @@ _READS = {"DeclRefExpr", "IntegerLiteral"}
 
 class _Unsupported(ValueError):
     """This body cannot be summarized with the bounded call model."""
+
+
+def _observation_symbol(node: Node, target_triple: str | None) -> str | None:
+    """Join decorated C definitions to header names, keeping explicit asm labels."""
+    raw = node.get("mangledName")
+    if not isinstance(raw, str) or not raw:
+        return None
+    if _has_asm_label(node):
+        return raw
+    return _c_linkage_name(node, target_triple) or raw
 
 
 def _type(node: Node) -> str:
@@ -183,7 +194,9 @@ class _Body:
         return results
 
 
-def collect_parameter_effects(root: Node) -> dict[str, dict[str, str]]:
+def collect_parameter_effects(
+    root: Node, target_triple: str | None = None
+) -> dict[str, dict[str, str]]:
     """Record direct-call summaries or an explicit unsupported definition."""
     functions = [
         node for node in root.get("inner", []) if node.get("kind") == "FunctionDecl"
@@ -204,7 +217,7 @@ def collect_parameter_effects(root: Node) -> dict[str, dict[str, str]]:
     }
     results: dict[str, dict[str, str]] = {}
     for node, body in definitions:
-        symbol = node.get("mangledName")
+        symbol = _observation_symbol(node, target_triple)
         if node.get("storageClass") == "static" or not symbol:
             continue
         params = [

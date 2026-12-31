@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 from itertools import product
 
-from .clang_parameter_effects import _type
+from .clang_parameter_effects import _observation_symbol, _type
 from .clang_variadic_selectors import Node, _literal, _operand
 
 
@@ -179,10 +179,12 @@ def _function(node: Node) -> _Function | None:
     return _Function(selector, payload, counter["id"], body)
 
 
-def collect_scalar_histories(root: Node) -> dict[str, dict[str, str]]:
+def collect_scalar_histories(
+    root: Node, target_triple: str | None = None
+) -> dict[str, dict[str, str]]:
     results: dict[str, dict[str, str]] = {}
     for node in root.get("inner", []):
-        symbol = node.get("mangledName")
+        symbol = _observation_symbol(node, target_triple)
         if (
             not symbol
             or node.get("kind") != "FunctionDecl"

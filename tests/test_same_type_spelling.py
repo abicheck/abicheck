@@ -180,6 +180,8 @@ def _build(
     headers: tuple[str, str],
     sources: tuple[str, str],
     language: str = "c++",
+    *,
+    debug: bool = True,
 ) -> None:
     if shutil.which("g++") is None:
         pytest.skip("g++ not available")
@@ -190,7 +192,10 @@ def _build(
         name = "lib.c" if language == "c" else "lib.cpp"
         (folder / name).write_text(source)
         command = ["gcc" if language == "c" else "g++", f"-std={_STD[language]}"]
-        built = _run([*command, "-g", "-shared", "-fPIC", "-o", "lib.so", name], folder)
+        # A Darwin link with -g produces a separate .dSYM that strip -g leaves
+        # available to the checker. Header-only comparisons must omit it.
+        command.append("-g" if debug else "-g0")
+        built = _run([*command, "-shared", "-fPIC", "-o", "lib.so", name], folder)
         assert built.returncode == 0, built.stderr
 
 

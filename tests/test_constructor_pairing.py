@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -96,15 +97,28 @@ def _release(root: Path, side: int, driver: list[str]) -> tuple[Path, Path]:
 
 
 def _constructors(library: Path) -> dict[str, set[str]]:
-    text = subprocess.run(
-        ["nm", "-g", "--defined-only", str(library)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
+    if sys.platform == "darwin":
+        # Apple nm reads Mach-O. Read the cross-linked ELF directly.
+        from elftools.elf.elffile import ELFFile
+
+        with library.open("rb") as stream:
+            table = ELFFile(stream).get_section_by_name(".dynsym")
+            assert table is not None
+            symbols = [
+                s.name for s in table.iter_symbols() if s["st_shndx"] != "SHN_UNDEF"
+            ]
+    else:
+        text = subprocess.run(
+            ["nm", "-g", "--defined-only", str(library)],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        symbols = [line.split()[-1] for line in text.splitlines() if line.strip()]
     found: dict[str, set[str]] = {name: set() for name in _CLASSES}
-    for name, symbol in re.findall(r" (?=_ZN\d+([A-Za-z]+)C1)(\S+)", text):
-        found[name].add(symbol)
+    for symbol in symbols:
+        if match := re.match(r"_ZN\d+([A-Za-z]+)C1", symbol):
+            found[match[1]].add(symbol)
     assert all(found.values()), f"missing C1 constructor symbols in {library}"
     return found
 
@@ -155,7 +169,7 @@ def test_the_library_decides_whether_a_constructor_changed(
             assert {_REMOVED, _ADDED} <= reported[name], name
             assert _CHANGED not in reported[name], name
 
-    if target:
+    if sys.platform == "win32":
         _check_native_pe_exports(tmp_path, backend)
 
 

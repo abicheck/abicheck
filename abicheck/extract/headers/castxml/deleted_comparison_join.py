@@ -14,7 +14,7 @@ from ....model.source_contract_evidence import (
 )
 from ....model.vocabulary import ScopeOrigin
 from ...declaration_provenance import classify_origin
-from ..clang.context import _Decl
+from ..clang.context import _Decl, undecorated_symbol
 from ..clang.deleted_comparisons import literal_operator
 from ..clang.functions import parse_functions as parse_clang_functions
 from ..scope_segments import record_segment
@@ -41,7 +41,10 @@ def restore_deleted_declarations(
     entries = []
     methods: set[str] = set()
     literals: set[str] = set()
-    for scope, file, node in rows:
+    for scope, file, raw in rows:
+        # The supplemental Clang AST may carry Mach-O decoration even
+        # when CastXML supplied no triple. Join in its export namespace.
+        node = {**raw, "mangledName": undecorated_symbol(raw)}
         if node["mangledName"] in declared:
             continue
         if (

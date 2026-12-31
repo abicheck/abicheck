@@ -133,12 +133,16 @@ def test_a_default_collision_is_what_the_compiler_rejects(tmp_path: Path) -> Non
             owners.append(index)
     text = tmp_path / "calls.cpp"
     text.write_text("\n".join(lines) + "\n")
+    # Apple's g++ runs Clang, which ignores GCC's error limit.
+    version = subprocess.check_output(["g++", "--version"], text=True)
+    unlimited = "-ferror-limit=0" if "clang" in version.lower() else "-fmax-errors=0"
     done = subprocess.run(
-        ["g++", "-std=c++17", "-fsyntax-only", "-fmax-errors=0", str(text)],
+        ["g++", "-std=c++17", "-fsyntax-only", unlimited, str(text)],
         capture_output=True,
         text=True,
         check=False,
     )
+    assert "fatal error:" not in done.stderr, done.stderr
     rejected = {
         owners[int(line) - 1]
         for line in re.findall(r"calls\.cpp:(\d+):\d+: error", done.stderr)

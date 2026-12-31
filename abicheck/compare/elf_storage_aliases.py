@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare the address identity of retained ELF data exports."""
+"""Compare the address identity of retained ELF and Mach-O data exports."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from ..elf_symbol_filter import is_abi_relevant_elf_symbol
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import ElfMetadata, SymbolBinding, SymbolType
+from ..model.macho_facts import MachoMetadata, MachoSymbolType
 from ..model.name_decoration.elf_version import ElfVersioned, encode
 
 
@@ -123,3 +124,28 @@ def exported_storage_alias_changes(old: ElfMetadata, new: ElfMetadata) -> list[C
         )
     )
     return changes
+
+
+def macho_storage_alias_changes(old: MachoMetadata, new: MachoMetadata) -> list[Change]:
+    """Compare only retained exports with addresses measured on both sides."""
+    before, after = old.data_export_groups, new.data_export_groups
+    if (
+        before is None
+        or after is None
+        or before == after
+        or not old.cpu_type
+        or old.cpu_type != new.cpu_type
+        or old.filetype != "MH_DYLIB"
+        or new.filetype != "MH_DYLIB"
+    ):
+        return []
+    retained = set(old.measured_data_exports.intersection(new.measured_data_exports))
+    for side in (old, new):
+        retained.intersection_update(
+            e.name
+            for e in side.exports
+            if e.is_data and e.sym_type is MachoSymbolType.EXPORTED and not e.is_weak
+        )
+    return _changed_memberships(
+        _memberships(before, retained), _memberships(after, retained)
+    )

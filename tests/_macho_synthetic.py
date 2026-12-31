@@ -132,7 +132,7 @@ def _segment_commands(
                 fileoff,
                 filesize,
                 7,
-                5,
+                3 if segname == "__DATA" else 5,  # __DATA is RW, __TEXT is RX.
                 len(specs),
                 0,
             )

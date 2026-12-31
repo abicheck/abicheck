@@ -567,3 +567,98 @@ def test_time_alias_is_decided_before_dump_provenance(header, public, count):
     )
     parsed = parser.parse_functions()
     assert [f.mangled for f in parsed] == ["_time64"] * count
+
+
+def test_c_label_does_not_overwrite_same_named_union_members() -> None:
+    """Darwin's union wait and C wait(int *) can occur in the same AST."""
+    from xml.etree.ElementTree import fromstring
+
+    from abicheck.extract.headers.castxml.declaration_links import with_declaration_rows
+
+    root = fromstring(
+        '<CastXML><Function name="wait"/><Union name="wait"/>'
+        '<Constructor name="wait" artificial="1"/><Destructor name="wait" artificial="1"/>'
+        '<Method name="wait"/><Method name="wait" mangled="_ZN1T4waitEv"/></CastXML>'
+    )
+    rows = {
+        "labels": {":wait": ["_wait", "C"]},
+        "attributes": {":wait": ["noreturn"], "_ZN1T4waitEv": ["deprecated"]},
+    }
+    joined = with_declaration_rows(root, rows)
+    assert (
+        joined[0].get("mangled") == "_wait"
+        and joined[0].get("attributes") == "noreturn"
+    )
+    assert all(joined[i] is root[i] for i in range(1, 5))
+    assert joined[5].get("attributes") == "deprecated"
+    assert not root[0].get("mangled")
+
+
+@pytest.mark.parametrize("duplicate", ["none", "clang", "castxml"])
+def test_only_an_unambiguous_ellipsis_constructor_is_completed(duplicate: str) -> None:
+    from xml.etree.ElementTree import fromstring
+
+    from abicheck.extract.headers.castxml.declaration_links import (
+        declaration_rows,
+        with_declaration_rows,
+    )
+
+    constructor = {"kind": "CXXConstructorDecl", "name": "A", "variadic": True}
+    members = [
+        constructor,
+        {**constructor, "isImplicit": True},
+        {**constructor, "inner": [{"kind": "ParmVarDecl"}]},
+    ]
+    if duplicate == "clang":
+        members.append({**constructor, "variadic": False})
+    ast = {
+        "inner": [
+            {
+                "kind": "NamespaceDecl",
+                "name": "api",
+                "inner": [{"kind": "CXXRecordDecl", "name": "A", "inner": members}],
+            }
+        ]
+    }
+    decl = '<Constructor name="A" context="owner"/>'
+    root = fromstring(
+        '<CastXML><Namespace name="::" id="global"/>'
+        '<Namespace name="api" context="global" id="ns"/>'
+        '<Struct name="A" context="ns" id="owner"/>'
+        '<Struct name="A" context="global" id="other"/>'
+        '<Constructor name="A" context="other"/>'
+        '<Constructor name="A" context="owner" artificial="1"/>'
+        '<Constructor name="A" context="owner"><Argument/></Constructor>'
+        + decl * (2 if duplicate == "castxml" else 1)
+        + "</CastXML>"
+    )
+    rows = declaration_rows(ast, cxx=True)
+    joined = with_declaration_rows(root, rows)
+    assert not list(root.iter("Ellipsis"))
+    assert len(list(joined.iter("Ellipsis"))) == (1 if duplicate == "none" else 0)
+    if duplicate == "none":
+        assert joined[-1][0].tag == "Ellipsis"
+
+
+def test_local_semantic_join_keeps_transitive_sdk_symbols_stable() -> None:
+    from xml.etree.ElementTree import fromstring
+
+    from abicheck.extract.headers.castxml.declaration_links import with_declaration_rows
+
+    root = fromstring(
+        '<CastXML><Function file="sdk" name="read"/>'
+        '<Variable file="sdk" name="limit"/>'
+        '<Function file="api" name="client"/></CastXML>'
+    )
+    rows = {
+        "labels": {
+            ":read": ["_read", "C"],
+            ":limit": ["_limit", "C"],
+            ":client": ["_entry", "C"],
+        }
+    }
+    for _ in range(2):
+        joined = with_declaration_rows(root, rows, local_ids={"api"})
+        assert joined[0] is root[0] and joined[1] is root[1]
+        assert joined[2].get("mangled") == "_entry"
+        assert root[2].get("mangled") is None

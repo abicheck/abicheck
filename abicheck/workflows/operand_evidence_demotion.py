@@ -75,5 +75,10 @@ def demote_operand_evidence_gaps(
     from ..buildsource.export_accounting import toolchain_runtime_name_predicate
 
     return demote_toolchain_rebuild_drift(
-        changes, old.elf, new.elf, toolchain_runtime_name_predicate((old, new))
+        changes,
+        old.elf,
+        new.elf,
+        toolchain_runtime_name_predicate((old, new)),
+        old_macho=old.macho,
+        new_macho=new.macho,
     )

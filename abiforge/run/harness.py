@@ -190,8 +190,14 @@ def debug_sections(so: Path) -> list[str]:
     """
     if object_format() == "macho":
         sections = _listing(["otool", "-l", str(so)], "section table")
-        stabs = _listing(["nm", "-a", "-p", str(so)], "symbol table")
         names = re.findall(r"sectname\s+(__debug_\S+)", sections)
+        # A negative control may remove the only exported definition.
+        # An explicit empty LC_SYMTAB proves no N_OSO entries can exist.
+        # Otherwise an empty or failed nm is still a verification failure.
+        counts = re.findall(r"^\s*nsyms\s+(\d+)\s*$", sections, re.M)
+        if counts == ["0"] and re.search(r"^\s*cmd\s+LC_SYMTAB\s*$", sections, re.M):
+            return names
+        stabs = _listing(["nm", "-a", "-p", str(so)], "symbol table")
         names += [f"OSO {o}" for o in re.findall(r"\bOSO\b\s+(\S.*)$", stabs, re.M)]
         return names
     listing, pattern = _SECTION_LISTING[object_format()]
@@ -199,7 +205,7 @@ def debug_sections(so: Path) -> list[str]:
 
 
 def strip_debug(so: Path) -> None:
-    """Strip DWARF from a built ELF library, then prove none is left.
+    """Strip DWARF from a built library, then prove none is left.
 
     A ``{B}`` or ``{B,H}`` side must be a stripped binary: a leftover
     ``.debug_*`` section would hand the checker DWARF the cell does not claim.
@@ -208,16 +214,21 @@ def strip_debug(so: Path) -> None:
     objects). Every format is checked afterwards; a section that survives
     the strip fails the build.
     """
-    if object_format() in ("elf", "pe"):
-        cmd = ["strip", "--strip-debug", str(so)]
-        _check(
-            cmd,
-            subprocess.run(cmd, capture_output=True, text=True, check=False),
-            "strip",
-        )
+    # Darwin can pull N_OSO entries from archive members (e.g. libemutls)
+    # even when the library itself was compiled without -g.
+    macho = object_format() == "macho"
+    if macho and not debug_sections(so):
+        return
+    flag = "-S" if macho else "--strip-debug"
+    cmd = ["strip", flag, str(so)]
+    _check(
+        cmd,
+        subprocess.run(cmd, capture_output=True, text=True, check=False),
+        "strip",
+    )
     left = debug_sections(so)
     if left:
-        raise CompileError(f"{so} still has DWARF after strip --strip-debug: {left}")
+        raise CompileError(f"{so} still has DWARF after strip {flag}: {left}")
 
 
 def _compile_library(

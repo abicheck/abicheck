@@ -147,6 +147,13 @@ def test_one_and_two_options_agree_with_the_compiler(cc):
         pytest.skip(f"{cc} not installed")
     target = subprocess.check_output([cc, "-dumpmachine"], text=True).strip()
     driver, thread_value = cc, None
+    # On macOS /usr/bin/g++ is Apple's Clang driver. Confirm its family
+    # independently before comparing the options with its predefined macros.
+    if (
+        cc == "g++"
+        and "clang" in subprocess.check_output([cc, "--version"], text=True).lower()
+    ):
+        driver = "clang++"
     if cc == "g++" and "mingw" in target:
         driver, thread_value = _mingw_thread_profile(cc)
     pairs = itertools.permutations(WORDS, 2)

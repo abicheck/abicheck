@@ -320,6 +320,7 @@ virtual_method_added
         "macho": frozenset(
             {
                 "compat_version_changed",
+                "exported_object_alias_changed",
                 "func_added",
                 "func_removed",
                 "func_removed_elf_only",
@@ -335,6 +336,7 @@ virtual_method_added
                 "soname_changed",
                 "symbol_binding_changed",
                 "symbol_binding_strengthened",
+                "type_vtable_changed",
             }
         ),
         "method_qualifiers": frozenset(

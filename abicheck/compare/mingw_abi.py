@@ -10,6 +10,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from ..model.export_read import ExportReadState
+from ..model.macho_facts import MachoSymbolType
 from ..model.mangled_name import itanium_scope_components
 from ..model.mangling_scheme import is_msvc_decorated
 from ..model.owner_recovery import itanium_class_metadata_owner
@@ -58,6 +59,29 @@ def itanium_pair(old: AbiSnapshot, new: AbiSnapshot) -> bool:
     return True
 
 
+def _shared_class_data(old: AbiSnapshot, new: AbiSnapshot) -> set[str]:
+    if old.pe is not None and new.pe is not None:
+        return old.pe.export_map.keys() & new.pe.export_map.keys()
+    if (
+        old.macho is None
+        or new.macho is None
+        or old.macho.cpu_type != new.macho.cpu_type
+    ):
+        return set()
+    common = []
+    for image in (old.macho, new.macho):
+        if image.export_read is not ExportReadState.COMPLETE:
+            return set()
+        common.append(
+            {
+                e.name
+                for e in image.exports
+                if e.is_data and e.sym_type != MachoSymbolType.REEXPORT
+            }
+        )
+    return common[0] & common[1]
+
+
 def narrowed_rtti(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> list[Change]:
@@ -68,8 +92,6 @@ def narrowed_rtti(
     with the public flag clear. Require the same class's RTTI and vtable on
     both sides. A narrowing from protected to private has no such effect.
     """
-    if old.pe is None or new.pe is None:
-        return []
     narrowed = [
         c
         for c in changes
@@ -77,7 +99,9 @@ def narrowed_rtti(
     ]
     if not narrowed or not itanium_pair(old, new):
         return []
-    common = old.pe.export_map.keys() & new.pe.export_map.keys()
+    common = _shared_class_data(old, new)
+    if not common:
+        return []
     # Match the encoded type exactly, before the owner lookup strips ABI tags.
     vtables = {name[4:] for name in common if cxx_class_artifact_kind(name) == "vtable"}
     owners = {

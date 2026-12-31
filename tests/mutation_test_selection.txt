@@ -481,9 +481,13 @@ tests/test_lean_field_offset_rule.py
 tests/test_libabigail_parity_extended.py
 tests/test_libuv_private_type_churn.py
 tests/test_live_stored_operand_property.py
+tests/test_macho_cxx_call_traits.py
 tests/test_macho_data_exports_are_variables.py
+tests/test_macho_dependency_copies.py
 tests/test_macho_export_linkage_binding.py
+tests/test_macho_itanium_contracts.py
 tests/test_macho_metadata_unit.py
+tests/test_macho_storage_groups.py
 tests/test_macos_arm64_abi.py
 tests/test_markdown_rollup_conservation.py
 tests/test_markdown_trailing_newline.py

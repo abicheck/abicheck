@@ -30,6 +30,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.elf_facts import SymbolBinding
 from ..model.evidence_status import Confidence
+from ..model.macho_facts import macho_export_linkage
 from .cross_source_checks_base import _change
 from .export_accounting import (
     ACCOUNT_EXTERNAL_DEP,
@@ -41,7 +42,12 @@ from .export_declaration_evidence import DeclarationHint
 
 
 def coalesced_export_names(snapshot: AbiSnapshot) -> frozenset[str]:
-    """The exports every ELF table entry of which is ``WEAK``/``GNU_UNIQUE``."""
+    """Exports with only weak definitions (including ELF GNU_UNIQUE)."""
+    if snapshot.elf is None and snapshot.macho is not None:
+        linkage = macho_export_linkage(snapshot.macho.exports)
+        return frozenset(
+            name for name, binding in linkage.items() if binding is SymbolBinding.WEAK
+        )
     symbols = snapshot.elf.symbols if snapshot.elf is not None else ()
     coalesced = (SymbolBinding.WEAK, SymbolBinding.UNIQUE)
     strong = {s.name for s in symbols if s.binding not in coalesced}

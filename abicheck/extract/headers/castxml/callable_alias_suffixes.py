@@ -31,7 +31,7 @@ class CallableAliasEvidence(TypedDict):
     nested_callable_alias_signatures: dict[str, str]
 
 
-def _xml_scope(el: Element, index: dict[str, Element]) -> tuple[str, ...] | None:
+def xml_scope(el: Element, index: dict[str, Element]) -> tuple[str, ...] | None:
     names: list[str] = []
     parent_id = el.get("context", "")
     seen: set[str] = set()
@@ -95,7 +95,7 @@ def callable_alias_candidates(
         name, identity = el.get("name"), el.get("id")
         if not name or not identity:
             continue
-        scope = _xml_scope(el, index)
+        scope = xml_scope(el, index)
         if scope is None:
             continue
         key = (*scope, name)

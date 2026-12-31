@@ -17,7 +17,7 @@ symbol_renamed_batch  B  # diff_symbols_renames.py:682-690: rename pairs from sy
 sycl_image_packaging_changed  B:ELF
 sycl_image_target_removed  B:ELF
 sycl_image_coverage_unknown  B:ELF
-exported_object_alias_changed  B:ELF_X86_64  # compare/elf_storage_aliases.py: typed ELF object-alias groups (x86-64 ELF)
+exported_object_alias_changed  B:ELF_X86_64+B:MACHO  # compare/elf_storage_aliases.py: x86-64 ELF object-alias groups or strong writable Mach-O data exports grouped by storage address
 sycl_kernel_aspect_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_kernel_launch_size_required  B:ELF_X86_64  # extract/sycl_properties.py: DPC++ property sets, x86-64 ELF64 relocations
 sycl_kernel_device_resources_increased  B:ELF_X86_64  # Embedded device image execution modes and resource requirements.

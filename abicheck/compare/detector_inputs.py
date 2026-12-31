@@ -390,7 +390,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     # Class facts enable covariant slot checks. Exports and imports stand alone.
     "pe": DetectorInputs(tolerates={"declarations.types": _LOOKUP}),
-    "macho": _NONE,
+    "macho": DetectorInputs(tolerates={"declarations.types": _LOOKUP}),
     "tls_checks": _NONE,
     "protected_visibility": _NONE,
     "symbol_version_alias": _NONE,

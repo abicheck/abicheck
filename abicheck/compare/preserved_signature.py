@@ -25,6 +25,7 @@ from ..model.surface_facts import is_binary_exported, is_header_declared
 from .call_axis_shadow import SIGNATURE_KINDS, abi_of, call_axis_shadow
 from .call_interface import AxisStatus
 from .mingw_abi import mingw_amd64_headers
+from .platform_export_delta import darwin_arm64_export
 
 
 def _linux_lp64(snapshot: AbiSnapshot) -> bool:
@@ -163,60 +164,82 @@ def _proven_by_debug_info(
     }
 
 
-def _win64_ignored_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
-    """Win64 C: a void caller ignores a new integer status in volatile EAX.
+def _ordinary_entry(side: AbiSnapshot, symbol: str) -> bool:
+    if side.pe is None:
+        return darwin_arm64_export(side, symbol, data=False)
+    exp = side.pe.export_map.get(symbol)
+    return bool(
+        mingw_amd64_headers(side)
+        and exp
+        and not exp.forwarder
+        and exp.sym_type == PeSymbolType.EXPORTED
+    )
 
-    Require both declarations and both independent subprogram DIEs to
-    describe the same ordinary integer arguments. An indirect return,
-    another convention or a foreign entry cannot use this proof.
+
+def _ignored_integer_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """A C void caller ignores a new status in volatile EAX (Win64) or W0 (Darwin arm64).
+
+    The Darwin C contract fixes argument positions for int and pointer
+    slots. Check the subprogram DIEs as well when debug data was supplied.
+    The MinGW path always requires the independent compiled signatures.
     """
     params = []
     for side, result in ((old, "void"), (new, "int")):
-        pe = side.pe
-        layout = side.declarations.debug_layout
-        if (
-            pe is None
-            or side.language_profile != "c"
-            or not mingw_amd64_headers(side)
-            or not layout
-            or not layout.function_signatures
-            or layout.base_types.get("int") != 4
-            or not _default_convention(side, symbol)
-        ):
-            return False
         fn = side.function_map.get(symbol)
-        exp = pe.export_map.get(symbol)
-        die = layout.function_signatures.get(symbol)
         if (
-            not exp
-            or exp.forwarder
-            or exp.sym_type != PeSymbolType.EXPORTED
+            side.language_profile != "c"
+            or not _ordinary_entry(side, symbol)
+            or not _default_convention(side, symbol)
             or not fn
-            or not die
             or not is_binary_exported(fn)
             or not is_header_declared(fn)
             or fn.name != symbol
-            or die.name != symbol
             or fn.contract_attributes != []
-            or fn.is_variadic
-            or die.is_variadic is not False
+            or fn.is_variadic is not False
             or fn.return_type != result
-            or die.return_type != result
             or fn.return_pointer_depth
-            or die.return_pointer_depth
-            or len(fn.params) != len(die.params)
-            or any(p.type != "int" or p.pointer_depth for p in fn.params)
-            or any(p.type_name != "int" or p.pointer_depth for p in die.params)
+            or fn.is_static
         ):
             return False
-        params.append([p.name for p in fn.params])
+        slots = [(p.name, p.type, p.pointer_depth) for p in fn.params]
+        if any(
+            (name, depth) != ("int", 0) and not (side.macho and depth == 1)
+            for _, name, depth in slots
+        ):
+            return False
+        params.append(slots)
+        layout = side.declarations.debug_layout
+        if side.macho and (
+            not layout or not (layout.has_dwarf or layout.function_signatures)
+        ):
+            continue
+        if (
+            not layout
+            or not layout.function_signatures
+            or layout.base_types.get("int") != 4
+        ):
+            return False
+        die = layout.function_signatures.get(symbol)
+        if (
+            not die
+            or die.name != symbol
+            or die.is_variadic is not False
+            or die.return_type != result
+            or die.return_pointer_depth
+            or len(fn.params) != len(die.params)
+            or any(
+                p.pointer_depth != depth or (depth == 0 and p.type_name != name)
+                for p, (_, name, depth) in zip(die.params, slots)
+            )
+        ):
+            return False
     return params[0] == params[1]
 
 
 def _proven_by_headers(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> dict[str, ChangeKind]:
-    if old.pe is not None and new.pe is not None:
+    if (old.pe and new.pe) or (old.macho and new.macho):
         signature_counts = Counter(
             c.symbol for c in changes if c.kind in SIGNATURE_KINDS
         )
@@ -225,7 +248,7 @@ def _proven_by_headers(
             for c in changes
             if c.kind is ChangeKind.FUNC_RETURN_CHANGED
             and signature_counts[c.symbol] == 1
-            and _win64_ignored_result(c.symbol, old, new)
+            and _ignored_integer_result(c.symbol, old, new)
         }
     if not all(_linux_lp64(s) for s in (old, new)):
         return {}

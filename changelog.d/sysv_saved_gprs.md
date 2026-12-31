@@ -5,6 +5,9 @@
 
 ### Fixed
 
+- **Mach-O comparisons** distinguish shared writable object addresses from separate objects, retain Darwin C and C++ linkage names across header joins and check changes to C++ argument transport and RTTI. Old snapshots without address evidence leave alias identity unknown.
+- **CastXML** no longer assigns a C assembler label to a same-named constructor. Clang evidence can recover a unique ellipsis-only constructor omitted from the export table.
+
 - **GCC C bit-fields** retain their compiled unsigned representation when a matching public header is added to DWARF. A producer flag alone cannot override an explicitly signed field.
 
 - Normalize nested value parameters emitted by Clang 22 and recognize time aliases in MinGW-w64 system headers. Source graph edges now match Windows project paths after home-directory expansion.

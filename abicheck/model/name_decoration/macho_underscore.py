@@ -34,6 +34,7 @@ from __future__ import annotations
 
 __all__ = [
     "decode_c",
+    "c_label_key",
     "decode_itanium",
     "encode",
     "is_c_linkage_mangling",
@@ -60,6 +61,13 @@ def decode_c(symbol: str) -> str | None:
     ``extern "C"`` declaration on a Darwin target (see the module
     docstring)."""
     return symbol[1:] if symbol.startswith("_") and len(symbol) > 1 else None
+
+
+def c_label_key(label: str, target_triple: str | None) -> str:
+    """An explicit C linker label under the export reader's name convention."""
+    if is_darwin_target(target_triple):
+        return decode_c(label) or label
+    return label
 
 
 def shifted_spellings(spelling: str) -> tuple[str, ...]:
@@ -217,14 +225,15 @@ def strip_darwin_itanium_decoration(
     from the string alone once a genuine Darwin target is confirmed
     (Codex review, fresh evidence, empirically verified against a real
     Clang 18 install: both castxml's and clang's own actual Darwin-target
-    AST report the literal label verbatim, undecorated). When set, this
-    skips BOTH stripping branches unconditionally -- an explicit label is
-    never linker decoration, in either shape.
+    AST report the literal label verbatim). Preserve the C++ spelling.
+    For known C linkage the label is the exact Mach-O linker name. Convert
+    it to the same key as the export reader, including redirects such as
+    f asm("_f_v2") whose label differs from the source name.
     """
     if raw_mangled is None or not is_darwin_target(target_triple):
         return mangled
     if has_asm_label:
-        return mangled
+        return c_label_key(mangled, target_triple) if is_extern_c else mangled
     stripped = decode_itanium(mangled)
     if stripped != mangled:
         return stripped

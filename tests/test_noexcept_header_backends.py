@@ -466,7 +466,9 @@ def test_castxml_without_its_clang_join_reports_available_evidence(
     from abicheck.extract.headers.castxml.probe import castxml_source_options
 
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
-    monkeypatch.setattr(join, "clang_header_dump", _no_clang)
+    # Earlier vector or variable-template joins can already have fetched
+    # the shared tree. Simulate its absence for all three consumers.
+    monkeypatch.setattr(join.SharedClangTree, "acquire", _no_clang)
     result, old_h, new_h = _compare(tmp_path, shape, "castxml")
     assurance = result.analysis_assurance  # type: ignore[attr-defined]
     constrained = "CONCEPT_TIGHTENED" in shape.kinds

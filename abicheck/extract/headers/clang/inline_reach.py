@@ -60,6 +60,7 @@ from ....model.name_decoration.itanium_structors import sibling_spellings
 from ....model.symbol_ownership import DEFAULT_INTERNAL_NAMESPACES
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
+from .context import undecorated_symbol
 from .initializer_nodes import destructor_subobjects, initializer_nodes
 from .skipped_subtree import file_after_children
 
@@ -214,7 +215,7 @@ class _Index:
         if file:
             self.files[ident] = file
         if isinstance(mangled := node.get("mangledName"), str) and mangled:
-            self.mangled[ident] = mangled
+            self.mangled[ident] = undecorated_symbol(node)
         return ident
 
     def _friend(self, node: _Node, scope: tuple[str, ...], file: str) -> str:

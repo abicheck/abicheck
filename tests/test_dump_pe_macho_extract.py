@@ -295,7 +295,7 @@ def test_macho_any_one_metadata_source_suffices(monkeypatch, tmp_path, meta):
 
 def test_macho_header_scoped_result_wins(monkeypatch, tmp_path):
     _use_macho(monkeypatch, MachoMetadata(exports=[MachoExport(name="_f")]))
-    sentinel = SimpleNamespace(from_headers=True, pe=None)
+    sentinel = SimpleNamespace(from_headers=True, pe=None, language_profile="c++")
     seen = {}
 
     def fake_scoped(fmt, path, headers, includes, version, lang, **kw):

@@ -29,7 +29,12 @@ from tests._abicheck_subprocess import abicheck_command
 from tests._elf_capability import freestanding_dso_driver
 
 _HEADERS = {
-    "templates": "#include <vector>\nstruct P { int x; };\nstd::vector<P> f();\n",
+    # Make this specialization complete in the first document on both
+    # libc++ and libstdc++. The constexpr case exercises completion.
+    "templates": (
+        "#include <vector>\nstruct P { int x; };\n"
+        'static_assert(sizeof(std::vector<P>) > 0, "complete");\nstd::vector<P> f();\n'
+    ),
     "inline": (
         "struct B { virtual ~B(); int g() const noexcept { return h(); }"
         " int h() const noexcept; };\ninline int twice(int v) { return v * 2; }\n"
@@ -145,7 +150,10 @@ def _parse_context(library: Path) -> tuple[str, CompileContext | None]:
     target = tuple(flag for flag in driver if flag.startswith("--target="))
     if not target:
         return "elf", None
-    if library.read_bytes()[:2] == b"MZ":
+    magic = library.read_bytes()[:4]
+    if magic == b"\xcf\xfa\xed\xfe":
+        return "macho", None
+    if magic[:2] == b"MZ":
         triple = subprocess.check_output(["g++", "-dumpmachine"], text=True).strip()
         return "pe", CompileContext(gcc_option_tokens=(f"--target={triple}",))
     return "elf", CompileContext(gcc_path=driver[0], gcc_option_tokens=target)

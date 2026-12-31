@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -69,7 +70,11 @@ def _dump(home: Path, compiler: str, version: int, spelled: str) -> AbiSnapshot:
     source.write_text(_SOURCE.format(t=spelled))
     from tests._elf_capability import freestanding_dso_driver
 
-    driver = freestanding_dso_driver(compiler) if compiler == "clang" else [compiler]
+    driver = (
+        freestanding_dso_driver(compiler)
+        if compiler == "clang" or sys.platform == "darwin"
+        else [compiler]
+    )
     command = [*driver, f"-gdwarf-{version}", "-shared", "-fPIC", source]
     subprocess.run([*command, "-o", library], check=True)
     return dump(library, [], [], "1", "c")
@@ -142,9 +147,32 @@ def test_type_units_do_not_edit_an_atomic_typedef(tmp_path: Path) -> None:
         ("edited", "unsigned", "-fdebug-types-section"),
     ):
         library = tmp_path / f"lib{name}.so"
-        source.write_text(_SOURCE.format(t=spelled))
-        command = ["gcc", "-gdwarf-5", switch, "-shared", "-fPIC", source]
+        code = _SOURCE.format(t=spelled)
+        driver = ["gcc"]
+        if sys.platform == "darwin":
+            # Apple gcc is Clang. Its C frontend accepts the switch but does
+            # not emit type units. Keep the same C linkage and atomic fields.
+            from tests._elf_capability import freestanding_dso_driver
+
+            driver = [
+                *freestanding_dso_driver(),
+                "-x",
+                "c++",
+                "-fstandalone-debug",
+                "-fno-eliminate-unused-debug-types",
+            ]
+            code = 'extern "C" {\n' + code + "}\n"
+        source.write_text(code)
+        command = [*driver, "-gdwarf-5", switch, "-shared", "-fPIC", source]
         subprocess.run([*command, "-o", library], check=True)
+        if sys.platform == "darwin":
+            from elftools.elf.elffile import ELFFile
+
+            with library.open("rb") as stream:
+                units = ELFFile(stream).get_dwarf_info().iter_CUs()
+                assert any(u["unit_type"] == "DW_UT_type" for u in units) == (
+                    name != "plain"
+                )
         snaps[name] = dump(library, [], [], "1", "c")
     assert compare(snaps["plain"], snaps["units"]).changes == []
     assert compare(snaps["units"], snaps["plain"]).changes == []

@@ -20,6 +20,7 @@ import itertools
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -47,7 +48,11 @@ from abicheck.model.guarded_layout import (
     unit_layouts,
 )
 from tests._abicheck_subprocess import abicheck_command
-from tests._elf_capability import freestanding_dso_driver
+from tests._elf_capability import (
+    freestanding_dso_driver,
+    freestanding_header_options,
+    macos_openmp_compiler,
+)
 
 needs_castxml = pytest.mark.skipif(
     shutil.which("castxml") is None, reason="needs castxml"
@@ -205,6 +210,18 @@ struct Plain { int i; };
 """
 
 
+# A synthetic snapshot has no ELF target for the AVX layout probe to infer.
+def _probe_context(**kwargs) -> CompileContext:
+    if sys.platform == "darwin":
+        tokens = kwargs.pop("gcc_option_tokens", ())
+        return CompileContext(
+            gcc_path="clang++",
+            gcc_option_tokens=("--target=x86_64-linux-gnu", *tokens),
+            **kwargs,
+        )
+    return CompileContext(**kwargs)
+
+
 def _parsed_sizes(sizes: dict[str, int]) -> AbiSnapshot:
     snap = _snapshot(
         _record("Vec", sizes["Vec"], ("d", "float[8]", 0)),
@@ -220,7 +237,7 @@ def test_the_compiler_measures_the_other_setting(tmp_path):
     header = tmp_path / "api.h"
     header.write_text(HEADER)
     snap = _parsed_sizes({"Vec": 256})
-    attach_guarded_layouts(snap, [header])
+    attach_guarded_layouts(snap, [header], compile_ctx=_probe_context())
     layouts = measured_layouts(snap, "Vec")
     assert {m: (v["size"], v["fields"]) for m, v in layouts.items()} == {
         "__AVX512F__": (512, {"d": [0, 512]})
@@ -235,7 +252,7 @@ def test_the_layouts_of_the_sources_are_compared(tmp_path, option):
     header = tmp_path / "api.h"
     header.write_text(HEADER)
     snap = _parsed_sizes({"Vec": 256})
-    context = CompileContext(unit_options=((), ((), (option,))))
+    context = _probe_context(unit_options=((), ((), (option,))))
     attach_unit_layouts(snap, [header], compile_ctx=context)
     snap.parsed_with_build_context = True
     layouts = unit_layouts(snap, "Vec")
@@ -356,7 +373,14 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
         if stored:
             snapshot = tmp_path / f"{side}.json"
             command = abicheck_command(
-                "dump", library, "-H", root / "api.h", *info, "-o", snapshot
+                "dump",
+                library,
+                "-H",
+                root / "api.h",
+                *info,
+                *freestanding_header_options(),
+                "-o",
+                snapshot,
             )
             subprocess.run(command, check=True, capture_output=True)
             operands.append(snapshot)
@@ -365,6 +389,8 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
             options += ["-H", f"{side}={root / 'api.h'}"]
             options += ["--build-info", f"{side}={database}"] if told else []
     report = tmp_path / "report.json"
+    if not stored:
+        options += freestanding_header_options()
     command = abicheck_command("compare", *operands, *options, "-o", f"json={report}")
     run = subprocess.run(command, capture_output=True, text=True)
     text = run.stdout + run.stderr
@@ -573,6 +599,7 @@ def test_what_two_sources_make_of_one_header(tmp_path, case, program):
     command = abicheck_command(
         *("dump", tmp_path / "lib.so", "-H", tmp_path / "api.h"),
         *("--build-info", database, "-o", dump),
+        *freestanding_header_options(),
     )
     subprocess.run(command, check=True, capture_output=True)
     report = tmp_path / "report.json"
@@ -609,7 +636,9 @@ def test_a_macro_of_the_parse_does_not_reach_every_source(tmp_path):
     for tokens in ((on,), ("-D", split[-1]), (f"-Wp,{on}",), split[:1] + (on,), split):
         snap = _parsed_sizes({"Vec": 512})
         context = CompileContext(
-            gcc_option_tokens=tokens, unit_options=((), ((), (on,)))
+            gcc_path=macos_openmp_compiler() if sys.platform == "darwin" else None,
+            gcc_option_tokens=tokens,
+            unit_options=((), ((), (on,))),
         )
         attach_unit_layouts(snap, [header], compile_ctx=context)
         layouts = unit_layouts(snap, "Vec").values()

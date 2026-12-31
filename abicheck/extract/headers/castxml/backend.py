@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, cast
 from xml.etree.ElementTree import Element
 
-from ...._compiler_options import split_gcc_options
+from ...._compiler_options import explicit_target_triple, split_gcc_options
 from ....dumper_ast_config_cpp20 import _detect_cpp20_headers
 from ....errors import SnapshotError, UnsupportedCastxmlVersionError
 from ....model.header_surface_inputs import CxxAbiTarget, ExportTable
@@ -733,12 +733,10 @@ class CastxmlBackend:
                 )
         except SnapshotError as exc:
             raise CastxmlRunError(exc) from exc
-        plain_char = probe_plain_char_unsigned(
-            r.compiler, r.gcc_path, r.gcc_prefix, tuple(r.gcc_option_tokens)
-        )
-        triple = probe_target_triple(
-            r.compiler, r.gcc_path, r.gcc_prefix, tuple(r.gcc_option_tokens)
-        )
+        compiler_args = r.compiler, r.gcc_path, r.gcc_prefix, tuple(r.gcc_option_tokens)
+        plain_char = probe_plain_char_unsigned(*compiler_args)
+        triple = explicit_target_triple(r.gcc_options, r.gcc_option_tokens)
+        triple = triple or probe_target_triple(*compiler_args)
         parser = _CastxmlParser(
             xml_root,
             set(),

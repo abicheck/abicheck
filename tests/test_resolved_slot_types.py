@@ -326,9 +326,13 @@ def test_a_c_header_can_declare_a_cxx_keyword(
             f"_Static_assert(__builtin_types_compatible_p({name}, {target}), {json.dumps(name)});\n"
         )
         library = tmp_path / f"libapi{index}.so"
+        # Keep the Mach-O lane: its decorated _f must join the plain C slot f.
+        driver = (
+            ["clang"] if sys.platform == "darwin" else freestanding_dso_driver("clang")
+        )
         subprocess.run(
             [
-                *freestanding_dso_driver("clang"),
+                *driver,
                 "-std=c17",
                 "-shared",
                 "-fPIC",

@@ -50,7 +50,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.execution_cache import memoized
 from ..name_classification import canonicalize_type_name, func_signature_cv_only_differ
-from .variable_removed_export_kept import same_pe_data
+from .variable_removed_export_kept import darwin_declared_data, same_defined_data
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..model.change import Change
@@ -77,7 +77,14 @@ _BOUND = (
     "only the declared array bound changed and the exported object has the same size"
 )
 
+_DECLARED_BOUND = (
+    "Only the public C array bound changed. Both Mach-O images export the object. "
+    "Old accesses break if the new definition is too small or underaligned. "
+    "Its size and alignment are unverified without debug information."
+)
+
 _RULES = {
+    _DECLARED_BOUND: "retype.array-bound",
     _QUALIFIER: "retype.qualifier-behind-pointer",
     _VOID: "retype.void-pointer",
     _BOUND: "retype.array-bound",
@@ -253,12 +260,21 @@ def _bound_grade(
         return None
     if (before[1], before[3]) != (after[1], after[3]):
         return None
+    verdict = Verdict.COMPATIBLE if after[2] else Verdict.API_BREAK
+    if (
+        before[1] == "int"
+        and not before[3]
+        and (before[2] or after[2]).lstrip("0")
+        and change.symbol in new.variable_map
+        and darwin_declared_data(old, new, change.symbol)
+    ):
+        return verdict, _DECLARED_BOUND
     sizes = [_object_size(side, change.symbol) for side in (old, new)]
-    if not (sizes[0] and sizes[0] == sizes[1]) and not same_pe_data(
+    if not (sizes[0] and sizes[0] == sizes[1]) and not same_defined_data(
         old, new, change.symbol, array=(before if before[2] else after)[0]
     ):
         return None
-    return (Verdict.COMPATIBLE if after[2] else Verdict.API_BREAK), _BOUND
+    return verdict, _BOUND
 
 
 def _object_size(side: AbiSnapshot, symbol: str) -> int:

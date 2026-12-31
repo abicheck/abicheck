@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Fixed result adjustments in MinGW primary vtables (Itanium §2.5.2).
+"""Fixed result adjustments in MinGW and Apple primary vtables (Itanium §2.5.2).
 
 CastXML's declared method sequence does not include the extra entry the
 derived class gets when its result needs adjustment. Unlike ELF dynamic
 symbols, PE exports do not give the byte size of the vtable. Corroborate
-the changed override with a matching DLL thunk and the measured base offset.
+the changed override with a matching exported thunk and the measured base offset.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from ..model import AbiSnapshot
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.export_read import ExportReadState
+from ..model.macho_facts import MachoSymbolType
 from ..model.mangled_name import itanium_scope_components
 from ..model.pe_facts import PeSymbolType
 from .covariant_return import plain_class_pointer
@@ -101,7 +102,7 @@ def pe_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Report a new entry only for a directly exported method and vtable."""
     if not old.declarations.types or not new.declarations.types:
         return []
-    exports: list[dict[str, PeSymbolType]] = []
+    exports: list[dict[str, str | None]] = []
     for side in (old, new):
         pe = side.pe
         if (
@@ -113,15 +114,56 @@ def pe_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
             return []
         exports.append(
             {
-                e.name: PeSymbolType.FORWARDED if e.forwarder else e.sym_type
+                e.name: None
+                if e.forwarder
+                else {PeSymbolType.EXPORTED: "code", PeSymbolType.DATA: "data"}.get(
+                    e.sym_type
+                )
                 for e in pe.exports
             }
         )
+    return _covariant_slots(old, new, exports)
+
+
+def macho_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
+    """A Mach-O export trie gives the thunk name but no vtable size."""
+    if not old.declarations.types or not new.declarations.types:
+        return []
+    if (
+        old.macho is None
+        or new.macho is None
+        or old.macho.cpu_type != new.macho.cpu_type
+    ):
+        return []
+    exports: list[dict[str, str | None]] = []
+    for side in (old, new):
+        image = side.macho
+        if (
+            side.static_archive
+            or image is None
+            or image.cpu_type not in {"ARM64", "ARM64E", "X86_64"}
+            or image.export_read != ExportReadState.COMPLETE
+        ):
+            return []
+        exports.append(
+            {
+                e.name: None
+                if e.sym_type == MachoSymbolType.REEXPORT
+                else ("data" if e.is_data else "code")
+                for e in image.exports
+            }
+        )
+    return _covariant_slots(old, new, exports)
+
+
+def _covariant_slots(
+    old: AbiSnapshot, new: AbiSnapshot, exports: list[dict[str, str | None]]
+) -> list[Change]:
     previous, current = exports
     changes = []
     for thunk in sorted(current.keys() - previous.keys()):
         parsed = parse_thunk(thunk)
-        if not parsed or current[thunk] != PeSymbolType.EXPORTED:
+        if not parsed or current[thunk] != "code":
             continue
         method = "_Z" + parsed[0]
         split = _split_slot(old, new, method, parsed[1])
@@ -130,9 +172,7 @@ def pe_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         owner, offset = split
         table = f"_ZTV{len(owner)}{owner}"
         if all(
-            side.get(method) == PeSymbolType.EXPORTED
-            and side.get(table) == PeSymbolType.DATA
-            for side in exports
+            side.get(method) == "code" and side.get(table) == "data" for side in exports
         ):
             changes.append(
                 make_change(

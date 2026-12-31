@@ -29,10 +29,36 @@ tables as name sets. Two rules decide what that comparison may conclude:
 from __future__ import annotations
 
 from ..model import AbiSnapshot, Function, Variable
+from ..model.export_read import ExportReadState
+from ..model.macho_facts import MachoSymbolType
+from ..model.name_decoration.macho_underscore import is_darwin_target
 from ..model.surface_facts import bound_export_spelling
 from .edge_query import export_table_covered
 
-__all__ = ["both_export_tables_read", "declared_export_names"]
+__all__ = ["both_export_tables_read", "declared_export_names", "darwin_arm64_export"]
+
+
+def darwin_arm64_export(side: AbiSnapshot, symbol: str, *, data: bool) -> bool:
+    """Direct, strong definition under the same target as the C headers."""
+    meta = side.macho
+    target = (side.ast_toolchain or {}).get("target_triple_effective", "")
+    if (
+        meta is None
+        or meta.cpu_type != "ARM64"
+        or meta.filetype != "MH_DYLIB"
+        or meta.export_read is not ExportReadState.COMPLETE
+        or not side.from_headers
+        or not is_darwin_target(target)
+        or target.partition("-")[0] not in {"arm64", "aarch64"}
+    ):
+        return False
+    export = meta.export_map.get(symbol)
+    if not export or export.sym_type is not MachoSymbolType.EXPORTED or export.is_weak:
+        return False
+    if data:
+        # A definition in regular storage excludes a TLS descriptor.
+        return export.is_data and symbol in meta.measured_data_exports
+    return not export.is_data
 
 
 def declared_export_names(snap: AbiSnapshot) -> set[str]:

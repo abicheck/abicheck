@@ -45,9 +45,9 @@ def with_image_dwarf(builder: Callable[..., AbiSnapshot]) -> Callable[..., AbiSn
     @functools.wraps(builder)
     def build(path: Path, *args: Any, **kwargs: Any) -> AbiSnapshot:
         snap = builder(path, *args, **kwargs)
-        # A PE export does not carry object sizes. Keep the independent
-        # definition inventory beside C headers, including extern arrays.
-        need_definitions = snap.pe is not None and snap.language_profile == "c"
+        # Neither PE nor Mach-O exports carry C object sizes. Keep the
+        # independent definition inventory, including extern array bounds.
+        need_definitions = snap.language_profile == "c"
         if (not snap.from_headers or need_definitions) and advanced_facts_collected(
             snap.declarations.debug_advanced
         ):

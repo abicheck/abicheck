@@ -181,6 +181,32 @@ def _trivial(snap: AbiSnapshot, function: Function, slot: str, rec: RecordType) 
     return stated.get(slot) == "trivial"
 
 
+def _apple_transport(
+    before: _Side, after: _Side, was: RecordType, now: RecordType, returned: bool
+) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """Apple Itanium C++ ABI, non-trivial for calls (1.1, 3.1.1, 3.1.3).
+
+    Require the trivial side to travel directly. A large trivial record
+    can already use a pointer. An unknown layout proves no transition.
+    """
+    if (
+        was.size_bits != now.size_bits
+        or was.trivial_for_calls is None
+        or now.trivial_for_calls is None
+        or was.trivial_for_calls == now.trivial_for_calls
+    ):
+        return None
+    direct = (
+        before.convention(was, returned)
+        if was.trivial_for_calls
+        else after.convention(now, returned)
+    )
+    if direct is None or direct == ("memory",) or (not returned and direct == ("x87",)):
+        return None
+    indirect = ("sret",) if returned else ("invisible-reference",)
+    return (direct, indirect) if was.trivial_for_calls else (indirect, direct)
+
+
 def _decline_wide_vectors(old: AbiSnapshot, new: AbiSnapshot) -> None:
     """Record each function whose wide vector's place either build leaves open."""
     sides = old.declarations.debug_advanced, new.declarations.debug_advanced
@@ -215,16 +241,23 @@ def diff_value_passing(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         moved = []
         for slot, name in _slots(f_old):
             peer = new_slots.get(slot)
-            if peer is None or (slot == "ret" and _reported(before, f_old, f_new)):
+            if peer is None:
                 continue
             was, now = before.records_by_name.get(name), after.records_by_name.get(peer)
             if was is None or now is None:
                 continue
+            key = name, peer, slot == "ret"
             if not _trivial(old, f_old, slot, was) or not _trivial(
                 new, f_new, slot, now
             ):
+                if old.macho is None or new.macho is None or name != peer:
+                    continue
+                pair = _apple_transport(before, after, was, now, slot == "ret")
+                if pair is not None:
+                    moved.append((slot, *pair))
                 continue
-            key = name, peer, slot == "ret"
+            if slot == "ret" and _reported(before, f_old, f_new):
+                continue
             if key not in decided:
                 decided[key] = _moved(before, after, *key)
             pair = decided[key]
