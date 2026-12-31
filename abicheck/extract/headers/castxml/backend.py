@@ -41,6 +41,7 @@ from ... import cache_dep_manifest
 from ...builtin_abi import builtin_layout_options
 from ...cache_input_digest import compiler_search_dirs, search_dirs_material
 from ...castxml_header_compat import is_aggregate_file, write_castxml_aggregate
+from ...dependency_exclusion import active_dependency_roots
 from ...extraction_limitations import join_gaps, note_parser_limitation
 from ...header_surface import (
     HeaderObservationSource,
@@ -102,7 +103,6 @@ from .variable_template_join import (
 )
 from .vector_join import castxml_c_abi_metadata, join_vector_spellings
 
-# The orchestrator's logger name, kept from before the move.
 log = logging.getLogger("abicheck.dumper")
 CastxmlRunner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -774,6 +774,7 @@ class CastxmlBackend:
                     raw_key, manifest, repr(plain_char), repr(triple)
                 ),
                 effective_abi=target,
+                dependency_scope=active_dependency_roots(),
             ),
         )
         meta = selected_meta[0] if selected_meta else (None, None)

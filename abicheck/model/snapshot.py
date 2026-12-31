@@ -175,6 +175,10 @@ class AbiSnapshot:
     public_record_reexports: dict[str, str] | None = field(default=None, kw_only=True)
     castxml_source_contracts: dict[str, str] | None = field(default=None, kw_only=True)
     resolved_slot_types: dict[str, str] | None = field(default=None, kw_only=True)
+    # Runtime-only: header -> dependency functions the parse did not build.
+    skipped_dependency_functions: dict[str, dict[str, str]] | None = field(
+        default=None, repr=False, compare=False, kw_only=True
+    )
     public_macro_constants: dict[str, str] | None = field(default=None, kw_only=True)
     module_reexports: dict[str, tuple[str, ...] | None] | None = field(
         default=None, kw_only=True
@@ -638,18 +642,13 @@ class AbiSnapshot:
         default=(), repr=False, compare=False, kw_only=True
     )
     # Runtime-only: ``(section kind, diagnostic)`` for each stored section
-    # this build could not use (ADR-062 D14/D15: an unknown must-understand
-    # extension, a newer section version, a ``failed`` or ``not_collected``
-    # section). Its fields hold defaults, not evidence;
-    # `compare/section_readers.py` resolves every analysis reading it to not
-    # comparable. Never serialized.
+    # this build could not use (ADR-062 D14/D15). Its fields hold defaults, not
+    # evidence; `compare/section_readers.py` reads each as not comparable.
     unreadable_sections: tuple[tuple[str, str], ...] = field(
         default=(), repr=False, compare=False, kw_only=True
     )
-    # Runtime-only: every section that is not ``present`` on this snapshot,
-    # with its status (`model/section_availability.py`, ADR-062 D15). Set
-    # together with `unreadable_sections`; read by the assurance layer and
-    # the report. Never serialized as itself.
+    # Runtime-only: every section that is not ``present``, with its status
+    # (ADR-062 D15), set together with `unreadable_sections`.
     section_availability: tuple[SectionAvailability, ...] = field(
         default=(), repr=False, compare=False, kw_only=True
     )

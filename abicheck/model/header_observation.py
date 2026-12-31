@@ -66,6 +66,8 @@ class ClangAstTables:
     module_reexports: dict[str, tuple[str, ...] | None] | None = None
     public_record_reexports: dict[str, str] | None = None
     resolved_slot_types: dict[str, str] | None = None
+    #: header -> {linker name: name} of dependency functions the parse left out.
+    skipped_dependency_functions: dict[str, dict[str, str]] | None = None
 
     def clang_ast_tables(self) -> dict[str, Any]:
         """Project supplemental header evidence to snapshot constructor keywords."""
@@ -93,6 +95,7 @@ class ClangAstTables:
             "module_reexports": self.module_reexports,
             "public_record_reexports": self.public_record_reexports,
             "resolved_slot_types": self.resolved_slot_types,
+            "skipped_dependency_functions": self.skipped_dependency_functions,
         }
 
 

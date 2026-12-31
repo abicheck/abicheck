@@ -191,6 +191,9 @@ class CastxmlParserContext:
         #: id(function) -> whether it is a dependency declaration, for the
         #: functions a re-spelling could group (the collapse ``bind()`` redoes).
         self.function_dependencies: dict[int, bool] = {}
+        #: header -> {linker name: name} of the functions the parse did not build,
+        #: because dependency scoping drops them (``dependency_skip``).
+        self.skipped_functions: dict[str, dict[str, str]] = {}
         #: Whether the parse targeted the Itanium C++ ABI (from its manglings).
         self.itanium_abi_target: bool | None = None
         #: The ``-dumpmachine`` triple of the compiler castxml parsed as

@@ -62,6 +62,10 @@ RUNTIME_ONLY_SNAPSHOT_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
             "the L2 node ids a depth projection kept for this run; ids only, so "
             "they can never read as L5 evidence"
         ),
+        "skipped_dependency_functions": (
+            "the dependency functions this run's parse left out; dependency "
+            "scoping consumes the table and clears it"
+        ),
         "projection_unavailable": (
             "the detectors a depth projection disabled for this run"
         ),

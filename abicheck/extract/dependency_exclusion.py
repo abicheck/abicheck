@@ -30,6 +30,10 @@ is opt-in. A caller that *will* scope with roots R wraps the extraction in
 consult :func:`active_dependency_predicate` to skip a declaration early. No
 scope means no skipping, which is today's behaviour exactly.
 
+The clang parser skips for a header-only dump; the castxml parser skips
+functions for every dump (``castxml/dependency_skip.py``) and hands on the
+names it left out, which DWARF scoping and the header graph still need.
+
 Skipping is only ever a subset of what scoping drops: this predicate is
 ``dependency_header_predicate(R)``, and scoping's is that same predicate
 widened by ``--exclude-header`` patterns

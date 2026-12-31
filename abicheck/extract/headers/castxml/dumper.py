@@ -286,6 +286,11 @@ class _CastxmlParser:
         return self._ctx.spelling_choices
 
     @property
+    def skipped_dependency_functions(self) -> dict[str, dict[str, str]]:
+        """header -> {linker name: name} of the dependency functions not built."""
+        return self._ctx.skipped_functions
+
+    @property
     def function_dependencies(self) -> dict[int, bool]:
         """``id(function) -> is a dependency declaration`` (ADR-097 step 3)."""
         return self._ctx.function_dependencies

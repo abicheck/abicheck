@@ -499,6 +499,9 @@ def scope_snapshot_excluding_dependencies(
         for f in excluded_functions
         if f.mangled and f.mangled not in kept_mangled
     }
+    # ... and the ones the parse knew not to build.
+    for names in (snap.skipped_dependency_functions or {}).values():
+        excluded_symbols.update(n for n in names if n not in kept_mangled)
     scoped_semantic_ir, scoped_semantic_ir_conflicts = _scoped_semantic_ir(
         snap.canonical_ir,
         snap.semantic_ir_conflicts,
@@ -527,6 +530,7 @@ def scope_snapshot_excluding_dependencies(
         variables=kept_variables,
         types=kept_types,
         enums=kept_enums,
+        skipped_dependency_functions=None,
         dwarf=_scoped_dwarf(snap.declarations.debug_layout, library_types),
         dwarf_advanced=_scoped_dwarf_advanced(
             snap.declarations.debug_advanced, dwarf_ids, excluded_symbols

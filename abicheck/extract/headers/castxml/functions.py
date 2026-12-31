@@ -55,6 +55,7 @@ from .cxx_header_evidence import cxx_only_files
 from .declaration_links import ASM_LABEL_ATTR
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
+from .dependency_skip import is_compiler_declared, retained_function_elements
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .internal_linkage_keys import separate_shared_static_keys
@@ -64,8 +65,6 @@ from .location import (
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
     enclosing_class_qualified_name,
-    in_private_class,
-    is_builtin_element,
     qualified_name,
     source_line_has_explicit,
 )
@@ -417,18 +416,7 @@ def parse_function_element(
     name = function_display_name(ctx, el)
     if not name:
         return None
-    # Skip compiler built-ins and command-line synthetic declarations
-    if is_builtin_element(ctx, el):
-        return None
-    # A namespace-scope function the compiler declared itself: a library
-    # builtin (``__builtin_memcpy``) clang declares implicitly where an
-    # implicit copy of an array member uses it, located at that record in the
-    # user's header. No user wrote it and no library owes an export for it.
-    # Nor is a member the compiler made for a private nested class: no caller
-    # can name that class, and the member would read as public API.
-    if el.get("artificial") == "1" and (
-        el.tag == "Function" or in_private_class(ctx, el)
-    ):
+    if is_compiler_declared(ctx, el):
         return None
     # castxml's own XML `mangled` attribute is always the pure, undecorated
     # Itanium spelling even under an explicit Darwin `--target=` (unlike
@@ -757,7 +745,7 @@ def parse_function_element(
 def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     parsed: list[tuple[Element, Function]] = []
     hidden_friend_owner_by_id = build_hidden_friend_ids(ctx)
-    for el in ctx.function_els:
+    for el in retained_function_elements(ctx, function_display_name):
         ctx.last_export_lookup = None
         ctx.last_spelling_choice = None
         func = parse_function_element(ctx, el, hidden_friend_owner_by_id)
@@ -770,8 +758,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     separate_shared_static_keys([func for _, func in parsed])
     _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
-    # overloads, libstdc++'s copy ctor + same-signature converting template);
-    # keep one record instead of handing the index a duplicate.
+    # overloads, libstdc++'s copy ctor + converting template); keep one record.
     return restore_deleted_declarations(
         ctx,
         collapse_benign_duplicates(
