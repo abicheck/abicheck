@@ -30,6 +30,17 @@ _CASES = [
 ]
 
 
+@pytest.mark.parametrize("prefix", ["non-type", "auto-non-type", "type", "value"])
+def test_position_in_nested_template_argument(prefix: str) -> None:
+    from abicheck.extract.headers.clang.template_rows import specialization_arguments
+
+    arg = {
+        "kind": "TemplateArgument",
+        "type": {"qualType": f"A<int, {prefix}-parameter-0-1>"},
+    }
+    assert specialization_arguments({"inner": [arg]}, ()) == ["A<int, type-param-1>"]
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("clang++") is None, reason="requires clang++")
 @pytest.mark.parametrize(("parameters", "name", "expected"), _CASES)

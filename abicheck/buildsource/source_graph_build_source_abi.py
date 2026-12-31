@@ -107,9 +107,13 @@ def _file_in_project(caller_file: str, project_files: frozenset[str]) -> bool:
     """
     if not caller_file:
         return False
-    c = os.path.expanduser(caller_file.replace("\\", "/")).lstrip("./")
+    c = (
+        os.path.expanduser(caller_file.replace("\\", "/"))
+        .replace("\\", "/")
+        .lstrip("./")
+    )
     for pf in project_files:
-        n = os.path.expanduser(pf.replace("\\", "/")).lstrip("./")
+        n = os.path.expanduser(pf.replace("\\", "/")).replace("\\", "/").lstrip("./")
         if c == n or c.endswith("/" + n) or n.endswith("/" + c):
             return True
     return False

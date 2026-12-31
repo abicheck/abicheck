@@ -70,15 +70,58 @@ def _cv_free(spelling: str) -> str:
     return " ".join(_VA_LIST.sub("va_list", _CV.sub(" ", spelling)).split())
 
 
+# MinGW-w64 declares time.h / sys/timeb.h functions twice when the
+# unsuffixed entry is explicitly bound to the CRT's 64-bit time symbol.
+# Keep the exception local to that pair, including the width and header.
+_TIME64 = {
+    **{
+        f"_{name}64": name
+        for name in (
+            "ctime",
+            "difftime",
+            "ftime",
+            "gmtime",
+            "localtime",
+            "mktime",
+            "time",
+        )
+    },
+    "_mkgmtime64": "_mkgmtime",
+    "_timespec64_get": "timespec_get",
+    **{f"_{name}64_s": name + "_s" for name in ("ctime", "gmtime", "localtime")},
+}
+_TIME_TYPES = {"__time64_t": "time_t", "__timeb64": "timeb", "_timespec64": "timespec"}
+_TIME_TOKEN = re.compile(r"\b(?:__time64_t|__timeb64|_timespec64)\b")
+
+
+def _mingw_time_pair(funcs: Sequence[Function]) -> bool:
+    key = funcs[0].mangled
+    if key not in _TIME64 or {f.name for f in funcs} != {key, _TIME64[key]}:
+        return False
+    headers = {(f.source_header or "").replace("\\", "/").lower() for f in funcs}
+    return len(headers) == 1 and bool(
+        re.search(
+            r"/(?:x86_64|i686)-w64-mingw32/include/(?:time|sys/timeb)\.h$",
+            headers.pop(),
+        )
+    )
+
+
 def _signature(
     func: Function,
+    time_alias: bool = False,
 ) -> tuple[str, tuple[str, ...], bool | None, bool | None, str | None]:
     # Exception specifications are not mangled, so two same-key records can
     # disagree on them; such a pair is not one entity. The source name is not
     # part of it: an asm label binds two names to the one key.
+    def spelling(text: str) -> str:
+        if time_alias:
+            text = _TIME_TOKEN.sub(lambda m: _TIME_TYPES[m[0]], text)
+        return _cv_free(text)
+
     return (
-        _cv_free(func.return_type),
-        tuple(_cv_free(p.type) for p in func.params),
+        spelling(func.return_type),
+        tuple(spelling(p.type) for p in func.params),
         func.is_variadic,
         func.is_noexcept,
         func.exception_spec,
@@ -101,8 +144,9 @@ def is_benign_duplicate_group(
         return False
     if all(_takes_an_unnamed_class(f) for f in funcs):
         return True
-    first = _signature(funcs[0])
-    return all(_signature(f) == first for f in funcs[1:])
+    time_alias = _mingw_time_pair(funcs)
+    first = _signature(funcs[0], time_alias)
+    return all(_signature(f, time_alias) == first for f in funcs[1:])
 
 
 def benign_duplicate_drops(

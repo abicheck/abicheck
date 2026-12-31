@@ -603,6 +603,19 @@ def test_fold_source_edges_marks_dst_defined_in_project(
     assert not src_node.attrs.get("defined_in_project")
 
 
+def test_project_home_can_expand_to_windows_separators(monkeypatch):
+    import os
+
+    from abicheck.buildsource.source_graph_build_source_abi import _file_in_project
+
+    monkeypatch.setattr(
+        os.path, "expanduser", lambda p: p.replace("~", r"C:\Users\dev")
+    )
+    files = frozenset({"~/src/detail/helper.h"})
+    assert _file_in_project(r"C:\Users\dev\src\detail\helper.h", files)
+    assert not _file_in_project(r"C:\Users\other\src\detail\helper.h", files)
+
+
 def test_fold_source_edges_does_not_mark_when_dst_file_outside_project() -> None:
     g = SourceGraphSummary()
     fold_source_edges(

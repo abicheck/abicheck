@@ -493,3 +493,36 @@ def test_beside_public_memo_answers_what_a_fresh_context_answers(public) -> None
     shared.pub_header_segs = swap.pub_header_segs
     for header in _HEADERS:
         assert _beside_a_public_header(shared, header) == fresh(other, header)
+
+
+@pytest.mark.parametrize(
+    ("symbol", "alias", "internal", "public"),
+    [
+        ("_time64", "time", "__time64_t", "time_t"),
+        ("_gmtime64_s", "gmtime_s", "const __time64_t*", "const time_t*"),
+        ("_timespec64_get", "timespec_get", "_timespec64*", "timespec*"),
+        ("_mkgmtime64", "_mkgmtime", "__time64_t", "time_t"),
+        ("_ftime64", "ftime", "__timeb64*", "timeb*"),
+    ],
+)
+def test_mingw_time_alias_requires_matching_crt_declarations(
+    symbol, alias, internal, public
+):
+    def pair(header, second):
+        return _parsed(
+            [
+                replace_with_fact_sync(
+                    _fn(symbol, symbol, "int", internal), source_header=header
+                ),
+                replace_with_fact_sync(
+                    _fn(alias, symbol, "int", second), source_header=header
+                ),
+            ]
+        )
+
+    header = r"C:/mingw64/x86_64-w64-mingw32/include\time.h"
+    candidates = pair(header, public)
+    assert len(collapse_benign_duplicates(candidates, lambda _: True)) == 1
+    assert len(collapse_benign_duplicates(candidates, lambda _: False)) == 2
+    for different in (pair(header, "__time32_t"), pair("/usr/include/time.h", public)):
+        assert len(collapse_benign_duplicates(different, lambda _: True)) == 2

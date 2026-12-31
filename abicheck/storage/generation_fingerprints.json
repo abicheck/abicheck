@@ -165,7 +165,7 @@
       "abicheck/extract/headers/castxml/deleted_comparison_join.py": "8d99e75bbcea9ad98cb0e1e51febbbb196fec44d34964fd66e0f1bc342c076d0",
       "abicheck/extract/headers/castxml/document_evidence.py": "364c69c8ea83ff84e680d3031b4d3b5c76b633e3c0acd2661a1f58c4a8ab7cfa",
       "abicheck/extract/headers/castxml/dumper.py": "542aa76fa1139a38d8435a379a549d493210127b50afbb98b97305a760d60ce3",
-      "abicheck/extract/headers/castxml/duplicate_declarations.py": "9a1266b9d4e413e5400891c9dbbcb6491846d444a5a6d8dadfbc1d2ac3cd1655",
+      "abicheck/extract/headers/castxml/duplicate_declarations.py": "7abe2b1171a86631e80e0b50954cd26341235a7e75c1ce8381a0f6474d0abec0",
       "abicheck/extract/headers/castxml/enum_using.py": "9a54ffa4a4970b5aa7f25f0db8b963fddf40ea3fc57242614c60be1d8d8197b5",
       "abicheck/extract/headers/castxml/enums.py": "eb04e6b426bfb4c0c881d3f88012940d1e153020df4e9af07f36346f2f706512",
       "abicheck/extract/headers/castxml/explicit_instantiation.py": "d4c178cb8eaa1bf7096ed661f1dfe299b54cd5db3c5cf9bf9dc883923679d3be",
@@ -323,7 +323,7 @@
       "abicheck/extract/headers/clang/template_instances.py": "01eecef9b69058269e4d550a219604c4ee8d1c8519f4f3de39f01577ccbb4ba3",
       "abicheck/extract/headers/clang/template_layout.py": "1c47810b77ff02037d117ee1818ba2be9277d3ecfde26de54ff45aa304d01798",
       "abicheck/extract/headers/clang/template_param_indexes.py": "ecf235a368c854601f5c618eb78ebfd28448e95e091d355aba1b5631d31de1a9",
-      "abicheck/extract/headers/clang/template_rows.py": "cd07441a555a40e791fa2c971b7fbff42dc3172ad563100d81f7d3aa70ddf415",
+      "abicheck/extract/headers/clang/template_rows.py": "948bf733369756d0a71f1b7bfd5ba4aafa808ec8186b3ce1a0d85a9c2c5a919c",
       "abicheck/extract/headers/clang/template_shape.py": "63cd50174a070ce25167d86da533e87c9eef0cc9765a63449a6fe4121e291d8d",
       "abicheck/extract/headers/clang/templates.py": "b1c5101dc2c02bffff6e9314928902601c4029b71398ac13a43cb0f045d0be08",
       "abicheck/extract/headers/clang/trailing_return.py": "8e6866588d3f468374a8c65bc15a4d2b593322792857bb6c48190f03b9323aaa",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "df94ed05143935246af5bf431ba230caa1bf4ddad67735f53797df0adc9e0acf",
+    "fingerprint": "14f66129a69bc3293d2699d728e0d1035bd578a7e37bae4501018ccf9dde2ff5",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track RBP and R12 through R15 in the SysV ELF return-state mask and respect matched PUSH and POP restores."
+    "reason": "Track AMD64 saved registers and normalize Clang value arguments and verified MinGW time aliases."
   },
   "resolver": {
     "files": {
@@ -556,7 +556,7 @@
       "abicheck/buildsource/source_extractors/launcher_env.py": "d9d190682bb9be61bc99dd85e275e54d0e8dcc2c5ce3a0a82bb106f07e051827",
       "abicheck/buildsource/source_extractors/launcher_env_path.py": "9f746dd8170e1c6d2ff7289998e0e8738fe0bdc4c35edb06c39db2a5ebd5c16d",
       "abicheck/buildsource/source_graph.py": "28cb2b485ffcf276e9c751b99261cc2d3f4ab2ad440612ddb3111bc307372652",
-      "abicheck/buildsource/source_graph_build_source_abi.py": "c6b800c0256c928099eb96511d6fe360d0a267c705e8c74d731a610756069b72",
+      "abicheck/buildsource/source_graph_build_source_abi.py": "4f7cb640afc550c0eaa1c3a218c503fedb5d094d7429d585cd5ff398185f4de9",
       "abicheck/buildsource/source_link.py": "4df16252f92f61192895639db01add2aeb95a21af0394b0b5c1292fd7013cd61",
       "abicheck/buildsource/source_replay.py": "185415bbcf282f98ab996d819988bf07b61853b7d19552750baaf00c128260f8",
       "abicheck/buildsource/source_replay_pool.py": "d0824becb4cc1bd0d572a602096b86f53cb7c0e8745606897accbc4ba0ba574d",
@@ -573,9 +573,9 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "a79b7680db35965bac299f232da2c3225e1c8d4307963a17db586b9e278b521c",
+    "fingerprint": "d5356f05207cc04be832c202abf6823cc6b148b601f17b5e4931dc2a1e7a3b1c",
     "generation": 26,
     "pending_release": true,
-    "reason": "Extract bounded AST validation steps while preserving accepted source patterns. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"
+    "reason": "Normalize separators introduced by Windows home expansion when matching source graph edges."
   }
 }

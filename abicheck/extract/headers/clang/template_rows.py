@@ -186,9 +186,11 @@ def _argument(node: dict[str, Any], levels: Levels) -> str:
         parts = [part for part in ast_inner(node) if isinstance(part, dict)]
         return ", ".join(_argument(part, levels) for part in parts)
     if spelled := _type_text(node):
-        return positional_spelling(spelled, levels).replace(
-            "type-parameter-0-", "type-param-"
+        # Clang 22 emits value-parameter for nested non-type arguments.
+        text = positional_spelling(spelled, levels).replace(
+            "value-parameter-0-", "type-param-"
         )
+        return keys.positional_parameters(text)
     if "value" in node:
         return str(node["value"])
     expression = next((c for c in ast_inner(node) if isinstance(c, dict)), {})
