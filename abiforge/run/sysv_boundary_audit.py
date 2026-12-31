@@ -488,6 +488,17 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "remaining": "prove instruction decoding and model partial failures of an already nonconforming baseline",
         }
     )
+    matched = next(row for row in result if row["rule"] == "R2×C1 receive(Input)")
+    result.append(
+        {
+            **matched,
+            "rule": "R2×C1 mixed scalar prefix and long double",
+            "anchors": anchors["R2"],
+            "effect": "spill rollback or register pressure changes the invisible pointer source",
+            "theorem": "SysvCxxInvisibleCall.TraitPair.prefixed_report + pressure_coverage + requires_both",
+            "remaining": "verify extraction and cover non-scalar prefix producers and trailing aligned aggregates",
+        }
+    )
     return result
 
 

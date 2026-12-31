@@ -119,6 +119,7 @@ def test_sysv_cxx_invisible_call_replay(
         boundary["L2_trait_diagnostic"]
         == "C++ by-value parameter passing changed for receive: p0:trivial → p0:nontrivial"
     )
+    _check_prefixes(rows, matrix["prefixes"])
     _check_stored_projection(tmp_path / "compare")
     (tmp_path / "sysv-cxx-invisible-call-summary.json").write_text(
         json.dumps(
@@ -161,8 +162,43 @@ def _check_stored_projection(root: Path) -> None:
         assert run.exit_code == 4 if expected else run.exit_code in (0, 1), run.output
         payload = json.loads(report.read_text(encoding="utf-8"))
         assert (payload["verdict"] == "BREAKING") == expected
-        assert [
+        assert sorted(
             c["symbol"]
             for c in payload["changes"]
             if c["kind"] == "value_abi_trait_changed"
-        ] == (["receive"] if expected else [])
+        ) == (
+            sorted(
+                [
+                    "receive",
+                    *(f"prefix_{g}_{f}" for g in (*range(7), 9, 10) for f in range(9)),
+                ]
+            )
+            if expected
+            else []
+        )
+
+
+def _check_prefixes(rows, observations):
+    expected = {"debug": {}, "declaration": {}, "missing": {}}
+    table = Path(__file__).resolve().parents[1] / "formal/fixtures/sysv_prefix.tsv"
+    lines = table.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 243
+    for line in lines:
+        g, f, route, symbol, *fields = line.split("\t")
+        assert symbol == f"prefix_{g}_{f}"
+        if route == "missing":
+            assert not fields
+            continue
+        kind, old, new, text = fields
+        expected[route][symbol] = {
+            "kind": kind.upper(),
+            "old_value": old,
+            "new_value": new,
+            "description": text,
+            "field_name": None,
+            "symbol": symbol,
+        }
+    for row, findings in zip(rows, observations, strict=True):
+        want = expected[row["route"]]
+        assert len(findings) == len(want) == (81 if row["route"] != "missing" else 0)
+        assert {f["symbol"]: f for f in findings} == want

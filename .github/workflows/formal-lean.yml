@@ -362,6 +362,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_invisible_call.csv "$RUNNER_TEMP/sysv_cxx_invisible_call.csv"
           lake env lean --run SysvCxxInvisibleCallExport.lean basis > "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
           diff -u ../fixtures/sysv_cxx_invisible_call_basis.csv "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
+          lake env lean --run SysvPrefixExport.lean > "$RUNNER_TEMP/sysv_prefix.tsv"
+          diff -u ../fixtures/sysv_prefix.tsv "$RUNNER_TEMP/sysv_prefix.tsv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"

@@ -244,6 +244,7 @@ without certifying its result.
 | Named VTT receiver experiment | 69 | 4 | 4 | 4 |
 | Mixed empty and nonempty bases | 70 | 5 | 5 | 5 |
 | Joint normal-return effects | 71 | 6 | 6 | 6 |
+| Prefix pressure and paired evidence | 72 | 7 | 7 | 7 |
 
 These counts apply a family-wide criterion to each row. Earlier proofs for
 parts of those families remain useful. The 65 open rows include the wider
@@ -449,3 +450,36 @@ The comparison between those baselines emits none. The fresh caller
 also measures each post-call mask independently. These timings describe
 one local run. Regenerate the fixture from `formal/lean` with
 `lake env lean --run SysvJointReturnExport.lean` after building the model.
+
+### Mixed prefixes under all paired evidence choices
+
+The C++20 probe appends a long double after 0–6, 9 or 10 longs and 0–8
+doubles, then passes Input, an unsigned long and a double. The last two
+integer counts spill three and four words before the x87 argument. The
+long double needs a 16-byte boundary. When SSE registers run out first,
+the original mixed aggregate goes entirely on the stack and its trailing
+integer takes the register used for the replacement's invisible pointer.
+The original caller puts the address of a live guard in both possible
+locations. Each of 81 calls must return 11 on the released and modified
+preserving DSOs and 23 on the replacement.
+
+The relative transport proof and the diagnostic proof have different
+keys. The latter retains the original symbol and explicit argument index.
+In particular a prefix of ten longs and eight doubles makes Input p19.
+The [Lean export](../../formal/fixtures/sysv_prefix.tsv) covers all 81
+indices and names as pairs, each with three evidence routes. The replay
+checks 1,296 observations per compiler against 243 expected rows, plus
+the corresponding changed controls. There are four paired DWARF cells,
+five declaration cells including both asymmetric minima and seven with
+insufficient evidence for each signature. This is a reduction for one
+diagnostic with a fixed direction of change. It does not imply that
+different relative transport traces have different diagnostics.
+
+Run the invisible call test above. To refresh the table, run
+`lake env lean --run SysvPrefixExport.lean` from `formal/lean` after
+building `AbiLean.SysvCxxInvisibleCall`.
+
+With Python 3.14 on the local Linux host the combined transport, native
+and checker replay took 47.43 s with GCC and CastXML and 47.06 s with
+Clang. These times include the complete evidence matrix. The 243 rows
+are read as an oracle, so no separate native speedup is asserted.

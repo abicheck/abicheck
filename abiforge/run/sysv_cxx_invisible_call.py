@@ -324,6 +324,14 @@ def paired_profiles(root: Path, frontend: str) -> dict[str, object]:
         if (after["verdict"] == "BREAKING") != bool(slot(after)):
             raise ValueError(f"Trait finding and verdict disagree: {after}")
     return {
+        "prefixes": [
+            [
+                f
+                for f in row["findings"]
+                if f["kind"] == kind and f["symbol"].startswith("prefix_")
+            ]
+            for row in breaks
+        ],
         "observations": [slot(row) for row in breaks],
         "profiles": {
             axis: classify_profiles(
@@ -338,6 +346,31 @@ def paired_profiles(root: Path, frontend: str) -> dict[str, object]:
             for axis in ("DWARF", "headers")
         },
     }
+
+
+def _prefixed(storage: str) -> tuple[str, str, str]:
+    """A long double follows the scalar pressure, before the changed argument."""
+    declarations, definitions, checks = [], [], []
+    for g, f in product((*range(7), 9, 10), range(9)):
+        name = f"prefix_{g}_{f}"
+        types = (
+            ["long"] * g
+            + ["double"] * f
+            + ["long double", "Input value", "unsigned long", "double"]
+        )
+        signature = f"int {name}({', '.join(types)})"
+        declarations.append(f'extern "C" {signature};\n')
+        definitions.append(
+            f"{signature} {{ {storage} result = (int)value.weight; return result; }}\n"
+        )
+        # With exhausted SSE registers the old mixed record spills as a
+        # whole. Its trailing integer then occupies the new invisible pointer
+        # register. Both possible pointer locations must hold a live object.
+        args = (
+            ["3"] * g + ["4.5"] * f + ["7.5L", "Input{Leaf{addr}, 11.5}", "addr", "8.5"]
+        )
+        checks.append(f"if ({name}({', '.join(args)}) != expected) return 99;\n")
+    return "".join(declarations), "".join(definitions), "".join(checks)
 
 
 def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object]:
@@ -358,12 +391,15 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
             'extern "C" int receive(Input value);\n'
         )
         storage = "volatile int" if provider == control else "int"
+        declarations, definitions, checks = _prefixed(storage)
+        header += declarations
         provider.mkdir()
         (provider / "api.h").write_text(header, encoding="utf-8")
         (provider / "pilot.cpp").write_text(
             '#include "api.h"\n'
             "static_assert(sizeof(Input) == 16 && alignof(Input) == 8);\n"
-            f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n",
+            f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n"
+            + definitions,
             encoding="utf-8",
         )
         subprocess.run(
@@ -393,7 +429,9 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
     (old / "client.cpp").write_text(
         '#include "api.h"\n#include <stdint.h>\n'
         "int main(void) { Input guard{Leaf{17}, 23.5}; "
-        "return receive(Input{Leaf{(uintptr_t)&guard}, 11.5}); }\n",
+        "auto addr = (uintptr_t)&guard; int expected = receive(Input{Leaf{addr}, 11.5});\n"
+        + checks
+        + "return expected; }\n",
         encoding="utf-8",
     )
     executable = (old / "client").resolve()

@@ -432,3 +432,39 @@ theorem requires_both (sym name : String) (i : Nat) (s t : State) (a b : Bool)
 
 end TraitPair
 end AbiLean.SysvCxxInvisibleCall
+
+namespace AbiLean.SysvCxxInvisibleCall.TraitPair
+
+/-- Keep the original symbol and explicit parameter index. A hidden result
+    pointer is not an explicit argument. Only the relative transport trace
+    can be reused when the number of prefix arguments changes. -/
+theorem prefixed_report (sym : String) (args : List SysvVectorStack.MixedInput)
+    (l r : Side) :
+    let s := (SysvVectorStack.allocateMixed ⟨entry false false, 2⟩ args).2.args
+    let sides := sample (route l r)
+    pressureKey false false false s ∈ basis.map key ∧
+    pressureKey false true false s ∈ basis.map key ∧
+    report sym sym args.length s s false true l r =
+      report sym sym args.length (entry false false) (entry false false)
+        false true sides.1 sides.2 := by
+  exact ⟨mixed_prefix_basis false false false args,
+    mixed_prefix_basis false true false args, reduction ..⟩
+
+def scalarPrefix (g f : Nat) : List SysvVectorStack.MixedInput :=
+  List.replicate g (.packed (.scalar .int)) ++
+  List.replicate f (.packed (.scalar .fp)) ++ [.extended .scalar]
+
+theorem parameter_index (g f : Nat) : (scalarPrefix g f).length = g + f + 1 := by
+  simp [scalarPrefix, Nat.add_assoc]
+
+def pressures := (List.range 7 ++ [9, 10]).flatMap fun g =>
+  (List.range 9).map fun f => (g, f)
+
+theorem pressure_count : pressures.length = 81 := by decide
+
+theorem pressure_coverage (g f : Nat) (hg : g ≤ 6 ∨ g = 9 ∨ g = 10) (hf : f ≤ 8) :
+    (g, f) ∈ pressures := by
+  simp only [pressures, List.mem_flatMap]
+  exact ⟨g, by simp; omega, List.mem_map.mpr ⟨f, List.mem_range.mpr (by omega), rfl⟩⟩
+
+end AbiLean.SysvCxxInvisibleCall.TraitPair
