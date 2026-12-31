@@ -31,6 +31,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .execution_cache import memoized
 from .mangled_name_template_args import (
     skip_substitution as _skip_substitution,
     skip_template_args,
@@ -257,6 +258,7 @@ def _skip_component_template_args(
     return args_end
 
 
+@memoized(maxsize=1 << 17)
 def entity_name_components(symbol: str) -> EntityName | None:
     """Parse an Itanium *symbol*'s entity name, or ``None`` when it cannot.
 

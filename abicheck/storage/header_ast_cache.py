@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import contextvars
-import json
 import logging
 import threading
 from collections.abc import Callable, Iterator
@@ -26,7 +25,7 @@ from .derived_ast import (
     offer_before_acquiring,
     offer_derived_ast_source,
 )
-from .json_compact import open_cached_entry
+from .json_compact import load_compact_ast, open_cached_entry
 
 log = logging.getLogger(__name__)
 
@@ -781,15 +780,13 @@ def load_cached_ast(
     try:
         size = cache_path.stat().st_size
         mark_ast_intake("ast.intake:start", size, backend=backend, source="cache")
-        text = cache_path.read_text(encoding="utf-8")
         with gc_paused():  # a tree has no cycles: storage.acyclic_json
-            root = json.loads(text)
+            root = load_compact_ast(cache_path)
     except (ValueError, OSError):
         cache_integrity.evict(cache_path)
         return None
-    report_ast_size(len(text))
-    mark_ast_intake("ast.intake:done", backend=backend, chars=len(text))
-    del text
+    report_ast_size(size)
+    mark_ast_intake("ast.intake:done", backend=backend, chars=size)
     deadline.check()  # loading a huge cached AST can eat the rest of the budget
     if on_disk_load is not None:
         root = on_disk_load(root)

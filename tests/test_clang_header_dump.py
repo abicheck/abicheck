@@ -23,6 +23,7 @@ parser over the resulting JSON is covered in ``test_dumper_clang.py``.
 
 from __future__ import annotations
 
+import json
 import platform
 import shutil
 import sys
@@ -438,13 +439,13 @@ def test_clang_header_dump_rechecks_deadline_after_cache_load(
     # The disk-cache read (json.loads) now lives in dumper_cache.py, not
     # dumper.py itself (G31 Phase C AST reuse split the read into
     # dumper_cache.load_cached_ast) -- patch the module that actually calls it.
-    real_json_loads = dumper_cache.json.loads
+    real_json_loads = json.loads
 
     def _slow_loads(text: str) -> Any:
         clock.advance(0.05)
         return real_json_loads(text)
 
-    monkeypatch.setattr(dumper_cache.json, "loads", _slow_loads)
+    monkeypatch.setattr(json, "loads", _slow_loads)
     with deadline.deadline_scope(0.03):
         with pytest.raises(deadline.DeadlineExceeded):
             clang_header_dump([header], [], run_ast=runner)

@@ -102,6 +102,7 @@ CLANG_AST_OUTPUT_MODULES: tuple[str, ...] = (
     "abicheck.dumper_clang_errors",
     # The compact ASCII copy that is the stored entry on the plain path.
     "abicheck.storage.json_compact",
+    "abicheck.storage.json_compact_stream",
     # DPC++: picks the stored document out of the multi-pass stream.
     "abicheck.sycl_context",
     # DPC++: plans the device/host job replay whose host pass emits the

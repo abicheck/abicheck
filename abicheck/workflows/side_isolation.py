@@ -43,6 +43,7 @@ answering -- killed by the OOM killer, say -- surfaces as a
 from __future__ import annotations
 
 import gc
+import mmap
 import multiprocessing
 import os
 import pickle
@@ -275,11 +276,11 @@ _SIDE_WAIT = "a side-resolution child process"
 
 
 #: Peak resident bytes one side needs per byte of its stored AST document,
-#: beyond the interpreter: measured 4.6-7.2x on oneDAL, oneMKL and SVS, whose
-#: tree is freed before the declarations are bound.
-_PEAK_PER_AST_BYTE = 7.5
-#: What a side holds before it reads an AST.
-_SIDE_FLOOR_BYTES = 256 << 20
+#: beyond the floor. SVS briefly holds 5% more than this gives as it ends, oneDAL
+#: and oneMKL less than it gives; the uncommitted part of the memory covers that.
+_PEAK_PER_AST_BYTE = 6.0
+#: What a side holds that does not grow with its AST.
+_SIDE_FLOOR_BYTES = 512 << 20
 #: The part of the available memory two concurrent sides may plan for.
 _COMMITTABLE = 0.85
 
@@ -296,8 +297,23 @@ def read_separate_headers(old: Sequence[Path], new: Sequence[Path]) -> bool:
     )
 
 
+def _telling_ast_size(fn: Callable[[], _T], first_ast: mmap.mmap) -> Callable[[], _T]:
+    """*fn*, which leaves the size of its largest AST in *first_ast*."""
+    from ..storage.ast_size_observer import ast_intake_gate
+
+    def tell(nbytes: int) -> None:
+        if nbytes > int.from_bytes(first_ast[:]):
+            first_ast[:] = nbytes.to_bytes(len(first_ast))
+
+    def run() -> _T:
+        with ast_intake_gate(tell):
+            return fn()
+
+    return run
+
+
 def _after_first_side(
-    fn: Callable[[], _T], first_done: int, committable: float
+    fn: Callable[[], _T], first_done: int, first_ast: mmap.mmap, committable: float
 ) -> Callable[[], _T]:
     """*fn*, which waits for the first side to end before building a tree
     that would not fit beside it.
@@ -305,12 +321,15 @@ def _after_first_side(
     The AST's size is known only once the frontend has written it, so the two
     sides start together and the second decides here. Only the second ever
     waits, so the two cannot wait for each other. *first_done* is a pipe's
-    read end that reports end of file when the first child exits.
+    read end that reports end of file when the first child exits. *first_ast*
+    holds the first side's AST size; until it is known, the first side is
+    taken to be as large as the second.
     """
     from ..storage.ast_size_observer import ast_intake_gate
 
     def gate(nbytes: int) -> None:
-        if 2 * (_SIDE_FLOOR_BYTES + _PEAK_PER_AST_BYTE * nbytes) <= committable:
+        both = nbytes + (int.from_bytes(first_ast[:]) or nbytes)
+        if 2 * _SIDE_FLOOR_BYTES + _PEAK_PER_AST_BYTE * both <= committable:
             return
         import select
 
@@ -334,17 +353,23 @@ def _fork_sides(
     available = available_mem_gib() if may_wait and len(fns) == 2 else None
     if available is None:
         return [fork_child(ctx, _with_ast_sizes(fn)) for fn in fns]
+    first_ast = mmap.mmap(-1, 8)  # anonymous and shared, so both children see it
     first_done, held_by_first = os.pipe()
     try:
         try:
-            first = fork_child(ctx, _with_ast_sizes(fns[0]))
+            first = fork_child(
+                ctx, _telling_ast_size(_with_ast_sizes(fns[0]), first_ast)
+            )
         finally:
             os.close(held_by_first)
         committable = available * _COMMITTABLE * (1 << 30)
-        second = _after_first_side(_with_ast_sizes(fns[1]), first_done, committable)
+        second = _after_first_side(
+            _with_ast_sizes(fns[1]), first_done, first_ast, committable
+        )
         return [first, fork_child(ctx, second)]
     finally:
         os.close(first_done)
+        first_ast.close()
 
 
 def _run_children(

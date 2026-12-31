@@ -34,7 +34,6 @@ from abicheck.model import Function, Visibility
 from abicheck.model.header_surface_inputs import ExportLookup, ExportTable
 from abicheck.model.identity import entity_id_for_function
 from abicheck.storage import header_ast_cache as dumper_cache
-from abicheck.storage.ast_size_observer import sole_observer
 from abicheck.storage.header_ast_cache import (
     _ast_memo_slot,
     ast_acquisition_active,
@@ -383,14 +382,14 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
 
 def _count_json_decodes(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
     decodes = 0
-    original = dumper_cache.json.loads
+    original = json.loads
 
     def counted(value: object, *args: object, **kwargs: object) -> object:
         nonlocal decodes
         decodes += 1
         return original(value, *args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(dumper_cache.json, "loads", counted)
+    monkeypatch.setattr(json, "loads", counted)
     return lambda: decodes
 
 
@@ -702,7 +701,23 @@ def six_dso_release(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _is_raw_ast_acquisition(backend: str) -> bool:
-    """Count all frontend keys except known derived surfaces and indexes."""
+    """Whether an acquisition-table entry is a real raw-AST acquisition.
+
+    The partition here used to be implicit -- "anything whose backend does not
+    end in ``-surface`` is a raw AST key" -- which held only while the
+    shared table carried exactly two kinds of entry. It is a catch-all, so the
+    moment a third kind joined it was silently counted as an AST acquisition:
+    ``dumper_clang``'s template-parameter index bundle (one per raw AST, its
+    own key namespace) is neither an AST nor a normalization, and counting it
+    as a raw key broke "one decode per distinct raw key" below with no decode
+    to match it.
+
+    Stated as an explicit exclusion list rather than an allow-list of AST
+    backends, so a frontend this file does not know about still counts as raw
+    (the conservative direction), and imported from the owning module rather
+    than spelled again here, so renaming the namespace cannot leave this
+    stale.
+    """
 
     from abicheck.dumper_clang import _TEMPLATE_PARAM_INDEX_NAMESPACE
 
@@ -721,18 +736,14 @@ class _AcquisitionCounters:
         self.compiler = 0
         self.raw_decodes: list[str] = []
         self.normalizations = 0
-        self.owned_normalizations = 0
-
-    @property
-    def raw_ast_keys(self) -> set[str]:
-        return {backend for backend, _ in self.requested_keys}
+        self.observation_keys: set[str] = set()
 
     def reset(self) -> None:
         self.requested_keys.clear()
         self.compiler = 0
         self.raw_decodes.clear()
         self.normalizations = 0
-        self.owned_normalizations = 0
+        self.observation_keys.clear()
 
 
 @pytest.fixture
@@ -753,6 +764,14 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
 
     monkeypatch.setattr(dumper_cache.AstAcquisitionScope, "run", counted_run)
 
+    observe = header_surface.load_or_observe
+
+    def keyed(key: str, *args: object, **kwargs: object) -> object:
+        counters.observation_keys.add(key)
+        return observe(key, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(header_surface, "load_or_observe", keyed)
+
     def _count(mod: object, name: str, bump: object) -> None:
         original = getattr(mod, name)
 
@@ -766,10 +785,7 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
         counters.compiler += 1
 
     def _bump_normalize() -> None:
-        if sole_observer():
-            counters.owned_normalizations += 1
-        else:
-            counters.normalizations += 1
+        counters.normalizations += 1
 
     # The clang header pass's default runner (``run_clang_ast``) resolves
     # ``run_clang_to_ast_file`` in ``dumper_clang_errors`` at call time, so
@@ -782,24 +798,21 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
         "_read_castxml_cache",
         lambda: counters.raw_decodes.append("xml"),
     )
-    # Count raw AST decodes separately from projection sidecar reads. Keep
-    # that distinction per worker so a sidecar read cannot hide a raw decode.
+    # A projection sidecar is a derived artifact, not a raw AST decode: a
+    # retained-table hit offers the cache entry to the header-graph attach
+    # (`run_ast_acquisition_offering_entry`), which then reads the sidecar
+    # instead of re-projecting the tree. Those reads are not counted here.
+    # Per thread: the release fan-out runs two workers, and one worker's
+    # sidecar read must not hide the other's raw decode.
     in_sidecar = threading.local()
-    # ``dumper_cache.json`` is the process-wide ``json`` module, so a bare
-    # wrapper would also count every unrelated ``json.loads`` -- notably each
-    # whole-snapshot cache hit deserializing a member's snapshot, which a
-    # warm ``compare`` now serves (the cache keys on the ``CompileContext``
-    # ``compare`` threads). Count only calls made *from* ``dumper_cache``'s
-    # own AST decode, identified by the calling frame's module.
-    original_loads = json.loads
+    original_ast_load = dumper_cache.load_compact_ast
 
-    def _counting_loads(*args: object, **kwargs: object) -> object:
-        caller = sys._getframe(1).f_globals.get("__name__")
-        if caller == dumper_cache.__name__ and not getattr(in_sidecar, "depth", 0):
+    def _counting_ast_load(path: Path) -> object:
+        if not getattr(in_sidecar, "depth", 0):
             counters.raw_decodes.append("json")
-        return original_loads(*args, **kwargs)  # type: ignore[arg-type]
+        return original_ast_load(path)
 
-    monkeypatch.setattr(dumper_cache.json, "loads", _counting_loads)
+    monkeypatch.setattr(dumper_cache, "load_compact_ast", _counting_ast_load)
     from abicheck.buildsource import header_graph_projection_cache as _proj
 
     original_load = _proj.load_cached_projection
@@ -911,6 +924,7 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     cold_keys = list(acquisition_counters.requested_keys)
     cold_compiler = acquisition_counters.compiler
     cold_decodes = len(acquisition_counters.raw_decodes)
+    cold_observations = set(acquisition_counters.observation_keys)
     cold_normalizations = acquisition_counters.normalizations
 
     # Every member really entered the shared table (twelve dumps, six per
@@ -918,14 +932,12 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # path that quietly did not run.
     assert len(cold_keys) >= 12
     raw_keys = {(b, k) for b, k in cold_keys if _is_raw_ast_acquisition(b)}
-    normalized_keys = {(b, k) for b, k in cold_keys if b.endswith("-surface")}
+    # The members share one observation; the release-wide surface is the other.
+    assert {k for b, k in cold_keys if b.endswith("-surface")} < cold_observations
     assert cold_compiler >= 1
-    # Member dumps share one normalization per acquired surface key. The
-    # release contract takes ownership of its own observation and runs once
-    # outside that table. Both still use the coordinated raw ASTs.
+    # One decode/compile per raw key, one normalization per scope, not per member.
     assert cold_decodes <= len(raw_keys)
-    assert cold_normalizations == len(normalized_keys)
-    assert acquisition_counters.owned_normalizations == 1
+    assert cold_normalizations == len(cold_observations)
 
     acquisition_counters.reset()
     warm = run("warm")
@@ -947,7 +959,6 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # derived artifact (the header-graph projection sidecar) decodes nothing.
     assert len(acquisition_counters.raw_decodes) <= len(warm_raw_keys)
     assert acquisition_counters.normalizations == len(warm_normalized_keys)
-    assert acquisition_counters.owned_normalizations == 0
     # CastXML's Clang join is such a consumer: a stored sidecar never asks for
     # the Clang AST, so only the backend's own key must return.
     assert warm_raw_keys <= raw_keys

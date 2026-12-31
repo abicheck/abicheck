@@ -126,6 +126,7 @@ def _is_orphan_implicit_member(
     f: Function,
     own: frozenset[str],
     present: frozenset[str],
+    present_leaves: set[str],
     source_scopes: Mapping[str, str],
 ) -> bool:
     if not is_unexported_implicit_member(f):
@@ -136,8 +137,7 @@ def _is_orphan_implicit_member(
     ):
         return False
     # An owner its own side does not describe cannot be told from a homonym.
-    leaf = owner.rsplit("::", 1)[-1]
-    return owner in own or all(n.rsplit("::", 1)[-1] != leaf for n in present)
+    return owner in own or owner.rsplit("::", 1)[-1] not in present_leaves
 
 
 def _operation_owner(key: str, f: Function) -> str | None:
@@ -334,17 +334,23 @@ def drop_orphan_implicit_members(
     )
     if new_records or (old_records and not new.elf_only_mode):
         present = _maybe_present(old_records, new_records)
+        leaves = {name.rsplit("::", 1)[-1] for name in present}
         old_map = {
             k: f
             for k, f in old_map.items()
-            if not _is_orphan_implicit_member(k, f, old_records, present, scopes[0])
+            if not _is_orphan_implicit_member(
+                k, f, old_records, present, leaves, scopes[0]
+            )
         }
     if old_records or (new_records and not old.elf_only_mode):
         present = _maybe_present(new_records, old_records)
+        leaves = {name.rsplit("::", 1)[-1] for name in present}
         new_map = {
             k: f
             for k, f in new_map.items()
-            if not _is_orphan_implicit_member(k, f, new_records, present, scopes[1])
+            if not _is_orphan_implicit_member(
+                k, f, new_records, present, leaves, scopes[1]
+            )
         }
     old_names, new_names = old.cxx_source_names or {}, new.cxx_source_names or {}
     return (

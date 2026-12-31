@@ -4176,13 +4176,13 @@ def test_parse_clang_ast_result_rechecks_deadline_after_json_load(
         '{"kind": "TranslationUnitDecl", "inner": []}', encoding="utf-8"
     )
     result = _fake_proc(stdout="", stderr="", returncode=0)
-    real_json_load = dumper_clang_errors.json.load
+    real_load = dumper_clang_errors.load_compact_ast
 
-    def _slow_load(fh):
+    def _slow_load(path: Path) -> object:
         clock.advance(0.05)
-        return real_json_load(fh)
+        return real_load(path)
 
-    monkeypatch.setattr(dumper_clang_errors.json, "load", _slow_load)
+    monkeypatch.setattr(dumper_clang_errors, "load_compact_ast", _slow_load)
     with dumper_clang_errors.deadline.deadline_scope(0.03):
         with pytest.raises(dumper_clang_errors.deadline.DeadlineExceeded):
             _parse_clang_ast_result(result, tmp_path / "cache.json", ast_path)

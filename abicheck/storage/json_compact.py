@@ -13,157 +13,140 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Streaming re-encoding of a JSON document into compact, pure-ASCII form.
+"""Compact storage of ``clang -ast-dump=json`` documents.
 
-Written for ``clang -ast-dump=json`` output, which the L2 AST cache used to
-store byte-for-byte. Measured on a real 1.0 GB entry: 69.6% of it was
-pretty-print whitespace, and a *single* non-ASCII character (an em dash in a
-doxygen comment) made CPython decode the whole document as a 2-byte-per-char
-``str`` -- 1.88 GiB instead of 0.94 GiB, because ``str`` has no
-narrow-with-exceptions representation. Compacting and ``\\u``-escaping gives
-the same JSON value in ~30% of the bytes, and every later reader decodes it
-at 1 byte per character.
-
-**Why splitting on newlines is safe.** A raw line feed can never occur
-inside a JSON string (RFC 8259 §7 requires control characters to be
-escaped), so every ``\\n`` in a valid document lies *between* tokens --
-hence also between UTF-8 sequences -- and a line can neither begin nor end
-inside a string. Its leading and trailing JSON whitespace is therefore
-always insignificant, which is the whole transformation: strip each line,
-join. Each read chunk is cut before its last line feed and the partial line
-carried into the next, so every compacted block holds whole lines. A
-document with no line feeds at all accumulates into one block -- correct,
-just not streamed; clang's output is always pretty-printed.
-
-**Memory.** At most one chunk plus one carried partial line is held, so the
-store stays flat however large the document -- the property the byte copy
-this replaces was written for.
-
-The transformation is value-preserving by construction: whitespace outside
-strings is insignificant, and a ``\\uXXXX`` escape (a surrogate pair above
-the BMP) denotes exactly the character it replaces. ``json.loads`` of the
-output equals ``json.loads`` of the input; the tests check that
-differentially.
+:mod:`.json_compact_stream` is the re-encoding. This module applies it to an
+AST document on disk (:func:`compacted_ast`), reads the result back
+(:func:`load_compact_ast`) and readies a stored entry (:func:`open_cached_entry`).
 """
 
 from __future__ import annotations
 
+import json
 import os
-import re
 import shutil
+import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, TextIO
 
+import abicheck.deadline as deadline
+
+from . import json_compact_stream
 from .cache_integrity import entry_intact, record_digest
+from .json_compact_stream import PART_SECONDS, compact_json_stream
 
 __all__ = [
     "CompactedAst",
     "compact_json_stream",
     "compacted_ast",
+    "load_compact_ast",
     "migrate_legacy_entry",
     "open_cached_entry",
 ]
 
-_NON_ASCII = re.compile(r"[^\x00-\x7f]")
 
-_CHUNK = 8 << 20
-
-
-def _escape_char(match: re.Match[str]) -> str:
-    code = ord(match.group(0))
-    if code < 0x10000:
-        return f"\\u{code:04x}"
-    code -= 0x10000
-    return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
+#: Records decoded together, and the text read at a time.
+_DECODE_CHARS = 16 << 20
 
 
-#: The include chain clang writes beside every location in an included header.
-#: Every L2 reader drops it (``extract.headers.clang.locations``), so a stored
-#: AST need not hold it: it is ~30% of the compact bytes and of the tree. The
-#: leading comma cannot be string content -- inside a string the quote after
-#: it would be escaped, and no string value is followed by a bare word.
-_INCLUDED_FROM = re.compile(
-    rb',[ ]?"includedFrom": \{"file": "[^"\\]*(?:\\.[^"\\]*)*"\}'
-)
-
-
-#: How that member starts in a block whose lines are joined.
-_MEMBER = b',"includedFrom": {"file": "'
-
-
-def _without_included_from(joined: bytes) -> bytes:
-    """*joined* without its :data:`_INCLUDED_FROM` members.
-
-    Cut at the member's literal start: twice as fast as the pattern, which
-    still decides on a path with an escape in it or an unusual layout."""
-    first, *rest = joined.split(_MEMBER)
-    kept = [first]
-    for part in rest:
-        end = part.find(b'"')
-        if part[end : end + 2] != b'"}' or b"\\" in part[:end]:
-            return _INCLUDED_FROM.sub(b"", joined)
-        kept.append(part[end + 2 :])
-    return b"".join(kept)
-
-
-def _compact(block: bytes, drop_included_from: bool = False) -> bytes:
-    # A line never begins or ends inside a string (see the module docstring),
-    # so its leading and trailing whitespace is always insignificant. The
-    # space clang writes after each key's colon is kept: removing it safely
-    # needs a tokenizer, measured at 2-5x this cost for ~4% more saving.
-    # Default `bytes.strip` also drops \v/\f, which JSON forbids outside
-    # strings and which cannot sit at a line edge inside one; `map` over the
-    # method measured 1.29x faster than the equivalent generator.
-    out = b"".join(map(bytes.strip, block.split(b"\n")))
-    if drop_included_from:
-        out = _without_included_from(out)
-    if out.isascii():
-        return out
-    # Non-ASCII bytes can only sit inside strings; the block is a run of
-    # whole lines, so it is also a run of whole UTF-8 sequences.
-    return _NON_ASCII.sub(_escape_char, out.decode("utf-8")).encode("ascii")
-
-
-def compact_json_stream(
-    src: BinaryIO,
-    dst: BinaryIO,
-    chunk_size: int = _CHUNK,
-    *,
-    drop_included_from: bool = False,
-) -> int:
-    """Copy the JSON document in *src* to *dst* compact and ASCII-only.
-
-    *drop_included_from* (a clang AST) also leaves out the ``includedFrom``
-    members; one split across two read chunks may stay, which is harmless.
-
-    Returns the number of bytes written. Raises ``UnicodeDecodeError`` on
-    input that is not UTF-8 (clang always emits UTF-8); the caller decides
-    whether that aborts the store.
-    """
-    written = 0
-    carry = bytearray()
-    while True:
-        chunk = src.read(chunk_size)
-        if not chunk:
-            break
-        searched = len(carry)
-        carry += chunk
-        # Only whole lines are compacted; the partial last line is carried.
-        cut = carry.rfind(b"\n", searched)
-        if cut <= 0:
+def _record_groups(fh: TextIO) -> Iterator[str]:
+    """The document cut at record marks into runs of about a read's length."""
+    parts: list[str] = []
+    while text := fh.read(_DECODE_CHARS):
+        cut = text.rfind("\r")
+        if cut < 0:
+            parts.append(text)
             continue
-        out = _compact(bytes(carry[:cut]), drop_included_from)
-        del carry[:cut]
-        dst.write(out)
-        written += len(out)
-    if carry:
-        out = _compact(bytes(carry), drop_included_from)
-        dst.write(out)
-        written += len(out)
-    return written
+        parts.append(text[:cut])
+        yield "".join(parts)
+        parts = [text[cut + 1 :]]
+    yield "".join(parts)
+
+
+def _decode_records(fh: TextIO) -> Any:
+    groups = _record_groups(fh)
+    head = next(groups)
+    following = next(groups, None)
+    if following is None:
+        return json.loads(head)
+    # Every group but the last ends in the comma that followed its last record.
+    root = json.loads(_without_comma(head) + "]}")
+    decls = _some(root["inner"])
+    del head
+    for group in groups:
+        # perf-ok: each pass decodes another run of the document, once
+        decls.extend(_some(json.loads(f"[{_without_comma(following)}]")))
+        following = group
+    tail = json.loads('{"inner": [' + following)
+    decls.extend(_some(tail.pop("inner")))
+    root.update(tail)
+    return root
+
+
+def _some(decls: list[Any]) -> list[Any]:
+    """*decls*, refused when empty: a mark stands between two declarations."""
+    if not decls:
+        raise ValueError("no declaration beside a record mark")
+    return decls
+
+
+def _without_comma(group: str) -> str:
+    if not group.endswith(","):
+        raise ValueError("no comma before a record mark")
+    return group[:-1]
+
+
+def load_compact_ast(path: Path) -> Any:
+    """The tree of the AST document at *path*, as ``json.load`` returns it.
+
+    A document with record marks is decoded a run of declarations at a time.
+    ``json.load`` holds the whole text beside the tree built from it, which on
+    a 780 MB document is where a dump's memory peaks. Anything unexpected is
+    decoded whole, so the error of a malformed document is ``json.load``'s.
+    """
+    try:
+        with path.open(encoding="ascii", newline="") as fh:
+            return _decode_records(fh)
+    except (ValueError, KeyError, AttributeError, TypeError):
+        with path.open("rb") as raw:  # bytes: json detects the encoding
+            return json.load(raw)
+
+
+#: A document this long is compacted by processes of its own, this many.
+_OWN_PROCESS_BYTES = 256 << 20
+_OWN_PROCESSES = 3
+
+
+def _compact_elsewhere(source: Path, target: Path) -> bool:
+    """Compact *source* into *target* in child interpreters: the work holds the
+    GIL, and a dump's other thread is busy meanwhile. ``False`` when that could
+    not be done."""
+    script = json_compact_stream.__file__
+    if not sys.executable or not script or not os.path.isfile(script):
+        return False
+    count = max(1, min(_OWN_PROCESSES, (os.cpu_count() or 1) - 1))
+    if os.name != "posix":
+        count = 1  # an expired deadline stops only the direct child there
+    command = [sys.executable, "-I", "-S", script, str(source), str(target), str(count)]
+    try:
+        return (
+            deadline.run_bounded(
+                command,
+                timeout=PART_SECONDS,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    finally:
+        for part in range(1, count):
+            target.with_name(f"{target.name}.{part}").unlink(missing_ok=True)
 
 
 class CompactedAst:
@@ -222,12 +205,19 @@ def compacted_ast(source: Path, work_dir: Path | None) -> Iterator[CompactedAst]
     try:
         fd, name = tempfile.mkstemp(dir=str(directory), prefix=".ast.", suffix=".json")
         compact = Path(name)
-        with os.fdopen(fd, "wb") as dst, source.open("rb") as src:
-            compact_json_stream(src, dst, drop_included_from=True)
+        os.close(fd)
+        size = source.stat().st_size
+        if size < _OWN_PROCESS_BYTES or not _compact_elsewhere(source, compact):
+            with compact.open("wb") as dst, source.open("rb") as src:
+                compact_json_stream(src, dst, drop_included_from=True)
     except (OSError, UnicodeDecodeError):
         if compact is not None:
             compact.unlink(missing_ok=True)
         compact = None
+    except BaseException:  # the run's deadline
+        if compact is not None:
+            compact.unlink(missing_ok=True)
+        raise
     doc = CompactedAst(source, compact)
     try:
         yield doc
