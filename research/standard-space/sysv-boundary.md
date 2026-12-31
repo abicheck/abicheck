@@ -332,6 +332,18 @@ condition at L0, one at L1 or L2, 18 at L4 and two at L4 with L5. The
 deployment fact is separate. Historical receipts were not all rerun
 at this revision.
 
+[The side-by-side profiles](sysv-side-profiles.csv) expand each receipt
+into its subcases and alternatives. Regenerate with
+`python -m abiforge.run.sysv_boundary_audit --sides`. An alternative is
+one paired observation. Combining the cheapest side from two alternatives
+could invent a profile that never worked. The table retains 281 paired
+observations, including five conditional ones. In 38 more conditional
+cases only a combined level was recorded. Both separate inputs stay
+unknown. Across 34 witness IDs, 33 alternatives use old L1 and new L2,
+and 33 use old L2 and new L1. Levels summarize cost. Use the actual
+artifact names to reproduce the observation. None of these counts implies
+a lower bound against an arbitrary extractor.
+
 ### Saved-register experiment
 
 Linux ELF64 LSB ET_DYN, SysV LP64, AMD64 baseline, normal return per

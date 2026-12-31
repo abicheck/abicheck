@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Separate witness counts, candidate classes and levels of proof."""
 
+import json
 from collections import Counter
 from itertools import combinations
 from typing import Any
@@ -137,3 +138,59 @@ def return_combinations() -> list[dict[str, str]]:
                 }
             )
     return rows
+
+
+def side_profiles(
+    witnesses: list[dict[str, str]], levels: dict[str, int]
+) -> list[dict[str, str]]:
+    """Keep alternatives paired. A context level alone does not identify either side."""
+    result = []
+    for row in witnesses:
+        common = {
+            "witness": row["class"],
+            "scope": row["checker_coverage"],
+            "external_fact": row["external_fact"],
+        }
+        if not row["minimal_profiles"]:
+            if row["checker_coverage"] != "conditional":
+                raise ValueError(f"missing evidence for {row['class']}")
+            result.append(
+                {
+                    **common,
+                    "subcase": "",
+                    "route": "unmeasured",
+                    "old": "unknown",
+                    "new": "unknown",
+                    "old_level": "unknown",
+                    "new_level": "unknown",
+                }
+            )
+            continue
+        raw = json.loads(row["minimal_profiles"])
+        for route, entries in (
+            raw.items() if isinstance(raw, dict) else [("native", raw)]
+        ):
+            groups = entries if isinstance(entries, dict) else {"": entries}
+            for subcase, profiles in groups.items():
+                for profile in profiles:
+                    sides = {"old": {"elf"}, "new": {"elf"}}
+                    for axis in profile:
+                        which, sep, fact = axis.partition(".")
+                        if sep:
+                            sides[which].add(fact)
+                        else:
+                            for facts in sides.values():
+                                facts.add(axis)
+                    result.append(
+                        {
+                            **common,
+                            "subcase": subcase,
+                            "route": route,
+                            **{k: "+".join(sorted(v)) for k, v in sides.items()},
+                            **{
+                                f"{k}_level": f"L{max(levels[a] for a in v)}"
+                                for k, v in sides.items()
+                            },
+                        }
+                    )
+    return result

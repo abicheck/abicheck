@@ -19,6 +19,7 @@ from abiforge.run.sysv_catalog import (
     pair_screen,
     proof_counts,
     return_combinations,
+    side_profiles,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -760,6 +761,7 @@ def main() -> None:
     output.add_argument("--traits", action="store_true")
     output.add_argument("--gpr", action="store_true")
     output.add_argument("--pairs", action="store_true")
+    output.add_argument("--sides", action="store_true")
     output.add_argument("--return-combinations", action="store_true")
     args = parser.parse_args()
     rows = audit()
@@ -776,6 +778,8 @@ def main() -> None:
             write_records(sys.stdout, obligations(rows))
         elif args.return_combinations:
             write_records(sys.stdout, return_combinations())
+        elif args.sides:
+            write_records(sys.stdout, side_profiles(rows, _LEVEL))
         elif args.pairs:
             write_records(sys.stdout, pair_screen(obligations(rows)))
         elif args.traits:

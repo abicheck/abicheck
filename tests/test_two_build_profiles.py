@@ -316,3 +316,29 @@ def test_return_combinations_partition_the_lean_reports():
         selected = {groups.get(label, "P1") for label in new.split(", ")}
         counts["×".join(sorted(selected))] += 1
     assert counts == {row["new_losses"]: int(row["reports"]) for row in rows}
+
+
+def test_side_profiles_preserve_alternatives_and_missing_data():
+    from abiforge.run.sysv_boundary_audit import _LEVEL
+    from abiforge.run.sysv_catalog import side_profiles
+
+    witnesses = audit()
+    rows = side_profiles(witnesses, _LEVEL)
+    table = StringIO()
+    write_records(table, rows)
+    assert table.getvalue() == (RESEARCH / "sysv-side-profiles.csv").read_text(
+        encoding="utf-8"
+    )
+    assert {r["witness"] for r in rows} == {r["class"] for r in witnesses}
+    missing = [r for r in rows if r["route"] == "unmeasured"]
+    assert len(missing) == 38
+    assert all(
+        r["external_fact"] and r["old"] == r["new"] == "unknown" for r in missing
+    )
+    mixed = [r for r in rows if r["old_level"] != r["new_level"]]
+    assert len({r["witness"] for r in mixed}) == 34
+    assert Counter((r["old_level"], r["new_level"]) for r in mixed) == {
+        ("L1", "L2"): 33,
+        ("L2", "L1"): 33,
+    }
+    assert all("elf" in r["old"] and "elf" in r["new"] for r in mixed)
