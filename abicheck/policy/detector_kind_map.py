@@ -99,14 +99,15 @@ class_template_friend_removed dwarf_info_missing enum_became_scoped
 enum_last_member_value_changed enum_lost_scoped enum_member_added
 enum_member_removed enum_member_value_changed enum_underlying_signedness_changed
 enum_underlying_size_changed field_bitfield_changed field_renamed
-flexible_array_member_changed layout_unverifiable struct_alignment_changed
-struct_field_offset_changed struct_field_removed struct_field_type_changed
-struct_packing_changed struct_return_convention_changed struct_size_changed
-type_added type_alignment_changed type_base_changed type_became_abstract
-type_became_final type_became_opaque type_field_added
-type_field_added_compatible type_field_offset_changed type_field_removed
-type_field_type_changed type_lost_abstract type_lost_final type_removed
-type_size_changed type_vtable_changed union_field_added union_field_removed
+flexible_array_member_changed layout_unverifiable rtti_inheritance_changed
+struct_alignment_changed struct_field_offset_changed struct_field_removed
+struct_field_type_changed struct_packing_changed
+struct_return_convention_changed struct_size_changed type_added
+type_alignment_changed type_base_changed type_became_abstract type_became_final
+type_became_opaque type_field_added type_field_added_compatible
+type_field_offset_changed type_field_removed type_field_type_changed
+type_lost_abstract type_lost_final type_removed type_size_changed
+type_vtable_changed union_field_added union_field_removed
 union_field_type_changed union_first_member_changed used_reserved_field
             """.split()
         ),
@@ -141,14 +142,16 @@ symbol_moved_version_node symbol_size_changed symbol_size_changed_const_object
 symbol_size_changed_internal symbol_type_changed symbol_version_defined_added
 symbol_version_defined_removed symbol_version_node_removed
 symbol_version_required_added symbol_version_required_added_compat
-symbol_version_required_removed symbolic_binding_mode_changed sysv_return_state_violated
-text_relocation_introduced text_relocation_removed var_type_changed
-version_script_missing writable_executable_segment x86_isa_baseline_raised
+symbol_version_required_removed symbolic_binding_mode_changed
+sysv_return_state_violated text_relocation_introduced text_relocation_removed
+var_type_changed version_script_missing writable_executable_segment
+x86_isa_baseline_raised
             """.split()
         ),
         "elf_deleted_fallback": frozenset({"func_deleted_elf_fallback"}),
         "elf_layout": frozenset(
             {
+                "base_class_access_narrowed",
                 "func_removed_elf_only",
                 "rtti_inheritance_changed",
                 "secondary_destructor_entry_effect_changed",
@@ -384,6 +387,7 @@ virtual_method_added
                 "pe_hardening_weakened",
                 "pe_import_load_mode_changed",
                 "pe_machine_changed",
+                "type_vtable_changed",
             }
         ),
         "pointer_levels": frozenset(
@@ -589,7 +593,7 @@ variable_template_pattern_changed
 aggregate_designator_order_changed base_class_access_narrowed
 base_class_position_changed base_class_virtual_changed
 class_template_friend_removed field_bitfield_changed field_renamed
-flexible_array_member_changed struct_packing_changed
+flexible_array_member_changed rtti_inheritance_changed struct_packing_changed
 struct_return_convention_changed type_added type_alignment_changed
 type_base_changed type_became_abstract type_became_final type_became_opaque
 type_field_added type_field_added_compatible type_field_offset_changed
