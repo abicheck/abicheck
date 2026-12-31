@@ -22,6 +22,7 @@ from abicheck.extract.headers.early_layouts import (
 from abicheck.extract.headers.guarded_layouts import attach_guarded_layouts
 from abicheck.extract.headers.layout_prober import _Reply
 from abicheck.model import AbiSnapshot, RecordType
+from abicheck.process_resources import THREAD_BUDGET
 
 needs_castxml = pytest.mark.skipif(
     shutil.which("castxml") is None, reason="needs castxml"
@@ -80,6 +81,12 @@ def test_a_reply_stands_for_fewer_questions_unless_one_caused_an_error() -> None
             "template <class T> struct Bad { typename T::none x; }; // a warning: b\n",
             False,
         ),
+        # The warning gets the note about ``Bad<int>``, the error after it none.
+        (
+            "template <class T> struct Bad {\n  int s = sizeof(T) << 99;\n"
+            "  int a[1 / (sizeof(T) > 99)];\n  typename T::none x; };\n",
+            False,
+        ),
     ],
 )
 def test_an_error_of_the_headers_alone_does_not_repeat_the_runs(
@@ -115,6 +122,19 @@ def runs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(layout_prober, "run_bounded", counting)
     return seen
+
+
+def test_a_note_after_any_complaint_of_the_instantiation_counts() -> None:
+    warning = "a.h:2:3: warning: shift count\n"
+    error = "a.h:3:3: error: no type\n"
+    note = "/tmp/probe.cpp:{}:9: note: in instantiation of 'Bad<int>' requested here\n"
+    for said in itertools.permutations((warning, error)):
+        for at, (line, caused) in itertools.product(range(2), ((1, False), (2, True))):
+            parts = list(said)
+            parts.insert(at + 1, note.format(line))
+            errors, found = layout_prober._header_errors("".join(parts), 2)
+            assert (errors, found) == ({error.strip()}, caused)
+    assert layout_prober._header_errors(warning + note.format(2), 2) == (set(), False)
 
 
 @pytest.mark.integration
@@ -173,10 +193,8 @@ def test_a_failed_early_call_leaves_the_work_to_the_last_one(
 def test_nothing_starts_without_headers_threads_or_a_scope(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def never(*_args: Any, **_kwargs: Any) -> None:
-        raise AssertionError("started")
-
-    monkeypatch.setattr(EarlyLayouts, "_ask", never)
+    asked: list[AbiSnapshot] = []
+    monkeypatch.setattr(EarlyLayouts, "_ask", lambda self, snap: asked.append(snap))
     headers_parsed(_snapshot("S"))
     binary = _snapshot("S")
     binary.from_headers = False
@@ -188,16 +206,12 @@ def test_nothing_starts_without_headers_threads_or_a_scope(
         assert early.known() is None
         early.close()
 
-    class NoThreads(early_layouts.BudgetedExecutor):
-        def __init__(self, requested: int, **kwargs: Any) -> None:
-            super().__init__(requested, **kwargs)
-            self.granted_threads = 0
-
-    monkeypatch.setattr(early_layouts, "BudgetedExecutor", NoThreads)
+    monkeypatch.setattr(type(THREAD_BUDGET), "grant", lambda self, requested: 0)
     early = EarlyLayouts([Path("a.h")], [], None)
     early.start(_snapshot("S"))
     assert early.known() is None
     early.close()
+    assert asked == []
 
 
 def test_a_thread_that_cannot_start_does_not_stop_the_dump(

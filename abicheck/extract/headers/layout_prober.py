@@ -96,25 +96,27 @@ class _Reply:
 
 
 def _header_errors(text: str, first: int) -> tuple[frozenset[str], bool]:
-    """The errors of *text* in the headers, and whether a question caused one.
+    """The errors of *text* in the headers, and whether a question can have
+    caused one.
 
-    The compiler follows such an error with a note at the line that made it
-    instantiate the template; the questions start at line *first*.
+    The compiler follows a complaint about a template with a note at the line that
+    made it instantiate it; the questions start at line *first*. Only the first
+    complaint of one instantiation has the note, and it can be a warning.
     """
     errors: set[str] = set()
-    caused = in_header = False
+    asked = in_header = False
     for line in text.splitlines():
         said = _DIAGNOSTIC.match(line)
         if said is None:
             continue  # A line of the source can hold any of these words.
         probe = _IN_THE_PROBE.match(line)
         if said.group(1) != "note":
-            in_header = said.group(1) == "error" and probe is None
-            if in_header:
+            in_header = probe is None
+            if in_header and said.group(1) == "error":
                 errors.add(line)
         elif in_header and probe is not None:
-            caused = caused or int(probe.group(1)) >= first
-    return frozenset(errors), caused
+            asked = asked or int(probe.group(1)) >= first
+    return frozenset(errors), asked and bool(errors)
 
 
 @dataclass
