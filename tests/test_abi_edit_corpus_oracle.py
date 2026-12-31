@@ -1123,3 +1123,41 @@ def test_a_consumer_printing_any_bytes_is_compared_not_a_crash(
     ]
     assert results[0].rc == results[1].rc == 0
     assert results[0].key() != results[1].key()
+
+
+@pytest.mark.parametrize(
+    ("platform", "backend", "target"),
+    [
+        (("win32", "pe"), "castxml", True),
+        (("win32", "pe"), "clang", True),
+        (("linux", "elf"), "castxml", False),
+        (("win32", "pe"), "gcc", False),
+    ],
+)
+def test_mingw_c_headers_use_the_producer_target_only_for_clang_passes(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    platform: tuple[str, str],
+    backend: str,
+    target: bool,
+) -> None:
+    from abiforge.run import harness
+
+    monkeypatch.setattr(harness, "_compile_library", lambda *_: tmp_path / "lib")
+    monkeypatch.setattr(harness, "dump_std_spelling", lambda _: "c17")
+    producer = replace(GCC, cc="fixture-mingw-gcc")
+    config = _cfg(producer=producer, platform=platform, header_backend=backend)
+    observed = []
+
+    def probe(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+        observed.append(cmd)
+        return _proc(stdout="x86_64-w64-mingw32\n")
+
+    monkeypatch.setattr(tcs, "_run", probe)
+    tcs.mingw_header_target.cache_clear()
+    try:
+        library = harness.build_library(C_SEED, config, tmp_path)
+    finally:
+        tcs.mingw_header_target.cache_clear()
+    assert observed == ([["fixture-mingw-gcc", "-dumpmachine"]] if target else [])
+    assert ("--target=x86_64-w64-mingw32" in library.gcc_options.split()) is target

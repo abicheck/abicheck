@@ -7,6 +7,8 @@ starts or stops mentioning one changes nothing the library promises.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from abiforge.model.common_edits import Form, Seed, Step
 from abiforge.model.common_names import alias_definition_steps
 from abiforge.model.common_templates import TEMPLATE_KEPT
@@ -242,7 +244,7 @@ def _std_steps() -> list[Step]:
                 pair_param.header
                 + "\nint $_more(std::pair<int, short> p = std::pair<int, short>());",
                 pair_param.source
-                + "\nint $_more(std::pair<int, short> p) { return p.first; }",
+                + "\nCM_EXPORT int $_more(std::pair<int, short> p) { return p.first; }",
             ),
             "none",
             "a default argument makes the header instantiate a type it already used",
@@ -323,7 +325,8 @@ def _std_steps() -> list[Step]:
             name,
             Form(
                 name.header + "\nstd::string $(int n);",
-                name.source + "\nstd::string $(int n) { return std::string(n, 'a'); }",
+                name.source
+                + "\nCM_EXPORT std::string $(int n) { return std::string(n, 'a'); }",
             ),
             "none",
             "an overload with other parameters",
@@ -437,14 +440,42 @@ def _std_steps() -> list[Step]:
     ]
 
 
+# MinGW auto-exports out-of-line template instantiations, even when the
+# implementation alone uses them. Export the public definitions explicitly,
+# as the visibility pragma in the installed header does on ELF.
+_DLL_EXPORT = (
+    "#ifdef __MINGW32__",
+    "#define CM_EXPORT __declspec(dllexport)",
+    "#else",
+    "#define CM_EXPORT",
+    "#endif",
+)
+
+
+def _public_definitions(step: Step) -> Step:
+    """Each form defines its public entry first, then any private helpers.
+    Additional overloads and entry points carry CM_EXPORT at their definitions.
+    """
+
+    def exported(form: Form) -> Form:
+        return replace(form, source="CM_EXPORT " + form.source) if form.source else form
+
+    return replace(step, old=exported(step.old), new=exported(step.new))
+
+
 CXX_COMMON_STD = Seed(
     name="cxx_common_std",
     lang="c++",
-    steps=(
-        *_alias_steps(),
-        *_field_steps(),
-        *_std_steps(),
-        *alias_definition_steps("c++"),
+    steps=tuple(
+        map(
+            _public_definitions,
+            (
+                *_alias_steps(),
+                *_field_steps(),
+                *_std_steps(),
+                *alias_definition_steps("c++"),
+            ),
+        )
     ),
     prologue=(
         "#include <cstddef>",
@@ -458,6 +489,7 @@ CXX_COMMON_STD = Seed(
         "#include <vector>",
     ),
     source_prologue=(
+        *_DLL_EXPORT,
         # The library uses the C++ runtime on both sides, so an edit of its code
         # adds no runtime requirement of its own.
         "__attribute__((used)) static int cm_runtime(long v) {",
@@ -519,8 +551,13 @@ def _swapped_steps() -> tuple[Step, ...]:
 CXX_COMMON_BODY = Seed(
     name="cxx_common_body",
     lang="c++",
-    steps=_swapped_steps(),
+    steps=tuple(map(_public_definitions, _swapped_steps())),
     source_prologue=(
+        *_DLL_EXPORT,
+        # Keep automatic exports disabled even when the sole API is removed.
+        "#ifdef __MINGW32__",
+        'extern "C" CM_EXPORT int cm_runtime_version() { return 1; }',
+        "#endif",
         "#include <map>",
         "#include <memory>",
         "#include <tuple>",

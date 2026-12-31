@@ -119,10 +119,15 @@ _CALLBACKS: dict[str, Fixture] = {
         f"r += ct_trace(1.5f, {_typed('ct_trace_fn', 'ct_trace_cb')});",
     ),
     "order": _callback(
-        "typedef int (*ct_order_fn)(int a, int b);",
+        # Windows already defaults to ms_abi. The old callback must use
+        # SysV on both hosts for this edit to change the argument registers.
+        "#if defined(_WIN64) && defined(__x86_64__)\n"
+        "#define CT_OLD_CALL __attribute__((sysv_abi))\n"
+        "#else\n#define CT_OLD_CALL\n#endif\n"
+        "typedef int (CT_OLD_CALL *ct_order_fn)(int a, int b);",
         _ORDER_API,
         _ORDER_BODY,
-        "static int ct_order_cb(int a, int b) { return a * 100 + b; }",
+        "static CT_OLD_CALL int ct_order_cb(int a, int b) { return a * 100 + b; }",
         f"r += ct_order(3, 5, {_typed('ct_order_fn', 'ct_order_cb')});",
     ),
     "done": _callback(
@@ -482,7 +487,9 @@ _CALLBACK_EDITS = (
         "The library passes the arguments in ecx and edx, the old callback "
         "reads edi and esi; the convention is part of the function type",
         _header(
-            "order", "int (*ct_order_fn)", "int (__attribute__((ms_abi)) *ct_order_fn)"
+            "order",
+            "int (CT_OLD_CALL *ct_order_fn)",
+            "int (__attribute__((ms_abi)) *ct_order_fn)",
         ),
         any_of="TYPEDEF_BASE_CHANGED CALLING_CONVENTION_CHANGED",
         needs=("x86_64_calls",),

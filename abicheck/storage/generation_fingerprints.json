@@ -8,7 +8,7 @@
       "abicheck/dwarf_advanced.py": "c50328341368fcf9930f3a3bbd8a40e5c381d600d00db0e0097ec7827174f609",
       "abicheck/dwarf_metadata.py": "161cc3adda32eeaf2d0f1ed36f6771a9f90a64b5708e400e4226cfe4f9b4d810",
       "abicheck/dwarf_presence.py": "7e73580ec7a02fdf24e3815cb89e42aa6fe00e46e8cda6b7fe9d547f06ac3f06",
-      "abicheck/dwarf_snapshot.py": "7618d585a37e8776ff81db52ea07e899c34b45a8e6258a140a129338f0826567",
+      "abicheck/dwarf_snapshot.py": "ab388e88c64f3e1a0c731cbb6fe5699b1a43833c8e88633c5b0cb0a37161bc5c",
       "abicheck/dwarf_snapshot_datasources.py": "e337f8be3a8ae16350c0639d0be10670d4d5d1197108659fa210fcbbf8a5bdde",
       "abicheck/dwarf_unified.py": "d9d8d9be826936ba4b35268b865a3dda41300efc1063de66097a7c7e6494615d",
       "abicheck/dwarf_utils.py": "b309207b53cd727e3bb8be12fc213b8adcf1b2273f9c755356472493bdb8d6cf",
@@ -24,7 +24,7 @@
       "abicheck/extract/build/compile_db_flags.py": "2ac9bd865c5fef356f92e6012ab27040a3e5b88566b1ad37a09af84704261cb9",
       "abicheck/extract/build/pkg_config.py": "2e223a73a00bc8915529c401c8111c79dc16f1cd09603591cdbf2f102f28050f",
       "abicheck/extract/build_mode_capture.py": "d342c0ac29ae7a3d6903ee1cc3cd23f8b83a715a3bcdff37f953632ef41d46bc",
-      "abicheck/extract/builtin_abi.py": "c048016aa9f587b1b1df4eef5cf28b9c4c1b12ddd60059b9b623fe904c093021",
+      "abicheck/extract/builtin_abi.py": "d0e3ebec73a16241f3ec4617189905a0a5f30d6ba4857863803c44fa02b66df8",
       "abicheck/extract/cache_dep_manifest.py": "951ad2e1327f55269cf7f48e3481d9f88ac17d6c9195e22dc2448a840577e2b6",
       "abicheck/extract/cache_digest_store.py": "c333f2bf9170d5c87c011f434d3638c944edf07e9670fd4cb84e2f73ac0775f1",
       "abicheck/extract/cache_header_scan.py": "446d79bd91151fe1028b24ea207a35c8931d95d48fba6b24f2cb7e7feb0b1912",
@@ -472,10 +472,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "16a7dff6e5ca49c2dbf6311ce3bd3ec00bce58b466565f0c72e1c80ca7db02e6",
+    "fingerprint": "71bca1529c3e40d61c1315096bbb2b1e6dd345a17b6e3bc599cacccdd40130d4",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 saved registers and x87 mode after MMX, normalize Clang value arguments and MinGW time aliases, and recover layouts from Windows diagnostics."
+    "reason": "Track AMD64 register losses and x87 mode, Clang template arguments, MinGW CRT aliases, C definition evidence and target layouts."
   },
   "resolver": {
     "files": {

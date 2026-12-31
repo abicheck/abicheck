@@ -539,3 +539,23 @@ def test_a_cross_compiler_names_the_target(monkeypatch, clang, gnu, cross, expor
     assert token("--target=mips-linux-gnu") is None
     # The system's own g++ says nothing about a clang with another default.
     assert token(probe="g++") is None and token(probe="gcc") is None
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("bits, pointer", [(32, 4), (64, 8)])
+def test_mingw_clang_reads_layout_without_a_windows_crt(
+    bits: int, pointer: int
+) -> None:
+    """Machine type and alignment come from Clang, even without a linker."""
+    from abicheck.extract.builtin_abi import probe_builtin_abi
+
+    arch = "x86_64" if bits == 64 else "i686"
+    abi = probe_builtin_abi(
+        "clang", (f"--target={arch}-w64-mingw32", "-nostdlib", "-nostdinc")
+    )
+    assert abi is not None
+    assert abi.layout["void *"] == (pointer, pointer)
+    assert abi.layout["unsigned int"] == (4, 4)
+    assert abi.layout["long"] == (4, 4)
+    assert abi.layout["long long"] == (8, 8)
+    assert ("__int128" in abi.layout) == (bits == 64)

@@ -27,6 +27,7 @@ from abicheck.diff_helpers import make_change
 from abicheck.model import AbiSnapshot, Function, Param, RecordType
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.fact import Fact
+from tests._elf_capability import freestanding_dso_driver
 
 _REMOVED = ChangeKind.FUNC_REMOVED
 _ADDED = ChangeKind.FUNC_ADDED
@@ -76,7 +77,7 @@ _CLASSES = {
 }
 
 
-def _release(root: Path, side: int) -> tuple[Path, Path]:
+def _release(root: Path, side: int, driver: list[str]) -> tuple[Path, Path]:
     root.mkdir()
     header, source = [_PRELUDE], ['#include "api.h"']
     for name, texts in _CLASSES.items():
@@ -89,7 +90,7 @@ def _release(root: Path, side: int) -> tuple[Path, Path]:
     (root / "api.h").write_text("\n".join(header) + "\n")
     (root / "api.cpp").write_text("\n".join(source) + "\n")
     subprocess.run(
-        ["g++", "-shared", "-fPIC", "-o", "liba.so", "api.cpp"], cwd=root, check=True
+        [*driver, "-shared", "-fPIC", "-o", "liba.so", "api.cpp"], cwd=root, check=True
     )
     return root / "liba.so", root / "api.h"
 
@@ -117,12 +118,24 @@ def test_the_library_decides_whether_a_constructor_changed(
 
     if not shutil.which(backend):
         pytest.skip(f"{backend} not found")
-    built = [_release(tmp_path / side, i) for i, side in enumerate(("old", "new"))]
+    # The one-row oracle is for ELF. A PE export directory also reports
+    # the concrete C1/C2 entries independently of the changed declaration.
+    driver = freestanding_dso_driver()
+    target = tuple(flag for flag in driver if flag.startswith("--target="))
+    built = [
+        _release(tmp_path / side, i, driver) for i, side in enumerate(("old", "new"))
+    ]
     before, after = (_constructors(so) for so, _ in built)
     result = compare(
         *(
             dump(
-                so, headers=[h], public_headers=[h], version="1", header_backend=backend
+                so,
+                headers=[h],
+                public_headers=[h],
+                version="1",
+                header_backend=backend,
+                gcc_path=driver[0] if target else None,
+                gcc_option_tokens=target,
             )
             for so, h in built
         )
@@ -141,6 +154,40 @@ def test_the_library_decides_whether_a_constructor_changed(
         else:
             assert {_REMOVED, _ADDED} <= reported[name], name
             assert _CHANGED not in reported[name], name
+
+    if target:
+        _check_native_pe_exports(tmp_path, backend)
+
+
+def _check_native_pe_exports(tmp_path: Path, backend: str) -> None:
+    """MinGW exports both variants of these constructors. A changed
+    declaration must remain visible beside the table-only export changes."""
+    from abicheck.dumper import dump
+
+    built = [
+        _release(tmp_path / side, i, ["g++"])
+        for i, side in enumerate(("pe-old", "pe-new"))
+    ]
+    old, new = (
+        dump(so, headers=[h], public_headers=[h], version="1", header_backend=backend)
+        for so, h in built
+    )
+    assert old.pe and new.pe
+    result = compare(old, new)
+    for name in ("Rescoped", "Moved", "Longer", "Shorter", "Widened"):
+        changes = [c for c in result.changes if name in c.symbol]
+        assert [c.kind for c in changes].count(_CHANGED) == 1, name
+        for snap, kind in ((old, _REMOVED), (new, _ADDED)):
+            aliases = {e.name for e in snap.pe.exports if e.name and name in e.name}
+            assert len(aliases) == 2, name
+            # Clang binds the primary C1 to the declaration itself.
+            if backend == "clang":
+                aliases = {symbol for symbol in aliases if "C2" in symbol}
+            assert {c.symbol for c in changes if c.kind is kind} == aliases
+    assert not any(
+        "Plain" in c.symbol and c.kind in {_REMOVED, _ADDED, _CHANGED}
+        for c in result.changes
+    )
 
 
 # -- what keeps a removal a removal

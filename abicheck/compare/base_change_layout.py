@@ -26,7 +26,7 @@ finding by what an old client relies on:
   breaking verdict.
 
 The rules are those of the Itanium C++ ABI. The Microsoft ABI returns a class
-with any base through memory, so a PE pair is never graded.
+with any base through memory, so PE needs positive evidence of MinGW on both sides.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from ..model.change_catalog.registry import Verdict
 from ..model.owner_recovery import itanium_class_metadata_owner
 from ..model.qualified_name_split import split_top_level_scopes
 from ..model.source_name_table import AGGREGATE, TEMPLATE_SPECIALIZATION, family_rows
+from .mingw_abi import itanium_pair, narrowed_rtti
 from .record_lookup import RecordLookup, records_by_qualified_name
 from .template_surface import strip_template_args
 from .unnamed_layout import member_content
@@ -352,6 +353,7 @@ def grade_base_changes(
 ) -> list[Change]:
     """*changes*, each base-list finding graded by the layout it left behind."""
     out = list(changes)
+    out.extend(narrowed_rtti(out, old, new))
     graded = [
         c
         for c in out
@@ -360,7 +362,7 @@ def grade_base_changes(
         # A base that itself became inaccessible is a loss the sizes confirm.
         and c.new_value != "nonpublic"
     ]
-    if not graded or old.pe is not None or new.pe is not None:
+    if not graded or not itanium_pair(old, new):
         return out
     old_records, new_records = (
         records_by_qualified_name(old),

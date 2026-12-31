@@ -38,7 +38,7 @@ from abiforge.model.expect import ExecTruth
 from abiforge.model.seeds import BuildArgs, RoleText, Seed
 from abiforge.operators import EditOp
 from abiforge.run.judge import judge_cell
-from abiforge.run.toolchains import std_flag
+from abiforge.run.toolchains import mingw_header_target, std_flag
 
 # compiler label -> (C driver, C++ driver): the base PR's two fixed lanes.
 COMPILERS: dict[str, tuple[str, str]] = {
@@ -448,6 +448,17 @@ def build_library(
         f for f in seed.build_args(overrides).cflags if f.startswith(("-D", "-U"))
     ]
     options = [f"-std={std}", f"-I{out_dir}", *defines]
+    # A plain C export cannot tell Clang to switch its Windows default
+    # from MSVC to MinGW. Use the PE lane's toolchain for the header too,
+    # including CastXML's Clang passes that read attributes and alignment.
+    if (
+        headers
+        and config.platform[1] == "pe"
+        and config.producer.family == "gcc"
+        and config.header_backend in ("clang", "castxml")
+    ):
+        if target := mingw_header_target(config.producer.driver(seed.lang)):
+            options.append(f"--target={target}")
     if {"D", "BD"} & config.evidence_set.atoms:
         options += fl.layout_flags(config.producer, seed.lang)
     return Library(

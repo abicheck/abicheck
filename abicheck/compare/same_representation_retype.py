@@ -50,6 +50,7 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.execution_cache import memoized
 from ..name_classification import canonicalize_type_name, func_signature_cv_only_differ
+from .variable_removed_export_kept import same_pe_data
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..model.change import Change
@@ -253,7 +254,9 @@ def _bound_grade(
     if (before[1], before[3]) != (after[1], after[3]):
         return None
     sizes = [_object_size(side, change.symbol) for side in (old, new)]
-    if not sizes[0] or sizes[0] != sizes[1]:
+    if not (sizes[0] and sizes[0] == sizes[1]) and not same_pe_data(
+        old, new, change.symbol, array=(before if before[2] else after)[0]
+    ):
         return None
     return (Verdict.COMPATIBLE if after[2] else Verdict.API_BREAK), _BOUND
 

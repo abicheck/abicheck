@@ -19,6 +19,8 @@ from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX, header_default_callback
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
+from ..model.export_read import ExportReadState
+from ..model.pe_facts import PeSymbolType
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_binary_exported, is_header_declared
 from .call_axis_shadow import SIGNATURE_KINDS, abi_of, call_axis_shadow
@@ -161,9 +163,74 @@ def _proven_by_debug_info(
     }
 
 
+def _win64_ignored_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """Win64 C: a void caller ignores a new integer status in volatile EAX.
+
+    Require both declarations and both independent subprogram DIEs to
+    describe the same ordinary integer arguments. An indirect return,
+    another convention or a foreign entry cannot use this proof.
+    """
+    params = []
+    for side, result in ((old, "void"), (new, "int")):
+        pe = side.pe
+        layout = side.declarations.debug_layout
+        target = side.ast_toolchain or {}
+        triple = target.get("target_triple_effective", "")
+        if (
+            not pe
+            or pe.machine != "IMAGE_FILE_MACHINE_AMD64"
+            or pe.export_read is not ExportReadState.COMPLETE
+            or not side.from_headers
+            or side.language_profile != "c"
+            or not triple.startswith("x86_64-")
+            or not triple.endswith(("-mingw32", "-windows-gnu"))
+            or not layout
+            or not layout.function_signatures
+            or layout.base_types.get("int") != 4
+            or not _default_convention(side, symbol)
+        ):
+            return False
+        fn = side.function_map.get(symbol)
+        exp = pe.export_map.get(symbol)
+        die = layout.function_signatures.get(symbol)
+        if (
+            not exp
+            or exp.forwarder
+            or exp.sym_type != PeSymbolType.EXPORTED
+            or not fn
+            or not die
+            or not is_binary_exported(fn)
+            or not is_header_declared(fn)
+            or fn.name != symbol
+            or die.name != symbol
+            or fn.contract_attributes != []
+            or fn.is_variadic
+            or die.is_variadic is not False
+            or fn.return_type != result
+            or die.return_type != result
+            or fn.return_pointer_depth
+            or die.return_pointer_depth
+            or len(fn.params) != len(die.params)
+            or any(p.type != "int" or p.pointer_depth for p in fn.params)
+            or any(p.type_name != "int" or p.pointer_depth for p in die.params)
+        ):
+            return False
+        params.append([p.name for p in fn.params])
+    return params[0] == params[1]
+
+
 def _proven_by_headers(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> dict[str, ChangeKind]:
+    if old.pe is not None and new.pe is not None:
+        signature_counts = Counter(c.symbol for c in changes if c.kind in SIGNATURE_KINDS)
+        return {
+            c.symbol: c.kind
+            for c in changes
+            if c.kind is ChangeKind.FUNC_RETURN_CHANGED
+            and signature_counts[c.symbol] == 1
+            and _win64_ignored_result(c.symbol, old, new)
+        }
     if not all(_linux_lp64(s) for s in (old, new)):
         return {}
     records = [

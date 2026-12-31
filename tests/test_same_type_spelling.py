@@ -159,6 +159,15 @@ def _compare(tmp: Path, lane: str, language: str = "c++") -> list[dict[str, obje
             f"compile.std={_STD[language]}",
         ]
         command += ["--set", f"compile.lang={language}"]
+        if (
+            lane == "clang"
+            and language == "c"
+            and (tmp / "old/lib.so").read_bytes()[:2] == b"MZ"
+        ):
+            # C exports have no C++ mangling to distinguish the MinGW
+            # enum representation from Clang's MSVC default.
+            triple = subprocess.check_output(["gcc", "-dumpmachine"], text=True).strip()
+            command += ["--set", f"compile.options=[--target={triple}]"]
     result = _run(command, tmp)
     assert (tmp / "out.json").exists(), result.stderr
     found = json.loads((tmp / "out.json").read_text())["changes"]

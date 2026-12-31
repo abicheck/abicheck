@@ -170,16 +170,14 @@ def extract_dwarf_declarations(
     elf_meta: ElfMetadata,
     *,
     session: DwarfSession | None = None,
+    defined_variables_only: bool = False,
 ) -> DwarfDeclarations:
     """Walk *elf_path*'s DWARF and return the extracted declarations.
-
-    Snapshot assembly belongs to workflows.dwarf_snapshot_assembly. Header
-    layout backfill reads the declarations directly. When supplied, the
-    caller-owned session shares the DWARFInfo and avoids reopening the ELF.
-    The caller retains ownership of the session and can reuse it for
-    subsequent debug analyses of this artifact.
+    The caller retains ownership of a supplied session. For storage proofs,
+    require definitions so a preceding incomplete extern cannot win.
     """
     builder = _DwarfSnapshotBuilder(elf_path, elf_meta)
+    builder.defined_variables_only = defined_variables_only
     builder.extract(session=session)
     return DwarfDeclarations(
         extraction_limitations=missing_record_definitions(
@@ -310,6 +308,7 @@ class _DwarfSnapshotBuilder:
         self._seen_enum_names: set[str] = set()
         self._seen_func_mangles: set[str] = set()
         self._seen_var_mangles: set[str] = set()
+        self.defined_variables_only = False
 
         self._logged_type_dups: set[str] = set()
         self._logged_enum_dups: set[str] = set()
@@ -766,7 +765,8 @@ class _DwarfSnapshotBuilder:
     def _process_variable(
         self, die: Any, CU: Any, scope: str, scope_path: ScopePath = ()
     ) -> None:
-        """Extract a variable from DW_TAG_variable."""
+        if self.defined_variables_only and "DW_AT_location" not in die.attributes:
+            return
         die, scope, scope_path = definition_view(die, CU, scope, scope_path)
         if not _attr_bool(die, "DW_AT_external"):
             return

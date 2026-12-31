@@ -110,7 +110,8 @@ def enum_representation_steps() -> list[Step]:
                 f"c_field_{name}_widened",
                 "enum_and_its_integer",
                 held(old),
-                held("unsigned long mode"),
+                # Wider than the int-sized enum on both LP64 and LLP64.
+                held("unsigned long long mode"),
                 "binary",
                 "the member is wider and the next one moves",
                 kinds=("TYPE_FIELD_TYPE_CHANGED TYPE_FIELD_OFFSET_CHANGED",),

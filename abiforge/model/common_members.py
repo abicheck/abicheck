@@ -231,7 +231,7 @@ def member_steps() -> list[Step]:
         ),
     ]
     aggregate = Form(
-        "struct $ { long w; int h; };\nint $_get(const $ *s);",
+        "struct $ { alignas(8) long long w; int h; };\nint $_get(const $ *s);",
         "int $_get(const $ *s) { return s->h; }",
         "$ s = {1, 2}; r = $_get(&s);",
     )
@@ -273,8 +273,8 @@ def member_steps() -> list[Step]:
                 aggregate,
                 Form(
                     aggregate.header.replace(
-                        "{ long w; int h;",
-                        f"{{ {members} long w; int h;"
+                        "{ alignas(8) long long w; int h;",
+                        f"{{ {members} alignas(8) long long w; int h;"
                         + (" private: int hidden;" * (name == "private_data_added")),
                     ),
                     aggregate.source
@@ -300,9 +300,7 @@ def member_steps() -> list[Step]:
                 ),
                 fixture="cxx_aggregate",
                 # The tail padding holds the private member.
-                needs=("natural_layout", "wide_long")
-                if name == "private_data_added"
-                else (),
+                needs=("natural_layout",) if name == "private_data_added" else (),
             )
         )
     first_use = Form(

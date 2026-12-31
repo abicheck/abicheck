@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from ..elf_symbol_filter import VARIABLE_SYMBOL_TYPES, exported_symbol_names
 from ..model import AbiSnapshot
+from ..model.availability import FactStatus
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.elf_facts import ElfMetadata
+from ..model.pe_facts import PeSymbolType
 from .edge_query import export_table_covered
 from .elf_alias_pairs import pair_elf_aliases
 
@@ -24,6 +26,65 @@ def grade_export_kept(change: Change, rule: str) -> None:
     change.effective_verdict = Verdict.API_BREAK
     change.modulation_reason = "declaration_removed_export_kept"
     change.modulation_rule = rule
+
+
+def same_pe_data(
+    old: AbiSnapshot, new: AbiSnapshot, symbol: str, *, array: str | None = None
+) -> bool:
+    """PE names carry no object size. Compare the two C definitions.
+
+    Only direct data exports with independently recorded DWARF types
+    qualify. Do not infer storage from a declaration or a forwarder.
+    """
+    signatures = []
+    widths = []
+    for side in (old, new):
+        layout = side.declarations.debug_layout
+        if (
+            side.pe is None
+            or side.pe.machine != "IMAGE_FILE_MACHINE_AMD64"
+            or side.language_profile != "c"
+            or not side.from_headers
+            or not export_table_covered(side, "pe")
+            or not layout
+            or not layout.variable_signatures
+        ):
+            return False
+        entry = side.pe.export_map.get(symbol)
+        var = layout.variable_signatures.get(symbol)
+        if (
+            not entry
+            or entry.sym_type != PeSymbolType.DATA
+            or entry.forwarder
+            or not var
+            or var.name != symbol
+        ):
+            return False
+        signatures.append(var)
+        widths.append(layout.base_types.get(var.type_name.partition("[")[0]))
+    left, right = signatures
+    if left.type_name != right.type_name or left.is_const != right.is_const:
+        return False
+    if array is not None:
+        # Only an explicit definition of this exact fixed-width array
+        # on both sides can establish the missing outer bound.
+        _, _, extent = array.partition("[")
+        return (
+            array == left.type_name
+            and extent.endswith("]")
+            and extent[:-1].isdigit()
+            and not extent.startswith("0")
+            and bool(widths[0])
+            and widths[0] == widths[1]
+        )
+    a, b = left.type_abi_fact, right.type_abi_fact
+    return bool(
+        a is not None
+        and b is not None
+        and a.status == b.status == FactStatus.PRESENT
+        and a.value is not None
+        and a.value == b.value
+    )
 
 
 def grade_variable_removed_export_kept(
@@ -38,6 +99,11 @@ def grade_variable_removed_export_kept(
         for change in changes
         if change.kind is ChangeKind.VAR_REMOVED and change.effective_verdict is None
     ]
+    if removed and old.pe and new.pe:
+        for change in removed:
+            if same_pe_data(old, new, change.symbol):
+                grade_export_kept(change, "var_removed.export_kept")
+        return changes
     if (
         not removed
         or old.elf is None

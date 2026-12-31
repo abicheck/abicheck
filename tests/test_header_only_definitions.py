@@ -44,7 +44,16 @@ def _build(tmp_path, backend, name, header, impl, *, std="c++17"):
         path,
         source,
     )
-    return inspect(library, path / "api.hpp", backend, [f"-std={std}"])
+    # Match the header data model and calling convention to the DSO. On
+    # Windows the default drivers use LLP64 and Win64 even for an ELF input.
+    target = [flag for flag in driver if flag.startswith("--target=")]
+    return inspect(
+        library,
+        path / "api.hpp",
+        backend,
+        [f"-std={std}", *target],
+        castxml_compiler=driver[0] if target else None,
+    )
 
 
 def _compare(tmp_path, backend, old, new, *, impl=("", ""), std="c++17"):

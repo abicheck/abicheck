@@ -716,10 +716,11 @@ def _access_steps() -> list[Step]:
             )
         )
     # The same edit under both labels: public is a break, private is nothing.
+    # Keep the retypes wider on LLP64 as well as LP64.
     members = {
         "inline_method_retyped": (
             "int f() { return 1; }",
-            "long f() { return 1; }",
+            "long long f() { return 1; }",
             "source",
         ),
         "inline_method_const": (
@@ -734,12 +735,12 @@ def _access_steps() -> list[Step]:
         ),
         "static_constant_retyped": (
             "static constexpr int k = 1;",
-            "static constexpr long k = 1;",
+            "static constexpr long long k = 1;",
             "source",
         ),
         "constructor_explicit": ("$(int);", "explicit $(int);", "source"),
     }
-    use = {
+    member_use = {
         "inline_method_retyped": "int ($::*f)() = &$::f; (void)f; r = 1;",
         "inline_method_const": "$ s; r = s.f();",
         "nested_enum_renumbered": "r = $::A;",
@@ -770,7 +771,7 @@ def _access_steps() -> list[Step]:
                 return Form(
                     f"class $ {{ {label}: {member} public: $(); int v; }};",
                     ctor,
-                    use[name] if label == "public" else "$ s; r = s.v;",
+                    member_use[name] if label == "public" else "$ s; r = s.v;",
                 )
 
             other = "public" if label == "private" else "private"
@@ -800,12 +801,6 @@ def _access_steps() -> list[Step]:
                     if name == "nested_enum_renumbered" and label == "public"
                     else None,
                     edit_classes=(classes[name],),
-                    needs=()
-                    if label == "private"
-                    else {
-                        "inline_method_retyped": ("int_and_long_differ",),
-                        "static_constant_retyped": ("wide_long",),
-                    }.get(name, ()),
                     point={"member": name, "access": label},
                 )
             )
@@ -1214,13 +1209,12 @@ def _constant_steps() -> list[Step]:
             "cxx_constant_retyped",
             "constant_retyped",
             Form("constexpr int $_k = 4;", "", "const int *p = &$_k; r = *p;"),
-            Form("constexpr long $_k = 4;"),
+            Form("constexpr long long $_k = 4;"),
             "source",
             "the constant's type is part of what sources see, and of nothing else",
             kinds=("CONSTANT_CHANGED VAR_VALUE_CHANGED VAR_TYPE_CHANGED",),
             sibling="cxx_constant_namespace_respelled_product",
             edit_classes=("variable/size_grows",),
-            needs=("int_and_long_differ",),
         ),
     ]
     linkages = {

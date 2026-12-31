@@ -300,13 +300,47 @@ def plain_char_is_unsigned(cc_bin: str, option_tokens: tuple[str, ...]) -> bool 
     return _plain_char_probe(cc_bin, option_tokens)[0]
 
 
+def _mingw_builtin_layout(
+    cc_bin: str, options: tuple[str, ...], src: Path, plain_char: bool
+) -> BuiltinAbi | None:
+    """Read target constants without linking a MinGW CRT or running a PE."""
+    rows = []
+    for i, name in enumerate(_PROBED):
+        row = f"const int abi_layout_{i}[] = {{sizeof({name}), _Alignof({name})}};"
+        if guard := _TARGET_GUARDED.get(name):
+            row = f"#ifdef {guard}\n{row}\n#endif"
+        rows.append(row)
+    src.write_text("\n".join(rows), encoding="utf-8")
+    ir = _run([cc_bin, *options, "-x", "c", "-S", "-emit-llvm", str(src), "-o", "-"])
+    if (
+        ir is None
+        or ir.returncode
+        or not re.search(
+            r'^target triple = "[^"]+-windows-gnu[^"]*"$', ir.stdout, re.MULTILINE
+        )
+    ):
+        return None
+    layout = {}
+    for i, name in enumerate(_PROBED):
+        match = re.search(
+            rf"^@abi_layout_{i} = .*constant \[2 x i32\] \[i32 (\d+), i32 (\d+)\]",
+            ir.stdout,
+            re.MULTILINE,
+        )
+        if match:
+            layout[name] = (int(match[1]), int(match[2]))
+        elif name not in _TARGET_GUARDED:
+            return None
+    return BuiltinAbi(plain_char, layout)
+
+
 @memoized(witness=_compiler_witness)
 def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi | None:
     """The builtin layout and plain-char signedness of *cc_bin* under *option_tokens*.
 
-    Compiles and runs a probe with the same compiler and options the header
-    parse used, so the answer is the target's. ``None`` when the probe does not
-    compile or run: then no builtin carries a fact.
+    For explicit MinGW targets read the constants from compiler output.
+    Otherwise compile and run the probe with the header parser's compiler
+    and options. Return None if neither method can establish the layout.
     """
     plain_char = plain_char_is_unsigned(cc_bin, option_tokens)
     if plain_char is None:
@@ -316,6 +350,12 @@ def probe_builtin_abi(cc_bin: str, option_tokens: tuple[str, ...]) -> BuiltinAbi
     body = "\n".join(_probe_line(name) for name in types)
     with tempfile.TemporaryDirectory(prefix="abicheck-builtin-abi-") as tmp:
         src = Path(tmp) / "probe.c"
+        if any(
+            t.startswith("--target=") and ("-mingw" in t or "-windows-gnu" in t)
+            for t in option_tokens
+        ):
+            if target := _mingw_builtin_layout(cc_bin, option_tokens, src, plain_char):
+                return target
         exe = Path(tmp) / "probe"
         src.write_text(_PROBE_SOURCE.replace("@BODY@", body), encoding="utf-8")
         built = _run([cc_bin, *option_tokens, "-x", "c", str(src), "-o", str(exe)])

@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from abicheck.buildsource.header_graph_ast_projection import HeaderGraphBisectionMemo
+from abicheck.compile_context import CompileContext
 from abicheck.deadline import DeadlineExceeded, check, deadline_scope
 from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
@@ -137,6 +138,19 @@ def test_dumps_of_one_header_set_never_wait_in_a_circle(dumps: int) -> None:
         assert not any(thread.is_alive() for thread in threads)
 
 
+def _parse_context(library: Path) -> tuple[str, CompileContext | None]:
+    # A Windows Clang cannot prefetch until its target is known. The
+    # handoff tests know it from the producer, before the export scan.
+    driver = freestanding_dso_driver()
+    target = tuple(flag for flag in driver if flag.startswith("--target="))
+    if not target:
+        return "elf", None
+    if library.read_bytes()[:2] == b"MZ":
+        triple = subprocess.check_output(["g++", "-dumpmachine"], text=True).strip()
+        return "pe", CompileContext(gcc_option_tokens=(f"--target={triple}",))
+    return "elf", CompileContext(gcc_path=driver[0], gcc_option_tokens=target)
+
+
 def _dump(
     monkeypatch: pytest.MonkeyPatch, header: Path, library: Path, *, shared: bool
 ) -> tuple[dict[str, Any], int]:
@@ -160,7 +174,8 @@ def _dump(
         patch.setitem(defaults, "run_ast", counting)
         if not shared:
             patch.setattr(prefetch, "AstHandoff", lambda: None)
-        snapshot = run_dump(library, "elf", [header], [], "1.0", "c++")
+        fmt, context = _parse_context(library)
+        snapshot = run_dump(library, fmt, [header], [], "1.0", "c++", compile=context)
     # The stored document: a flat one has no place for a Mach-O image's sizes.
     out = header.parent / f"snapshot-{shared}.json"
     save_snapshot(snapshot, out)
@@ -276,7 +291,20 @@ def test_the_join_builds_the_only_tree_whatever_names_the_language(
     header = tmp_path / f"entry{suffix}"
     # What only C++ can read sits in an included file, as in ``daal.h``.
     header.write_text('#include <cstddef>\n#include "api.hpp"\n')
-    snapshot = run_dump(library, "elf", [header], [], "1.0", lang)
+    fmt, context = _parse_context(library)
+    if context:
+        # Supply the freestanding ELF target's C++ include separately so
+        # that the initial C parse of entry.h still cannot resolve it.
+        cxx = tmp_path / "cxx"
+        cxx.mkdir()
+        (cxx / "cstddef").write_text(
+            "namespace std { using size_t = __SIZE_TYPE__; }\n"
+        )
+        context = CompileContext(
+            gcc_path=context.gcc_path,
+            gcc_option_tokens=(*context.gcc_option_tokens, "-cxx-isystem", str(cxx)),
+        )
+    snapshot = run_dump(library, fmt, [header], [], "1.0", lang, compile=context)
     assert snapshot.declarations.functions
     assert offered == [True]
 
