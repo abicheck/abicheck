@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Confidence-qualified evidence-coverage rows for the header (L2) layer.
+"""Confidence-qualified evidence-coverage rows for single layers and two-sided reports.
 
 A header-derived layer is *present* whenever a snapshot came from headers, but
 a header set that parsed and declared nothing is not high-confidence
@@ -33,7 +33,14 @@ from .model import CoverageStatus, LayerConfidence, LayerCoverage
 if TYPE_CHECKING:
     from ..model import AbiSnapshot
 
-__all__ = ["header_layer_coverage", "read_headers", "side_status_label"]
+__all__ = [
+    "LAYER_NAMES",
+    "compact_coverage",
+    "compare_side_coverage_lines",
+    "header_layer_coverage",
+    "read_headers",
+    "side_status_label",
+]
 
 
 def read_headers(snapshot: AbiSnapshot | None) -> bool:
@@ -77,3 +84,48 @@ def side_status_label(cov: LayerCoverage | None) -> str:
     if cov.confidence == LayerConfidence.REDUCED:
         return f"{cov.status.value} (reduced)"
     return cov.status.value
+
+
+# Human-readable layer names, ordered shallow->deep, shared by the coverage
+# table and the asymmetry finding so both speak the same vocabulary.
+LAYER_NAMES: dict[str, str] = {
+    "L0": "L0 binary metadata",
+    "L1": "L1 debug info",
+    "L2": "L2 public header AST",
+    "L3_build": "L3 build context",
+    "L4_source_abi": "L4 source ABI replay",
+    "L5_source_graph": "L5 source graph summary",
+}
+
+
+def compact_coverage(old: list[LayerCoverage], new: list[LayerCoverage]) -> str:
+    """Show both sides when they differ, retaining reduced-confidence labels."""
+    before = {row.layer: row for row in old}
+    after = {row.layer: row for row in new}
+    fields = []
+    for layer in LAYER_NAMES:
+        left = side_status_label(before.get(layer))
+        right = side_status_label(after.get(layer))
+        status = right if left == right else f"{left}->{right}"
+        fields.append(f"{layer.split('_')[0]}={status}")
+    return "Evidence coverage: " + " ".join(fields) + " (old->new, -v for details)"
+
+
+def compare_side_coverage_lines(
+    old_intrinsic: list[LayerCoverage],
+    old_optional: list[LayerCoverage],
+    new_intrinsic: list[LayerCoverage],
+    new_optional: list[LayerCoverage],
+) -> list[str]:
+    """Render old/new layer coverage so mixed-evidence compares are explicit."""
+    old_by_layer = {c.layer: c for c in (*old_intrinsic, *old_optional)}
+    new_by_layer = {c.layer: c for c in (*new_intrinsic, *new_optional)}
+    lines = ["Evidence coverage by side:"]
+    for layer, name in LAYER_NAMES.items():
+        old = old_by_layer.get(layer)
+        new = new_by_layer.get(layer)
+        old_status = side_status_label(old)
+        new_status = side_status_label(new)
+        marker = " (asymmetric)" if old_status != new_status else ""
+        lines.append(f"  {name:<26} old={old_status:<13} new={new_status}{marker}")
+    return lines

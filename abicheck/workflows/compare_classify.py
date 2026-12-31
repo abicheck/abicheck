@@ -148,6 +148,7 @@ def classify_resolved_pair(
     policy: RequestPolicyInputs,
     *,
     on_output: Callable[[str], None] | None = None,
+    compact_evidence: bool = False,
 ) -> ClassifiedPair:
     """Classify *pair* under *request* and *policy*; attach the pair's report fields.
 
@@ -217,6 +218,7 @@ def classify_resolved_pair(
         abi3_floor=request.abi3_floor,
         candidate_name=operands.candidate_name,
         on_output=on_output,
+        compact_evidence=compact_evidence,
     )
     extra_changes = folded.extra_changes
     # The report fields read the same per-snapshot facts the comparison derived.
@@ -259,7 +261,10 @@ def classify_resolved_pair(
         # All injected findings (probe matrix + evidence), so "artifact-backed"
         # excludes them -- none come from L0-L2 diffing.
         attach_evidence_metrics(
-            result, folded.evidence_metrics, extra_changes or [], on_output=on_output
+            result,
+            folded.evidence_metrics,
+            extra_changes or [],
+            on_output=None if compact_evidence else on_output,
         )
         abi3_audit.record_abi3_evidence_contract_error(result, folded.abi3_failure)
         # ADR-068 §3 #28 -- `compare`'s only depth-floor mechanism since PR #1195.

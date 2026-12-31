@@ -67,6 +67,33 @@ leave stdout empty. If analysis aborts with a JSON refusal, the usual full
 refusal document replaces the summary. Check `schema_version` before
 reading summary fields.
 
+## Next steps for a comparison
+
+A completed two-sided `compare` can suggest up to three actions in priority
+order. Terminal, review, full Markdown and HTML reports display the guidance
+when available. Full JSON and compact JSON share the same `next_steps`
+array. For example, an ABI break can produce this entry even when
+`--severity-preset info-only` lets CI pass.
+
+```json
+{
+  "id": "verify_binary_consumers",
+  "message": "Test existing clients against the candidate binary. For comparisons with binary evidence, check affected imports with --used-by.",
+  "command": "abicheck compare --help-topic used-by"
+}
+```
+
+To list suggested actions from a saved report, run
+`jq -r '.next_steps[]? | [.id, .message] | @tsv' report.json`.
+Use `id` for routing and `message` for display. The suggested command opens
+the relevant help entry. The checker never executes it.
+
+Guidance uses the whole comparison, including evidence gaps that can
+block a `NO_CHANGE` result. Filtering the displayed findings does not
+remove the underlying need for review. An empty or absent array makes
+no compatibility claim. Continue to use the verdict and exit decision
+for CI. Individual findings retain their own consumer and maintainer advice.
+
 ## Redundancy filtering
 
 When a root type change (e.g. struct size change) causes many derived changes
@@ -889,7 +916,7 @@ Every JSON report carries a top-level `report_schema_version` field
 
 ```json
 {
-  "report_schema_version": "8.0",
+  "report_schema_version": "8.1",
   "library": "libfoo.so.1",
   "verdict": "BREAKING"
 }

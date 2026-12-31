@@ -44,6 +44,7 @@ import click
 # hard-fails.
 from . import deadline
 from .frontends.cli import help as cli_help
+from .frontends.cli.discovery import json_help
 from .frontends.cli.registry import (
     ROOT_COMMANDS as _ROOT_COMMANDS,
     LazyGroup as _LazyGroup,
@@ -58,6 +59,7 @@ cli_help.configure_rich_help()  # register --help option-group panels (G21.8 / M
 
 
 @click.group(cls=_LazyGroup, command_specs=_ROOT_COMMANDS)
+@json_help
 @click.version_option(
     version=_ABICHECK_VERSION,
     prog_name="abicheck",

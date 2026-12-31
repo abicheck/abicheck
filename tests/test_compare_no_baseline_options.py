@@ -108,7 +108,7 @@ _NORMALIZED_DESTS: dict[str, tuple[str, ...]] = {
 _CONSUMED_UPSTREAM = frozenset(_NORMALIZED_DESTS) | {"view", "performance_profile"}
 
 #: Click-level parameters that belong to no command body.
-_CLICK_LEVEL = frozenset({"help", "help_all"})
+_CLICK_LEVEL = frozenset({"help", "help_all", "help_topic", "help_json"})
 
 #: Parameters the dispatch handles structurally rather than by name — the
 #: two operands it consumes itself, and the flag that selects it.

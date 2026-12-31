@@ -34,6 +34,7 @@ prints the notices that explain it, and turns it into a process status.
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -86,7 +87,7 @@ _progress_logger = logging.getLogger("abicheck.progress")
 _VERBOSITY_HANDLER_MARKER = "_abicheck_verbosity_handler"
 
 
-def _setup_verbosity(verbose: bool) -> None:
+def _setup_verbosity(verbose: bool, *, compact: bool = False) -> None:
     """Configure logging verbosity for native commands.
 
     Idempotent (P3, CLI-audit): removes any handler this function previously
@@ -116,7 +117,12 @@ def _setup_verbosity(verbose: bool) -> None:
     _progress_logger.propagate = False
     # INFO: progress.py emits unless ABICHECK_PROGRESS is off; DEBUG (-v):
     # it emits regardless. The switch is read there, via env_flags.
-    _progress_logger.setLevel(logging.DEBUG if verbose else logging.INFO)
+    level = (
+        logging.WARNING
+        if compact and "ABICHECK_PROGRESS" not in os.environ
+        else logging.INFO
+    )
+    _progress_logger.setLevel(logging.DEBUG if verbose else level)
 
 
 def _safe_write_output(output: Path, text: str) -> None:
@@ -216,6 +222,8 @@ class _AbicheckGroup(_RootGroupBase):
             raise click.UsageError(
                 f"No such command '{args[0]}'. {RETIRED_ROOT_COMMANDS[args[0]]}"
             )
+        if args and args[0] == "compare":
+            ctx.meta["abicheck.compare_args"] = tuple(args[1:])
         return super().resolve_command(ctx, args)  # type: ignore[no-any-return]
 
     def main(self, *args: Any, standalone_mode: bool = True, **kwargs: Any) -> Any:  # type: ignore[override]
@@ -239,7 +247,14 @@ class _AbicheckGroup(_RootGroupBase):
                 # literal "No such option" phrase and the exit-64 remap.
                 exc.message = f"No such option: {exc.option_name}. {hint}"  # type: ignore[attr-defined]
                 exc.possibilities = None  # type: ignore[attr-defined]
+            from .corrections import suggested_compare
+
+            retry = suggested_compare(exc)
+            if retry and isinstance(exc, click.NoSuchOption):
+                exc.possibilities = None
             exc.show()
+            if retry:
+                click.echo(f"Try (POSIX shell): {retry}", err=True)
             # Only Click's usage-error code (2) collides with a compare verdict.
             sys.exit(_EXIT_USAGE_ERROR if exc.exit_code == 2 else exc.exit_code)
         else:

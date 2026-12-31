@@ -96,6 +96,8 @@ OPTION_SET_SNAPSHOT: dict[str, tuple[str, ...]] = {
         "--header",
         "--help",
         "--help-all",
+        "--help-json",
+        "--help-topic",
         "--include",
         "--include-system-declarations",
         "--instantiation-manifest",

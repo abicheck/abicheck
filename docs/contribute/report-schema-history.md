@@ -244,3 +244,10 @@ followed by the optional new `unlisted_nodes` (names an edge uses that are no
 node). **Migration:** a consumer that reads `edges` resolves the positions;
 every other key is unchanged. abicheck still reads reports written with the
 earlier form. GDAL's report went from 1034 MB to 303 MB.
+
+**8.1** — Added optional `next_steps` to completed pair reports. Each item
+contains an action identifier, human-readable guidance and a CLI help command.
+Older reports can omit this field. Treat missing guidance as an empty list
+and ignore unfamiliar action identifiers. The compact summary also accepts
+this optional array under its existing v1 schema. See
+[Next steps](../use/output-formats.md#next-steps-for-a-comparison).

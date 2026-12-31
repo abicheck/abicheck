@@ -10,6 +10,10 @@
 | Deployment risk changes | 0 |
 | Compatible changes | 0 |
 
+**Next steps**
+
+- Test existing clients against the candidate binary. For comparisons with binary evidence, check affected imports with --used-by. `abicheck compare --help-topic used-by`
+
 ## Analysis Confidence
 
 | Field | Value |

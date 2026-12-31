@@ -19,6 +19,43 @@ For an agent tool description, use these three lines.
 > See `abicheck compare --help` for side-specific headers and the JSON result.
 > For coverage of a release matrix with existing reports, see `abicheck aggregate --help`.
 
+## Find a flag or inspect the CLI
+
+Use `--help-topic list` on `compare` or `dump` to find relevant options.
+A topic groups related flags. A flag name shows the full entry. Include
+the leading dashes with `=` to distinguish a flag from a topic of the same name.
+
+```bash
+abicheck compare --help-topic list
+abicheck compare --help-topic headers
+abicheck compare --help-topic=--output
+abicheck compare --help-topic exit-codes
+abicheck dump --help-topic compression
+```
+
+For tools, `abicheck --help-json` writes one JSON document to stdout.
+Use `compare --help-json` or `dump --help-json` to request a smaller document.
+These calls require no input files and run no analysis.
+
+```bash
+abicheck --help-json | jq '.commands | keys'
+abicheck compare --help-json | jq '.options["--output"].formats'
+abicheck dump --help-json | jq '.options["--compression"].choices'
+```
+
+Check `schema_version` (`abicheck.cli.v1`) before reading a document.
+`version` identifies the build. Each command lists positional `arguments` in order,
+`options` keyed by the longest primary spelling, and nested `commands` where
+applicable. The `flags` array includes short aliases. `multiple` indicates
+repeatable options. Only literal scalar defaults appear under `default`.
+Use `topics` for the available help groups.
+The catalog describes accepted syntax. Input-specific rules still apply,
+including [exit codes](../reference/exit-codes.md) outside the default pair
+comparison. Use the [full CLI reference](../reference/cli-reference.md)
+for details.
+
+## Compare a saved baseline
+
 Save the baseline with its own headers. The output suffix selects zstd
 compression. Supply only the new headers when comparing the saved surface
 against a live build.
@@ -33,6 +70,25 @@ abicheck compare baseline.abicheck.json.zst "new build/libfoo.so" \
 The [compact summary](output-formats.md#compact-comparison-json) goes to
 stdout. Keep the full report for investigation or aggregation. Capture the
 process status even when JSON was written successfully.
+
+When `compare` sends `json` or `summary-json` to stdout, stderr keeps warnings
+and errors but omits routine progress. For a pair with evidence tables,
+one line summarizes coverage. For example, `L3=present (reduced)->not_collected`
+means the old build has reduced-confidence build evidence and the new build
+has none. Use `-v` for the full tables and progress, or set
+`ABICHECK_PROGRESS=1` for progress alone. Sending JSON only to a file keeps
+the usual detailed stderr output.
+
+For common syntax errors, `compare` prints a corrected command for a POSIX
+shell. For example, `abicheck compare old.so new.so --json` exits 64
+and suggests the following command.
+
+```bash
+abicheck compare old.so new.so -o json=-
+```
+
+The suggestion is never run automatically. Check paths and inputs before
+retrying. Ambiguous requests may have no suggestion.
 
 For a declared matrix, collect full reports as `reports/abi-report-<target>.json`
 and supply the [expected targets](aggregate-reports.md#declaring-the-expected-target-set).

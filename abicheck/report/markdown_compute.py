@@ -59,6 +59,7 @@ from .markdown_sections import (
     compute_recommendation_section,
     compute_severity_sections,
 )
+from .next_steps import steps_for
 from .not_evaluated_section import compute_not_evaluated
 from .outcome_summary import headline_verdict, severity_summary_mapping
 from .policy_facts import (
@@ -344,6 +345,7 @@ def build_markdown_document(
         "input_provenance": result.input_provenance,
         "demangle": demangle,
         "headline": asdict(headline_table),
+        "next_steps": steps_for(result, shared_document, severity_config),
         "analysis_caveats": [c.message for c in analysis_caveats_for(result, envelope)],
         "rtti_note": _opt_asdict(compute_rtti_note(breaking)),
         "confidence": _opt_asdict(compute_confidence_section(result)),

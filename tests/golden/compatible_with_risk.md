@@ -10,6 +10,11 @@
 | Deployment risk changes | 2 |
 | Compatible changes | 0 |
 
+**Next steps**
+
+- Check the public header paths and include directories for each version, then verify which exports belong to the public API. `abicheck compare --help-topic headers`
+- Review the risk findings and test affected clients in the oldest supported runtime environment. `abicheck compare --help-topic dependencies`
+
 > ⚠️ **Analysis incomplete:** public-header scoping could not resolve the public surface and fell back to the full export table; manual review required
 
 ## Analysis Confidence

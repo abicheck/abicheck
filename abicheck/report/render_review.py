@@ -66,6 +66,7 @@ class ReviewDigest:
     gate_exit_code: int | None = None
     result_counts: dict[str, int] = field(default_factory=dict)
     evidence_summary: str = ""
+    next_steps: tuple[dict[str, str], ...] = ()
     show_release_recommendation: bool = False
     #: The project's versioning-policy verdict (``PolicyAcceptance.to_dict()``),
     #: ``None`` when no ``versioning:`` policy was stated.
@@ -92,6 +93,16 @@ _SCOPE_REVIEW_MESSAGE = (
 )
 
 
+def next_step_lines(steps: tuple[dict[str, str], ...]) -> list[str]:
+    if not steps:
+        return []
+    return (
+        ["**Next steps**", ""]
+        + [f"- {step['message']} `{step['command']}`" for step in steps]
+        + [""]
+    )
+
+
 def render_review_digest(digest: ReviewDigest) -> str:
     def compact(value: object, limit: int = 180) -> str:
         text = str(value).replace("\n", " ")
@@ -114,6 +125,7 @@ def render_review_digest(digest: ReviewDigest) -> str:
         "",
     ]
 
+    lines += next_step_lines(digest.next_steps)
     if digest.manual_review_banner:
         lines += [
             f"> ⚠️ **Manual review required.** {_SCOPE_REVIEW_MESSAGE}",
@@ -316,6 +328,8 @@ def render_terminal_digest(digest: ReviewDigest) -> str:
     lines.extend(
         f"WARNING: {CAVEAT_HEADING}: {compact(c, 300)}" for c in digest.analysis_caveats
     )
+    for step in digest.next_steps:
+        lines.append(f"Next: {step['message']}  ({step['command']})")
     if digest.result_counts:
         c = digest.result_counts
         lines += [

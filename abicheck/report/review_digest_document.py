@@ -124,6 +124,7 @@ def build_review_digest_document(
         "gate_exit_code": digest.gate_exit_code,
         "result_counts": digest.result_counts,
         "evidence_summary": digest.evidence_summary,
+        "next_steps": list(digest.next_steps),
         "show_release_recommendation": digest.show_release_recommendation,
         "policy_acceptance": digest.policy_acceptance,
         **(
@@ -154,6 +155,7 @@ def _review_digest_from_mapping(d: Mapping[str, Any]) -> ReviewDigest:
         new_version=d["new_version"],
         verdict_emoji=d["verdict_emoji"],
         verdict_label=d["verdict_label"],
+        next_steps=tuple(d.get("next_steps", ())),
         effect=d["effect"],
         manual_review_banner=d["manual_review_banner"],
         coverage_warnings=tuple(d["coverage_warnings"]),

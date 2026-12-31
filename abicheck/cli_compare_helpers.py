@@ -218,15 +218,13 @@ def run_compare(
     reject_dry_run_with_output(dry_run, output)
     budget_s = parse_budget_option(budget)
     enter_budget_scope(ctx, budget_s)  # before inline embedding too; see its docstring
-    # --contract is the only way to ask for the ADR-049 evaluator on the CLI
-    # (abicheck.cli_options.resolve_contract_evaluation) -- resolved here,
-    # before contract_evaluation is used for anything else in this function,
-    # so every downstream use (the typed CompareRequest included) sees the
-    # already-resolved value and behaves exactly as if the caller had passed
-    # contract_evaluation=True explicitly.
+    # Resolve the explicit ADR-049 evaluation request before applying the
+    # domain defaults so all downstream consumers see the same decision.
     contract_evaluation = resolve_contract_evaluation(contract_mode)
     contract_mode = resolve_contract_domain(contract_mode, ctx)
-    _setup_verbosity(verbose)
+    # A stdout export wins over secondary files regardless of option order.
+    compact = not verbose and output is None and fmt in {"json", "summary-json"}
+    _setup_verbosity(verbose, compact=compact)
 
     # G31 Phase C follow-up (AGENTS.md "dump --lang c++ is silently
     # discarded ..." known gap): --lang used to carry the same Click default
@@ -768,7 +766,9 @@ def run_compare(
         cfg_sha=cfg_sha,
         stated_options=stated_options(ctx),
     )
-    host = SessionHost(notify=_echo_err, on_close=ctx.call_on_close)
+    host = SessionHost(
+        notify=_echo_err, on_close=ctx.call_on_close, compact_evidence=compact
+    )
     try:
         with click_input_errors():
             outcome = _session.run_pair_session(session_request, host)

@@ -1059,11 +1059,10 @@ def test_compare_asymmetric_old_only_reports_target_not_collected(tmp_path):
     payload = json.loads(result.stdout)
     cov = {row["layer"]: row for row in payload["layer_coverage"]}
     assert cov["L3_build"]["status"] == "not_collected"
-    assert "Evidence coverage by side:" in result.stderr
-    assert "L3 build context" in result.stderr
-    assert "old=present" in result.stderr
-    assert "new=not_collected" in result.stderr
-    assert "(asymmetric)" in result.stderr
+    # Compact output preserves both the missing side and reduced confidence.
+    assert "L3=present (reduced)->not_collected" in result.stderr
+    assert "-v for details" in result.stderr
+    assert "Evidence coverage by side:" not in result.stderr
 
 
 def test_compare_json_without_evidence_omits_coverage(tmp_path):
@@ -1113,8 +1112,8 @@ def test_compare_json_carries_evidence_metrics_block(tmp_path):
     # The -std drift is a build-context-drift finding, not a source-only one.
     assert metrics["findings.build_context_drift.count"] >= 1
     assert metrics["findings.source_only.count"] == 0
-    # And the D6 timing summary is echoed to stderr alongside the coverage table.
-    assert "Evidence metrics:" in result.stderr
+    # JSON carries the metrics without duplicating them in stderr.
+    assert "Evidence metrics:" not in result.stderr
 
 
 def test_evidence_metrics_bucket_counts_are_post_suppression(tmp_path):
@@ -1707,6 +1706,7 @@ def test_compare_source_abi_findings_and_capabilities(tmp_path):
         main,
         [
             "compare",
+            "-v",
             str(old_snap),
             str(new_snap),
             "--build-info",

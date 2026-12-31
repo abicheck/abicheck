@@ -72,6 +72,7 @@ from .html_sections import (
     build_sections_data,
     compute_not_evaluated_section as compute_not_evaluated_section,
 )
+from .next_steps import steps_for
 from .outcome_summary import project_outcome
 from .policy_facts import accepted_break_ids, compatibility_metrics, kind_str
 from .redundancy_reasons import redundancy_reason_text
@@ -598,6 +599,9 @@ def build_html_document(
         {
             **shared,
             "mode": "native",
+            "next_steps": steps_for(
+                result, resolved_document(envelope), severity_config
+            ),
             "demangle": demangle,
             "show_only": show_only,
             "show_impact": show_impact,

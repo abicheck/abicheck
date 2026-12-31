@@ -22,6 +22,20 @@
       "then": {"properties": {"passed": {"const": true}}},
       "else": {"properties": {"passed": {"const": false}}}
     },
+    "next_steps": {
+      "description": "Prioritized advisory actions for the completed pair. Empty when no follow-up is suggested. Commands open help only.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "message", "command"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "message": {"type": "string", "minLength": 1},
+          "command": {"type": "string", "pattern": "^abicheck compare --help-topic [a-z-]+$"}
+        }
+      }
+    },
     "change_counts": {
       "description": "Published changes by exact kind, omitting zero counts.",
       "type": "object",

@@ -29,9 +29,8 @@ Two things are pinned here and must survive the move unchanged:
   well-formed, the data was not), so it exits **1** -- not the 64 a usage error
   gets. The engine raises ``SnapshotError``; only the CLI adapter turns that
   into ``click.ClickException``.
-* **The stderr report.** The D7 coverage table, the by-side table and the
-  capability list are written to **stderr** for every output format, so a
-  ``--format json`` consumer's stdout stays parseable. A non-CLI caller
+* **The stderr report.** Coverage is summarized on **stderr** for JSON stdout.
+  Verbose mode retains the full coverage, capability and timing tables. A non-CLI caller
   (``service.run_compare_request``) must produce none of it.
 """
 
@@ -146,15 +145,33 @@ class TestEvidenceReportGoesToStderr:
             paths.append(path)
         return paths
 
-    def test_json_stdout_is_parseable_while_tables_go_to_stderr(self, tmp_path):
+    @pytest.mark.parametrize("fmt", ["json", "summary-json"])
+    def test_compact_and_verbose_json(self, tmp_path, fmt):
         old, new = self._pair_with_embedded_evidence(tmp_path)
+        args = ["compare", str(old), str(new), "-o", f"{fmt}=-"]
+        brief = CliRunner().invoke(main, args)
+        full = CliRunner().invoke(main, [*args, "-v"])
+        assert brief.exit_code == full.exit_code in (0, 2, 4), brief.stderr
+        assert json.loads(brief.stdout) and json.loads(full.stdout)
+        assert brief.stderr.count("Evidence coverage:") == 1
+        assert "L0=" in brief.stderr and "L5=" in brief.stderr
+        for title in (
+            "Evidence coverage by side:",
+            "Checks enabled",
+            "Evidence metrics:",
+        ):
+            assert title not in brief.stderr
+            assert title in full.stderr
+
+    def test_json_file_keeps_detailed_stderr(self, tmp_path):
+        old, new = self._pair_with_embedded_evidence(tmp_path)
+        report = tmp_path / "report.json"
         result = CliRunner().invoke(
-            main, ["compare", str(old), str(new), "-o", "json=-"]
+            main, ["compare", str(old), str(new), "-o", f"json={report}"]
         )
-        assert result.exit_code in (0, 2, 4), result.stderr
-        # The whole point: stdout is *only* the report document.
-        json.loads(result.stdout)
-        assert "Evidence coverage:" in result.stderr
+        assert result.exit_code in (0, 2, 4)
+        assert "Evidence coverage by side:" in result.stderr
+        assert json.loads(report.read_text(encoding="utf-8"))
 
     def test_typed_api_emits_no_evidence_report(self, tmp_path, capsys):
         """``run_compare_request`` has no stream, so it must write nothing."""

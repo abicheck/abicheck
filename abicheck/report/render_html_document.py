@@ -237,6 +237,13 @@ def _render_native_html_document(d: Mapping[str, Any]) -> str:
     old_display = h(d["old_version"]) if d["old_version"] else "old"
     new_display = h(d["new_version"]) if d["new_version"] else "new"
 
+    steps_html = ""
+    if steps := d.get("next_steps"):
+        items = "".join(
+            f"<li>{h(step['message'])} <code>{h(step['command'])}</code></li>"
+            for step in steps
+        )
+        steps_html = f"<section><h2>Next steps</h2><ol>{items}</ol></section>"
     gate_html = render_gate_card(_gate_card_from_mapping(d["gate_card"]))
     scoped_html = render_scoped_verdict(
         _scoped_verdict_from_mapping(d["scoped_verdict"])
@@ -406,7 +413,7 @@ def _render_native_html_document(d: Mapping[str, Any]) -> str:
   </div>
 </div>
 {caveats_html}
-{gate_html}
+{gate_html}{steps_html}
 {scoped_html}{versioning_html}
 {confidence_html}
 {edge_coverage_html}

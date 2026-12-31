@@ -3,6 +3,10 @@
 **Verdict:** ❌ `BREAKING` — binary (ABI) break — blocks merge under a strict gate
 **Policy:** `strict_abi` · **Gate:** FAIL (exit 4)
 
+**Next steps**
+
+- Test existing clients against the candidate binary. For comparisons with binary evidence, check affected imports with --used-by. `abicheck compare --help-topic used-by`
+
 > ⚠️ No binary metadata available; verdict is based on header analysis only
 
 **Evidence:** recorded snapshot facts; no debug-derived layout verification, no source replay.

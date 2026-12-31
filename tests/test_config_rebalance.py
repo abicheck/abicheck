@@ -89,7 +89,7 @@ def _api_break_pair() -> tuple[AbiSnapshot, AbiSnapshot]:
 #: Navigational meta-options excluded from the flag-count budget: a
 #: help-screen escape hatch, not a per-run analysis input the ADR-037 D10.5
 #: budget bounds (Click's own ``--help`` was never a ``cmd.params`` entry).
-_HELP_META_OPTION_NAMES = frozenset({"help", "help_all"})
+_HELP_META_OPTION_NAMES = frozenset({"help", "help_all", "help_topic", "help_json"})
 
 
 def count_visible_options(cmd: object) -> int:
