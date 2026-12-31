@@ -82,6 +82,7 @@ _INTERNAL_MODULES = (
     "abicheck.storage.scratch_dir",
     "abicheck.storage.ast_parse_exclusions",
     "abicheck.storage.json_compact",
+    "abicheck.storage.json_compact_stream",
     "abicheck.storage.cache_integrity",
     "abicheck.storage.byte_quota_lru",
     "abicheck.storage.ast_cache_budget",

@@ -382,14 +382,14 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
 
 def _count_json_decodes(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
     decodes = 0
-    original = dumper_cache.json.loads
+    original = json.loads
 
     def counted(value: object, *args: object, **kwargs: object) -> object:
         nonlocal decodes
         decodes += 1
         return original(value, *args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(dumper_cache.json, "loads", counted)
+    monkeypatch.setattr(json, "loads", counted)
     return lambda: decodes
 
 
@@ -736,16 +736,14 @@ class _AcquisitionCounters:
         self.compiler = 0
         self.raw_decodes: list[str] = []
         self.normalizations = 0
-
-    @property
-    def raw_ast_keys(self) -> set[str]:
-        return {backend for backend, _ in self.requested_keys}
+        self.observation_keys: set[str] = set()
 
     def reset(self) -> None:
         self.requested_keys.clear()
         self.compiler = 0
         self.raw_decodes.clear()
         self.normalizations = 0
+        self.observation_keys.clear()
 
 
 @pytest.fixture
@@ -765,6 +763,14 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
         return scope_run(self, backend, key, producer, *args, **kwargs)
 
     monkeypatch.setattr(dumper_cache.AstAcquisitionScope, "run", counted_run)
+
+    observe = header_surface.load_or_observe
+
+    def keyed(key: str, *args: object, **kwargs: object) -> object:
+        counters.observation_keys.add(key)
+        return observe(key, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(header_surface, "load_or_observe", keyed)
 
     def _count(mod: object, name: str, bump: object) -> None:
         original = getattr(mod, name)
@@ -799,21 +805,14 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     # Per thread: the release fan-out runs two workers, and one worker's
     # sidecar read must not hide the other's raw decode.
     in_sidecar = threading.local()
-    # ``dumper_cache.json`` is the process-wide ``json`` module, so a bare
-    # wrapper would also count every unrelated ``json.loads`` -- notably each
-    # whole-snapshot cache hit deserializing a member's snapshot, which a
-    # warm ``compare`` now serves (the cache keys on the ``CompileContext``
-    # ``compare`` threads). Count only calls made *from* ``dumper_cache``'s
-    # own AST decode, identified by the calling frame's module.
-    original_loads = json.loads
+    original_ast_load = dumper_cache.load_compact_ast
 
-    def _counting_loads(*args: object, **kwargs: object) -> object:
-        caller = sys._getframe(1).f_globals.get("__name__")
-        if caller == dumper_cache.__name__ and not getattr(in_sidecar, "depth", 0):
+    def _counting_ast_load(path: Path) -> object:
+        if not getattr(in_sidecar, "depth", 0):
             counters.raw_decodes.append("json")
-        return original_loads(*args, **kwargs)  # type: ignore[arg-type]
+        return original_ast_load(path)
 
-    monkeypatch.setattr(dumper_cache.json, "loads", _counting_loads)
+    monkeypatch.setattr(dumper_cache, "load_compact_ast", _counting_ast_load)
     from abicheck.buildsource import header_graph_projection_cache as _proj
 
     original_load = _proj.load_cached_projection
@@ -925,6 +924,7 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     cold_keys = list(acquisition_counters.requested_keys)
     cold_compiler = acquisition_counters.compiler
     cold_decodes = len(acquisition_counters.raw_decodes)
+    cold_observations = set(acquisition_counters.observation_keys)
     cold_normalizations = acquisition_counters.normalizations
 
     # Every member really entered the shared table (twelve dumps, six per
@@ -932,12 +932,12 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # path that quietly did not run.
     assert len(cold_keys) >= 12
     raw_keys = {(b, k) for b, k in cold_keys if _is_raw_ast_acquisition(b)}
-    normalized_keys = {(b, k) for b, k in cold_keys if b.endswith("-surface")}
+    # The members share one observation; the release-wide surface is the other.
+    assert {k for b, k in cold_keys if b.endswith("-surface")} < cold_observations
     assert cold_compiler >= 1
-    # One decode/compile per distinct raw key, one neutral normalization per
-    # distinct normalization scope -- not one per member.
+    # One decode/compile per raw key, one normalization per scope, not per member.
     assert cold_decodes <= len(raw_keys)
-    assert cold_normalizations == len(normalized_keys)
+    assert cold_normalizations == len(cold_observations)
 
     acquisition_counters.reset()
     warm = run("warm")
