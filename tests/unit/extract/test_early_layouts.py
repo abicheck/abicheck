@@ -127,7 +127,7 @@ def runs(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_a_note_after_any_complaint_of_the_instantiation_counts() -> None:
     warning = "a.h:2:3: warning: shift count\n"
     error = "a.h:3:3: error: no type\n"
-    note = "/tmp/probe.cpp:{}:9: note: in instantiation of 'Bad<int>' requested here\n"
+    note = "/work/probe.cpp:{}:9: note: in instantiation of 'Bad<int>' requested here\n"
     for said in itertools.permutations((warning, error)):
         for at, (line, caused) in itertools.product(range(2), ((1, False), (2, True))):
             parts = list(said)
