@@ -14,10 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from xml.etree.ElementTree import fromstring
 
 import pytest
 from click.testing import CliRunner
+from defusedxml.ElementTree import fromstring
 
 from abicheck.buildsource.graph_public_headers import public_decls
 from abicheck.buildsource.header_graph_ast_projection import HeaderGraphAstProjection
