@@ -197,7 +197,7 @@
       "abicheck/extract/headers/castxml/shared_clang_tree.py": "df622d3d138ed1eb43c74716bbbbbdc0b9b6dbc8c2d04fafacdde482131d0ccc",
       "abicheck/extract/headers/castxml/source_contracts.py": "fe83ac36d73d1005712352bdab74c5f392bf66b679ca2940dba9649526042c8d",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
-      "abicheck/extract/headers/castxml/specialization_completion.py": "26a3b82be66dcee1647d3a88bab3a06c0981d492e5d64026a6796282afb4b5e3",
+      "abicheck/extract/headers/castxml/specialization_completion.py": "d23ae477a524619bae9408637e87355b99587a5e374b7b2a77f059ab7612e68d",
       "abicheck/extract/headers/castxml/specialization_names.py": "89d213a03522b732dff4f2a405c3ba1170478b78327f1d3a4353e79062bdee1d",
       "abicheck/extract/headers/castxml/tail_padding_rule.py": "b9760f2e2502a4acf649f18d32b07fc9a8bf3baecb91fb1cf79e9756cb034e6d",
       "abicheck/extract/headers/castxml/template_evidence.py": "b32a382cd1ffc51537174052f49e8019c83629083946d330cedbcfc74c155abd",
@@ -475,7 +475,7 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "c64bd955bcaffd08a355cbc81f18320d0eecd17132ae2868e315f85a0eefa10a",
+    "fingerprint": "ed9341ded8f51c4f1bcff87441dffcf29a30d8d719f64f9291aa7dc89a8eb1b3",
     "generation": 150,
     "pending_release": true,
     "reason": "Collect optional SysV return-state evidence from supported ELF instruction sequences. Also: clang declares the sized operator delete overloads that GCC declares by default since C++14 (clang extractor 0.43)"

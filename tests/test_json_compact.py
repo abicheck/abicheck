@@ -10,6 +10,7 @@ chunk boundary lands somewhere different.
 
 from __future__ import annotations
 
+import errno
 import io
 import json
 import shutil
@@ -18,6 +19,7 @@ import subprocess
 import pytest
 from hypothesis import given, settings, strategies as st
 
+from abicheck.storage import json_compact
 from abicheck.storage.json_compact import (
     CompactedAst,
     compact_json_stream,
@@ -327,3 +329,22 @@ def test_dropping_the_include_chain_changes_nothing_else(root, chunk_size):
     assert _without_included_from(left) == _without_included_from(root)
     if chunk_size > len(doc):
         assert left == _without_included_from(root)
+
+
+@pytest.mark.parametrize("code", [errno.ENOSPC, errno.EACCES, errno.EIO])
+def test_only_a_full_disk_is_reported(code, monkeypatch, tmp_path, caplog):
+    """The fallback reads the original, which on a 10 GB document ends in the
+    kernel's out-of-memory kill: the reason must be in the log by then."""
+
+    def fail(*_args, **_kwargs):
+        raise OSError(code, "injected")
+
+    monkeypatch.setattr(json_compact, "compact_json_stream", fail)
+    source = tmp_path / "ast.json"
+    source.write_text('{\n  "kind": "TranslationUnitDecl"\n}')
+    work = tmp_path / "work"
+    work.mkdir()
+    with compacted_ast(source, work) as doc:
+        assert doc.path == source
+    assert (str(work) in caplog.text) == (code == errno.ENOSPC)
+    assert list(work.iterdir()) == []

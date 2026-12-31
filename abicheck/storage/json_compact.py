@@ -22,7 +22,9 @@ AST document on disk (:func:`compacted_ast`), reads the result back
 
 from __future__ import annotations
 
+import errno
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -115,6 +117,10 @@ def load_compact_ast(path: Path) -> Any:
         with path.open("rb") as raw:  # bytes: json detects the encoding
             return json.load(raw)
 
+
+log = logging.getLogger(__name__)
+
+_DISK_FULL = frozenset({errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)})
 
 #: A document this long is compacted by processes of its own, this many.
 _OWN_PROCESS_BYTES = 256 << 20
@@ -210,10 +216,17 @@ def compacted_ast(source: Path, work_dir: Path | None) -> Iterator[CompactedAst]
         if size < _OWN_PROCESS_BYTES or not _compact_elsewhere(source, compact):
             with compact.open("wb") as dst, source.open("rb") as src:
                 compact_json_stream(src, dst, drop_included_from=True)
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError) as exc:
         if compact is not None:
             compact.unlink(missing_ok=True)
         compact = None
+        if isinstance(exc, OSError) and exc.errno in _DISK_FULL:
+            log.warning(
+                "no space left in %s to compact the clang AST; reading the "
+                "original instead, which needs several times the memory. Free some "
+                "space there or point TMPDIR at a larger disk.",
+                directory,
+            )
     except BaseException:  # the run's deadline
         if compact is not None:
             compact.unlink(missing_ok=True)

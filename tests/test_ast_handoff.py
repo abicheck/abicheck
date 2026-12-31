@@ -21,7 +21,15 @@ from typing import Any
 import pytest
 
 from abicheck.buildsource.header_graph_ast_projection import HeaderGraphBisectionMemo
-from abicheck.deadline import DeadlineExceeded, check, deadline_scope
+from abicheck.deadline import (
+    CancelToken,
+    DeadlineExceeded,
+    ProcessCancelled,
+    cancel_scope,
+    check,
+    current_cancel_token,
+    deadline_scope,
+)
 from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
 from tests._abicheck_subprocess import abicheck_command
@@ -388,3 +396,120 @@ def _graph(waits: set[tuple[str, str]]) -> dict[str, set[str]]:
     for first, then in waits:
         after.setdefault(then, set()).add(first)
     return after
+
+
+_A, _B = [Path("a.hpp")], [Path("b.hpp")]
+
+
+def _clang_beside(
+    handoff: AstHandoff, headers: list[Path], token: CancelToken | None = None
+) -> tuple[list[Any], threading.Event, threading.Thread]:
+    """A graph's clang: the names of each run, and what lets a run finish.
+
+    Like ``run_bounded``, a run stops when its token is cancelled.
+    """
+    asked: list[Any] = []
+    release = threading.Event()
+
+    def run(names: Any) -> str:
+        asked.append(names)
+        while not release.wait(0.005):
+            active = current_cancel_token()
+            if active is not None and active.cancelled:
+                raise ProcessCancelled()
+        return "document"
+
+    def work() -> None:
+        try:
+            with cancel_scope(token):
+                asked.append(handoff.run_clang(headers, run))
+        except ProcessCancelled:
+            asked.append("cancelled")
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    while not asked and thread.is_alive() and handoff._completion is None:
+        pass
+    return asked, release, thread
+
+
+@pytest.mark.parametrize("started", [True, False])
+@pytest.mark.parametrize("names", [None, "names"])
+def test_clang_runs_again_with_the_names_castxml_completes(
+    started: bool, names: str | None
+) -> None:
+    handoff = AstHandoff()
+    if not started:
+        handoff.completing(_A)
+    asked, release, thread = _clang_beside(handoff, _A)
+    release_early = asked == ([None] if started else [])
+    handoff.completing(_A)
+    while handoff._running is not None:
+        assert thread.is_alive()  # the run without names was stopped
+    handoff.completed(names)
+    handoff.completed("late")  # the first answer stays
+    release.set()
+    thread.join(5)
+    assert release_early
+    assert asked == [*([None] if started else []), names, "document"]
+
+
+@pytest.mark.parametrize("completing", [_B, None])
+def test_clang_keeps_a_run_that_castxml_says_nothing_about(
+    completing: list[Path] | None,
+) -> None:
+    handoff = AstHandoff()
+    asked, release, thread = _clang_beside(handoff, _A)
+    if completing:
+        handoff.completing(completing)
+    handoff.completed()
+    release.set()
+    thread.join(5)
+    assert asked == [None, "document"]
+
+
+@pytest.mark.parametrize("waiting", [True, False])
+def test_a_failed_dump_stops_the_clang_beside_it(waiting: bool) -> None:
+    handoff, token = AstHandoff(), CancelToken()
+    if waiting:
+        handoff.completing(_A)
+    asked, _release, thread = _clang_beside(handoff, _A, token)
+    token.cancel()
+    thread.join(5)
+    assert asked == [*([] if waiting else [None]), "cancelled"]
+
+
+@pytest.mark.integration
+def test_no_clang_document_is_written_for_nobody(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With named specializations clang's first document was compacted, stored
+    and then dropped unread. One is stored now, and the snapshot is the same."""
+    if not all(map(shutil.which, ("castxml", "clang++", "g++"))):
+        pytest.skip("needs castxml, clang++ and g++")
+    from abicheck.storage.json_compact import CompactedAst
+
+    header, library = _library(tmp_path, "constexpr")
+    stored: list[Path] = []
+    real = CompactedAst.publish
+
+    def publish(self: CompactedAst, cached: Path) -> Any:
+        stored.append(cached)
+        return real(self, cached)
+
+    # CastXML's answer comes first, as it does where clang writes gigabytes.
+    first = AstHandoff.run_clang
+
+    def later(self: AstHandoff, headers: Any, run: Any) -> Any:
+        for _ in range(3000):
+            if self._completion is not None or self._finished.is_set():
+                break
+            threading.Event().wait(0.01)
+        return first(self, headers, run)
+
+    monkeypatch.setattr(CompactedAst, "publish", publish)
+    monkeypatch.setattr(AstHandoff, "run_clang", later)
+    shared, runs = _dump(monkeypatch, header, library, shared=True)
+    assert (runs, len(stored)) == (1, 1)
+    alone, _ = _dump(monkeypatch, header, library, shared=False)
+    assert shared == alone

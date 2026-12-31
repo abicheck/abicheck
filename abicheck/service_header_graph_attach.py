@@ -354,7 +354,7 @@ def _acquire_header_graph_ast(
     from .extract.headers.clang.streaming import suppress_streaming_prune
     from .extract.headers.toolchain import _resolve_force_cpp
     from .extract.unparseable_header_fallback import attribute_failing_headers
-    from .storage.ast_handoff import DEFERRED, current_ast_handoff
+    from .storage.ast_handoff import DEFERRED, current_ast_handoff, run_beside_castxml
     from .storage.cross_process_lock import single_flight
     from .storage.derived_ast import DerivedAstArtifact, derived_ast_scope
 
@@ -374,11 +374,8 @@ def _acquire_header_graph_ast(
     # `json.loads`. `ValueError` covers `json.JSONDecodeError`, and `OSError`
     # the file going away between the offer and the read.
     #
-    # Hardening every walker against every malformed shape is deliberately
-    # *not* the fix: it would touch the hottest code in the extractor to
-    # defend against input clang never produces, and would mask real shape
-    # bugs. Containing it where both paths converge keeps one rule in one
-    # place.
+    # Hardening every walker is deliberately *not* the fix: it would slow the
+    # hottest code against input clang never produces, and mask real bugs.
     # Below this document size, the whole-tree parse is simply cheaper and
     # costs nothing worth avoiding, so the stream declines and the caller
     # parses normally.
@@ -487,7 +484,7 @@ def _acquire_header_graph_ast(
         return projection
 
     def _clang(
-        group: list[Path], probe: bool = False, keys: list[str] | None = None
+        group: list[Path], probe: bool = False, keys: Any = None, names: Any = None
     ) -> tuple[Any, Any, bool]:
         return clang_header_dump(
             group,
@@ -514,6 +511,7 @@ def _acquire_header_graph_ast(
             # reads it from the memo afterwards. An entry the primary pass
             # wrote there is still read (and popped).
             memoize=False,
+            completed_names=names,
             _probe_only=probe,
             _surface_key_out=keys,
         )
@@ -534,7 +532,9 @@ def _acquire_header_graph_ast(
             derived_ast_scope(_projection_for) as derived_projection,
         ):
             keys: list[str] = []
-            root, _resolved_kind, force_cpp = _clang(group, keys=keys)
+            root, _resolved_kind, force_cpp = run_beside_castxml(
+                handoff, group, lambda names: _clang(group, keys=keys, names=names)
+            )
             if handoff is not None and derived_projection.value is DEFERRED:
                 handoff.hand_over(derived_projection, store_tree_projection, keys)
                 root, _resolved_kind, force_cpp = _clang(group)
