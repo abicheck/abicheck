@@ -157,6 +157,49 @@ def test_l2_declares_the_sized_deallocation_gcc_does(
     assert cmd[-1] == "agg.h"
 
 
+@pytest.mark.parametrize("suffix", ["pch", "gch"])
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [(b"CPCH\1", []), (b"gpchC014", [_SIZED]), (None, [_SIZED])],
+    ids=["clang", "gcc", "absent"],
+)
+def test_a_pch_clang_loads_for_an_include_keeps_its_settings(
+    tmp_path: Path, suffix: str, content: bytes | None, expected: list[str]
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    prefix = tmp_path / "prefix.h"
+    prefix.write_text("int a;\n")
+    if content is not None:
+        (tmp_path / f"prefix.h.{suffix}").write_bytes(content)
+    options = ("-include", str(prefix))
+    cmd = _build_clang_header_command(
+        "clang", "gnu", [], Path("a.h"), force_cpp=True, gcc_option_tokens=options
+    )
+    assert [a for a in cmd if a.endswith("sized-deallocation")] == expected
+
+
+@pytest.mark.skipif(shutil.which("clang++") is None, reason="clang not installed")
+@pytest.mark.parametrize("suffix", ["pch", "gch"])
+def test_a_header_parses_with_the_pch_of_its_forced_include(
+    tmp_path: Path, suffix: str
+) -> None:
+    from abicheck.extract.headers.ast_config import _build_clang_header_command
+
+    prefix, header = tmp_path / "prefix.h", tmp_path / "a.hpp"
+    prefix.write_text("struct P {};\n")
+    header.write_text("P make();\n")
+    pch = f"{prefix}.{suffix}"
+    make = ["clang++", "-std=c++17", "-x", "c++-header", str(prefix), "-o", pch]
+    subprocess.run(make, check=True)
+    options = ("-std=c++17", "-include", str(prefix))
+    cmd = _build_clang_header_command(
+        "clang++", "gnu", [], header, force_cpp=True, gcc_option_tokens=options
+    )
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    assert "in PCH file" not in done.stderr
+
+
 @pytest.mark.parametrize(
     ("argv", "language", "expected"),
     [
