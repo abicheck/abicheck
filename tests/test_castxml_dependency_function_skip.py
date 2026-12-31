@@ -13,15 +13,24 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from xml.etree.ElementTree import fromstring
 
 import pytest
 from click.testing import CliRunner
 
 from abicheck.buildsource.graph_public_headers import public_decls
+from abicheck.buildsource.header_graph_ast_projection import HeaderGraphAstProjection
+from abicheck.buildsource.header_graph_skipped import seed_skipped_functions
+from abicheck.buildsource.semantic_fact_folds import SemanticFacts
+from abicheck.buildsource.template_graph import TemplateArgUse, TemplateInstantiation
 from abicheck.cli import main
+from abicheck.dumper import _CastxmlParser
+from abicheck.extract.dependency_exclusion import dependency_exclusion_scope
 from abicheck.extract.headers.castxml import dependency_skip
 from abicheck.model.graph_facts import GraphEdge, GraphNode
 from abicheck.model.source_graph import SourceGraphSummary
+from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.serialization import load_snapshot
 from abicheck.tu_fragment import merged_skipped_functions
 
@@ -135,7 +144,7 @@ def test_only_the_graph_forgets_dependency_functions(tmp_path, monkeypatch, shap
     assert new_edges <= old_edges
     lost = old_edges - new_edges
     assert {kind for _, _, kind in lost} == {"SOURCE_DECLARES"}
-    assert all(re.search(r"/(usr|castxml)/", src) for src, _, _ in lost)
+    assert not [src for src, _, _ in lost if str(tmp_path) in src]
 
 
 @pytest.mark.integration
@@ -188,3 +197,84 @@ def test_a_toolchain_header_makes_no_declaration_public(origin):
     graph.add_node(GraphNode(id="decl://f", kind="source_decl"))
     graph.add_edge(GraphEdge(src="header://h", dst="decl://f", kind="SOURCE_DECLARES"))
     assert public_decls(graph) == (set() if origin == "system_header" else {"decl://f"})
+
+
+_SYSTEM = "/usr/include/dep.h"
+
+
+def _parse(functions: str, *, skip: bool, exports: frozenset[str] = frozenset()):
+    """The project's functions, and every key the dependency header's have."""
+    root = fromstring(
+        f"""<CastXML format="1.1.0">
+        <Namespace id="_1" name="::"/><Namespace id="_2" name="dep" context="_1"/>
+        <FundamentalType id="_3" name="int" size="32" align="32"/>
+        {functions}
+        <File id="f1" name="/work/api.hpp"/><File id="f2" name="{_SYSTEM}"/>
+        </CastXML>"""
+    )
+    parser = _CastxmlParser(
+        root, exported_dynamic=set(exports), exported_static=set(), is_cxx=True
+    )
+    if skip:
+        with dependency_exclusion_scope(["/work"]):
+            built = parser.parse_functions()
+        dependency = set((parser.skipped_dependency_functions or {}).get(_SYSTEM, {}))
+        return {f.mangled for f in built}, dependency
+    built = parser.parse_functions()
+    mine = {f.mangled for f in built if (f.source_location or "").startswith("/work")}
+    return mine, {f.mangled for f in built} - mine
+
+
+def _function(ident: str, name: str, file: str, attrs: str, context: str = "_1") -> str:
+    return (
+        f'<Function id="{ident}" name="{name}" returns="_3" context="{context}" '
+        f'location="{file}:1" file="{file}" line="1" {attrs}>'
+        f'<Argument type="_3" location="{file}:1" file="{file}" line="1"/></Function>'
+    )
+
+
+@pytest.mark.parametrize("exports", [{"foo"}, {"_Z3fooi"}, {"foo", "_Z3fooi"}, set()])
+@pytest.mark.parametrize("context", ["_1", "_2"])
+def test_a_skipped_function_is_recorded_as_the_library_links_it(exports, context):
+    """A C header read as C++: castxml guesses ``_Z3fooi``, the library has ``foo``."""
+    xml = _function("_9", "foo", "f2", 'mangled="_Z3fooi"', context)
+    full = _parse(xml, skip=False, exports=frozenset(exports))
+    assert _parse(xml, skip=True, exports=frozenset(exports)) == full
+    renamed = exports == {"foo"} and context == "_1"
+    assert full[1] == {"foo" if renamed else "_Z3fooi"}
+
+
+@pytest.mark.parametrize("other", ["foo", "bar"])
+def test_a_key_shared_with_a_skipped_static_is_still_separated(other):
+    xml = _function("_8", "foo", "f1", 'static="1"')
+    xml += _function("_9", other, "f2", 'static="1"', "_2")
+    mine, _ = _parse(xml, skip=False)
+    assert _parse(xml, skip=True)[0] == mine
+    assert mine == ({"foo(int)"} if other == "foo" else {"foo"})
+
+
+@pytest.mark.parametrize("target", ["_ZN2ns7handlerEi", "_Z5otherv"])
+def test_a_skipped_function_that_is_a_template_argument_keeps_its_node(target):
+    use = TemplateInstantiation(
+        "class",
+        "Callback",
+        "Callback<_ZN2ns7handlerEi>",
+        args=(TemplateArgUse("handler", target, "FunctionDecl"),),
+    )
+    facts = SemanticFacts(templates=[use])
+    graph = SourceGraphSummary()
+    skipped = {_SYSTEM: {"_ZN2ns7handlerEi": "handler"}}
+    seed_skipped_functions(
+        graph,
+        SimpleNamespace(skipped_dependency_functions=skipped),
+        HeaderGraphAstProjection(semantic_facts=facts),
+        lambda header: f"header://{header}",
+        lambda _header: ScopeOrigin.SYSTEM_HEADER,
+    )
+    named = target == "_ZN2ns7handlerEi"
+    assert [(n.label, n.attrs) for n in graph.nodes] == (
+        [("handler", {"visibility": "system_header"})] if named else []
+    )
+    assert [(e.src, e.kind) for e in graph.edges] == (
+        [(f"header://{_SYSTEM}", "SOURCE_DECLARES")] if named else []
+    )

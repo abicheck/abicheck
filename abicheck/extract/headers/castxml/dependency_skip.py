@@ -2,24 +2,34 @@
 # SPDX-License-Identifier: Apache-2.0
 """Which castxml functions the parse builds when dependency scoping will run.
 
-A C++ header reaches the whole standard library: on SVS castxml listed 309,853
-functions, 255,352 of them in toolchain headers, and dependency scoping dropped
-each one after the snapshot and its graph were built. Under
+A C++ header reaches the whole standard library, so most of the functions
+castxml lists can be in toolchain headers, and dependency scoping drops each one
+after the snapshot and its graph are built. Under
 :func:`~abicheck.extract.dependency_exclusion.dependency_exclusion_scope` they
 are recorded here by header and linker name and never built.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from xml.etree.ElementTree import Element
 
+from ....model.header_surface_inputs import SpellingLookup
 from ...declaration_provenance import header_from_location
 from ...dependency_exclusion import active_dependency_predicate
+from ...header_binding import bind_spelling
 from .context import CastxmlParserContext
+from .cxx_header_evidence import cxx_only_files
+from .declaration_links import ASM_LABEL_ATTR
 from .location import in_private_class, is_builtin_element, source_location
+from .type_resolution import is_global_scope
 
-__all__ = ["is_compiler_declared", "retained_function_elements"]
+__all__ = [
+    "is_compiler_declared",
+    "retained_function_elements",
+    "skipped_symbols",
+    "spelling_lookup",
+]
 
 
 def is_compiler_declared(ctx: CastxmlParserContext, el: Element) -> bool:
@@ -36,6 +46,25 @@ def is_compiler_declared(ctx: CastxmlParserContext, el: Element) -> bool:
         el.get("artificial") == "1"
         and (el.tag == "Function" or in_private_class(ctx, el))
     )
+
+
+def spelling_lookup(
+    ctx: CastxmlParserContext, el: Element, guessed: str, name: str
+) -> SpellingLookup:
+    """What decides whether *el* is linked by *name* or as castxml *guessed*."""
+    labelled = el.get(ASM_LABEL_ATTR) == "1"
+    return SpellingLookup(
+        guessed=guessed,
+        bare_name=name,
+        file=el.get("file", ""),
+        candidate=el.tag == "Function" and not labelled and is_global_scope(ctx, el),
+    )
+
+
+def skipped_symbols(ctx: CastxmlParserContext) -> Iterator[str]:
+    """The linker names of the functions left out."""
+    for names in (ctx.skipped_functions or {}).values():
+        yield from names
 
 
 def retained_function_elements(
@@ -58,6 +87,10 @@ def retained_function_elements(
         name = display_name(ctx, el)
         # castxml may give a constructor no linker name; its class name is none.
         if not symbol and el.tag not in ("Constructor", "Destructor"):
+            symbol = name
+        elif el.tag == "Function" and bind_spelling(
+            spelling_lookup(ctx, el, symbol, name), ctx.exports, cxx_only_files(ctx)
+        ):
             symbol = name
         if symbol and name and not is_compiler_declared(ctx, el):
             names[symbol] = name

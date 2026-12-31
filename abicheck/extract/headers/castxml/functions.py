@@ -39,7 +39,7 @@ from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, Fact, Function, Param
 from ....model.header_spelling import FunctionSpelling, SpellingChoice
-from ....model.header_surface_inputs import ExportLookup, SpellingLookup
+from ....model.header_surface_inputs import ExportLookup
 from ....model.identity import entity_id_for_function
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from ...header_binding import bind_export, bind_spelling
@@ -55,7 +55,12 @@ from .cxx_header_evidence import cxx_only_files
 from .declaration_links import ASM_LABEL_ATTR
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
-from .dependency_skip import is_compiler_declared, retained_function_elements
+from .dependency_skip import (
+    is_compiler_declared,
+    retained_function_elements,
+    skipped_symbols,
+    spelling_lookup,
+)
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .internal_linkage_keys import separate_shared_static_keys
@@ -490,13 +495,8 @@ def parse_function_element(
     # for another export table without the AST.
     guessed = mangled
     labelled = el.get(ASM_LABEL_ATTR) == "1"
-    spelling_lookup = SpellingLookup(
-        guessed=guessed,
-        bare_name=name,
-        file=el.get("file", ""),
-        candidate=el.tag == "Function" and not labelled and is_global_scope(ctx, el),
-    )
-    override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
+    spelling = spelling_lookup(ctx, el, guessed, name)
+    override = bind_spelling(spelling, ctx.exports, cxx_only_files(ctx))
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
@@ -603,9 +603,9 @@ def parse_function_element(
         )
 
     as_guessed = spelled(guessed, base_extern_c)
-    if spelling_lookup.candidate and guessed != name:
+    if spelling.candidate and guessed != name:
         as_bare = spelled(name, True)
-        ctx.last_spelling_choice = SpellingChoice(spelling_lookup, as_guessed, as_bare)
+        ctx.last_spelling_choice = SpellingChoice(spelling, as_guessed, as_bare)
     chosen = as_bare if override else as_guessed
     mangled = chosen.mangled
     if chosen.param_pack_index_types is not None:
@@ -755,7 +755,7 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
             if ctx.last_spelling_choice is not None:
                 ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
-    separate_shared_static_keys([func for _, func in parsed])
+    separate_shared_static_keys([func for _, func in parsed], skipped_symbols(ctx))
     _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
     # overloads, libstdc++'s copy ctor + converting template); keep one record.

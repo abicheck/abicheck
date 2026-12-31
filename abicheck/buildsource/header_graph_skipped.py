@@ -31,6 +31,8 @@ def _edge_endpoints(projection: HeaderGraphAstProjection) -> set[str]:
             named.update((o.src, o.dst))
         for r in facts.callbacks:
             named.update((r.src, r.dst))
+        for instance in facts.templates:
+            named.update(a.target_qname for a in instance.args if a.target_qname)
     return named
 
 
