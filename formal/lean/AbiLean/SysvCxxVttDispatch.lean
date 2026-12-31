@@ -120,4 +120,110 @@ theorem minimum_comparisons (selected : List Edit)
     exact eq ▸ covers e he'
   simpa [basis] using PackIndexing.required_length _ _ basis_distinct subset
 
+/-- A normalized Itanium table entry after resolving relocations and, for
+    a virtual adjustor, reading the displacement for the selected subobject.
+    Target identities are stable labels rather than virtual addresses. -/
+structure Entry where
+  target : Nat
+  thisAdjustment : Int
+  resultAdjustment : Int
+  deriving DecidableEq
+
+structure Tables where
+  complete : List Entry
+  constructionTables : List (List Entry)
+
+inductive Phase
+  | complete
+  | construction (table : Nat)
+  deriving DecidableEq
+
+def lookup (tables : Tables) (phase : Phase) (slot : Nat) : Option Entry :=
+  match phase with
+  | .complete => tables.complete[slot]?
+  | .construction index => tables.constructionTables[index]?.bind (·[slot]?)
+
+def Entry.invoke (entry : Entry) (receiver : Int) (result : Option Int) :
+    Nat × Int × Option Int :=
+  (entry.target, receiver + entry.thisAdjustment, result.map (· + entry.resultAdjustment))
+
+inductive Adjustment
+  | fixed (delta : Int)
+  | tableWord (fixedPart : Int) (index : Nat)
+
+def Adjustment.resolve (words : List Int) : Adjustment → Option Int
+  | .fixed delta => some delta
+  | .tableWord fixedPart index => words[index]?.map (fixedPart + ·)
+
+structure RawEntry where
+  target : Nat
+  receiver : Adjustment
+  result : Adjustment
+
+def RawEntry.normalized (entry : RawEntry) (receiverWords resultWords : List Int) : Option Entry := do
+  let receiver ← entry.receiver.resolve receiverWords
+  let result ← entry.result.resolve resultWords
+  return ⟨entry.target, receiver, result⟩
+
+def RawEntry.invoke (entry : RawEntry) (receiverWords resultWords : List Int)
+    (receiver : Int) (result : Option Int) : Option (Nat × Int × Option Int) := do
+  let receiverDelta ← entry.receiver.resolve receiverWords
+  let result ← match result with
+    | none => some none
+    | some value => (entry.result.resolve resultWords).map fun delta => some (value + delta)
+  return (entry.target, receiver + receiverDelta, result)
+
+theorem RawEntry.normalization_exact (raw : RawEntry) (receiverWords resultWords : List Int)
+    (entry : Entry) (known : raw.normalized receiverWords resultWords = some entry)
+    (receiver : Int) (result : Option Int) :
+    raw.invoke receiverWords resultWords receiver result = some (entry.invoke receiver result) := by
+  cases recv : raw.receiver.resolve receiverWords <;>
+    cases ret : raw.result.resolve resultWords <;>
+    simp [normalized, RawEntry.invoke, Entry.invoke, recv, ret] at known ⊢
+  subst entry
+  cases result <;> rfl
+
+theorem RawEntry.null_does_not_read_result_word (raw : RawEntry)
+    (receiverWords a b : List Int) (receiver : Int) :
+    raw.invoke receiverWords a receiver none = raw.invoke receiverWords b receiver none := rfl
+
+-- The secondary-method vcall fixture retains a target and changes the
+-- signed displacement at its selected address-point position.
+example :
+    let raw : RawEntry := ⟨1, .tableWord 0 0, .fixed 0⟩
+    raw.invoke [-16] [] 16 none = some (1, 0, none) ∧
+    raw.invoke [8] [] 16 none = some (1, 24, none) := by decide
+
+def dispatch (tables : Tables) (phase : Phase) (slot : Nat)
+    (receiver : Int) (result : Option Int) : Option (Nat × Int × Option Int) :=
+  (lookup tables phase slot).map (fun entry => entry.invoke receiver result)
+
+/-- Equality of the selected relocation target and both adjustments is
+    sufficient for every receiver and nullable result. A non-null result at
+    a known coordinate recovers all three fields. -/
+theorem dispatch_exact (left right : Tables) (phase : Phase) (slot : Nat) :
+    (∀ receiver result, dispatch left phase slot receiver result =
+      dispatch right phase slot receiver result) ↔ lookup left phase slot = lookup right phase slot := by
+  constructor
+  · intro same
+    have observed := same 0 (some 0)
+    cases l : lookup left phase slot <;> cases r : lookup right phase slot <;>
+      simp [dispatch, Entry.invoke, l, r] at observed ⊢
+    rcases observed with ⟨target, receiver, result⟩
+    rename_i a b
+    cases a
+    cases b
+    simp_all
+  · intro same receiver result
+    simp [dispatch, same]
+
+def witnessTables (v : Variant) : Tables :=
+  ⟨[⟨30, 0, 0⟩], [[⟨construction v, 0, 0⟩]]⟩
+
+theorem witness_construction_dispatch (v : Variant) :
+    dispatch (witnessTables v) (.construction 0) 0 0 none = some (construction v, 0, none) := rfl
+
+theorem witness_complete_dispatch (v : Variant) :
+    dispatch (witnessTables v) .complete 0 0 none = some (30, 0, none) := rfl
+
 end AbiLean.SysvCxxVttDispatch

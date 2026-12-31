@@ -170,9 +170,19 @@ def replay(roots: list[Path], directory: Path, *, suite: str) -> dict:
         raise ValueError(
             f"missing contextual classes: {set(CONTEXT_RULES) - rows.keys()}"
         )
+    checker_breaks = {
+        name
+        for name, row in rows.items()
+        if row["automatic_load_routes"]
+        or row["automatic_public_routes"]
+        or row["automatic_artifact_routes"]
+    }
+    if missing := rows.keys() - checker_breaks:
+        raise ValueError(f"no two-build checker verdict for {sorted(missing)}")
     return {
         "classes": len(rows),
         "reachable_breaking_classes": len(rows),
+        "checker_breaking_classes": sorted(checker_breaks),
         "automatic_classes": sorted(
             name
             for name, row in rows.items()

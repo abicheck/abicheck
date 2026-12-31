@@ -10,9 +10,10 @@ from pathlib import Path
 from subprocess import check_output, run
 from typing import Any
 
-from abiforge.checkers.sysv_contextual import decide_builds, probe_loads
+from abiforge.checkers.sysv_contextual import compare_builds, decide_builds, probe_loads
 from abiforge.checkers.sysv_contextual_load import static_load_witnesses
 from abiforge.checkers.sysv_contextual_probes import PUBLIC_PROBES, probe_public_paths
+from abiforge.model.sysv_contextual_scenarios import artifact_witnesses
 from abiforge.run.sysv_cxx_reports import compile_frozen_client, observe_frozen_client
 
 
@@ -21,6 +22,14 @@ class Control:
     name: str
     old: object
     new: object
+
+
+def _staged_header(binary: Path, fixture: Path) -> Path:
+    for header in sorted(fixture.glob("*/api.h")):
+        provider = header.with_name("libpilot.so")
+        if provider.is_file() and provider.samefile(binary):
+            return header
+    raise ValueError(f"{binary}: no public header for the staged provider")
 
 
 @dataclass(frozen=True)
@@ -32,6 +41,7 @@ class Case:
     source_roots: tuple[Path, Path] | None = None
     source_binary: str = "libpilot.so"
     load_root: str | None = None
+    load_inputs: dict[str, tuple[Path, Path]] | None = None
 
     def verify(self, expected: dict[str, bool]) -> dict[str, Any]:
         pairs = {
@@ -111,9 +121,11 @@ class Case:
         load_routes = []
         static_load_routes = []
         if self.load_root is not None:
+            load_pairs = pairs | (self.load_inputs or {})
+            load_findings = compare_builds(load_pairs) if self.load_inputs else findings
             load_routes = [
                 asdict(route)
-                for route in probe_loads(pairs, [self.load_root], findings)
+                for route in probe_loads(load_pairs, [self.load_root], load_findings)
                 if route.target is not None
                 and route.target[0] == self.name
                 and route.breaks
@@ -122,7 +134,7 @@ class Case:
                 raise ValueError(
                     f"{self.name}: native checker did not establish the load failure"
                 )
-            if static_load_witnesses(pairs, [self.load_root], findings):
+            if static_load_witnesses(load_pairs, [self.load_root], load_findings):
                 raise ValueError(
                     f"{self.name}: static loader accepted an incomplete runtime scope"
                 )
@@ -144,9 +156,9 @@ class Case:
             static_load_routes = [
                 asdict(route)
                 for route in static_load_witnesses(
-                    pairs,
+                    load_pairs,
                     [self.load_root],
-                    findings,
+                    load_findings,
                     runtime=runtime,
                 )
                 if route.target is not None
@@ -161,7 +173,24 @@ class Case:
         if self.name in PUBLIC_PROBES:
             role = self.source_binary
             public_header = self.old / "api.h", self.new / "api.h"
-            if self.name == "cxx-local-nested-vtt-routes":
+            probe = PUBLIC_PROBES[self.name]
+            if probe.scope_headers:
+                roles = sorted(
+                    {
+                        finding.component
+                        for finding in findings
+                        if finding.check == self.name
+                    }
+                )
+                role = roles[0]
+                probe_headers = {
+                    name: (
+                        _staged_header(pairs[name][0], self.old.parent),
+                        _staged_header(pairs[name][1], self.old.parent),
+                    )
+                    for name, _ in probe.scope_headers
+                }
+            elif self.name == "cxx-local-nested-vtt-routes":
                 role = "libp.so"
                 header = Path(__file__).parent / "data/vtt_nested_routes/api.hpp"
                 public_header = header, header
@@ -169,13 +198,23 @@ class Case:
                 role = "libconsumer.so"
                 header = self.old.parents[1] / "weak-need-weak-import/api.h"
                 public_header = header, header
+            elif self.name in {
+                "static-guard-late-plt-initializer-preemption",
+                "static-guard-versioned-late-plt-preemption",
+                "static-guard-concurrent-versioned-plt-retry",
+            }:
+                role = "libconsumer.so"
+                header = self.old.parent / "consumer/api.h"
+                public_header = header, header
             elif role in headers:
                 public_header = headers[role]
+            if not probe.scope_headers:
+                probe_headers = {role: public_header}
             public_routes = [
                 asdict(route)
                 for route in probe_public_paths(
                     pairs,
-                    {role: public_header},
+                    probe_headers,
                     [(self.name, role)],
                     findings,
                 )
@@ -188,6 +227,9 @@ class Case:
             "artifacts": artifacts,
             "evidence": sorted({row.finding.level for row in rows if row.finding}),
             "automatic_outcomes": {row.scenario: row.outcome for row in rows},
+            "automatic_artifact_routes": [
+                asdict(route) for route in artifact_witnesses(rows)
+            ],
             "automatic_load_routes": load_routes,
             "static_load_routes": static_load_routes,
             "automatic_public_routes": public_routes,

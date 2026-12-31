@@ -7,4 +7,6 @@ def main : IO Unit := do
   for r in requests do
     let root := summary (outer r)
     let extent := (summary wordTy).size
-    IO.println s!"{r.alignment},{r.count},{r.index},{root.size},{root.alignment},{(selected r).offset},{extent}"
+    let some offset := (selected r).replay
+      | throw (IO.userError s!"missing field offset for index {r.index}")
+    IO.println s!"{r.alignment},{r.count},{r.index},{root.size},{root.alignment},{offset},{extent}"

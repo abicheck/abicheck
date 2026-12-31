@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any, TextIO
 
-from abiforge.model.operation_inventory import STEPS
+from abiforge.model.operation_inventory import PROBES, STEPS
 
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research/standard-space"
@@ -197,6 +197,53 @@ def write_table(stream: TextIO, rows: list[dict[str, str]]) -> None:
     writer.writerows(rows)
 
 
+def l2_blockers(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    measured = {
+        row["class"]: row
+        for row in rows
+        if row["checker_coverage"] == "artifact-diagnostic"
+        and row["condition_levels"] in {"L3", "L4"}
+    }
+    blockers = _unique(_read_rows(RESEARCH / "sysv-l2-blockers.csv"), "class")
+    if blockers.keys() != measured.keys():
+        raise ValueError(f"L2 blocker audit drift: {blockers.keys() ^ measured.keys()}")
+    if any(not row["missing_observation"] for row in blockers.values()):
+        raise ValueError("L2 blocker audit contains an empty observation")
+    fields = ("class", "condition_levels", "minimal_profiles", "evidence")
+    return [
+        {
+            **{key: row[key] for key in fields},
+            "missing_observation": blockers[name]["missing_observation"],
+        }
+        for name, row in measured.items()
+    ]
+
+
+def _interaction_links(rules: dict[str, int]) -> list[tuple[str, str, str]]:
+    inventory = ROOT / "docs/contribute/plans/abiforge-abi-inventory.md"
+    edges = re.findall(
+        r"^\| ([A-Z]+\d+) \| ([A-Z]+\d+) \|",
+        inventory.read_text(encoding="utf-8"),
+        re.M,
+    )
+    campaigns = {
+        edge: name
+        for name, (_, labels) in PROBES.items()
+        for edge in labels.split()
+        if "×" in edge
+    }
+    if len(edges) != len(set(edges)):
+        raise ValueError("duplicate initial interaction")
+    if any(
+        a not in rules or b not in rules or f"{a}×{b}" not in campaigns
+        for a, b in edges
+    ):
+        raise ValueError(
+            "initial interaction lacks a composed campaign or has an unknown rule"
+        )
+    return [(a, b, campaigns[f"{a}×{b}"]) for a, b in edges]
+
+
 def lean_checks(rows: list[dict[str, str]]) -> str:
     def pairs(items: list[dict[str, str]]) -> str:
         return ",\n".join(f"  ({json.dumps(r['class'])}, .{r['slot']})" for r in items)
@@ -205,6 +252,16 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
     added = [r for r in rows if r["native_fixture_floor"] == "fresh-native-probe"]
     rules = _read_rows(RESEARCH / "sysv-boundary-rules.csv")
     rule_pairs = pairs([{"class": r["rule"], "slot": r["slot"]} for r in rules])
+    rule_indices = {row["rule"]: index for index, row in enumerate(rules)}
+    edges = _interaction_links(rule_indices)
+    interactions = ",\n".join(
+        f"  ({json.dumps(a)}, {json.dumps(b)}, {rule_indices[a]}, {rule_indices[b]}, {json.dumps(campaign)})"
+        for a, b, campaign in edges
+    )
+    high_floors = ",\n".join(
+        f"  ({json.dumps(row['class'])}, {row['condition_levels'][1]})"
+        for row in l2_blockers(rows)
+    )
     indices = {row["class"]: index for index, row in enumerate(rows)}
     rule_witnesses = ",\n".join(
         f"  ({json.dumps(row['rule'])}, {indices[row['representative']]}, "
@@ -242,6 +299,19 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
                 f"example : returnRegression (some 0) (some {mask}) = true := by decide",
             )
         )
+    # Compose independently described instruction effects. RET is emitted last
+    # because any subsequent instructions would be unreachable.
+    fragments = [bytes.fromhex(code) for code, _ in machine_cases.values()]
+    for key in range(32):
+        code = b"".join(
+            fragments[bit][:-1] for bit in (0, 2, 3, 4) if key & (1 << bit)
+        ) + (fragments[1] if key & 2 else b"\xc3")
+        decoded = return_state_mask(code)
+        if decoded != key:
+            raise ValueError(f"return representative {key}: decoder reported {decoded}")
+        machine_proofs.append(
+            f"example : returnMask (returnRepresentative ⟨{key}, by decide⟩) = {decoded} := by decide"
+        )
     return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor
@@ -258,6 +328,10 @@ def specificationRules : List (String × Slot) := [
 {rule_pairs}]
 def ruleWitnesses : List (String × Nat × String) := [
 {rule_witnesses}]
+def composedCampaigns : List (String × String × Nat × Nat × String) := [
+{interactions}]
+def measuredAboveL2 : List (String × Nat) := [
+{high_floors}]
 
 private theorem originalNames :
     original.map Prod.fst = AbiLean.CAbiEvidenceFloor.inventory.map Prod.fst := rfl
@@ -283,17 +357,31 @@ example : (specificationRules.map Prod.fst).Nodup := by decide
 example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
+example : composedCampaigns.length = 12 := by decide
+example : (composedCampaigns.map (fun (a, b, _, _, _) => (a, b))).Nodup := by decide
+example : composedCampaigns.all (fun (a, b, left, right, campaign) =>
+  specificationRules[left]?.map Prod.fst == some a &&
+  specificationRules[right]?.map Prod.fst == some b &&
+  a != b && !campaign.isEmpty) = true := by decide
+example : (measuredAboveL2.map Prod.fst).Nodup := by decide
+example : (measuredAboveL2.filter (fun row => row.2 == 3)).length = 23 := by decide
+example : (measuredAboveL2.filter (fun row => row.2 == 4)).length = 15 := by decide
+example : measuredAboveL2.length = 38 := by decide
 {return_checks}
 """
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lean", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--lean", action="store_true")
+    output.add_argument("--l2-blockers", action="store_true")
     args = parser.parse_args()
     rows = audit()
     if args.lean:
         print(lean_checks(rows))
+    elif args.l2_blockers:
+        print(json.dumps(l2_blockers(rows), indent=2))
     else:
         import sys
 

@@ -99,6 +99,17 @@ mutual
     | first :: rest => pieces first ++ overlay rest
 end
 
+/-- Layout and classification compose at any member boundary, with the
+    same cursor advance in the placement pass as in the record layout. -/
+theorem place_append (packed : Bool) (start : Nat) (left right : List Ty) :
+    place packed start (left ++ right) =
+      place packed start left ++
+        place packed (RecursiveLayout.endFrom start (memberLayouts packed left)) right := by
+  induction left generalizing start with
+  | nil => rfl
+  | cons child rest ih =>
+    simp [place, memberLayouts, RecursiveLayout.endFrom, ih, List.append_assoc]
+
 def touches (lane : Nat) (p : Piece) : Bool :=
   decide (p.offset < 8 * (lane + 1) ∧ 8 * lane < p.offset + p.size)
 
@@ -218,6 +229,39 @@ def lower (t : Ty) : Arg :=
     if ps.any Piece.unaligned then .memory slots
     else .classified slots ((List.range slots).filterMap fun lane => transportWord (classifyLane lane ps))
 
+/-- An observation at the layout/classification boundary. Only the first
+    two lanes can influence register transport in this fragment. Keep the
+    total extent in eightbytes because MEMORY transport uses it. -/
+structure ClassificationFacts where
+  slots : Nat
+  unaligned : Bool
+  first : Lane
+  second : Lane
+
+def classificationFacts (t : Ty) : ClassificationFacts :=
+  ⟨slotsFor t, hasUnaligned t, classifyLane 0 (pieces t), classifyLane 1 (pieces t)⟩
+
+def ClassificationFacts.lower (f : ClassificationFacts) : Arg :=
+  if 2 < f.slots || f.unaligned then .memory f.slots
+  else
+    let lanes := if f.slots = 0 then [] else if f.slots = 1 then [f.first] else [f.first, f.second]
+    .classified f.slots (lanes.filterMap transportWord)
+
+theorem lower_from_classificationFacts (t : Ty) : (classificationFacts t).lower = lower t := by
+  unfold ClassificationFacts.lower classificationFacts lower hasUnaligned
+  dsimp only
+  cases h : slotsFor t with
+  | zero => simp
+  | succ k =>
+    cases k with
+    | zero => simp [show List.range 1 = [0] by decide, List.filterMap_cons]
+    | succ k =>
+      cases k with
+      | zero => simp [show List.range 2 = [0, 1] by decide, List.filterMap_cons]
+      | succ k =>
+        have large : 2 < k + 1 + 1 + 1 := by omega
+        simp [large]
+
 def allocateTypes (state : State) (ts : List Ty) : List (List Slot) × State :=
   SysvCallAllocation.allocate state (ts.map lower)
 
@@ -244,6 +288,13 @@ theorem equivalentLayouts (left right : Ty) (same : lower left = lower right)
     (state : State) (head tail : List Ty) :
     allocateTypes state (head ++ left :: tail) = allocateTypes state (head ++ right :: tail) := by
   simp [allocateTypes, List.map_append, same]
+
+theorem facts_preserve_signature (s : State) (left right : List Ty)
+    (same : left.map classificationFacts = right.map classificationFacts) :
+    allocateTypes s left = allocateTypes s right := by
+  have lowered := congrArg (List.map ClassificationFacts.lower) same
+  simp only [List.map_map, Function.comp_def, lower_from_classificationFacts] at lowered
+  simp [allocateTypes, lowered]
 
 def byte := Ty.scalar .u8
 def half := Ty.scalar .u16
@@ -427,7 +478,7 @@ def transportLabel : Arg → String
 
 def csvRow (name : String) (t : Ty) : String :=
   let s := layout t
-  String.intercalate "," [name, toString s.size, toString s.alignment, transportLabel (lower t),
+  String.intercalate "," [name, toString s.size, toString s.alignment, transportLabel (classificationFacts t).lower,
     toString (slotsFor t)]
 
 
@@ -440,6 +491,21 @@ def resultRegisters (arg : Arg) : Option (List Slot) :=
 
 def resultEntry (arg : Arg) : State :=
   if registerEligible arg then ⟨0, 0, 0⟩ else ⟨1, 0, 0⟩
+
+def signature (result : Ty) (args : List Ty) : Option (List Slot) × (List (List Slot) × State) :=
+  (resultRegisters (lower result), allocateTypes (resultEntry (lower result)) args)
+
+def signatureFromFacts (result : ClassificationFacts) (args : List ClassificationFacts) :
+    Option (List Slot) × (List (List Slot) × State) :=
+  (resultRegisters result.lower, allocate (resultEntry result.lower) (args.map ClassificationFacts.lower))
+
+/-- The same classification projection covers the return route and the
+    whole argument list, including register pressure from a hidden sret. -/
+theorem signature_from_facts (result : Ty) (args : List Ty) :
+    signatureFromFacts (classificationFacts result) (args.map classificationFacts) =
+      signature result args := by
+  simp [signatureFromFacts, signature, allocateTypes, List.map_map, Function.comp_def,
+    lower_from_classificationFacts]
 
 /-- In every finite named continuation, the hidden result pointer has
     exactly the placement effect of a leading INTEGER argument. -/
@@ -599,7 +665,7 @@ def resultLabel : Slot → String
   | .stack i => "stack" ++ toString i
 
 def returnCsvRow (name : String) (t : Ty) : String :=
-  let arg := lower t
+  let arg := (classificationFacts t).lower
   let route := match resultRegisters arg with
     | none => "rdi->rax"
     | some slots => String.intercalate "+" (slots.map resultLabel)

@@ -150,7 +150,11 @@ def main() -> None:
     try:
         pairs, source = _pairs(args.component), _pairs(args.compile_db)
         headers = _pairs(args.public_header)
-        probe_only = {role for _, role in args.probe_public} - source.keys()
+        probe_only = (
+            (headers.keys() & pairs.keys()) - source.keys()
+            if args.probe_public
+            else set()
+        )
         if args.contract is None and not args.auto:
             findings = compare_builds(pairs, source_pairs=source, clang=args.clang)
         else:

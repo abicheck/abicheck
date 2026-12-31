@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from abiforge.checkers.sysv_contextual_probes import PROBE_SOURCES
 from abiforge.model.calibration import Source
 from abiforge.model.sysv_cxx_unique_retention import PROFILES, Profile
 from abiforge.model.sysv_cxx_unique_static import SYMBOL, binding
@@ -19,42 +20,7 @@ from abiforge.run.sysv_cxx_elf_versions import _readelf
 from abiforge.run.sysv_cxx_reports import observe_frozen_client
 from abiforge.run.sysv_cxx_unique_static import _compare, audit_counter_binding
 
-_CLIENT = r"""
-#include <cstdio>
-#include <cstring>
-#include <dlfcn.h>
-
-constexpr char library[] = "./libpilot.so";
-constexpr char symbol[] = "_ZN7CounterILi7EE5valueE";
-
-int main(int argc, char** argv) {
-    if (argc != 2) return 1;
-    const bool lookup = std::strcmp(argv[1], "lookup") == 0;
-    if (!lookup && std::strcmp(argv[1], "load-only") != 0) return 2;
-    constexpr int mode = RTLD_NOW | RTLD_LOCAL;
-    void* original = dlopen(library, mode);
-    if (!original) return 3;
-    int before = 0;
-    if (lookup) {
-        auto value = static_cast<int*>(dlsym(original, symbol));
-        if (!value) return 4;
-        before = *value;
-        *value = 43;
-    }
-    if (dlclose(original) != 0) return 5;
-    void* probe = dlopen(library, mode | RTLD_NOLOAD);
-    const bool retained = probe != nullptr;
-    if (probe && dlclose(probe) != 0) return 6;
-
-    void* reopened = dlopen(library, mode);
-    if (!reopened) return 7;
-    const auto value = static_cast<const int*>(dlsym(reopened, symbol));
-    if (!value) return 8;
-    const int after = *value;
-    if (dlclose(reopened) != 0) return 9;
-    std::printf("%d %d %d\n", before, retained, after);
-}
-"""
+_CLIENT = (PROBE_SOURCES / "unique-retention.cpp").read_text(encoding="utf-8")
 
 
 def _provider(folder: Path, *, unique: bool, release: bool = False) -> dict[str, Any]:
@@ -89,7 +55,17 @@ def _freeze(root: Path, compiler: str) -> Path:
     source.write_text(_CLIENT, encoding="utf-8")
     executable = root / "frozen"
     subprocess.run(
-        [compiler, "-O2", "-std=c++17", source.name, "-ldl", "-o", executable.name],
+        [
+            compiler,
+            "-O2",
+            "-std=c++17",
+            "-I",
+            "release",
+            source.name,
+            "-ldl",
+            "-o",
+            executable.name,
+        ],
         cwd=root,
         check=True,
         timeout=30,
