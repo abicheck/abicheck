@@ -205,3 +205,4 @@ cross-dso-rtti-identity,run-protocol,rtti,conditional,L0,L0+lookup-scope+identit
 glibcxx-string-capacity,access-storage,representation,conditional,L0,L0+old-allocation-contract,fresh-native-probe,"[[""elf""]]",Whether the consumer allocates using the old string representation in the probed dual-ABI configuration.,tests/test_sysv_boundary_witnesses.py::test_glibcxx_string_capacity_across_the_boundary
 callee-saved-gpr-combinations,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_saved_register_matrix
 versioned-tls-alias-first-use,access-storage,tlsAddress,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_versioned_tls_alias_initialization
+partial-return-regression,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_new_sysv_loss_despite_existing_violation

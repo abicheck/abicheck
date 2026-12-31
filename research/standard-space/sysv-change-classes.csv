@@ -1,0 +1,77 @@
+id,source,predicate,scope,witnesses
+binding.default,S2,version selected for an unversioned lookup,abi,cxx-elf-default-version-switch
+binding.definition,S4,ELF definition eligibility under changed binding or symbolic lookup,abi,template-static-gnu-unique-binding static-guard-gnu-unique-to-weak elf-tls-symbolic-interposition
+binding.kind,B1 D2,required TLS relocation versus ordinary object definition,abi,elf-tls-storage-kind
+binding.name,S1 M1 M2,availability of a required external lookup key,abi,static-guard-export-removal elf-required-export-removed cxx-abi-tag-linkage-name cxx-inline-namespace-linkage-name
+binding.plt,S4 S2,PLT resolution before or after a competing provider enters scope,context,static-guard-late-plt-initializer-preemption static-guard-versioned-late-plt-preemption static-guard-concurrent-versioned-plt-retry
+binding.rescue,S2 S4,availability of a requested version in the effective scope at relocation time,context,static-guard-needed-version-symbol-resolution static-guard-transitive-version-needs-only-provider static-guard-weak-import-with-version-need
+binding.scope,S4,first eligible definition under specified loader scopes or namespaces,context,template-static-namespace-sharing weak-static-guard-load-scope mixed-static-guard-load-scope static-guard-third-provider-preemption static-guard-late-third-provider-preemption static-guard-namespace-sharing elf-tls-dlopen-scope-and-promotion elf-tls-dlmopen-namespace-isolation
+binding.thunk,S1 V2,availability of an exported adjusting destructor thunk,abi,secondary-complete-destructor-thunk-export secondary-deleting-destructor-thunk-export virtual-base-complete-destructor-thunk-export virtual-base-deleting-destructor-thunk-export
+binding.version,S2,availability of a named version of a definition,abi,cxx-elf-alias-retirement elf-tls-hook-version-binding
+call.callback,K2 C1,argument or result transport at a call through a callback pointer,abi,sysv-flexible-array-callback-transport
+call.indirect-result,C2 R2,change in required result storage due to nontrivial return type,abi,nontrivial-destructor-return gcc-inherited-immovable-argument
+call.invisible,R2,argument transport changes between a direct value and an invisible reference,abi,cxx-sysv-invisible-call-composition cxx-wide-vector-prefix-invisible-reference nontrivial-copy-parameter move-constructor-call-transport gcc-inherited-immovable-argument
+call.named,C1 L3,ordered argument locations and register classes,abi,sysv-named-call-allocation-composition sysv-recursive-aggregate-classification sysv-packed-aggregate-classification sysv-union-transport-composition sysv-bit-field-transport-composition sysv-nested-bit-field-transport sysv-packed-bit-field-transport sysv-unnamed-bit-field-compiler-transport sysv-union-named-bit-field-transport sysv-union-zero-width-bit-field-compiler-transport member-pointer-parameter-width nested-eightbyte-order nested-eightbyte-register-class cxx-wide-vector-target-argument cxx-wide-vector-local-target-argument cxx-wide-vector-local-target-two-arguments cxx-vector512-local-target-argument cxx-vector512-local-target-two-arguments cxx-vector512-mixed-width-arguments cxx-vector512-tu-argument
+call.result,C2,result registers or hidden buffer,abi,sysv-aggregate-return-composition sysv-x87-transport-composition cxx-wide-vector-target-return cxx-wide-vector-local-target-return cxx-vector512-local-target-return cxx-vector512-tu-return
+call.result-storage,C2,alignment required of caller-allocated hidden result storage,abi,sysv-aligned-hidden-result-storage
+call.spill,C3,"stack placement after register exhaustion, aggregate rollback or alignment",abi,sysv-full-width-vector-stack-composition sysv-overaligned-record-stack-composition cxx-wide-vector-sse-pressure cxx-wide-vector-mixed-bank-rollback cxx-wide-vector-prefix-reclassification cxx-wide-vector-sret-mixed-bank-rollback cxx-wide-vector-local-target-last-xmm-pair cxx-wide-vector-local-target-mixed-rollback cxx-wide-vector-local-target-partial-stack cxx-wide-vector-local-target-sret-rollback cxx-vector512-local-target-mixed-rollback cxx-vector512-local-target-sret-rollback cxx-vector512-local-target-xmm-pressure cxx-vector512-local-target-ymm-pressure
+call.varargs,C4,argument class and next fetch location for a fixed selector,abi,sysv-variadic-cursor-composition copy cross-tu indirect format-selector format-string
+dispatch.construction,V4,construction or destruction table selected for a subobject,abi,cxx-named-vtt-construction-dispatch cxx-stripped-vtt-construction-dispatch cxx-named-vtt-lifetime-dispatch cxx-stripped-vtt-lifetime-dispatch cxx-exported-nested-vtt-routes cxx-local-nested-vtt-routes
+dispatch.destructor-effect,V1 R1,different effect at a retained secondary complete or deleting destructor slot,behavior,hidden-secondary-complete-destructor-slot hidden-secondary-deleting-destructor-slot hidden-virtual-base-complete-destructor-slot hidden-virtual-base-deleting-destructor-slot
+dispatch.receiver,V2,receiver address calculated from a vcall displacement,abi,virtual-base-destructor-vcall-word virtual-base-method-vcall-word covariant-virtual-receiver-vcall-word local-covariant-virtual-receiver-vcall-word
+dispatch.result,V3,covariant result address including the zero-adjustment control,abi,covariant-virtual-result-vbase-word local-covariant-virtual-result-vbase-word covariant-virtual-result-local-rtti-vbase-word covariant-virtual-result-local-base-rtti-vbase-word covariant-virtual-result-local-leaf-rtti-vbase-word covariant-virtual-result-local-nonleaf-rtti-vbase-word covariant-virtual-result-local-primary-vtable-word covariant-virtual-result-without-anchors covariant-virtual-result-with-unnamed-thunk offset-zero-covariant-narrowing adjusted-covariant-return virtual-base-covariant-return
+dispatch.slot,V1,dispatch through a fixed virtual slot reaches the required override,abi,virtual-slots cxx-virtual-diamond-dispatch
+exception.catch,E3,handler selection or adjusted catch object,abi,exported-rtti-base-catch declared-base-catch declared-diamond-base-catch declared-diamond-public-path-catch declared-diamond-joint-catch declared-diamond-private-path-catch declared-diamond-ranked-joint-catch declared-diamond-outer-access-catch declared-diamond-full-runtime-catch
+exception.cleanup,E4,cleanup callback delivered during unwinding or after catch,protocol,hidden-unwind-cleanup
+exception.lifetime,Itanium EH §§2.4-2.5,retention of an exception or thread of final release,protocol,hidden-exception-retention hidden-exception-destruction-thread
+exception.selection,Itanium EH §2.5,exception type thrown or rethrown under the same operation,protocol,hidden-exception-selection hidden-nested-rethrow
+exception.unload,Itanium EH §1.4 and glibc dl-close.c,availability of exception destruction code after provider close,context,hidden-exception-provider-unload
+lifetime.cleanup,R1,destruction route for placement or owned objects,protocol,hidden-placement-cleanup hidden-virtual-deallocation
+lifetime.cookie,R3,cookie padding between allocation base and first array element,abi,array-cookie-user-pointer
+lifetime.variant,R1,required destructor entry variant,abi,deleting-destructor-export complete-destructor-export base-destructor-export
+load.dependency,S3,new dependency absent in the chosen deployment,context,dependency-dso-unavailable
+load.fallback,D3 S2,admission of an unversioned provider with a strong version need,context,static-guard-unversioned-needed-fallback
+load.image,I1,image class or machine incompatible with the target loader,abi,elf-image-target-mismatch
+load.nodelete,glibc dl-close.c,DF_1_NODELETE retention after last close,abi,elf-tls-nodelete-retention
+load.version,D3,admission under version requirements,abi,static-guard-needed-version-node-gate static-guard-weak-version-need-gate cxx-elf-node-retirement elf-tls-hook-version-node elf-tls-weak-version-need-gate
+member.data,M3,stored data-member displacement and base conversion,abi,declared-member-pointer-base-adjustment stored-member-pointer-offsets
+member.pointer,M4,pointer-to-member function receiver adjustment after base conversion,abi,declared-member-pointer-base-adjustment
+member.selection,M3 M4,different member or null selected under an unchanged representation,behavior,hidden-data-member-pointer hidden-function-member-pointer
+object.base,H1,address of a nonvirtual base,abi,base-offsets
+object.bit-field,L3,signed or unsigned decoding of the same bit-field slice,abi,sysv-named-bit-field-signedness
+object.empty,H2,placement of an empty base subject to type identity constraints,abi,empty-base-addresses mixed-empty-base-address-conflict
+object.member,L2 A3,field byte displacement,abi,c-declaration cxx-declaration
+object.overlap,L4,overlapping member address or identity,abi,overlapping-member-padding-address overlapping-empty-member-identity nested-overlapping-member-tail-padding
+object.rounding,A4,rounded size used as the stride of a complete object,abi,enclosing-tail-rounding-stride
+object.scalar,L1,encoded scalar representation in storage,abi,scalar-storage-representation
+object.stdlib,D4,capacity of old caller-provided storage under libstdc++ dual ABI,context,glibcxx-string-capacity
+object.stride,A2,distance between successive rows of a flexible array,abi,sysv-flexible-array-row-stride
+object.tail,A1 H2,placement in base tail padding,abi,base-tail-padding-address nested-base-tail-padding
+object.virtual-base,H3 H4,virtual base membership or displacement,abi,virtual-base-offsets virtual-diamond-offsets virtual-base-insertion virtual-base-removal indirect-virtual-base-insertion indirect-virtual-base-removal indirect-virtual-base-relocation
+protocol.callback,application contract,callback invocation protocol,protocol,callback
+protocol.capacity,application contract,required caller buffer size,protocol,capacity
+protocol.lifecycle,application contract,permitted order of operations,protocol,lifecycle
+protocol.ownership,application contract,allocation owner or release responsibility,protocol,ownership
+return.direction,P3,clear direction flag on return,abi,direction-flag-on-return callee-saved-gpr-combinations
+return.gpr,P1,"preservation of RBX, RBP or R12-R15",abi,callee-saved-rbx callee-saved-gpr-combinations partial-return-regression
+return.mxcsr,P4,MXCSR control bits,abi,mxcsr-control-state callee-saved-gpr-combinations
+return.rsp,P2,stack position after return,abi,stack-restoration callee-saved-gpr-combinations
+return.x87-control,P5,x87 control word,abi,x87-control-state callee-saved-gpr-combinations
+return.x87-mode,P6,x87 mode following register-only MMX PXOR with or without EMMS,abi,callee-saved-gpr-combinations
+rtti.cast,E2,valid dynamic cast fails or reaches a different subobject,abi,declared-dynamic-cast hidden-dynamic-cast exported-rtti-dynamic-cast
+rtti.identity,E1,typeinfo address coalescing under the chosen lookup scope,context,cross-dso-rtti-identity
+runtime.guard,R4,publication of a static during concurrent initialization,protocol,hidden-static-guard-concurrent-publication
+runtime.reentry,R4,reentry via another guard during a callback,protocol,hidden-static-guard-cross-slot-reentry
+runtime.retention,S4 glibc dl-close.c,retention across close and reload under specified lookups and live references,context,template-static-gnu-unique-lookup-retention hidden-tls-pending-dlclose hidden-tls-dlmopen-close-and-reload hidden-tls-two-worker-close-and-reload
+runtime.retry,R4,initialization reattempt after one or more exceptions,protocol,hidden-static-guard-exception-retry hidden-static-guard-abort-with-waiter hidden-static-guard-repeated-abort-with-waiters
+runtime.tls-hook,D2 D3,thread teardown registered by an available weakly required versioned initializer,context,elf-tls-weak-version-need-lifecycle
+source.designator,C++20 [dcl.init.list],designated initializer invalid after reorder with preserved addresses,api,overlapping-empty-member-designator-order
+storage.alias,B2 D2,previously shared exported addresses diverge,abi,exported-object-alias-split versioned-tls-alias-first-use
+storage.alignment,B3,effective storage alignment falls below the old requirement,abi,elf-tls-object-alignment
+storage.extent,D1,byte extent of retained ordinary or thread-local storage,abi,elf-tls-symbol-size elf-exported-object-extent
+tls.exit,R4,thread exit callback or destructor membership,protocol,hidden-tls-thread-exit-callback hidden-cross-dso-tls-destructor-membership hidden-reentrant-tls-destructor-registration
+tls.exit-order,R4,relative order of thread exit notifications,protocol,hidden-cross-dso-tls-destructor-order hidden-reentrant-tls-destructor-order
+tls.first-use,D2,resolution of a required TLS initialization hook,abi,elf-tls-initializer-required-binding
+tls.initial-value,D2,initial thread-local value changes without a transport change,behavior,hidden-tls-initial-value
+tls.weak,D2,first access with an unresolved weak hook before or after other initialization,context,tls-initializer-weak-first-access
+value.embedded,K1,different interpretation of an enumerator already embedded by the caller,context,compiled-enum-value

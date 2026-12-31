@@ -40,6 +40,7 @@ from .compare.elf_version_floor import (
 )
 from .compare.elf_visibility_change import elf_visibility_change
 from .compare.sycl_runtime_objects import is_sycl_runtime_header_object
+from .compare.sysv_return import return_operands
 from .compare.unbound_version_node import unbound_node_grade
 from .diff_helpers import make_change
 from .diff_versioning import (  # noqa: F401 — re-exported for existing callers
@@ -52,7 +53,6 @@ from .model.change import Change
 from .model.change_catalog.kinds import ChangeKind
 from .model.elf_facts import SymbolBinding, SymbolType
 from .model.identity import EntityId
-from .model.sysv_return_state import STATE_NAMES
 from .name_classification import is_stdlib_local_name_symbol
 
 # Module-level constant: ELF visibility values that form the default<->protected pair (case51).
@@ -272,16 +272,14 @@ def _diff_elf_symbol_metadata(
     changes.extend(exported_storage_alias_changes(old_elf, new_elf))
     old_states = old_elf.sysv_return_states or {}
     for name, violations in (new_elf.sysv_return_states or {}).items():
-        if violations and old_states.get(name) == 0:
-            affected = ", ".join(
-                label for bit, label in STATE_NAMES.items() if violations & bit
-            )
+        operands = return_operands(old_states.get(name), violations)
+        if operands is not None:
             changes.append(
                 make_change(
                     ChangeKind.SYSV_RETURN_STATE_VIOLATED,
                     symbol=name,
-                    old="ABI state preserved",
-                    new=affected,
+                    old=operands[0],
+                    new=operands[1],
                 )
             )
 

@@ -153,6 +153,14 @@ def _gpr_instruction(code: bytes, state: _Machine) -> int | None:
 
 
 def _instruction(code: bytes, state: _Machine) -> int | None:
+    # Register-only PXOR mm,mm marks all x87 tags valid. Even when
+    # both operands coincide, the mode change remains until EMMS.
+    if len(code) >= 3 and code.startswith(b"\x0f\xef") and code[2] >= 0xC0:
+        state.changed |= ReturnState.MMX
+        return 3
+    if code.startswith(b"\x0f\x77"):
+        state.changed &= ~ReturnState.MMX
+        return 2
     if code.startswith(_ENDBR64):
         return len(_ENDBR64)
     if code[0] in (0x90, 0xFC, 0xFD):

@@ -1,41 +1,53 @@
-rule,slot,representative,scope
-L1,representation,scalar-storage-representation,Scalar object representation
-L2,address,c-declaration,Field offset
-L3,representation,sysv-packed-bit-field-transport,Bit-field layout observed through call transport
-L4,address,overlapping-member-padding-address,Overlapping members
-A1,address,nested-base-tail-padding,Nested base layout
-A2,address,sysv-flexible-array-row-stride,Trailing rows
-A3,address,c-declaration,Indexed member offset
-A4,extent,enclosing-tail-rounding-stride,Tail rounding changes stride with fixed member offsets
-C1,argument,sysv-named-call-allocation-composition,Named argument allocation
-C2,result,sysv-aggregate-return-composition,Aggregate result
-C3,stack,sysv-overaligned-record-stack-composition,Over-aligned stack argument
-C4,varargs,sysv-variadic-cursor-composition,Variadic cursor
-H1,address,base-offsets,Base placement
-H2,address,base-tail-padding-address,Tail padding
-H3,adjustment,virtual-base-offsets,Virtual-base offset
-H4,adjustment,indirect-virtual-base-relocation,Indirect virtual-base conversion
-V1,virtualSlot,virtual-slots,Slot order
-V2,adjustment,secondary-complete-destructor-thunk-export,Secondary receiver thunk
-V3,adjustment,adjusted-covariant-return,Return adjustment
-V4,constructionTable,cxx-named-vtt-construction-dispatch,Construction-time target
-M1,name,cxx-abi-tag-linkage-name,ABI-tagged C++ name
-M2,name,cxx-inline-namespace-linkage-name,Inline namespace name
-M3,representation,stored-member-pointer-offsets,Stored data-member pointer
-M4,memberPointer,hidden-function-member-pointer,Virtual member-function pointer
-R1,lifetime,hidden-placement-cleanup,Placement destructor route
-R2,argument,cxx-sysv-invisible-call-composition,Invisible reference
-R3,arrayCookie,array-cookie-user-pointer,Pointer past the array cookie
-R4,guard,hidden-static-guard-exception-retry,Failed initialization and retry
-E1,rtti,cross-dso-rtti-identity,Typeinfo address coalescing across DSOs
-E2,rtti,hidden-dynamic-cast,Runtime cross-cast
-E3,unwind,declared-base-catch,Base catch
-E4,unwind,hidden-unwind-cleanup,Cleanup while unwinding
-S1,name,elf-required-export-removed,Required definition disappears
-S2,version,cxx-elf-alias-retirement,Versioned alias disappears
-S3,dependency,dependency-dso-unavailable,Mandatory DT_NEEDED DSO
-S4,bindingIdentity,mixed-static-guard-load-scope,Guard binding under loader scope
-D1,extent,elf-exported-object-extent,Dynamic symbol size
-D2,tlsAddress,elf-tls-storage-kind,TLS versus ordinary storage
-D3,versionAdmission,static-guard-needed-version-node-gate,Local GNU version requirement gate
-D4,representation,glibcxx-string-capacity,Old capacity under libstdc++ dual ABI
+rule,slot,representative,scope,anchor,premise,facts,feeds,interaction
+L1,representation,scalar-storage-representation,Scalar object representation,AMD64 §3.1.2,scalar or enum crosses a storage boundary,"DWARF encoding, width and signedness",C4,default promotions determine the type fetched by va_arg
+L2,address,c-declaration,Field offset,"AMD64 §3.1.2, Itanium §2.4",complete record is read by field,DW_AT_data_member_location and type width,C1,a misaligned field can force the whole argument to memory
+L3,representation,sysv-packed-bit-field-transport,Bit-field layout observed through call transport,"AMD64 §§3.1.2, 3.2.3",bit-field lies in a transported aggregate,"DW_AT_data_bit_offset, bit size and containing eightbytes",C1,a field crossing an eightbyte affects both class merges
+L4,address,overlapping-member-padding-address,Overlapping members,"Itanium §§2.1, 2.4, C++20 [intro.object]",potentially overlapping subobjects,"compiler record layout, empty identities and data size",H2,empty-type address conflicts can veto tail reuse
+A1,address,nested-base-tail-padding,Nested base layout,Itanium §§2.2–2.4,nested complete object or base,"nested record alignment, size, data size and base offsets",A4,an inner alignment increase can grow only the outer stride
+A2,address,sysv-flexible-array-row-stride,Trailing rows,"AMD64 §3.1.2, C17 §6.5.6",array has at least two elements,DWARF element size and array subrange,A3,a stride change shifts a field at every positive index
+A3,address,c-declaration,Indexed member offset,"C17 §§6.5.2.1, 6.5.2.3",client addresses a member of an array element,"index, stride and member offset",L2,stride and field changes can cancel at one index but diverge at another
+A4,extent,enclosing-tail-rounding-stride,Tail rounding changes stride with fixed member offsets,"AMD64 §3.1.2, Itanium §2.4",record used as an element or nested member,complete size rounded to alignment,D1,a larger element can exceed an old copy relocation extent
+C1,argument,sysv-named-call-allocation-composition,Named argument allocation,AMD64 §3.2.3,named argument in a prototype,"compiler classes, GP/SSE counters and stack cursor",C3,a missing register rolls back the entire multi-class allocation
+C2,result,sysv-aggregate-return-composition,Aggregate result,"AMD64 §3.2.3, Itanium §3.1.3",aggregate returned across a call,return classes and indirect result location,C1,an indirect result consumes the first integer register before arguments
+C3,stack,sysv-overaligned-record-stack-composition,Over-aligned stack argument,AMD64 §§3.2.2–3.2.3,argument requires stack placement,stack phase and largest required argument alignment,C4,overflow_arg_area advances through padding before the next fetch
+C4,varargs,sysv-variadic-cursor-composition,Variadic cursor,AMD64 §3.5.7,variadic argument fetched by callee,"AL upper bound, gp_offset, fp_offset and overflow pointer",C1,named argument consumption changes the first anonymous argument location
+H1,address,base-offsets,Base placement,Itanium §2.4,non-primary base is externally reachable,DW_TAG_inheritance locations and primary base selection,V2,secondary thunk must compensate for the new base position
+H2,address,base-tail-padding-address,Tail padding,"Itanium §§2.1, 2.4",base data size differs from complete extent,"compiler dsize, nvsize and empty subobject identity",H1,a non-primary base may start before the prior base ends
+H3,adjustment,virtual-base-offsets,Virtual-base offset,Itanium §§2.4–2.5,virtual base is reached through a live vptr,signed vbase entries and address points,V4,construction tables use the virtual offsets of the complete object
+H4,adjustment,indirect-virtual-base-relocation,Indirect virtual-base conversion,"Itanium §§2.4–2.5, 3.2",conversion path has multiple inheritance edges,ordered fixed and vbase displacements,M4,the converted member pointer adds its adjustment before dispatch
+V1,virtualSlot,virtual-slots,Slot order,Itanium §2.5.2,consumer dispatches at a fixed slot,"vtable address point, index and relocation target",M4,a virtual member pointer encodes the byte offset of that slot plus one
+V2,adjustment,secondary-complete-destructor-thunk-export,Secondary receiver thunk,Itanium §3.2.3,final overrider accepts an adjusted receiver,thunk instructions and signed vcall adjustment,R1,a deleting destructor must receive the complete object
+V3,adjustment,adjusted-covariant-return,Return adjustment,"Itanium §§2.5.2, 3.2",covariant result needs a base conversion,return thunk and null-preserving offset,H3,a non-null virtual base result uses the returned object's vbase entry
+V4,constructionTable,cxx-named-vtt-construction-dispatch,Construction-time target,Itanium §2.6,constructor or destructor installs a temporary address point,"VTT relocations, phase, address point and subobject",V2,the same virtual entry can adjust this differently during construction
+M1,name,cxx-abi-tag-linkage-name,ABI-tagged C++ name,"Itanium §5.1, GCC abi_tag",external reference embeds an ABI tag,raw dynsym name and tag spelling,S1,a tag change can remove the exact lookup key
+M2,name,cxx-inline-namespace-linkage-name,Inline namespace name,Itanium §5.1.2,inline namespace or template appears in the linkage name,mangled nested name and template arguments,S2,retaining the version node cannot restore a renamed alias
+M3,representation,stored-member-pointer-offsets,Stored data-member pointer,Itanium §2.3.1,stored pointer to data member,signed ptrdiff_t offset and null encoding,H1,base conversion changes a stored member displacement
+M4,memberPointer,hidden-function-member-pointer,Virtual member-function pointer,Itanium §2.3.2,stored pointer to member function,pointer or virtual slot encoding and this adjustment,V2,the encoded this adjustment composes with the secondary entry thunk
+R1,lifetime,hidden-placement-cleanup,Placement destructor route,"Itanium §§3.1.2.2, 3.3.1, 5.1.4.3","caller uses a base, complete or deleting variant","C1/C2 and D0/D1/D2 exports, hidden VTT parameter",V4,the base variant can consume a VTT supplied by the most derived caller
+R2,argument,cxx-sysv-invisible-call-composition,Invisible reference,"Itanium §§3.1.2.3, 3.1.3.1, AMD64 §3.2.3",nontrivial-for-calls status changes,"complete parameter and result records, copy/move and destructor traits",C2,an invisible return buffer can replace a register result
+R3,arrayCookie,array-cookie-user-pointer,Pointer past the array cookie,Itanium §2.7,array delete needs an element count,"element alignment, destructor and deallocation signature",A2,cookie padding and element stride jointly locate the first destructor
+R4,guard,hidden-static-guard-exception-retry,Failed initialization and retry,"Itanium §§2.8, 3.3.3",dynamic function-local static has a guard,"guard symbol, acquire/release/abort and destructor registration",S4,binding may split a once-only initialization into multiple executions
+E1,rtti,cross-dso-rtti-identity,Typeinfo address coalescing across DSOs,"Itanium §2.9.1, §5.2",consumer observes RTTI identity,"typeinfo relocations, visibility and definition binding",S4,coalescing and preemption select the observed typeinfo object
+E2,rtti,hidden-dynamic-cast,Runtime cross-cast,Itanium §2.9.7,runtime cast traverses a hierarchy,"RTTI base flags, offsets and unique public paths",H3,sharing a virtual base can remove an otherwise ambiguous path
+E3,unwind,declared-base-catch,Base catch,"Itanium §2.9.8, exception ABI §2.5",exception crosses a DSO boundary,"thrown typeinfo, handler table and base adjustment",E2,a public unambiguous base can match a catch with adjusted address
+E4,unwind,hidden-unwind-cleanup,Cleanup while unwinding,"Itanium exception ABI §§1.6, 2.4",unwinder traverses a frame with cleanup,"FDE, LSDA, personality and landing pad",E3,handler search and cleanup phase must agree on the selected frame
+S1,name,elf-required-export-removed,Required definition disappears,"ELF gABI Symbol Table, Symbol Visibility",a dynamic reference requires an eligible definition,"dynsym name, type, visibility and binding",S2,a retained name can fail an exact version request
+S2,version,cxx-elf-alias-retirement,Versioned alias disappears,"GNU ld VERSION, glibc dl-lookup.c",consumer requests a specific or default version,"versym hidden bit, verdef and requested verneed",D3,version-node admission precedes lookup of individual aliases
+S3,dependency,dependency-dso-unavailable,Mandatory DT_NEEDED DSO,"ELF gABI Dynamic Linking, ld.so(8)",a dependency must be loaded,"DT_NEEDED, SONAME, RPATH/RUNPATH and search environment",D3,the selected dependency must advertise the required version
+S4,bindingIdentity,mixed-static-guard-load-scope,Guard binding under loader scope,"ELF gABI Symbol Resolution, glibc dl-lookup.c",multiple definitions or scopes can participate,"binding strength, visibility, namespace and load order",D2,TLS relocation chooses a module before applying a per-thread offset
+D1,extent,elf-exported-object-extent,Dynamic symbol size,"ELF gABI Symbol Table, AMD64 §4.4",exported storage is addressed directly or copied,"st_size, section alignment and relocation class",S1,a surviving name can now denote a smaller object
+D2,tlsAddress,elf-tls-storage-kind,TLS versus ordinary storage,"ELF gABI TLS, AMD64 §10.3",thread-local storage crosses an ELF boundary,"STT_TLS, PT_TLS, relocation model and module identity",R4,guarded TLS first use occurs separately in each selected thread
+D3,versionAdmission,static-guard-needed-version-node-gate,Local GNU version requirement gate,"GNU ld VERSION, glibc dl-version.c",strong version requirement on a resolved dependency,"DT_VERNEED, flags, provider VERDEF and deployed DSO",S4,loader scope can change which provider satisfies a versioned lookup
+D4,representation,glibcxx-string-capacity,Old capacity under libstdc++ dual ABI,"libstdc++ Dual ABI, GCC abi_tag",a libstdc++ object crosses the public boundary,"_GLIBCXX_USE_CXX11_ABI, type layout and exported names",M1,ABI tags expose some representation changes in the linkage name
+I1,image,elf-image-target-mismatch,ELF image admission,"ELF gABI ELF Header, AMD64 §4.1",existing LP64 process maps a replacement,"EI_CLASS, EI_DATA, e_machine and e_type",S3,a resolved path can contain a DSO of an inadmissible class
+B1,bindingKind,elf-tls-storage-kind,Relocation-compatible symbol kind,"ELF gABI Symbol Table, AMD64 §4.4",old relocation requires a specific storage kind,STT_TLS versus STT_OBJECT and relocation class,D2,a TLS lookup requires a module-relative location even at the same name
+B2,aliasIdentity,exported-object-alias-split,Identity of public aliases,"ELF gABI Symbol Table, glibc dl-lookup.c",old names reach one shared cell,"symbol values, defining sections, visibility and versions",S4,interposition can select different definitions for two aliases
+B3,alignment,elf-tls-object-alignment,Address alignment of exported storage,"AMD64 §3.1.2, ELF gABI TLS",caller performs an aligned access,object offset relative to the segment and PT_TLS alignment,D1,a replacement can keep size while weakening the guaranteed alignment
+K1,compiledValue,compiled-enum-value,Numeric discriminator embedded by the caller,"C17 §6.7.2.2, C++20 [dcl.enum]",the provider interprets the old enumerator numerically,enumerator values and use at a protocol boundary,L1,equal representation does not guarantee agreement on the discriminator
+K2,callback,sysv-flexible-array-callback-transport,Callback invocation across the DSO boundary,"AMD64 §3.2.3, Itanium §3.1.2",provider calls a previously accepted function pointer,"callback declaration, argument classes and context position",C1,the callback reverses which build selects the argument locations
+P1,savedRegisters,callee-saved-gpr-combinations,Preserve callee-saved integer registers,AMD64 §3.2.1,caller keeps a live value over a call,"restored entry values of RBX, RBP and R12–R15",P2,a wrong frame displacement can reload a different saved register
+P2,stack,stack-restoration,Restore caller stack position,AMD64 §3.2.2,ordinary SysV caller removes its stack arguments,"RSP delta at normal return, including RET immediate",C3,caller cleanup assumes the callee has not consumed the stack arguments
+P3,controlState,direction-flag-on-return,Clear DF at call and return,AMD64 §3.2.1,ordinary entry and normal return,last reachable STD or CLD,K2,an uncleared flag on a callback edge violates the callback entry condition
+P4,controlState,mxcsr-control-state,Preserve MXCSR controls,AMD64 §3.2.1,caller expects its rounding and exception controls,MXCSR control bits excluding caller-saved status flags,P5,x87 and SSE have independent rounding controls
+P5,controlState,x87-control-state,Preserve x87 control word,AMD64 §3.2.1,caller resumes with live x87 control settings,saved x87 control word and restored value,P6,restoring the control word does not reset the MMX tags
+P6,controlState,callee-saved-gpr-combinations,Restore x87 mode after MMX,AMD64 §3.2.1,MMX was used before an outgoing call or return,last MMX register use versus last EMMS,K2,a callback may use the x87 stack before the original function returns

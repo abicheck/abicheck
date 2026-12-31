@@ -15,6 +15,7 @@ class ReturnState(IntFlag):
     R13 = 128
     R14 = 256
     R15 = 512
+    MMX = 1024
 
 
 STATE_NAMES = {
@@ -28,5 +29,6 @@ STATE_NAMES = {
     ReturnState.R13: "R13",
     ReturnState.R14: "R14",
     ReturnState.R15: "R15",
+    ReturnState.MMX: "x87 mode after MMX",
 }
 STATE_MASK = sum(STATE_NAMES)

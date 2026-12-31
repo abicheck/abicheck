@@ -2,6 +2,7 @@
 """AMD64 assembly for the joint return-state oracle."""
 
 from pathlib import Path
+from subprocess import run
 
 REGISTERS = ("rbx", "rbp", "r12", "r13", "r14", "r15")
 BITS = (0, 5, 6, 7, 8, 9)
@@ -19,11 +20,19 @@ def body(mask: int, *, restore: bool) -> list[str]:
         (8, "fnstcw", "fldcw", 0x400),
     ):
         if mask & bit:
+            if restore:
+                # A separate original word avoids repeating the long XOR
+                # immediate and keeps even the largest control within 96 bytes.
+                ops.append(f"{store} -16(%rsp)")
             ops.extend(
                 [f"{store} -8(%rsp)", f"xorw ${toggle},-8(%rsp)", f"{load} -8(%rsp)"]
             )
             if restore:
-                ops.extend([f"xorw ${toggle},-8(%rsp)", f"{load} -8(%rsp)"])
+                ops.append(f"{load} -16(%rsp)")
+    if mask & 1024:
+        ops.append("pxor %mm0,%mm0")
+        if restore:
+            ops.append("emms")
     if mask & 16:
         ops.append("std")
         if restore:
@@ -40,6 +49,7 @@ def observe(symbol: str) -> list[str]:
         [
             "stmxcsr (%rsp)",
             "fnstcw 4(%rsp)",
+            "emms",  # start each observation with an empty x87 stack
             "mov %rsp,%r10",
             f"call {symbol}@PLT",
             "mov %rsp,%rcx",
@@ -53,6 +63,14 @@ def observe(symbol: str) -> list[str]:
             "setne %dl",
             "movzbl %dl,%edx",
             "lea (%rax,%rdx,2),%eax",
+            # FXSAVE's abridged tag word is byte 4 of its aligned 512-byte area.
+            "fxsave64 16(%rsp)",
+            "emms",
+            "cmpb $255,20(%rsp)",
+            "sete %dl",
+            "movzbl %dl,%edx",
+            "shl $10,%edx",
+            "or %edx,%eax",
             "stmxcsr 8(%rsp)",
             "fnstcw 12(%rsp)",
             "ldmxcsr (%rsp)",
@@ -89,9 +107,72 @@ def observe(symbol: str) -> list[str]:
     ]
 
 
-def expected_reports() -> list[tuple[str, ...]]:
-    path = Path(__file__).resolve().parents[1] / "formal/fixtures/sysv_joint_return.tsv"
+def expected_reports(*, partial: bool = False) -> list[tuple[str, ...]]:
+    table = "sysv_joint_partial.tsv" if partial else "sysv_joint_return.tsv"
+    path = Path(__file__).resolve().parents[1] / "formal/fixtures" / table
     rows = [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines()]
-    assert [int(r[0]) for r in rows] == list(range(1024))
+    assert [int(r[0]) for r in rows] == list(range(2048))
     assert rows[0] == ["0"]
     return [tuple(row[1:]) for row in rows[1:]]
+
+
+def assembly(name: str, body: str) -> str:
+    return f'.text\n.globl {name}\n.type {name},@function\n{name}:\n{body}\n.size {name},.-{name}\n.section .note.GNU-stack,"",@progbits\n'
+
+
+def build_matrix(
+    tmp_path: Path, compiler: str
+) -> tuple[dict[str, Path], list[str], dict[str, list[int]]]:
+    """Build five same-sized providers and the probe body for their 2048 exports."""
+    main = [*(f"push %{r}" for r in REGISTERS), "sub $536,%rsp"]
+    masks = {
+        "old": [0] * 2048,
+        "control": [0] * 2048,
+        "new": list(range(2048)),
+        "partial": list(reversed(range(2048))),
+        "all": [2047] * 2048,
+    }
+    sources: dict[str, list[str]] = {key: [] for key in masks}
+    for mask in range(2048):
+        symbol = f"entry_{mask}"
+        for name, instructions in (
+            ("old", ["ret"]),
+            ("control", body(mask, restore=True)),
+            ("new", body(mask, restore=False)),
+            ("partial", body(2047 ^ mask, restore=False)),
+            ("all", body(2047, restore=False)),
+        ):
+            padded = "\n".join([*instructions, f".space 96-(.-{symbol}),0x90"])
+            sources[name].append(assembly(symbol, padded))
+        main.extend(observe(symbol))
+    main.extend(
+        [
+            "add $536,%rsp",
+            *(f"pop %{r}" for r in reversed(REGISTERS)),
+            "xor %eax,%eax",
+            "ret",
+        ]
+    )
+    libraries = {}
+    for name, units in sources.items():
+        directory = tmp_path / name
+        directory.mkdir()
+        unit = directory / "library.S"
+        unit.write_text("".join(units), encoding="utf-8")
+        library = directory / "libpilot.so"
+        run(
+            [
+                compiler,
+                "-shared",
+                "-fPIC",
+                "-s",
+                "-Wl,-soname,libpilot.so",
+                str(unit),
+                "-o",
+                str(library),
+            ],
+            check=True,
+            timeout=30,
+        )
+        libraries[name] = library
+    return libraries, main, masks

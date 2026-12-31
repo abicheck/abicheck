@@ -156,7 +156,7 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     archived = [
         row for row in rows if row["native_fixture_floor"] != "fresh-native-probe"
     ]
-    assert len(archived) == 186 and len(rows) == 206
+    assert len(archived) == 186 and len(rows) == 207
     assert len({row["slot"] for row in rows}) == 30
     assert sum(row["checker_coverage"] == "conditional" for row in archived) == 38
     assert all(
@@ -193,11 +193,18 @@ def test_sysv_campaign_and_representative_tables() -> None:
     entries = obligations(audit())
     assert len({r["rule"] for r in entries}) == len(entries)
     assert {"H3×V4", "D2×S4", "L3×C1×C3"} <= {r["rule"] for r in entries}
+    family = [row for row in entries if row["kind"] == "family"]
+    assert all(row["diagnostic"] not in ("", "unknown") for row in family)
+    assert sum(row["diagnostic"].startswith("contextual:") for row in family) == 5
     assert all(row["remaining"] and row["anchors"] for row in entries)
-    assert len(entries) == 72
+    assert Counter(r["kind"] for r in entries) == {
+        "family": 52,
+        "interaction": 62,
+        "fragment": 9,
+    }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
-        ("mapped", "open", "open"): 65,
-        ("proved", "proved", "tested"): 7,
+        ("mapped", "open", "open"): 114,
+        ("proved", "proved", "tested"): 9,
     }
     for name, records in (
         ("obligations", entries),
@@ -213,7 +220,64 @@ def test_sysv_campaign_and_representative_tables() -> None:
 
 def test_summary_distinguishes_conditions_from_minima() -> None:
     totals = summary(audit())
-    assert list(totals["lowest_listed_level"].values()) == [52, 39, 35, 23, 15, 0]
+    assert list(totals["lowest_listed_level"].values()) == [53, 39, 35, 23, 15, 0]
     assert sum(totals["condition_only"].values()) == 42
-    assert totals["witnesses"] == 206
+    assert totals["witnesses"] == 207
     assert totals["operations"] == 7 and totals["slots"] == 30
+
+    assert totals["inventory_classes"] == 186
+    assert totals["supplemental_witnesses"] == 21
+    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 9
+    assert totals["proofs_by_kind"]["interaction"]["model_proved"] == 0
+    assert totals["proofs_by_kind"]["family"]["checker_tested"] == 0
+    assert totals["distinct_family_pairs"] == {"nominated": 56, "unclassified": 1270}
+
+
+def test_pair_screen_has_no_silent_exclusions():
+    from abiforge.run.sysv_catalog import pair_screen
+
+    rows = obligations(audit())
+    pairs = pair_screen(rows)
+    assert len({frozenset((r["left"], r["right"])) for r in pairs}) == 52 * 51 // 2
+    links = {name for row in pairs for name in row["ledger_rows"].split()}
+    assert links == {
+        r["rule"]
+        for r in rows
+        if r["kind"] == "interaction" and r["rule"].count("×") == 1
+    }
+    assert {"P5×P6", "P6×K2", "R2×C2", "S2×D3"} <= links
+
+
+def test_classification_separates_scenarios_from_classes():
+    from abiforge.run.sysv_catalog import catalog_counts
+
+    with (RESEARCH / "sysv-change-classes.csv").open(encoding="utf-8") as stream:
+        classes = list(csv.DictReader(stream))
+    rows = audit()
+    counts = catalog_counts(classes, rows)
+    assert sum(counts.values()) == len(classes) < len(rows)
+    assert all(counts[k] > 0 for k in ("abi", "behavior", "protocol"))
+    with pytest.raises(ValueError, match="unmatched witnesses"):
+        catalog_counts(classes, rows + [{"class": "unknown-scenario"}])
+    with pytest.raises(ValueError, match="duplicate candidate"):
+        catalog_counts([*classes, classes[0]], rows)
+
+
+def test_pinned_profile_records_loaded_dependencies():
+    receipt = json.loads((RESEARCH / "sysv-profile.json").read_text(encoding="utf-8"))
+    profiles = receipt["profiles"]
+    assert set(profiles) == {"gcc", "clang"}
+    assert set(receipt["caller/provider"]) == {
+        f"{a}/{b}" for a, b in product(profiles, repeat=2)
+    }
+    for pair, row in receipt["caller/provider"].items():
+        assert row["provider_gxx_abi"] == (1019 if pair.endswith("/gcc") else 1002)
+        assert row["glibc"] == "2.41"
+        assert {
+            "libc.so.6",
+            "libgcc_s.so.1",
+            "libstdc++.so.6",
+            "ld-linux-x86-64.so.2",
+        } <= row["runtime"].keys()
+        for obj in row["runtime"].values():
+            assert len(bytes.fromhex(obj["sha256"])) == 32

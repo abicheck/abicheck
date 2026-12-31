@@ -237,6 +237,8 @@ jobs:
         run: |
           python3 -m abiforge.run.sysv_boundary_audit > "$RUNNER_TEMP/sysv-boundary-evidence.csv"
           diff -u research/standard-space/sysv-boundary-evidence.csv "$RUNNER_TEMP/sysv-boundary-evidence.csv"
+          python3 -m abiforge.run.sysv_boundary_audit --obligations > "$RUNNER_TEMP/sysv-obligations.csv"
+          diff -u research/standard-space/sysv-obligations.csv "$RUNNER_TEMP/sysv-obligations.csv"
           python3 -m abiforge.run.sysv_boundary_audit --lean > "$RUNNER_TEMP/SysvBoundaryChecks.lean"
           cd formal/lean
           lake env lean --run SysvBoundaryExport.lean > "$RUNNER_TEMP/sysv_boundary_slots.csv"
@@ -244,6 +246,8 @@ jobs:
           lake env lean "$RUNNER_TEMP/SysvBoundaryChecks.lean"
           lake env lean --run SysvJointReturnExport.lean > "$RUNNER_TEMP/sysv_joint_return.tsv"
           diff -u ../fixtures/sysv_joint_return.tsv "$RUNNER_TEMP/sysv_joint_return.tsv"
+          lake env lean --run SysvJointReturnExport.lean partial > "$RUNNER_TEMP/sysv_joint_partial.tsv"
+          diff -u ../fixtures/sysv_joint_partial.tsv "$RUNNER_TEMP/sysv_joint_partial.tsv"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean

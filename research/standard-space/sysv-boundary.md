@@ -8,6 +8,53 @@ A consumer's address observation is relative to an object, subobject or
 symbol identity. ASLR-dependent absolute addresses are outside that
 observation.
 
+See the [candidate classes and grouping criteria](sysv-classification.md) and
+[per-rule obligations](sysv-obligations.csv). Family diagnostics refer to a
+representative. A `contextual:` entry identifies a conditional check.
+
+## Reference execution profile
+
+The [reference measurement](sysv-profile.json) identifies GNU/Linux
+x86-64 LP64, GCC 14.2.0 and Clang 19.1.7 with GNU ld.bfd 2.44,
+glibc 2.41, libgcc_s.so.1 and libstdc++.so.6.0.33. It records SHA-256
+digests of the compiler drivers, GCC frontends, GNU assembler and linker
+and the actual mapped loader and runtime libraries. The commands use C17
+and C++20, O2, debug information, PIC, no LTO, generic tuning and the
+x86-64 baseline. GCC uses ABI version 19 with compatibility aliases at 13.
+Clang uses its Itanium default. RTTI, exceptions and the new libstdc++
+string ABI are enabled. The baseline permits MMX and SSE2. AVX and wider
+vectors need a separately selected ISA profile. The CPU's ability to
+execute a vector instruction alone does not select that calling ABI.
+
+Run the following with the reference tools first in PATH.
+
+```sh
+python -m abiforge.run.sysv_profile > /tmp/profile.json
+diff -u research/standard-space/sysv-profile.json /tmp/profile.json
+```
+
+The command generates two DSOs and two callers in a fresh directory.
+All four combinations return a mixed C aggregate and catch an exception
+raised with a nonempty std::string across the DSO boundary. The executable
+binds eagerly and uses a private RUNPATH. Each process starts without
+preload, audit or library-path environment overrides. The reported loader
+and runtime identities come from dl_iterate_phdr after those operations.
+A different tool or DSO hash calls for a new receipt. Builds with local
+target features, older language modes, altered library ABI flags,
+unnamed or stripped tables, lazy PLT slots, separate namespaces or
+late loads are separate experiments. Their results retain their own
+premises. The reference smoke test cannot certify earlier measurements.
+
+The [rule inventory](sysv-boundary-rules.csv) records applicability, input
+facts, an affected rule and the mechanism for each interaction. Section
+numbers refer to the [AMD64 low-level system interface](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/x86-64-ABI/low-level-sys-info.tex)
+(source SHA-256 `2d42f2ab76b99a3b8456e6bc07e18314e85991119f72db90ca1175328e27b705`),
+[Itanium C++ ABI](https://github.com/itanium-cxx-abi/cxx-abi/blob/fae5e46c86147a457a057c6372fa95ec38209fe8/abi.html)
+and [exception ABI](https://github.com/itanium-cxx-abi/cxx-abi/blob/fae5e46c86147a457a057c6372fa95ec38209fe8/abi-eh.html).
+For ELF see the [gABI](https://gabi.xinuos.com/elf/), [GNU version scripts](https://sourceware.org/binutils/docs/ld/VERSION.html)
+and glibc 2.41's elf/dl-lookup.c and elf/dl-version.c. Compiler and loader
+extensions require evidence specific to the selected implementation.
+
 ## Boundary model in Lean
 
 | Operation | Distinct observations | Specification anchors |
@@ -64,7 +111,7 @@ decision procedure for eventual termination or equivalence. [P0 rule inventory](
 ## Crosswalk and minimum evidence
 
 [The evidence table](sysv-boundary-evidence.csv) contains a row for each
-of the **186 original fixtures plus 20 added native witnesses**. Every
+of the **186 original fixtures plus 21 added native witnesses**. Every
 one of the 30 model slots has at least one witness mapped to it. A row
 uses the primary observable part of the operation. A composed fixture
 can exercise other parts as well. The Lean check proves exact agreement
@@ -211,14 +258,13 @@ python -m abiforge.run.sysv_boundary_audit --l2-blockers > /tmp/sysv-l2-blockers
 python -m pytest -q tests/test_sysv_boundary_witnesses.py
 ```
 
-The [P0 rule crosswalk](sysv-boundary-rules.csv) places all 40 local
-specification obligations under the same boundary operations and links
-each to a representative. Its representatives illustrate the precise
-effect named in the last column. The Lean export checks that the 12 initial
-interaction edges name distinct pairs of local rules and each has a
-composed campaign in the native registry. The remaining certification
-work is proving representation invariance for each finite campaign and
-establishing the native-to-model refinement for its concrete steps.
+The [rule crosswalk](sysv-boundary-rules.csv) extends the initial 40 P0
+rules to 52. Lean checks that each has a named witness, every slot has
+at least one rule, all 62 interaction rows reference distinct valid rules,
+and the 21 named campaign combinations reference
+distinct rules and nonempty campaigns. The 12 original inventory pairs
+are checked against the registry before export. Formalizing the rule
+semantics and validating extraction remain separate obligations.
 
 Formal CI checks the crosswalk and the generated table. The Linux ABI map
 runs the new witnesses against binaries and headers built for the test.
@@ -236,31 +282,55 @@ both sides. A symmetric profile applies to both. Unknown means there is
 no linked result for that field. A campaign command nominates a probe,
 without certifying its result.
 
-| Iteration | Ledger | Model proved | Exact generator proved | Checker tested on minimal profiles |
-| --- | ---: | ---: | ---: | ---: |
-| Initial 40 rules and 21 campaign combinations | 61 | 0 | 0 | 0 |
-| Saved-register experiment | 62 | 1 | 1 | 1 |
-| Four cross-family obligations, matched parameter and local TLS experiments | 68 | 3 | 3 | 3 |
-| Named VTT receiver experiment | 69 | 4 | 4 | 4 |
-| Mixed empty and nonempty bases | 70 | 5 | 5 | 5 |
-| Joint normal-return effects | 71 | 6 | 6 | 6 |
-| Prefix pressure and paired evidence | 72 | 7 | 7 | 7 |
+### How to read the counts
 
-These counts apply a family-wide criterion to each row. Earlier proofs for
-parts of those families remain useful. The 65 open rows include the wider
-versions of the new C++ experiments. No count bounds the number of
-rules in the specifications. The additional `pending` interactions track
-overlapping subobjects with tail reuse, invisible arguments after spills,
-construction thunks and versioned TLS with retry. The bounded
-experiments below constrain these interactions further.
+The [candidate classes](sysv-change-classes.csv) identify predicates,
+such as a failure to preserve a register. The [witness index](sysv-boundary-evidence.csv)
+retains historical identifiers in its `class` column. A single witness
+can exercise multiple predicates, and multiple witnesses can exercise
+the same predicate. For example the RBX case, a joint register matrix
+and a provider with a pre-existing loss all exercise GPR preservation.
+MMX cleanup is a separate requirement even when it shares the checker
+code. The classification keeps behavior, protocol, context and API
+observations visible. A class label does not establish a breaking verdict.
 
-The 206 witness rows include 164 unconditional sample profiles. Grouped
-by the lowest **listed** level, 52 use L0, 39 L1 (36 also list L2), 35 L2,
+The ledger separates families, interactions and bounded fragments. The
+first two require a proof for the whole stated rule or combination. For a
+fragment, only its explicit premises are quantified. Counts in the last
+three columns refer to the **bounded experiments** at each iteration.
+No complete family or unrestricted interaction is certified yet.
+
+| Iteration | Families | Interactions | Fragments | Model | Generator | Checker |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial inventory | 40 | 21 | 0 | 0 | 0 | 0 |
+| Saved registers | 40 | 21 | 1 | 1 | 1 | 1 |
+| Additional interactions, parameter and local TLS | 40 | 25 | 3 | 3 | 3 | 3 |
+| Named VTT receiver | 40 | 25 | 4 | 4 | 4 | 4 |
+| Mixed bases | 40 | 25 | 5 | 5 | 5 | 5 |
+| Joint normal return | 40 | 25 | 6 | 6 | 6 | 6 |
+| Mixed prefixes | 40 | 25 | 7 | 7 | 7 | 7 |
+| Partial return regression | 40 | 25 | 8 | 8 | 8 | 8 |
+| Rule dependencies and MMX mode | 52 | 62 | 9 | 9 | 9 | 9 |
+
+The 12 additional rules cover image admission, symbol kind, aliases,
+alignment, embedded values, callback transport and six return obligations.
+Each of the 52 rules names one directed dependency. Some coincide with
+existing campaigns. `--pairs` enumerates every unordered pair of distinct
+families. Of 1,326 pairs, 56 have an explicit two-rule obligation and 1,270
+are unclassified. A triple is not counted as a proof for any of its pairs.
+The screen does not assert that every pair is feasible or that interactions
+are limited to pairs. Repeated occurrences, order, hidden state and
+higher arities still need independent analysis. Even this count is
+conditional on the current list of families. There is no justified
+platform-wide completion percentage.
+
+The 207 witness rows include 165 unconditional sample profiles. Grouped
+by the lowest **listed** level, 53 use L0, 39 L1 (36 also list L2), 35 L2,
 23 L3, 15 L4 and zero L5. This statistic can understate a multi-case
 fixture's maximum requirement. Among 42 conditional rows, 21 observe the
 condition at L0, one at L1 or L2, 18 at L4 and two at L4 with L5. The
-deployment fact is separate. These are inventory counts. The historical
-receipts were not all rerun at this revision.
+deployment fact is separate. Historical receipts were not all rerun
+at this revision.
 
 ### Saved-register experiment
 
@@ -431,25 +501,51 @@ pointer in R10 (untouched by these leaves) and restores the stack,
 direction and FP controls before calling libc. Every symbol is padded
 to 96 bytes in all three stripped builds.
 
-`JointReturn.bound` and `exactMask` normalize the six GPR losses and
-four other effects into ten bits. RBX occurs in both component models
-and contributes only once. `reduction` preserves the complete finding
-and its verdict for any two modeled leaves at a common symbol.
-`minimum_masks` requires 1,024 representatives to observe every mask.
-This lower bound concerns the violation set. The modeled checker
-requires a preserving baseline. Additional losses on an already
-violating provider remain an open obligation.
+The first ten-bit sweep took 2.43 s for 65,536 decoder inputs and 0.02 s
+for 1,024 representatives. Those timings predate the MMX extension.
 
-The decoder sweep took 2.43 s for 65,536 programs and 0.02 s for
-1,024 representatives. The native test above now compares the full
-[Lean export](../../formal/fixtures/sysv_joint_return.tsv) against the
-CLI. GCC 14.2 took 12.35 s and Clang 19.1.7 took 12.51 s, including
-assembly and linking. All 1,023 nonzero masks yield the specified
-diagnostic from either the original or the modified preserving baseline.
-The comparison between those baselines emits none. The fresh caller
-also measures each post-call mask independently. These timings describe
-one local run. Regenerate the fixture from `formal/lean` with
-`lake env lean --run SysvJointReturnExport.lean` after building the model.
+### Return after MMX and partially preserving providers
+
+AMD64 §3.2.1 separately requires x87 mode at function boundaries. A
+register-register MMX PXOR sets all x87 tags valid even when its two
+operands coincide. EMMS clears them. The decoder accepts these two
+instructions in the straight-line grammar. A memory source, SSE prefix,
+unsupported instructions and FEMMS remain unclassified by that grammar.
+FEMMS needs a CPU extension outside this baseline. Outgoing calls, control
+flow and other MMX operations still need separate refinement.
+
+The probe starts with empty tags. It samples byte four of a 16-byte
+aligned 512-byte FXSAVE area before issuing EMMS, then restores the FP
+controls, stack and DF before entering libc. The new mask has 11
+components. The probe reads all 2,048 masks from both GCC and Clang
+providers, including the changed preserving build, inverted masks and
+the all-loss provider.
+
+A caller can tolerate an earlier RBX loss and rely on R12. The generated
+caller in `test_new_sysv_loss_despite_existing_violation` saves RBX and
+checks R12. Its exit codes on the old, replacement and altered control
+DSOs are 0, 1 and 0. The old checker returned UNCONFIRMED. The new one
+reports BREAKING and names R12 alone. Losing no additional component
+produces no finding, even when some old components are repaired. A change
+within an already lost component is outside this particular observation.
+
+`JointReturn.exists_caller` proves that a live set disjoint from old
+losses but affected by new losses exists exactly when the replacement
+loses a new component. `table_covers` preserves the verdict, code, symbol,
+operands and text. The [clean](../../formal/fixtures/sysv_joint_return.tsv)
+and [partial](../../formal/fixtures/sysv_joint_partial.tsv) tables each
+have 2,048 entries. Their union has 4,094 distinct outcomes at a fixed
+symbol. [The proof of minimum_reports](sysv-return-bound.md) establishes
+that every complete enumeration needs at least this many reports.
+The zero-loss and all-loss keys each repeat one outcome. A sweep
+of 4,194,304 operand pairs matched the two tables in 42.20 s. The CLI
+and hardware replay took 31.74 s on GCC and 32.22 s on Clang. These
+measurements include different work and are not a speedup ratio.
+
+Regenerate with `lake env lean --run SysvJointReturnExport.lean` and
+the same command with the argument `partial` in `formal/lean`.
+Run `python -m pytest -q tests/test_sysv_boundary_witnesses.py -k 'saved_register_matrix or new_sysv_loss or all_pairs_match_lean'`.
+Use `python -m abiforge.run.sysv_boundary_audit --summary` for counts.
 
 ### Mixed prefixes under all paired evidence choices
 

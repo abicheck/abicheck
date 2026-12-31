@@ -1,0 +1,211 @@
+{
+  "caller/provider": {
+    "clang/clang": {
+      "glibc": "2.41",
+      "provider_gxx_abi": 1002,
+      "runtime": {
+        "ld-linux-x86-64.so.2": {
+          "file": "ld-linux-x86-64.so.2",
+          "sha256": "c8438e4fde1934e61c88311633f00949ff645d5c04cdb8671fa3d78164d2f307"
+        },
+        "libc.so.6": {
+          "file": "libc.so.6",
+          "sha256": "9792e3cbb541c8f44c7acf5f14f4022ea62998ecc787d326bed4d8b6547dfd92"
+        },
+        "libgcc_s.so.1": {
+          "file": "libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "libm.so.6": {
+          "file": "libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "libstdc++.so.6": {
+          "file": "libstdc++.so.6.0.33",
+          "sha256": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00"
+        }
+      }
+    },
+    "clang/gcc": {
+      "glibc": "2.41",
+      "provider_gxx_abi": 1019,
+      "runtime": {
+        "ld-linux-x86-64.so.2": {
+          "file": "ld-linux-x86-64.so.2",
+          "sha256": "c8438e4fde1934e61c88311633f00949ff645d5c04cdb8671fa3d78164d2f307"
+        },
+        "libc.so.6": {
+          "file": "libc.so.6",
+          "sha256": "9792e3cbb541c8f44c7acf5f14f4022ea62998ecc787d326bed4d8b6547dfd92"
+        },
+        "libgcc_s.so.1": {
+          "file": "libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "libm.so.6": {
+          "file": "libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "libstdc++.so.6": {
+          "file": "libstdc++.so.6.0.33",
+          "sha256": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00"
+        }
+      }
+    },
+    "gcc/clang": {
+      "glibc": "2.41",
+      "provider_gxx_abi": 1002,
+      "runtime": {
+        "ld-linux-x86-64.so.2": {
+          "file": "ld-linux-x86-64.so.2",
+          "sha256": "c8438e4fde1934e61c88311633f00949ff645d5c04cdb8671fa3d78164d2f307"
+        },
+        "libc.so.6": {
+          "file": "libc.so.6",
+          "sha256": "9792e3cbb541c8f44c7acf5f14f4022ea62998ecc787d326bed4d8b6547dfd92"
+        },
+        "libgcc_s.so.1": {
+          "file": "libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "libm.so.6": {
+          "file": "libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "libstdc++.so.6": {
+          "file": "libstdc++.so.6.0.33",
+          "sha256": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00"
+        }
+      }
+    },
+    "gcc/gcc": {
+      "glibc": "2.41",
+      "provider_gxx_abi": 1019,
+      "runtime": {
+        "ld-linux-x86-64.so.2": {
+          "file": "ld-linux-x86-64.so.2",
+          "sha256": "c8438e4fde1934e61c88311633f00949ff645d5c04cdb8671fa3d78164d2f307"
+        },
+        "libc.so.6": {
+          "file": "libc.so.6",
+          "sha256": "9792e3cbb541c8f44c7acf5f14f4022ea62998ecc787d326bed4d8b6547dfd92"
+        },
+        "libgcc_s.so.1": {
+          "file": "libgcc_s.so.1",
+          "sha256": "30c61ab012a4241bed033725a09b61f5fdd3bb7df95ee852d0b096520524c7af"
+        },
+        "libm.so.6": {
+          "file": "libm.so.6",
+          "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+        },
+        "libstdc++.so.6": {
+          "file": "libstdc++.so.6.0.33",
+          "sha256": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00"
+        }
+      }
+    }
+  },
+  "profiles": {
+    "clang": {
+      "c_flags": [
+        "-O2",
+        "-g",
+        "-fPIC",
+        "-march=x86-64",
+        "-mtune=generic",
+        "-fno-lto",
+        "-std=c17"
+      ],
+      "cxx_flags": [
+        "-O2",
+        "-g",
+        "-fPIC",
+        "-march=x86-64",
+        "-mtune=generic",
+        "-fno-lto",
+        "-std=c++20",
+        "-fexceptions",
+        "-frtti",
+        "-D_GLIBCXX_USE_CXX11_ABI=1",
+        "-stdlib=libstdc++"
+      ],
+      "link_flags": [
+        "-fuse-ld=bfd",
+        "-Wl,-z,now"
+      ],
+      "linker": "GNU ld (GNU Binutils for Debian) 2.44",
+      "tools": {
+        "clang": {
+          "file": "clang",
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a"
+        },
+        "clang++": {
+          "file": "clang",
+          "sha256": "0a3c55936ac43954fbe4914e6e73b577ca9e35e75d89ef13d3e28c187f41ca1a"
+        },
+        "ld.bfd": {
+          "file": "x86_64-linux-gnu-ld.bfd",
+          "sha256": "d2766988b6a1b1d1518cdc09242e726d1f24e151e16410ada3092b11ffd9081b"
+        }
+      },
+      "version": "Debian clang version 19.1.7 (3+b1)"
+    },
+    "gcc": {
+      "c_flags": [
+        "-O2",
+        "-g",
+        "-fPIC",
+        "-march=x86-64",
+        "-mtune=generic",
+        "-fno-lto",
+        "-std=c17"
+      ],
+      "cxx_flags": [
+        "-O2",
+        "-g",
+        "-fPIC",
+        "-march=x86-64",
+        "-mtune=generic",
+        "-fno-lto",
+        "-std=c++20",
+        "-fexceptions",
+        "-frtti",
+        "-D_GLIBCXX_USE_CXX11_ABI=1",
+        "-fabi-version=19",
+        "-fabi-compat-version=13"
+      ],
+      "link_flags": [
+        "-fuse-ld=bfd",
+        "-Wl,-z,now"
+      ],
+      "linker": "GNU ld (GNU Binutils for Debian) 2.44",
+      "tools": {
+        "as": {
+          "file": "x86_64-linux-gnu-as",
+          "sha256": "07dd8551ea0aa065975e4dddb8e1bb7dc308d12d54eca22c3858db79467c7cb9"
+        },
+        "cc1": {
+          "file": "cc1",
+          "sha256": "02675980109a4a5496cddf67d5286de57942759edc830deaa525e36f9a2a0291"
+        },
+        "cc1plus": {
+          "file": "cc1plus",
+          "sha256": "3064a74d411cc6a72fa3d8d2ce47d72925a42807d89d60618d8467b0eb10c948"
+        },
+        "g++": {
+          "file": "x86_64-linux-gnu-g++-14",
+          "sha256": "6b3696e4dcb85e1c949c732a02befa50e3983ecf94ce7e8e58d9d503b954b79d"
+        },
+        "gcc": {
+          "file": "x86_64-linux-gnu-gcc-14",
+          "sha256": "a23ecab8ff08f09ad8c80602c2c5df7f49e09c25905cb8975902e101bf72635f"
+        },
+        "ld.bfd": {
+          "file": "x86_64-linux-gnu-ld.bfd",
+          "sha256": "d2766988b6a1b1d1518cdc09242e726d1f24e151e16410ada3092b11ffd9081b"
+        }
+      },
+      "version": "g++ (Debian 14.2.0-19) 14.2.0"
+    }
+  }
+}

@@ -13,6 +13,12 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from abiforge.model.operation_inventory import PROBES, STEPS
+from abiforge.run.sysv_catalog import (
+    ADDITIONAL_RULES,
+    catalog_counts,
+    pair_screen,
+    proof_counts,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research/standard-space"
@@ -58,6 +64,7 @@ def _rule_links(slots: dict[str, str], witnesses: set[str]) -> list[dict[str, st
     rows = _read_rows(RESEARCH / "sysv-boundary-rules.csv")
     indexed = _unique(rows, "rule")
     owners = {rule: step for step, item in STEPS.items() for rule in item.rules}
+    owners.update(ADDITIONAL_RULES)
     if indexed.keys() != owners.keys():
         raise ValueError("unmatched P0 rule in the operation crosswalk")
     for row in rows:
@@ -229,29 +236,29 @@ def l2_blockers(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     ]
 
 
-def _interaction_links(rules: dict[str, int]) -> list[tuple[str, str, str]]:
+def _interaction_links(
+    rules: dict[str, int],
+) -> list[tuple[tuple[str, ...], list[str]]]:
     inventory = ROOT / "docs/contribute/plans/abiforge-abi-inventory.md"
     edges = re.findall(
         r"^\| ([A-Z]+\d+) \| ([A-Z]+\d+) \|",
         inventory.read_text(encoding="utf-8"),
         re.M,
     )
-    campaigns = {
-        edge: name
-        for name, (_, labels) in PROBES.items()
-        for edge in labels.split()
-        if "×" in edge
-    }
-    if len(edges) != len(set(edges)):
-        raise ValueError("duplicate initial interaction")
-    if any(
-        a not in rules or b not in rules or f"{a}×{b}" not in campaigns
-        for a, b in edges
-    ):
-        raise ValueError(
-            "initial interaction lacks a composed campaign or has an unknown rule"
-        )
-    return [(a, b, campaigns[f"{a}×{b}"]) for a, b in edges]
+    campaigns: dict[tuple[str, ...], list[str]] = {}
+    for name, (_, labels) in PROBES.items():
+        for label in labels.split():
+            if "×" not in label:
+                continue
+            parts = tuple(label.split("×"))
+            if not set(parts) <= rules.keys() or len(parts) != len(set(parts)):
+                raise ValueError(f"invalid composed campaign {label}")
+            campaigns.setdefault(parts, []).append(name)
+    if len(edges) != 12 or len(edges) != len(set(edges)):
+        raise ValueError("initial interaction inventory changed")
+    if not set(edges) <= campaigns.keys():
+        raise ValueError("initial interaction lacks a composed campaign")
+    return sorted(campaigns.items())
 
 
 def trait_matrix() -> list[dict[str, str]]:
@@ -308,6 +315,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     """Separate a sample's receipt from closure of the whole rule family."""
     witnesses = _unique(rows, "class")
     rules = _unique(_read_rows(RESEARCH / "sysv-boundary-rules.csv"), "rule")
+    supplemental = _unique(_read_rows(RESEARCH / "sysv-family-diagnostics.csv"), "rule")
     archived = json.loads(
         (RESEARCH / "two-build-evidence.json").read_text(encoding="utf-8")
     )["classes"]
@@ -320,9 +328,15 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             r"^\| ([A-Z]\d+) \| [^|]+ \| [^|]+ \| ([^|]+) \|$", inventory, re.M
         )
     }
-    if anchors.keys() != rules.keys():
+    if anchors.keys() | ADDITIONAL_RULES.keys() != rules.keys():
         raise ValueError("missing specification anchors")
-    anchors["R2"] = "Itanium §3.1.1, AMD64 psABI §3.2.3"
+    anchors = {key: rule["anchor"] for key, rule in rules.items()}
+    interactions = {}
+    for key, rule in rules.items():
+        other = rule["feeds"]
+        if other not in rules or other == key or not all(rule.values()):
+            raise ValueError(f"incomplete normative mapping for {key}")
+        interactions[f"{key}×{other}"] = rule["interaction"]
     additional = {
         "L4×H2": "track empty-type conflicts at reused tail offsets",
         "R2×C1×C3": "replay changed traits and exact text for all stack phases",
@@ -330,6 +344,9 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         "S2×S4×D2×R4": "trace versioned TLS initialization through scope changes and retry",
     }
     extra_codes = {
+        "I1": "elf_class_changed",
+        "B2": "exported_object_alias_changed",
+        **{f"P{i}": "sysv_return_state_violated" for i in range(1, 7)},
         "L1": "var_type_changed",
         "A4": "type_size_changed",
         "D1": "symbol_size_changed",
@@ -344,7 +361,10 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             if "×" in label:
                 campaigns.setdefault(label, []).append(command)
     result = []
-    for label in [*rules, *sorted(campaigns.keys() | additional.keys())]:
+    for label in [
+        *rules,
+        *sorted(campaigns.keys() | additional.keys() | interactions.keys()),
+    ]:
         parts = label.split("×")
         name = rules[label]["representative"] if label in rules else ""
         witness = witnesses.get(name, {})
@@ -354,16 +374,24 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             or sample.get("diagnostics")
             or extra_codes.get(label)
         )
+        native = witness.get("evidence") or " | ".join(campaigns.get(label, []))
+        if label in rules and not diagnostic:
+            entry = supplemental.pop(label)
+            path, _, node = entry["evidence"].partition("::")
+            if not node or not (ROOT / path).is_file() or not entry["diagnostic"]:
+                raise ValueError(f"{label}: incomplete diagnostic evidence")
+            diagnostic = entry["diagnostic"]
+            native = " | ".join(filter(None, (native, entry["evidence"])))
         result.append(
             {
                 "rule": label,
+                "kind": "family" if label in rules else "interaction",
                 "anchors": " + ".join(dict.fromkeys(anchors[part] for part in parts)),
-                "effect": " × ".join(rules[part]["scope"] for part in parts),
+                "effect": interactions.get(label)
+                or " × ".join(rules[part]["scope"] for part in parts),
                 "slots": "+".join(rules[part]["slot"] for part in parts),
                 "theorem": "slot_complete",
-                "native": witness.get("evidence")
-                or " | ".join(campaigns.get(label, []))
-                or "pending",
+                "native": native or "pending",
                 "diagnostic": diagnostic
                 if isinstance(diagnostic, str)
                 else json.dumps(diagnostic)
@@ -382,6 +410,8 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
                 ),
             }
         )
+    if supplemental:
+        raise ValueError(f"stale family diagnostics: {sorted(supplemental)}")
     result.append(
         {
             "rule": "AMD64 §3.2.1 PUSH×XOR×POP",
@@ -477,7 +507,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "rule": "AMD64 §3.2.1 GPR×RSP×MXCSR×x87×DF",
             "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
             "effect": "simultaneous return-state violations after a balanced leaf",
-            "slots": "savedRegisters",
+            "slots": "savedRegisters+stack+controlState",
             "theorem": "JointReturn.bound + exactMask + reduction + minimum_masks + needBoth",
             "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
             "diagnostic": "sysv_return_state_violated",
@@ -485,13 +515,14 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "model": "proved",
             "generator": "proved",
             "checker": "tested",
-            "remaining": "prove instruction decoding and model partial failures of an already nonconforming baseline",
+            "remaining": "prove instruction decoding and physical state refinement for balanced leaves",
         }
     )
     matched = next(row for row in result if row["rule"] == "R2×C1 receive(Input)")
     result.append(
         {
             **matched,
+            "kind": "fragment",
             "rule": "R2×C1 mixed scalar prefix and long double",
             "anchors": anchors["R2"],
             "effect": "spill rollback or register pressure changes the invisible pointer source",
@@ -499,6 +530,41 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "remaining": "verify extraction and cover non-scalar prefix producers and trailing aligned aggregates",
         }
     )
+    result.append(
+        {
+            "rule": "AMD64 §3.2.1 old losses × retained, repaired and newly lost components",
+            "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
+            "effect": "a caller compensating for known losses can depend on another preserved component",
+            "slots": "savedRegisters+stack+controlState",
+            "theorem": "JointReturn.exists_caller + regression_iff + verdict + table_covers + minimum_reports",
+            "native": witnesses["partial-return-regression"]["evidence"]
+            + " + test_saved_register_matrix",
+            "diagnostic": "sysv_return_state_violated",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove extraction into eleven components and distinguish changes within a previously lost component",
+        }
+    )
+    result.append(
+        {
+            "rule": "AMD64 §3.2.1 register PXOR × EMMS × other return effects",
+            "anchors": "AMD64 psABI §3.2.1, Intel SDM PXOR and EMMS",
+            "effect": "MMX use without a final EMMS leaves all x87 tags valid at return",
+            "slots": "controlState+savedRegisters",
+            "theorem": "JointReturn.last_write + exactMask + verdict + table_covers",
+            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
+            "diagnostic": "sysv_return_state_violated",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove the tag transition from instruction semantics and cover other MMX opcodes and call sites",
+        }
+    )
+    for row in result:
+        row.setdefault("kind", "fragment")
     return result
 
 
@@ -512,16 +578,24 @@ def summary(rows: list[dict[str, str]]) -> dict[str, Any]:
             conditional[row["condition_levels"]] += 1
         else:
             levels[row["condition_levels"].split(" | ")[0]] += 1
+    added = sum(row["native_fixture_floor"] == "fresh-native-probe" for row in rows)
     return {
+        "inventory_classes": len(rows) - added,
+        "supplemental_witnesses": added,
         "witnesses": len(rows),
         "slots": len({r["slot"] for r in rows}),
         "operations": len({r["operation"] for r in rows}),
         "lowest_listed_level": {f"L{i}": levels[f"L{i}"] for i in range(6)},
         "condition_only": dict(sorted(conditional.items())),
-        "obligations": len(ledger),
-        "model_proved": sum(r["model"] == "proved" for r in ledger),
-        "generator_proved": sum(r["generator"] == "proved" for r in ledger),
-        "checker_tested": sum(r["checker"] == "tested" for r in ledger),
+        "candidate_classes_by_scope": catalog_counts(
+            _read_rows(RESEARCH / "sysv-change-classes.csv"),
+            rows,
+            {r["rule"] for r in ledger if r["kind"] == "family"},
+        ),
+        "proofs_by_kind": proof_counts(ledger),
+        "distinct_family_pairs": dict(
+            Counter(r["status"] for r in pair_screen(ledger))
+        ),
     }
 
 
@@ -540,11 +614,17 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
     rules = _read_rows(RESEARCH / "sysv-boundary-rules.csv")
     rule_pairs = pairs([{"class": r["rule"], "slot": r["slot"]} for r in rules])
     rule_indices = {row["rule"]: index for index, row in enumerate(rules)}
-    edges = _interaction_links(rule_indices)
-    interactions = ",\n".join(
-        f"  ({json.dumps(a)}, {json.dumps(b)}, {rule_indices[a]}, {rule_indices[b]}, {json.dumps(campaign)})"
-        for a, b, campaign in edges
-    )
+    edges = dict(_interaction_links(rule_indices))
+    for item in obligations(rows):
+        if item["kind"] == "interaction":
+            edges.setdefault(tuple(item["rule"].split("×")), [])
+    interactions = []
+    for parts, names in edges.items():
+        refs = ", ".join(
+            f"({json.dumps(rule)}, {rule_indices[rule]})" for rule in parts
+        )
+        interactions.append(f"  ([{refs}], {json.dumps(names)})")
+    interaction_rows = ",\n".join(interactions)
     high_floors = ",\n".join(
         f"  ({json.dumps(row['class'])}, {row['condition_levels'][1]})"
         for row in l2_blockers(rows)
@@ -622,8 +702,9 @@ def specificationRules : List (String × Slot) := [
 {rule_pairs}]
 def ruleWitnesses : List (String × Nat × String) := [
 {rule_witnesses}]
-def composedCampaigns : List (String × String × Nat × Nat × String) := [
-{interactions}]
+def registeredInteractions : List (List (String × Nat) × List String) := [
+{interaction_rows}]
+def composedCampaigns := registeredInteractions.filter (fun r => !r.2.isEmpty)
 def measuredAboveL2 : List (String × Nat) := [
 {high_floors}]
 
@@ -646,17 +727,20 @@ example : (allWitnesses.map Prod.fst).Nodup := by
     contradiction
 
 example : slots.all (fun s => allWitnesses.any (fun row => decide (row.2 = s))) = true := by decide
-example : specificationRules.length = 40 := by decide
+example : specificationRules.length = 52 := by decide
+example : slots.all (fun s => specificationRules.any (fun r => decide (r.2 = s))) = true := by decide
 example : (specificationRules.map Prod.fst).Nodup := by decide
 example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
-example : composedCampaigns.length = 12 := by decide
-example : (composedCampaigns.map (fun (a, b, _, _, _) => (a, b))).Nodup := by decide
-example : composedCampaigns.all (fun (a, b, left, right, campaign) =>
-  specificationRules[left]?.map Prod.fst == some a &&
-  specificationRules[right]?.map Prod.fst == some b &&
-  a != b && !campaign.isEmpty) = true := by decide
+example : composedCampaigns.length = 21 := by decide
+example : registeredInteractions.length = 62 := by decide
+example : (registeredInteractions.map Prod.fst).Nodup := by decide
+example : registeredInteractions.all (fun (parts, campaigns) =>
+  2 ≤ parts.length && decide (parts.map Prod.fst).Nodup &&
+  campaigns.all (fun name => !name.isEmpty) &&
+  parts.all (fun (name, index) =>
+    specificationRules[index]?.map Prod.fst == some name)) = true := by decide
 example : (measuredAboveL2.map Prod.fst).Nodup := by decide
 example : (measuredAboveL2.filter (fun row => row.2 == 3)).length = 23 := by decide
 example : (measuredAboveL2.filter (fun row => row.2 == 4)).length = 15 := by decide
@@ -674,6 +758,7 @@ def main() -> None:
     output.add_argument("--summary", action="store_true")
     output.add_argument("--traits", action="store_true")
     output.add_argument("--gpr", action="store_true")
+    output.add_argument("--pairs", action="store_true")
     args = parser.parse_args()
     rows = audit()
     if args.lean:
@@ -687,6 +772,8 @@ def main() -> None:
 
         if args.obligations:
             write_records(sys.stdout, obligations(rows))
+        elif args.pairs:
+            write_records(sys.stdout, pair_screen(obligations(rows)))
         elif args.traits:
             write_records(sys.stdout, trait_matrix())
         elif args.gpr:

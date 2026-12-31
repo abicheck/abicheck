@@ -82,3 +82,18 @@ def test_joint_return_masks(saved_count: int, joint: bool) -> None:
             for index, suffix in enumerate(suffixes):
                 expected = (lost & 1) | ((lost >> 1) << 5) | (index << 1)
                 assert return_state(prefix + suffix) == expected
+
+
+def test_mmx_requires_emms_after_the_last_register_operation():
+    emms = bytes.fromhex("0f 77")
+    ret = b"\xc3"
+    for modrm in range(0xC0, 0x100):
+        pxor = bytes((0x0F, 0xEF, modrm))
+        assert return_state(pxor + ret) == 1024
+        assert return_state(pxor + emms + ret) == 0
+        assert return_state(emms + pxor + ret) == 1024
+        assert return_state(pxor + emms + pxor + ret) == 1024
+        assert return_state(pxor + b"\xfd" + ret) == 1040
+    # A memory source, an SSE prefix and 3DNow! FEMMS are outside this grammar.
+    for body in ("0f ef 00 c3", "66 0f ef c0 c3", "0f 0e c3", "0f ef"):
+        assert return_state(bytes.fromhex(body)) is None
