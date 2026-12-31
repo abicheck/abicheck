@@ -75,6 +75,11 @@ def test_a_reply_stands_for_fewer_questions_unless_one_caused_an_error() -> None
         ('static_assert(sizeof(int) == 1, "documentation only");\n', True),
         # Only the question about ``Bad<int>`` instantiates this one.
         ("template <class T> struct Bad { typename T::none x; };\n", False),
+        # The compiler quotes the line, and with it the word.
+        (
+            "template <class T> struct Bad { typename T::none x; }; // a warning: b\n",
+            False,
+        ),
     ],
 )
 def test_an_error_of_the_headers_alone_does_not_repeat_the_runs(
@@ -189,6 +194,19 @@ def test_nothing_starts_without_headers_threads_or_a_scope(
             self.granted_threads = 0
 
     monkeypatch.setattr(early_layouts, "BudgetedExecutor", NoThreads)
+    early = EarlyLayouts([Path("a.h")], [], None)
+    early.start(_snapshot("S"))
+    assert early.known() is None
+    early.close()
+
+
+def test_a_thread_that_cannot_start_does_not_stop_the_dump(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused(*_args: Any) -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(threading.Thread, "start", refused)
     early = EarlyLayouts([Path("a.h")], [], None)
     early.start(_snapshot("S"))
     assert early.known() is None

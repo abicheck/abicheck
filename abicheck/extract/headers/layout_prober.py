@@ -64,6 +64,8 @@ log = logging.getLogger(__name__)
 _ANSWER = re.compile(
     r"probe\.\w+:(\d+):\d+: (?:error|warning): .*char \(\*\) ?\[(\d+)\] ?\[(\d+)\]"
 )
+#: The compiler indents the source it quotes.
+_DIAGNOSTIC = re.compile(r"\S.*?:\d+:\d+: (error|warning|note): ")
 _IN_THE_PROBE = re.compile(r"(?:.*/)?probe\.\w+:(\d+):")
 #: The driver refused an option, or a header is not there. ``unknown type name`` in
 #: a line of the probe is about one record.
@@ -102,12 +104,15 @@ def _header_errors(text: str, first: int) -> tuple[frozenset[str], bool]:
     errors: set[str] = set()
     caused = in_header = False
     for line in text.splitlines():
+        said = _DIAGNOSTIC.match(line)
+        if said is None:
+            continue  # A line of the source can hold any of these words.
         probe = _IN_THE_PROBE.match(line)
-        if " error: " in line or " warning: " in line:
-            in_header = " error: " in line and probe is None
+        if said.group(1) != "note":
+            in_header = said.group(1) == "error" and probe is None
             if in_header:
                 errors.add(line)
-        elif in_header and probe is not None and " note: " in line:
+        elif in_header and probe is not None:
             caused = caused or int(probe.group(1)) >= first
     return frozenset(errors), caused
 

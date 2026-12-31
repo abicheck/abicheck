@@ -66,7 +66,12 @@ class EarlyLayouts:
         seen = dataclasses.replace(
             snap, types=list(snap.declarations.types), conditional_fields={}
         )
-        self._job = self._pool.submit(contextvars.copy_context().run, self._ask, seen)
+        try:
+            self._job = self._pool.submit(
+                contextvars.copy_context().run, self._ask, seen
+            )
+        except RuntimeError as exc:  # No more threads.
+            log.debug("early layout probes did not start: %s", exc)
 
     def _ask(self, snap: AbiSnapshot) -> KnownLayouts:
         known = KnownLayouts()
