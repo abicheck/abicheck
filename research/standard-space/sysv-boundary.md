@@ -243,6 +243,7 @@ without certifying its result.
 | Four cross-family obligations, matched parameter and local TLS experiments | 68 | 3 | 3 | 3 |
 | Named VTT receiver experiment | 69 | 4 | 4 | 4 |
 | Mixed empty and nonempty bases | 70 | 5 | 5 | 5 |
+| Joint normal-return effects | 71 | 6 | 6 | 6 |
 
 These counts apply a family-wide criterion to each row. Earlier proofs for
 parts of those families remain useful. The 65 open rows include the wider
@@ -290,7 +291,7 @@ no new regression. This lower bound concerns that projection only.
 Headers, DWARF and a pre-existing client are unnecessary.
 
 On this host the decoder sweep took 0.14 s for 4096 programs and under
-0.005 s for 64. Native replay took 11.27 s including both toolchains,
+0.005 s for 64. The original six-register replay took 11.27 s including both toolchains,
 compilation, CLI comparisons and changed controls. The generated caller
 sets every register to 71, records the six post-call inequalities and
 restores its own caller's registers. Only the two DSOs enter the checker.
@@ -418,3 +419,33 @@ weaker controls. The four representatives are a diagnostic reduction.
 The test deliberately replays all eight rows to check refinement.
 Run `python -m abiforge.run.sysv_boundary_audit --summary` for the current
 ledger counts and evidence distribution.
+
+### Joint normal-return effects
+
+The same AMD64 leaf profile now includes RET or RET 8, an optional
+MXCSR rounding-bit toggle, an optional x87 rounding-bit toggle and
+an optional STD after the GPR sequence. The entry direction flag is
+clear. The probe binds eagerly, reserves scratch space, saves the stack
+pointer in R10 (untouched by these leaves) and restores the stack,
+direction and FP controls before calling libc. Every symbol is padded
+to 96 bytes in all three stripped builds.
+
+`JointReturn.bound` and `exactMask` normalize the six GPR losses and
+four other effects into ten bits. RBX occurs in both component models
+and contributes only once. `reduction` preserves the complete finding
+and its verdict for any two modeled leaves at a common symbol.
+`minimum_masks` requires 1,024 representatives to observe every mask.
+This lower bound concerns the violation set. The modeled checker
+requires a preserving baseline. Additional losses on an already
+violating provider remain an open obligation.
+
+The decoder sweep took 2.43 s for 65,536 programs and 0.02 s for
+1,024 representatives. The native test above now compares the full
+[Lean export](../../formal/fixtures/sysv_joint_return.tsv) against the
+CLI. GCC 14.2 took 12.35 s and Clang 19.1.7 took 12.51 s, including
+assembly and linking. All 1,023 nonzero masks yield the specified
+diagnostic from either the original or the modified preserving baseline.
+The comparison between those baselines emits none. The fresh caller
+also measures each post-call mask independently. These timings describe
+one local run. Regenerate the fixture from `formal/lean` with
+`lake env lean --run SysvJointReturnExport.lean` after building the model.

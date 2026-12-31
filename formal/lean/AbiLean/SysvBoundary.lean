@@ -504,3 +504,70 @@ theorem needBoth :
     (report a b).1 ≠ (report a a).1 ∧ (report a b).1 ≠ (report b b).1 := by decide
 
 end AbiLean.SysvBoundary.VersionedTls
+
+namespace AbiLean.SysvBoundary.JointReturn
+
+/- RBX is supplied by the GPR program. The other four effects occupy
+   bits 1 through 4 of the original return mask. -/
+abbrev Leaf := SavedGpr.Program × ReturnEffect
+
+def mask (p : Leaf) : Nat :=
+  let g := (SavedGpr.execute p.1 63 ^^^ 63).toNat
+  g % 2 + 2 * (returnMask p.2 / 2) + 32 * (g / 2)
+
+theorem bound (p : Leaf) : mask p < 1024 := by
+  have h := (SavedGpr.execute p.1 63 ^^^ 63).isLt
+  change _ < 64 at h
+  have := returnMask_bound p.2
+  simp only [mask]
+  omega
+
+def sample (i : Fin 1024) : Leaf :=
+  (SavedGpr.representative (BitVec.ofNat 6 (i.val % 2 + 2 * (i.val / 32))),
+    returnRepresentative ⟨i.val % 32, by omega⟩)
+
+private theorem canonical (k : SavedGpr.Mask) : SavedGpr.key (SavedGpr.representative k) = k := by
+  change k &&& ~~~(0 : BitVec 6) = k
+  rw [show ~~~(0 : BitVec 6) = BitVec.allOnes 6 by decide, BitVec.and_allOnes]
+
+theorem exactMask (i : Fin 1024) : mask (sample i) = i.val := by
+  simp only [mask, sample, SavedGpr.witness, canonical,
+    returnRepresentative_exact, BitVec.toNat_ofNat]
+  change (_ % 64 % 2 + _ + 32 * (_ % 64 / 2)) = _
+  omega
+
+def labels (k : Nat) : String :=
+  String.intercalate ", " <|
+    (["RBX", "RSP", "MXCSR control bits", "x87 control word", "direction flag (DF)",
+      "RBP", "R12", "R13", "R14", "R15"].enum.filterMap fun (i, r) =>
+      if k.testBit i then some r else none)
+
+def report (sym : String) (old new : Leaf) : Bool × Option SavedGpr.Finding :=
+  if returnRegression (some (mask old)) (some (mask new)) then
+    (true, some ("sysv_return_state_violated", sym, "ABI state preserved",
+      labels (mask new), s!"SysV return state no longer preserved by {sym}: {labels (mask new)}"))
+  else (false, none)
+
+theorem reduction (sym : String) (old new : Leaf) :
+    report sym old new =
+      report sym (sample ⟨mask old, bound old⟩) (sample ⟨mask new, bound new⟩) := by
+  simp only [report, exactMask]
+
+theorem needBoth :
+    let ok := sample 0
+    let bad := sample 1023
+    (report "" ok bad).1 ≠ (report "" ok ok).1 ∧
+      (report "" ok bad).1 ≠ (report "" bad bad).1 := by decide
+
+theorem minimum_masks (selected : List Leaf)
+    (covers : ∀ p, mask p ∈ selected.map mask) :
+    1024 ≤ selected.length := by
+  have h := PackIndexing.required_length (List.range 1024) (selected.map mask)
+    (List.nodup_range 1024) (by
+      intro k hk
+      have key := covers (sample ⟨k, List.mem_range.mp hk⟩)
+      rw [exactMask] at key
+      exact key)
+  simpa using h
+
+end AbiLean.SysvBoundary.JointReturn

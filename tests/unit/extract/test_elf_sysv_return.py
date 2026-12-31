@@ -34,22 +34,6 @@ def test_sysv_return_state_decode(body: str, expected: ReturnState | None) -> No
     assert return_state(bytes.fromhex(body)) == expected
 
 
-@pytest.mark.parametrize("saved_count", [1, 64])
-def test_saved_gpr_masks(saved_count: int) -> None:
-    """All PUSH subsets, all XOR subsets, reverse POP. Same oracle for the reduced run."""
-    pushes = ("53", "55", "4154", "4155", "4156", "4157")
-    zeroes = ("4831db", "4831ed", "4d31e4", "4d31ed", "4d31f6", "4d31ff")
-    pops = ("5b", "5d", "415c", "415d", "415e", "415f")
-    for saved in range(saved_count):
-        frame = [i for i in range(6) if saved >> i & 1]
-        for written in range(64):
-            body = "".join(pushes[i] for i in frame)
-            body += "".join(z for i, z in enumerate(zeroes) if written >> i & 1)
-            body += "".join(pops[i] for i in reversed(frame)) + "c3"
-            lost = written & ~saved
-            assert return_state(bytes.fromhex(body)) == (lost & 1) | ((lost >> 1) << 5)
-
-
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
@@ -65,3 +49,31 @@ def test_saved_gpr_masks(saved_count: int) -> None:
 )
 def test_gpr_encoding_boundaries(body: str, expected: ReturnState | None) -> None:
     assert return_state(bytes.fromhex(body)) == expected
+
+
+@pytest.mark.parametrize("saved_count", [1, 64])
+@pytest.mark.parametrize("joint", [False, True])
+def test_joint_return_masks(saved_count: int, joint: bool) -> None:
+    pushes = ("53", "55", "4154", "4155", "4156", "4157")
+    zeroes = ("4831db", "4831ed", "4d31e4", "4d31ed", "4d31f6", "4d31ff")
+    pops = ("5b", "5d", "415c", "415d", "415e", "415f")
+    suffixes = [
+        bytes.fromhex(
+            ("0f ae 5c 24 f8 66 81 74 24 f8 00 20 0f ae 54 24 f8 " if c & 4 else "")
+            + ("d9 7c 24 f8 66 81 74 24 f8 00 04 d9 6c 24 f8 " if c & 8 else "")
+            + ("fd " if c & 16 else "")
+            + ("c2 08 00" if c & 2 else "c3")
+        )
+        for c in range(0, 32 if joint else 1, 2)
+    ]
+    for saved in range(saved_count):
+        frame = [i for i in range(6) if saved >> i & 1]
+        for written in range(64):
+            body = "".join(pushes[i] for i in frame)
+            body += "".join(z for i, z in enumerate(zeroes) if written >> i & 1)
+            body += "".join(pops[i] for i in reversed(frame))
+            prefix = bytes.fromhex(body)
+            lost = written & ~saved
+            for index, suffix in enumerate(suffixes):
+                expected = (lost & 1) | ((lost >> 1) << 5) | (index << 1)
+                assert return_state(prefix + suffix) == expected

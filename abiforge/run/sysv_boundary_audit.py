@@ -82,7 +82,7 @@ def _profile_levels(profiles: list[list[str]]) -> str:
     )
 
 
-def _legacy_evidence(row: dict[str, Any], context_level: str) -> dict:
+def _legacy_evidence(row: dict[str, Any], context_level: str) -> dict[str, Any]:
     status = row["status"]
     if status == "external_context_demonstrated":
         if not context_level:
@@ -472,14 +472,30 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             "remaining": "generalize identity conflicts beyond two bases with a common empty ancestor",
         }
     )
+    result.append(
+        {
+            "rule": "AMD64 §3.2.1 GPR×RSP×MXCSR×x87×DF",
+            "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
+            "effect": "simultaneous return-state violations after a balanced leaf",
+            "slots": "savedRegisters",
+            "theorem": "JointReturn.bound + exactMask + reduction + minimum_masks + needBoth",
+            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
+            "diagnostic": "sysv_return_state_violated",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove instruction decoding and model partial failures of an already nonconforming baseline",
+        }
+    )
     return result
 
 
 def summary(rows: list[dict[str, str]]) -> dict[str, Any]:
     """Count recorded observations. A conditional level never certifies a verdict."""
     ledger = obligations(rows)
-    levels = Counter()
-    conditional = Counter()
+    levels: Counter[str] = Counter()
+    conditional: Counter[str] = Counter()
     for row in rows:
         if row["checker_coverage"] == "conditional":
             conditional[row["condition_levels"]] += 1
@@ -563,10 +579,10 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
     # because any subsequent instructions would be unreachable.
     fragments = [bytes.fromhex(code) for code, _ in machine_cases.values()]
     for key in range(32):
-        code = b"".join(
+        sequence = b"".join(
             fragments[bit][:-1] for bit in (0, 2, 3, 4) if key & (1 << bit)
         ) + (fragments[1] if key & 2 else b"\xc3")
-        decoded = return_state_mask(code)
+        decoded = return_state_mask(sequence)
         if decoded != key:
             raise ValueError(f"return representative {key}: decoder reported {decoded}")
         machine_proofs.append(

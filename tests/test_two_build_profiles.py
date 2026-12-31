@@ -194,10 +194,10 @@ def test_sysv_campaign_and_representative_tables() -> None:
     assert len({r["rule"] for r in entries}) == len(entries)
     assert {"H3×V4", "D2×S4", "L3×C1×C3"} <= {r["rule"] for r in entries}
     assert all(row["remaining"] and row["anchors"] for row in entries)
-    assert len(entries) == 70
+    assert len(entries) == 71
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
         ("mapped", "open", "open"): 65,
-        ("proved", "proved", "tested"): 5,
+        ("proved", "proved", "tested"): 6,
     }
     for name, records in (
         ("obligations", entries),
