@@ -199,12 +199,12 @@ def test_sysv_campaign_and_representative_tables() -> None:
     assert all(row["remaining"] and row["anchors"] for row in entries)
     assert Counter(r["kind"] for r in entries) == {
         "family": 52,
-        "interaction": 99,
-        "fragment": 11,
+        "interaction": 116,
+        "fragment": 12,
     }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
-        ("mapped", "open", "open"): 151,
-        ("proved", "proved", "tested"): 11,
+        ("mapped", "open", "open"): 168,
+        ("proved", "proved", "tested"): 12,
     }
     for name, records in (
         ("obligations", entries),
@@ -227,10 +227,10 @@ def test_summary_distinguishes_conditions_from_minima() -> None:
 
     assert totals["inventory_classes"] == 186
     assert totals["supplemental_witnesses"] == 22
-    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 11
+    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 12
     assert totals["proofs_by_kind"]["interaction"]["model_proved"] == 0
     assert totals["proofs_by_kind"]["family"]["checker_tested"] == 0
-    assert totals["distinct_family_pairs"] == {"nominated": 83, "unclassified": 1243}
+    assert totals["distinct_family_pairs"] == {"nominated": 90, "unclassified": 1236}
 
 
 def test_pair_screen_has_no_silent_exclusions():
@@ -351,8 +351,8 @@ def test_amd64_clauses_distinguish_rules_and_examples():
         clauses = list(csv.DictReader(f))
     index = audit_clauses(clauses)
     assert index["source_verified"] is False
-    assert index["clauses"] == 203
-    assert index["by_force"]["rule"] == {"open": 34, "mapped": 73, "excluded": 12}
+    assert index["clauses"] == 204
+    assert index["by_force"]["rule"] == {"open": 34, "mapped": 74, "excluded": 12}
     assert len(index["open"]) == 81
     assert not index["unregistered_compositions"]
     with pytest.raises(ValueError, match="unexpected revision"):
@@ -361,3 +361,28 @@ def test_amd64_clauses_distinguish_rules_and_examples():
         audit_clauses([{**clauses[0], "status": "mapped", "rule": ""}])
     with pytest.raises(ValueError, match="unknown family"):
         audit_clauses([{**clauses[0], "rule": "P1×UNMAPPED"}])
+
+
+def test_itanium_construction_partition_and_links():
+    from abiforge.run.sysv_spec_audit import audit as audit_clauses
+
+    with (RESEARCH / "sysv-itanium-clauses.csv").open(encoding="utf-8") as f:
+        clauses = list(csv.DictReader(f))
+    index = audit_clauses(clauses, itanium=True)
+    assert index["clauses"] == 31
+    assert index["by_force"]["rule"] == {"mapped": 13, "open": 15}
+    assert len(index["open"]) == 18
+    assert not index["unregistered_compositions"]
+    ledger = {r["rule"]: r for r in obligations(audit())}
+    for clause in clauses:
+        entry = ledger[clause["rule"]]
+        assert clause["clause"] in entry["anchors"]
+        assert entry["generator"] == entry["checker"] == "open"
+    with pytest.raises(ValueError, match="gap"):
+        audit_clauses(clauses[1:], itanium=True)
+    with pytest.raises(ValueError, match="overlapping"):
+        audit_clauses([*clauses, {**clauses[-1], "clause": "extra"}], itanium=True)
+    with pytest.raises(ValueError, match="invalid source span"):
+        audit_clauses([{**clauses[0], "first_line": "1813"}], itanium=True)
+    with pytest.raises(ValueError, match="digest mismatch"):
+        audit_clauses([{**clauses[0], "digest": "wrong"}], itanium=True)

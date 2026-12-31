@@ -153,6 +153,7 @@ import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
 import AbiLean.SysvModeBytes
 import AbiLean.SysvBitSign
+import AbiLean.SysvIntegerExcess
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention

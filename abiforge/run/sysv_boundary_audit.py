@@ -317,6 +317,48 @@ def saved_gprs() -> list[dict[str, str]]:
     ]
 
 
+def _rule_interactions(
+    rules: dict[str, dict[str, str]],
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    interactions = {}
+    for key, rule in rules.items():
+        other = rule["feeds"]
+        if other not in rules or other == key or not all(rule.values()):
+            raise ValueError(f"incomplete normative mapping for {key}")
+        interactions[f"{key}×{other}"] = rule["interaction"]
+    interactions["P3×P6"] = (
+        "independent resets of DF and x87 mode can mask one regression while leaving the other"
+    )
+    clauses: dict[str, list[str]] = {}
+    for edition in ("amd64", "itanium"):
+        passages: dict[str, list[str]] = {}
+        for clause in _read_rows(RESEARCH / f"sysv-{edition}-clauses.csv"):
+            label = clause["rule"]
+            if not label:
+                continue
+            passages.setdefault(label, []).append(
+                f"§{clause['section']} {clause['clause']}"
+            )
+            if "×" in label:
+                interactions.setdefault(label, clause["requirement"])
+        for label, refs in passages.items():
+            prefix = "AMD64" if edition == "amd64" else "Itanium"
+            clauses.setdefault(label, []).append(prefix + " " + ", ".join(refs))
+    return interactions, clauses
+
+
+def _project_examples(
+    result: list[dict[str, str]], fragments: list[dict[str, str]]
+) -> None:
+    # Project the concrete example, never the proof status, onto its parent.
+    for example in fragments:
+        parent = example["rule"].split()[0]
+        for record in result:
+            if record["rule"] == parent and record["diagnostic"] == "unknown":
+                for field in ("native", "diagnostic", "profiles_old_new"):
+                    record[field] = example[field]
+
+
 def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     """Separate a sample's receipt from closure of the whole rule family."""
     witnesses = _unique(rows, "class")
@@ -337,23 +379,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     if anchors.keys() | ADDITIONAL_RULES.keys() != rules.keys():
         raise ValueError("missing specification anchors")
     anchors = {key: rule["anchor"] for key, rule in rules.items()}
-    interactions = {}
-    for key, rule in rules.items():
-        other = rule["feeds"]
-        if other not in rules or other == key or not all(rule.values()):
-            raise ValueError(f"incomplete normative mapping for {key}")
-        interactions[f"{key}×{other}"] = rule["interaction"]
-    interactions["P3×P6"] = (
-        "independent resets of DF and x87 mode can mask one regression while leaving the other"
-    )
-    clauses: dict[str, list[str]] = {}
-    for clause in _read_rows(RESEARCH / "sysv-amd64-clauses.csv"):
-        label = clause["rule"]
-        if not label:
-            continue
-        clauses.setdefault(label, []).append(f"§{clause['section']} {clause['clause']}")
-        if "×" in label:
-            interactions.setdefault(label, clause["requirement"])
+    interactions, clauses = _rule_interactions(rules)
     additional = {
         "P3×P6": "extend the leaf proof to all instructions, including outgoing calls and exception edges",
         "L4×H2": "track empty-type conflicts at reused tail offsets",
@@ -405,7 +431,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
                 "rule": label,
                 "kind": "family" if label in rules else "interaction",
                 "anchors": " + ".join(dict.fromkeys(anchors[part] for part in parts))
-                + (" | AMD64 " + ", ".join(clauses[label]) if label in clauses else ""),
+                + (" | " + " | ".join(clauses[label]) if label in clauses else ""),
                 "effect": interactions.get(label)
                 or " × ".join(rules[part]["scope"] for part in parts),
                 "slots": "+".join(rules[part]["slot"] for part in parts),
@@ -432,13 +458,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
     if supplemental:
         raise ValueError(f"stale family diagnostics: {sorted(supplemental)}")
     fragments = bounded_fragments(witnesses, anchors)
-    # Project the concrete example, never the proof status, onto its parent.
-    for example in fragments:
-        parent = example["rule"].split()[0]
-        for record in result:
-            if record["rule"] == parent and record["diagnostic"] == "unknown":
-                for field in ("native", "diagnostic", "profiles_old_new"):
-                    record[field] = example[field]
+    _project_examples(result, fragments)
     return result + fragments
 
 
@@ -608,7 +628,7 @@ example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
 example : composedCampaigns.length = 21 := by decide
-example : registeredInteractions.length = 99 := by decide
+example : registeredInteractions.length = 116 := by decide
 example : (registeredInteractions.map Prod.fst).Nodup := by decide
 example : registeredInteractions.all (fun (parts, campaigns) =>
   2 ≤ parts.length && decide (parts.map Prod.fst).Nodup &&

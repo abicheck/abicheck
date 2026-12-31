@@ -14,17 +14,20 @@ several cells of a table with the same premise.
 | Section | Mapped | Open | Excluded |
 | --- | ---: | ---: | ---: |
 | 3.1 Machine interface | 22 | 21 | 6 |
-| 3.2 Function calling sequence | 57 | 12 | 4 |
+| 3.2 Function calling sequence | 58 | 12 | 4 |
 | 3.3 Operating system interface | 0 | 6 | 2 |
 | 3.4 Process initialization | 0 | 8 | 14 |
 | 3.5 Coding examples | 14 | 10 | 3 |
 | 3.6 DWARF definition | 0 | 8 | 0 |
 | 3.7 Stack unwind algorithm | 0 | 16 | 0 |
-| **203 entries** | **93** | **81** | **29** |
+| **204 entries** | **94** | **81** | **29** |
 
-The entries comprise 119 rules, 47 definitions, 8 pieces of advice and
+The entries comprise 120 rules, 47 definitions, 8 pieces of advice and
 29 examples. These are editorial units. Splitting the register table
 further would change the count without adding an ABI failure class.
+The [RDI experiment](sysv-integer-excess.md) separates the signed C
+int/long parameter from the remaining INTEGER cases on lines 717–721.
+This split adds one mapped rule and leaves the other cases open.
 
 * `mapped` identifies an observation in the [rule registry](sysv-boundary-rules.csv).
   Follow its `slot` into the [Lean boundary](../../formal/lean/AbiLean/SysvBoundary.lean).

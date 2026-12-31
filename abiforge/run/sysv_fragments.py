@@ -192,6 +192,22 @@ def bounded_fragments(
             "remaining": "verify compilation to the effective sign and DWARF, reconcile the plain-field specification across producers",
         }
     )
+    result.append(
+        {
+            "rule": "L1×C1 signed int and long in RDI",
+            "anchors": "AMD64 §3.2.3 integer-excess-rdi",
+            "effect": "an old integer argument can be decoded at a different signed width",
+            "slots": "representation+argument",
+            "theorem": "SysvIntegerExcess.all_words + same_transport + sign_extension_iff + verdict_execution_iff + verdict_exact + preserves + minimum + minimum_reports + evidence_iff",
+            "native": "tests/test_sysv_integer_excess.py::test_integer_excess",
+            "diagnostic": "func_params_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "verify extraction and lowering, extend to stack slots, additional parameters and results",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result
