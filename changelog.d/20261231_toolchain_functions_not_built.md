@@ -2,7 +2,7 @@
 
 - A CastXML header scan no longer builds the toolchain-header functions that
   dependency scoping then drops. One Intel SVS `dump` with headers takes about
-  20% less time (398 s to 318 s). `dump --include-system-declarations` still
+  24% less time (398 s to 304 s), and a oneDAL comparison about 23%. `dump --include-system-declarations` still
   records them all.
 
 ### Fixed
