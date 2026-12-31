@@ -103,7 +103,7 @@ TARGETS: tuple[Target, ...] = (
         *(
             "arm-clang",
             "clang++",
-            ("--target=armv7-linux-gnueabihf", "-mcpu=generic+nosimd"),
+            ("--target=armv7-linux-gnueabihf", "-mcpu=generic"),
         ),
         gates={
             "neon": "defined(__ARM_NEON)",
