@@ -1155,11 +1155,11 @@ Vector-function (SIMD clone) ABI selection changed (-mveclibabi/-fveclib/-vecabi
 
 ### virtual_base_offset_changed
 
-A class's virtual bases were reordered with the base set unchanged, so the virtual-base offset table (vbase offsets stored in the vtable) is laid out in a different order. The this-pointer adjustment used to reach a virtual base is baked into old binaries; after a reorder those adjustments point at the wrong subobject, corrupting access to virtual-base members with no symbol error. Detected from the DWARF virtual-inheritance order (L1); a pure virtual-base reorder is invisible to the non-virtual base_class_position_changed check.
+A class's virtual bases were reordered with the base set unchanged, so the virtual-base offset table (vbase offsets stored in the vtable) is laid out in a different order. Old binaries load the adjustment word at the slot fixed when they were compiled. A reordered slot can return the displacement of a different subobject. Detected from anchored public RTTI and vtable words (L0) or from virtual-inheritance declarations (L1/L2). A pure virtual-base reorder is invisible to the non-virtual base_class_position_changed check.
 
 - **Maintainer:** Keep the base-class list, its order and its virtual-ness; use composition for new behaviour, or bump the SONAME.
 - **Consumer:** Consumers must rebuild against the new version.
-- **Evidence needed:** L1, binary + debug info (DWARF/PDB layout)
+- **Evidence needed:** L0, binary only (exported symbols / linker metadata)
 
 ### virtual_method_added
 

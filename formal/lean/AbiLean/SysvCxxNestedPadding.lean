@@ -128,4 +128,183 @@ theorem diagnostic_minimum (qs : List Profile)
   obtain ⟨q, member, same⟩ := covers p
   exact (operands_distinguish p q same).symm ▸ member
 
+/- Arbitrary chains of nonvirtual bases and nonempty members, each with
+   alignment eight and a one-byte field immediately after the subobject.
+   The data extent is also the nonvirtual data extent in this fragment. -/
+inductive Containment
+  | base | overlapping | ordinary
+  deriving DecidableEq
+
+def containments : List Containment := [.base, .overlapping, .ordinary]
+
+def Containment.label : Containment → String
+  | .base => "base"
+  | .overlapping => "overlap"
+  | .ordinary => "ordinary"
+
+def complete8 (data : Nat) : Nat := Layout.alignUp data 8
+
+def marker (data : Nat) : Containment → Nat
+  | .base | .overlapping => data
+  | .ordinary => complete8 data
+
+def chain (data : Nat) : List Containment → List (Nat × Nat)
+  | [] => []
+  | mode :: rest =>
+    let pos := marker data mode
+    (pos, complete8 (pos + 1)) :: chain (pos + 1) rest
+
+theorem marker_preserves_subobject (data : Nat) (mode : Containment) :
+    data ≤ marker data mode := by
+  cases mode <;> simp [marker, complete8, Layout.le_alignUp]
+
+theorem complete8_shift (data blocks : Nat) :
+    complete8 (8 * blocks + data) = 8 * blocks + complete8 data := by
+  simp only [complete8, Layout.alignUp]
+  omega
+
+private theorem marker_shift (data blocks : Nat) (mode : Containment) :
+    marker (8 * blocks + data) mode = 8 * blocks + marker data mode := by
+  cases mode <;> simp [marker, complete8_shift]
+
+/-- The same aligned displacement acts on every offset and complete size,
+    without a bound on nesting depth or on the number of ordinary members. -/
+theorem chain_shift (data blocks : Nat) (modes : List Containment) :
+    chain (8 * blocks + data) modes =
+      (chain data modes).map (fun row => (8 * blocks + row.1, 8 * blocks + row.2)) := by
+  induction modes generalizing data with
+  | nil => rfl
+  | cons mode rest ih =>
+    simp only [chain, marker_shift, List.map_cons]
+    rw [Nat.add_assoc, complete8_shift, ih]
+
+def phase (data : Nat) : Nat := (data - 1) % 8 + 1
+
+theorem chain_by_phase (data : Nat) (positive : 0 < data) (modes : List Containment) :
+    chain data modes = (chain (phase data) modes).map
+      (fun row => (8 * ((data - 1) / 8) + row.1, 8 * ((data - 1) / 8) + row.2)) := by
+  have eq : 8 * ((data - 1) / 8) + phase data = data := by
+    unfold phase
+    omega
+  simpa only [eq] using chain_shift (phase data) ((data - 1) / 8) modes
+
+/-- An ordinary member exposes the preceding extent's padding, so all
+    eight phases are distinguishable by one relative offset. -/
+theorem phase_minimal (left right : Nat) (hl : 1 ≤ left ∧ left ≤ 8)
+    (hr : 1 ≤ right ∧ right ≤ 8)
+    (same : marker left .ordinary - left = marker right .ordinary - right) :
+    left = right := by
+  simp only [marker, complete8, Layout.alignUp] at same
+  omega
+
+def transitions : List (Nat × Containment) :=
+  (List.range 8).flatMap fun i => containments.map fun mode => (i + 1, mode)
+
+theorem transition_count : transitions.length = 24 := by decide
+
+def relativeKey (row : Nat × Containment) : Nat × Nat :=
+  let pos := marker row.1 row.2
+  (pos - row.1, complete8 (pos + 1) - row.1)
+
+theorem relativeKey_phase (data : Nat) (mode : Containment) (positive : 0 < data) :
+    relativeKey (data, mode) = relativeKey (phase data, mode) := by
+  have trace := chain_by_phase data positive [mode]
+  simp only [chain, List.map_cons, List.map_nil, List.cons.injEq, Prod.mk.injEq, and_true] at trace
+  have split : 8 * ((data - 1) / 8) + phase data = data := by unfold phase; omega
+  unfold relativeKey
+  dsimp only
+  rw [trace.2, trace.1]
+  apply Prod.ext
+  · change 8 * ((data - 1) / 8) + marker (phase data) mode - data = _
+    omega
+  · change 8 * ((data - 1) / 8) + complete8 (marker (phase data) mode + 1) - data = _
+    omega
+
+/-- Keep one representative of the two reuse modes and coalesce ordinary
+    containment with reuse when the incoming extent has no tail padding. -/
+def relativeBasis : List (Nat × Containment) :=
+  transitions.filter fun (n, mode) => decide (mode = .base ∨ (mode = .ordinary ∧ n < 8))
+
+theorem relative_basis_count : relativeBasis.length = 15 := by decide
+
+theorem relative_basis_coverage (row : Nat × Containment) (member : row ∈ transitions) :
+    relativeKey row ∈ relativeBasis.map relativeKey := by
+  have coverage : transitions.all (fun row =>
+      decide (relativeKey row ∈ relativeBasis.map relativeKey)) = true := by decide
+  exact of_decide_eq_true (List.all_eq_true.mp coverage row member)
+
+theorem relative_basis_minimum (selected : List (Nat × Containment))
+    (covers : ∀ row ∈ transitions, relativeKey row ∈ selected.map relativeKey) :
+    15 ≤ selected.length := by
+  have unique : (relativeBasis.map relativeKey).Nodup := by decide
+  have subset : relativeBasis.map relativeKey ⊆ selected.map relativeKey := by
+    intro key member
+    obtain ⟨row, belongs, rfl⟩ := List.mem_map.mp member
+    exact covers row (List.mem_filter.mp belongs).1
+  simpa only [List.length_map, relative_basis_count] using
+    PackIndexing.required_length _ _ unique subset
+
+def transitionTable : List ((Nat × Containment) × (Nat × Nat)) :=
+  transitions.map fun (n, mode) =>
+    let pos := marker n mode
+    ((n, mode), (pos, complete8 (pos + 1)))
+
+def tableStep (data : Nat) (mode : Containment) : Option (Nat × Nat) :=
+  let origin := phase data
+  let delta := 8 * ((data - 1) / 8)
+  (transitionTable.find? fun row => decide (row.1 = (origin, mode))).map
+    fun (_, pos, size) => (delta + pos, delta + size)
+
+theorem tableStep_exact (data : Nat) (mode : Containment) (positive : 0 < data) :
+    tableStep data mode = some (marker data mode, complete8 (marker data mode + 1)) := by
+  have found : transitions.find? (fun row => decide (row = (phase data, mode))) =
+      some (phase data, mode) := by
+    have index : phase data - 1 < 8 := by unfold phase; omega
+    have modeMember : mode ∈ containments := by cases mode <;> decide
+    have present : (phase data, mode) ∈ transitions := by
+      exact List.mem_flatMap.mpr ⟨phase data - 1, List.mem_range.mpr index,
+        List.mem_map.mpr ⟨mode, modeMember, by unfold phase; simp⟩⟩
+    cases eq : transitions.find? (fun row => decide (row = (phase data, mode))) with
+    | none => exact False.elim (List.find?_eq_none.mp eq _ present (by simp))
+    | some row =>
+      have selected := List.find?_some (p := fun row => decide (row = (phase data, mode))) eq
+      exact congrArg some (of_decide_eq_true selected)
+  have trace := chain_by_phase data positive [mode]
+  simp only [chain, List.map_cons, List.map_nil, List.cons.injEq, and_true] at trace
+  unfold tableStep transitionTable
+  simp only [List.find?_map, Function.comp_def, found, Option.map_some]
+  exact congrArg some trace.symm
+
+def tableChain (data : Nat) : List Containment → Option (List (Nat × Nat))
+  | [] => some []
+  | mode :: rest => do
+    let row ← tableStep data mode
+    let tail ← tableChain (row.1 + 1) rest
+    return row :: tail
+
+theorem tableChain_exact (data : Nat) (positive : 0 < data) (modes : List Containment) :
+    tableChain data modes = some (chain data modes) := by
+  induction modes generalizing data with
+  | nil => rfl
+  | cons mode rest ih =>
+    have next := ih (marker data mode + 1) (Nat.zero_lt_succ _)
+    simp [chain, tableChain, tableStep_exact _ _ positive, next]
+
+def chains : List (Nat × List Containment) :=
+  (List.range 8).flatMap fun i => containments.flatMap fun a =>
+    containments.flatMap fun b => containments.map fun c => (i + 1, [a, b, c])
+
+theorem chain_fixture_coverage (n : Nat) (bounds : 1 ≤ n ∧ n ≤ 8) (a b c : Containment) :
+    (n, [a, b, c]) ∈ chains := by
+  have member (x : Containment) : x ∈ containments := by cases x <;> decide
+  exact List.mem_flatMap.mpr ⟨n - 1, List.mem_range.mpr (by omega),
+    List.mem_flatMap.mpr ⟨a, member _, List.mem_flatMap.mpr ⟨b, member _,
+      List.mem_map.mpr ⟨c, member _, by simp; omega⟩⟩⟩⟩
+
+def longChains : List (Nat × List Containment) :=
+  [ (1, List.replicate 17 .base), (8, List.replicate 17 .overlapping)
+  , (25, (List.replicate 6 containments).flatten)
+  , (1, List.replicate 17 .overlapping)
+  , (1, List.replicate 10 .overlapping ++ [.ordinary] ++ List.replicate 6 .overlapping) ]
+
 end AbiLean.SysvCxxNestedPadding

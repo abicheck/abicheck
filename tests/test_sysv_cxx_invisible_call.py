@@ -54,21 +54,39 @@ def test_sysv_cxx_invisible_call_certificate() -> None:
 @pytest.mark.skipif(
     not native_glibc_version()
     or not all(
-        which(tool) for tool in ("g++", "clang++", "clang", "castxml", "readelf")
+        which(tool)
+        for tool in ("g++", "clang++", "clang", "castxml", "readelf", "strip")
     ),
-    reason="requires Linux AMD64, GCC, Clang, CastXML and GNU readelf",
+    reason="requires Linux AMD64, GCC, Clang, CastXML and GNU binutils",
 )
 def test_sysv_cxx_invisible_call_replay(
     tmp_path: Path, compiler: str, frontend: str
 ) -> None:
     native = replay(tmp_path / "native", compiler)
     assert native["checks"] == 504
+    shifted = [
+        replay(
+            tmp_path / f"shifted-{words}",
+            compiler,
+            compact=True,
+            spill_words=words,
+            extended=extended,
+        )
+        for words, extended in ((3, True), (4, True), (13, False))
+    ]
+    assert [receipt["checks"] for receipt in shifted] == [52, 52, 52]
     boundary = compare_nested(tmp_path / "compare", compiler, frontend)
     assert boundary["frozen_exits"] == [11, 23, 11]
     assert boundary["control"] == "NO_CHANGE"
     (tmp_path / "sysv-cxx-invisible-call-summary.json").write_text(
         json.dumps(
-            {"frontend": frontend, "native": native, "boundary": boundary}, indent=2
+            {
+                "frontend": frontend,
+                "native": native,
+                "shifted": shifted,
+                "boundary": boundary,
+            },
+            indent=2,
         )
         + "\n",
         encoding="utf-8",

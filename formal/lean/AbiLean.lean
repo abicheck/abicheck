@@ -147,6 +147,7 @@ import AbiLean.SysvCxxTailPadding
 import AbiLean.SysvCxxEmptyMembers
 import AbiLean.SysvCxxMixedBases
 import AbiLean.SysvCxxNestedPadding
+import AbiLean.SysvCxxMixedAlignment
 import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
@@ -191,6 +192,7 @@ import AbiLean.SysvCxxDestructors
 import AbiLean.SysvCxxSecondaryDestructors
 import AbiLean.SysvCxxCovariantReturns
 import AbiLean.SysvCxxVirtualDiamond
+import AbiLean.SysvCxxVirtualSubobjects
 import AbiLean.SysvCxxVttDispatch
 import AbiLean.SysvCxxVttLifetime
 import AbiLean.SysvCxxVttNested

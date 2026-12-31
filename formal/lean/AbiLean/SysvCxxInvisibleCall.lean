@@ -1,5 +1,6 @@
 import AbiLean.ApiBasis.Class
 import AbiLean.SysvAggregateClassification
+import AbiLean.SysvVectorStack
 
 namespace AbiLean.SysvCxxInvisibleCall
 open SysvCallAllocation
@@ -178,6 +179,164 @@ theorem basis_minimum (selected : List Fixture)
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp member
     exact covers f (List.mem_filter.mp hf).1
   simpa only [List.length_map, basis_count] using PackIndexing.required_length _ _ unique subset
+
+private theorem step_gp_monotone (s : State) (arg : Arg) : s.gp ≤ (step s arg).2.gp := by
+  unfold step
+  split <;> (dsimp only; omega)
+
+private theorem allocate_gp_monotone (s : State) (args : List Arg) :
+    s.gp ≤ (allocate s args).2.gp := by
+  induction args generalizing s with
+  | nil => exact Nat.le_refl _
+  | cons arg rest ih => exact Nat.le_trans (step_gp_monotone s arg) (ih (step s arg).2)
+
+private theorem entry_legal (receiver dtor : Bool) : legal (entry receiver dtor) := by
+  cases receiver <;> cases dtor <;> unfold legal entry <;> decide
+
+private theorem relative_shift (s : State) (delta : Nat) (slot : Slot) :
+    relative (s.shift delta) (slot.shift delta) = relative s slot := by
+  cases slot <;> simp [State.shift, Slot.shift, relative] <;> omega
+
+private theorem relative_map_shift (s : State) (delta : Nat) (groups : List (List Slot)) :
+    (groups.map (List.map (Slot.shift delta))).map (List.map (relative (s.shift delta))) =
+      groups.map (List.map (relative s)) := by
+  simp [List.map_map, Function.comp_def, relative_shift]
+
+private def atPressure (receiver copy dtor : Bool) (s : State) : Fixture :=
+  ⟨receiver, copy, dtor, s.gp - (entry receiver dtor).gp, s.sse⟩
+
+private theorem pressure_prefix (receiver copy dtor : Bool) (s : State)
+    (bounded : legal s) (enough : (entry receiver dtor).gp ≤ s.gp) (zero : s.stack = 0) :
+    (allocate (entry receiver dtor) (userPrefix (atPressure receiver copy dtor s))).2 = s := by
+  have hiddenArgs : hidden receiver dtor = List.replicate (entry receiver dtor).gp .int := by
+    cases receiver <;> cases dtor <;> rfl
+  have combined : hidden receiver dtor ++ userPrefix (atPressure receiver copy dtor s) =
+      reachingPrefix s := by
+    rw [hiddenArgs]
+    simp [userPrefix, atPressure, reachingPrefix, ← List.append_assoc, List.append_replicate_replicate,
+      Nat.add_sub_of_le enough]
+  exact (congrArg Prod.snd (hidden_prefix receiver dtor _)).symm.trans
+    (combined ▸ pressures_reachable s bounded zero)
+
+theorem pressure_transport (receiver copy dtor : Bool) (s : State)
+    (bounded : legal s) (enough : (entry receiver dtor).gp ≤ s.gp) :
+    let f := atPressure receiver copy dtor s
+    let canonical := allocate (allocate (entry receiver dtor) (userPrefix f)).2 (suffix f)
+    f ∈ fixtures ∧ allocate s (suffix f) =
+      (canonical.1.map (List.map (Slot.shift s.stack)), canonical.2.shift s.stack) := by
+  dsimp only
+  have canonical := pressure_prefix receiver copy dtor s.origin bounded enough rfl
+  change (allocate (entry receiver dtor) (userPrefix (atPressure receiver copy dtor s))).2 = s.origin at canonical
+  have shift : s.origin.shift s.stack = s := by cases s; simp [State.origin, State.shift]
+  refine ⟨fixture_coverage _ (List.mem_range.mpr ?_) (List.mem_range.mpr ?_), ?_⟩
+  · have := bounded.1; simp [atPressure]; omega
+  · have := bounded.2; simp [atPressure]; omega
+  · rw [canonical, ← allocate_shift, shift]
+
+/-- Any finite prefix in the ordinary eightbyte allocator has a canonical
+    row. Translating its stack coordinates recovers the absolute suffix
+    trace and final state, including after arbitrarily many spills. -/
+theorem arbitrary_prefix_transport (receiver copy dtor : Bool) (args : List Arg) :
+    let s := (allocate (entry receiver dtor) args).2
+    let f := atPressure receiver copy dtor s
+    let canonical := allocate (allocate (entry receiver dtor) (userPrefix f)).2 (suffix f)
+    f ∈ fixtures ∧ allocate s (suffix f) =
+      (canonical.1.map (List.map (Slot.shift s.stack)), canonical.2.shift s.stack) :=
+  pressure_transport receiver copy dtor _ (allocate_legal _ _ (entry_legal receiver dtor))
+    (allocate_gp_monotone _ _)
+
+def pressureKey (receiver copy dtor : Bool) (s : State) :
+    Bool × Bool × Bool × List (List Slot) :=
+  (receiver, copy, dtor, (allocate s (suffix (atPressure receiver copy dtor s))).1.map
+    (List.map (relative s)))
+
+private theorem pressure_basis (receiver copy dtor : Bool) (s : State)
+    (bounded : legal s) (enough : (entry receiver dtor).gp ≤ s.gp) :
+    pressureKey receiver copy dtor s ∈ basis.map key := by
+  obtain ⟨member, transport⟩ := pressure_transport receiver copy dtor s bounded enough
+  let f := atPressure receiver copy dtor s
+  let before := (allocate (entry receiver dtor) (userPrefix f)).2
+  have origin : before = s.origin := pressure_prefix receiver copy dtor s.origin bounded enough rfl
+  have shift : before.shift s.stack = s := by rw [origin]; cases s; simp [State.shift, State.origin]
+  have slots := congrArg Prod.fst transport
+  change (allocate s (suffix f)).1 =
+    (allocate before (suffix f)).1.map (List.map (Slot.shift s.stack)) at slots
+  change (receiver, copy, dtor, (allocate s (suffix f)).1.map (List.map (relative s))) ∈ basis.map key
+  have relativeSlots := relative_map_shift before s.stack (allocate before (suffix f)).1
+  rw [shift] at relativeSlots
+  rw [slots, relativeSlots]
+  exact basis_covers f member
+
+def prefixKey (receiver copy dtor : Bool) (args : List Arg) :
+    Bool × Bool × Bool × List (List Slot) :=
+  pressureKey receiver copy dtor (allocate (entry receiver dtor) args).2
+
+/-- The 52-row basis also covers the relative suffix observations reached
+    by every finite ordinary prefix. -/
+theorem arbitrary_prefix_basis (receiver copy dtor : Bool) (args : List Arg) :
+    prefixKey receiver copy dtor args ∈ basis.map key :=
+  pressure_basis receiver copy dtor _ (allocate_legal _ _ (entry_legal receiver dtor))
+    (allocate_gp_monotone _ _)
+
+theorem arbitrary_prefix_minimum (selected : List Fixture)
+    (covers : ∀ receiver copy dtor args, prefixKey receiver copy dtor args ∈ selected.map key) :
+    52 ≤ selected.length := by
+  apply basis_minimum selected
+  intro f _
+  exact covers f.receiver f.copy f.destructor (userPrefix f)
+
+private theorem mixed_step_bounds (frame : SysvVectorStack.Frame) (arg : SysvVectorStack.MixedInput)
+    (bounded : legal frame.args) :
+    let next := (SysvVectorStack.putMixed frame arg).2.args
+    legal next ∧ frame.args.gp ≤ next.gp := by
+  cases arg with
+  | packed input =>
+    cases input with
+    | scalar arg => exact ⟨step_legal frame.args arg bounded, step_gp_monotone frame.args arg⟩
+    | vector width =>
+      simp only [SysvVectorStack.putMixed, SysvVectorStack.put]
+      split
+      · rename_i free
+        exact ⟨⟨bounded.1, by dsimp; omega⟩, Nat.le_refl _⟩
+      · exact ⟨bounded, Nat.le_refl _⟩
+  | extended shape => exact ⟨bounded, Nat.le_refl _⟩
+
+private theorem mixed_prefix_bounds (frame : SysvVectorStack.Frame)
+    (args : List SysvVectorStack.MixedInput) (bounded : legal frame.args) :
+    let next := (SysvVectorStack.allocateMixed frame args).2.args
+    legal next ∧ frame.args.gp ≤ next.gp := by
+  induction args generalizing frame with
+  | nil => exact ⟨bounded, Nat.le_refl _⟩
+  | cons arg rest ih =>
+    have stepBounds := mixed_step_bounds frame arg bounded
+    have tailBounds := ih (SysvVectorStack.putMixed frame arg).2 stepBounds.1
+    exact ⟨tailBounds.1, Nat.le_trans stepBounds.2 tailBounds.2⟩
+
+/-- A prefix may consume vector registers, align vector spills, and pass
+    x87 arguments in memory. All effects on this ordinary C++ suffix are
+    captured by the final register counters and stack cursor. -/
+theorem mixed_prefix_transport (receiver copy dtor : Bool) (args : List SysvVectorStack.MixedInput) :
+    let s := (SysvVectorStack.allocateMixed ⟨entry receiver dtor, 2⟩ args).2.args
+    let f := atPressure receiver copy dtor s
+    let canonical := allocate (allocate (entry receiver dtor) (userPrefix f)).2 (suffix f)
+    f ∈ fixtures ∧ allocate s (suffix f) =
+      (canonical.1.map (List.map (Slot.shift s.stack)), canonical.2.shift s.stack) := by
+  have bounds := mixed_prefix_bounds ⟨entry receiver dtor, 2⟩ args (entry_legal receiver dtor)
+  exact pressure_transport receiver copy dtor _ bounds.1 bounds.2
+
+theorem mixed_prefix_basis (receiver copy dtor : Bool) (args : List SysvVectorStack.MixedInput) :
+    let s := (SysvVectorStack.allocateMixed ⟨entry receiver dtor, 2⟩ args).2.args
+    pressureKey receiver copy dtor s ∈ basis.map key := by
+  have bounds := mixed_prefix_bounds ⟨entry receiver dtor, 2⟩ args (entry_legal receiver dtor)
+  exact pressure_basis receiver copy dtor _ bounds.1 bounds.2
+
+theorem mixed_ordinary_suffix (frame : SysvVectorStack.Frame) (args : List Arg) :
+    SysvVectorStack.allocateMixed frame (args.map fun arg => .packed (.scalar arg)) =
+      ((allocate frame.args args).1, { frame with args := (allocate frame.args args).2 }) := by
+  induction args generalizing frame with
+  | nil => rfl
+  | cons arg rest ih =>
+    simp [SysvVectorStack.allocateMixed, SysvVectorStack.putMixed, SysvVectorStack.put, allocate, ih]
 
 def row (f : Fixture) : String :=
   let locations := (trace f).1

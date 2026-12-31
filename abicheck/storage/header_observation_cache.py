@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import is_dataclass
 from enum import Enum
+from hashlib import sha256
 from io import BytesIO
 from typing import Any
 
@@ -22,13 +23,14 @@ from ..model.occurrence import OccurrenceId
 from ..model.semantic_ir import CanonicalEntity, SemanticIR
 from .acyclic_json import gc_paused
 from .ast_cache_location import AST_DISK_CACHE, ast_cache_entry_path
-from .atomic_file import atomic_write
+from .atomic_file import atomic_write_chunks
 from .cross_process_lock import single_flight
 
 __all__ = ["load_or_observe"]
 
-_CACHE_BACKEND = "header-observation-v5"
+_CACHE_BACKEND = "header-observation-v6"
 _SUFFIX = ".pickle"
+_DIGEST_SIZE = sha256().digest_size
 
 # The entry is private to one extractor build (its key holds the code
 # fingerprint) and keeps internal fields that bind it under another export
@@ -68,8 +70,9 @@ class _ModelUnpickler(pickle.Unpickler):
         raise pickle.UnpicklingError(f"not a model value type: {module}.{name}")
 
 
-def _encode_observation(observation: HeaderAstFields) -> bytes:
-    return pickle.dumps(observation, _PROTOCOL)
+def _encode_observation(observation: HeaderAstFields) -> tuple[bytes, bytes]:
+    payload = pickle.dumps(observation, _PROTOCOL)
+    return payload, sha256(payload).digest()
 
 
 def _decode_observation(payload: bytes) -> HeaderAstFields:
@@ -126,7 +129,17 @@ def load_or_observe(
         except OSError:
             return None
         try:
+            # Check bytes before unpickling. Damage can leave a valid pickle
+            # with incorrect field values. Publishing the digest in the same
+            # file also keeps readers from seeing two different generations.
+            if (
+                len(payload) <= _DIGEST_SIZE
+                or sha256(memoryview(payload)[:-_DIGEST_SIZE]).digest()
+                != payload[-_DIGEST_SIZE:]
+            ):
+                raise ValueError("invalid header observation digest")
             # Millions of objects, none of them garbage yet.
+            # The pickle decoder stops before the appended digest.
             with gc_paused():
                 return _decode_observation(payload)
         except Exception:  # noqa: BLE001 -- damaged bytes raise anything
@@ -150,5 +163,5 @@ def load_or_observe(
             with suppress(
                 OSError, TypeError, AttributeError, RecursionError, pickle.PicklingError
             ):
-                atomic_write(entry, _encode_observation(observation))
+                atomic_write_chunks(entry, _encode_observation(observation))
         return observation

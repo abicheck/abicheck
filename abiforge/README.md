@@ -3093,10 +3093,11 @@ This reduces queries per provider. Both schedules still build every provider.
 The full diamond replay also queries `Right` and checks that it returns the
 baseline values for all six candidates. Lean proves that such a fixed branch
 leaves the two-query lower bound unchanged for reconstructing the order.
-The stripped ELF reports leave all candidates unconfirmed. Clang header
-evidence at L2 identifies `type_vtable_changed`, `base_class_offset_changed`,
-or `virtual_base_offset_changed` for the five reordered candidates in each
-family, and clears the controls. For a diamond the finding names `Left`.
+The stripped ELF reports identify `virtual_base_offset_changed` for the
+public direct virtual-base permutations on `Channel`. The other families
+are unconfirmed at L0. Clang header evidence at L2 identifies the five
+reordered candidates in each family and clears the controls. For a diamond
+the finding names `Left`.
 The [C++ obligation inventory](model/cxx_abi_scope.py) records these witnesses
 and the gaps, including deeper virtual-base hierarchies, member-pointer
 conversions, RTTI, non-trivial object passing, exceptions, and template emission.
