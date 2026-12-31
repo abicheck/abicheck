@@ -34,7 +34,13 @@ the "Adding a new ChangeKind" procedure names those five modules by name.
 
 from __future__ import annotations
 
-from .observability import ELF_X86_64, ObservabilityCondition, Platform, observable
+from .observability import (
+    ELF_X86_64,
+    Arch,
+    ObservabilityCondition,
+    Platform,
+    observable,
+)
 from .registry import (
     ChangeEntity,
     ChangeKindMeta,
@@ -79,6 +85,14 @@ _OBS_DH_PEMACHO = observable(
     ("B", "H"),
     rationale="layout or type fact: DWARF and the public header both carry it",
     condition=ObservabilityCondition(platform=frozenset({Platform.PE, Platform.MACHO})),
+)
+_OBS_DH_ELF_AARCH64 = observable(
+    ("B", "D"),
+    ("B", "H"),
+    rationale="DWARF or headers carry virtual-base order where the ELF word reader is unavailable",
+    condition=ObservabilityCondition(
+        platform=frozenset({Platform.ELF}), arch=frozenset({Arch.AARCH64})
+    ),
 )
 _OBS_B_ELF = observable(
     ("B",), condition=ObservabilityCondition(platform=frozenset({Platform.ELF}))
@@ -589,18 +603,18 @@ TYPES_ENTRIES_2: list[ChangeKindMeta] = [
         _B,
         impact="A class's virtual bases were reordered with the base set unchanged, "
         "so the virtual-base offset table (vbase offsets stored in the "
-        "vtable) is laid out in a different order. The this-pointer "
-        "adjustment used to reach a virtual base is baked into old binaries; "
-        "after a reorder those adjustments point at the wrong subobject, "
-        "corrupting access to virtual-base members with no symbol error. "
-        "Detected from the DWARF virtual-inheritance order (L1); a pure "
+        "vtable) is laid out in a different order. Old binaries load the "
+        "adjustment word at the slot fixed when they were compiled. A reordered "
+        "slot can return the displacement of a different subobject. "
+        "Detected from anchored public RTTI and vtable words (L0) or from "
+        "virtual-inheritance declarations (L1/L2). A pure "
         "virtual-base reorder is invisible to the non-virtual "
         "base_class_position_changed check.",
         description_template="Virtual base order changed for '{name}': {old} → {new} — vbase offset table reordered; old binaries mis-adjust `this` to virtual bases",
         entity=_ENT.TYPE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_DH,),
+        observable_at=(_OBS_B_ELF_X86_64, _OBS_DH_ELF_AARCH64, _OBS_DH_PEMACHO),
     ),
     _E(
         "virtual_method_added",

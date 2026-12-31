@@ -82,6 +82,7 @@ from .compare.final_class_vtable import grade_final_class_appends
 from .compare.platform_export_delta import both_export_tables_read
 from .compare.secondary_destructor_slots import check_secondary_destructor_slots
 from .compare.secondary_method_vcalls import check_secondary_method_vcalls
+from .compare.virtual_base_slots import check_virtual_base_slots
 from .demangle import demangle
 from .detector_registry import registry
 from .diff_helpers import make_change
@@ -589,6 +590,7 @@ def _diff_elf_layout(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         changes.extend(check_secondary_destructor_slots(old.elf, new.elf, same_size))
         changes.extend(check_secondary_method_vcalls(old.elf, new.elf, same_size))
         changes.extend(check_covariant_result_words(old, new, same_size))
+        changes.extend(check_virtual_base_slots(old.elf, new.elf, same_size))
     for key in sorted(old_vt.keys() & new_vt.keys()):
         o_size, n_size = old_vt[key], new_vt[key]
         if o_size == n_size or _span_uncorroborated(old, new, "_ZTV" + key):

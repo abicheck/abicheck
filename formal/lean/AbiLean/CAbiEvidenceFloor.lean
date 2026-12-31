@@ -248,7 +248,8 @@ def minimum : Contract → Evidence
   | .tlsWeakFirstAccess | .tlsWeakNeedLifecycle => .frozenClient
   | .cDeclaration | .cxxDeclaration | .cxxVirtualSlots | .cxxVirtualDiamondDispatch | .cxxBaseOffsets => .l2
   | .cNamedCallAllocation | .cRecursiveAggregateClassification | .cPackedAggregateClassification | .cAggregateReturn | .cUnionTransport | .cBitFieldTransport | .cNestedBitFields | .cPackedBitFields | .cSignedBitFields | .cUnionNamedBitFields | .cX87Transport | .cVariadicCursor | .cVectorStack | .cOveralignedStack | .cAlignedHiddenResult | .cFlexibleRows | .cFlexibleCallbacks | .cCxxInvisibleCall => .l2
-  | .cxxVirtualBaseOffsets | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
+  | .cxxVirtualBaseOffsets => .l0
+  | .cxxVirtualDiamondOffsets | .cxxEmptyBaseAddresses => .l2
   | .cxxBaseTailPadding | .cxxOverlappingMemberPadding => .l2
   | .cxxUniqueBinding | .cxxStaticGuardExport | .cxxGuardWeakBinding | .cxxGuardNeededNode
   | .cxxGuardWeakNeed => .l0
@@ -302,12 +303,12 @@ def observe (contract : Contract) (evidence : Evidence) (changed : Bool) : Bool 
   | _, .tlsHookVersionBinding | _, .tlsHookVersionNode | _, .tlsInterposition => changed
   | _, .tlsNodeleteRetention | _, .tlsWeakNeedGate => changed
   | _, .cxxUniqueBinding | _, .cxxStaticGuardExport | _, .cxxGuardWeakBinding
-  | _, .cxxGuardNeededNode | _, .cxxGuardWeakNeed => changed
+  | _, .cxxGuardNeededNode | _, .cxxGuardWeakNeed | _, .cxxVirtualBaseOffsets => changed
   | .l0, _ => false
   | _, .tlsAlignment => changed
   | _, .cDeclaration | _, .cxxDeclaration | _, .cxxVirtualSlots | _, .cxxVirtualDiamondDispatch | _, .cxxBaseOffsets => changed
   | _, .cNamedCallAllocation | _, .cRecursiveAggregateClassification | _, .cPackedAggregateClassification | _, .cAggregateReturn | _, .cUnionTransport | _, .cBitFieldTransport | _, .cNestedBitFields | _, .cPackedBitFields | _, .cSignedBitFields | _, .cUnionNamedBitFields | _, .cX87Transport | _, .cVariadicCursor | _, .cVectorStack | _, .cOveralignedStack | _, .cAlignedHiddenResult | _, .cFlexibleRows | _, .cFlexibleCallbacks | _, .cCxxInvisibleCall => changed
-  | _, .cxxVirtualBaseOffsets | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
+  | _, .cxxVirtualDiamondOffsets | _, .cxxEmptyBaseAddresses => changed
   | _, .cxxBaseTailPadding | _, .cxxOverlappingMemberPadding => changed
   | _, .cxxEmptyMemberIdentity | _, .cxxEmptyMemberDesignatorOrder | _, .cxxMixedEmptyBase => changed
   | _, .cxxNestedBasePadding | _, .cxxNestedMemberPadding => changed

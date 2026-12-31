@@ -266,9 +266,21 @@ def replay(
             raise ValueError(
                 f"{family}/{label}: the unchanged Right path returned {other_branch}"
             )
+        binary_break = family == "virtual-base-offsets" and not unchanged
         binary = compare_stripped_cxx(
-            root / "old", folder, folder, headers=False, expected=1
+            root / "old",
+            folder,
+            folder,
+            headers=False,
+            expected=4 if binary_break else 1,
         )
+        if binary_break and not any(
+            c["kind"] == required_kind and c["symbol"] == required_subject
+            for c in binary["changes"]
+        ):
+            raise ValueError(
+                f"{family}/{label}: missing L0 {required_kind} on {required_subject}"
+            )
         report = compare_stripped_cxx(
             root / "old", folder, folder, headers=True, expected=0 if unchanged else 4
         )
@@ -290,6 +302,7 @@ def replay(
             "decoded": decoded,
             "selected": sample,
             "l0": binary["verdict"],
+            "l0_kinds": sorted({c["kind"] for c in binary["changes"]}),
             "l2": report["verdict"],
             "kinds": sorted({c["kind"] for c in changes}),
         }

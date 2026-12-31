@@ -192,6 +192,7 @@ import AbiLean.SysvCxxDestructors
 import AbiLean.SysvCxxSecondaryDestructors
 import AbiLean.SysvCxxCovariantReturns
 import AbiLean.SysvCxxVirtualDiamond
+import AbiLean.SysvCxxVirtualSubobjects
 import AbiLean.SysvCxxVttDispatch
 import AbiLean.SysvCxxVttLifetime
 import AbiLean.SysvCxxVttNested

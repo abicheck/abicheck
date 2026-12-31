@@ -187,7 +187,7 @@ EVIDENCE_TIER_BY_KIND: dict[str, str] = {
     "vtt_entry_target_changed": "L0",
     # G23 Phase B2 — L1 DWARF vtable-group reconstruction.
     "secondary_vtable_group_changed": "L1",
-    "virtual_base_offset_changed": "L1",
+    "virtual_base_offset_changed": "L0",
     # Catalog batch case165–169. Virtuality of *inheritance* (DW_AT_virtuality
     # on the base DIE) and record vtables are visible from a -g build, and the
     # ADR-027 anti-pattern needs the same vtable + factory-return info — L1.

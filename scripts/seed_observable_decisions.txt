@@ -149,7 +149,7 @@ typedef_base_changed             DH
 union_field_added               DH
 union_field_removed              DH
 union_field_type_changed         DH
-virtual_base_offset_changed      DH
+virtual_base_offset_changed      B:ELF_X86_64+DH:ELF_AARCH64+DH:PEMACHO
 virtual_method_added             DH
 vptr_introduced                  DH
 # -- types: declaration-only facts (H) -------------------------------------

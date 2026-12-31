@@ -158,6 +158,8 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     by_name = {row["class"]: row for row in rows}
     assert by_name["c-declaration"]["condition_levels"] == "L1 | L2"
     assert by_name["cxx-declaration"]["condition_levels"] == "L2"
+    assert by_name["virtual-base-offsets"]["condition_levels"] == "L0"
+    assert by_name["virtual-diamond-offsets"]["condition_levels"] == "L1 | L2"
     assert (
         by_name["hidden-cross-dso-tls-destructor-order"]["condition_levels"] == "L4+L5"
     )
