@@ -9,8 +9,6 @@ the changed override with a matching DLL thunk and the measured base offset.
 
 from __future__ import annotations
 
-import re
-
 from ..diff_helpers import make_change
 from ..model import AbiSnapshot
 from ..model.change import Change
@@ -18,10 +16,8 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.export_read import ExportReadState
 from ..model.mangled_name import itanium_scope_components
 from ..model.pe_facts import PeSymbolType
-
-# No receiver adjustment, positive non-virtual result offset in bytes.
-_RESULT = re.compile(r"_ZTch0_h([1-9][0-9]{0,8})_(N.+)")
-_POINTER = re.compile(r"(?:class |struct )?([a-zA-Z_]\w*)\s*\*")
+from .covariant_return import plain_class_pointer
+from .itanium_thunk import parse_thunk
 
 
 def _override(
@@ -58,14 +54,14 @@ def _override(
             or [p.type for p in inherited.params] != [p.type for p in override.params]
         ):
             continue
-        if pointer := _POINTER.fullmatch(inherited.return_type):
-            return symbol, pointer[1]
+        if pointer := plain_class_pointer(inherited.return_type):
+            return symbol, pointer
     return None
 
 
 def _split_slot(
-    old: AbiSnapshot, new: AbiSnapshot, method: str, offset: int
-) -> str | None:
+    old: AbiSnapshot, new: AbiSnapshot, method: str, signature: str
+) -> tuple[str, int] | None:
     """Prove that one shared entry becomes a base thunk and a direct entry."""
     parts = itanium_scope_components(method)
     if not parts or len(parts) != 2:
@@ -79,26 +75,32 @@ def _split_slot(
     if not before or before != _override(new, owner, method, suffix):
         return None
     base = before[1]
-    left = _POINTER.fullmatch(old.function_map[method].return_type)
-    right = _POINTER.fullmatch(new.function_map[method].return_type)
-    if not left or left[1] != base or not right or right[1] == base:
+    left = plain_class_pointer(old.function_map[method].return_type)
+    right = plain_class_pointer(new.function_map[method].return_type)
+    if left != base or not right or right == base:
         return None
-    result = new.type_by_name(right[1])
+    result = new.type_by_name(right)
     if (
         result is None
-        or (result.qualified_name or result.name) != right[1]
+        or (result.qualified_name or result.name) != right
         or base not in result.resolved_bases()
         or result.virtual_bases_fact is None
         or not result.virtual_bases_fact.is_present
         or base in result.resolved_virtual_bases()
-        or result.base_offsets.get(base) != offset * 8
     ):
         return None
-    return owner
+    bits = result.base_offsets.get(base)
+    if bits is None or bits <= 0 or bits % 8:
+        return None
+    # Itanium §5.1.4.2: unchanged receiver, fixed positive result offset.
+    offset = bits // 8
+    return (owner, offset) if signature == f"c:h0_h{offset}" else None
 
 
 def pe_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     """Report a new entry only for a directly exported method and vtable."""
+    if not old.declarations.types or not new.declarations.types:
+        return []
     exports: list[dict[str, PeSymbolType]] = []
     for side in (old, new):
         pe = side.pe
@@ -118,13 +120,14 @@ def pe_covariant_slots(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     previous, current = exports
     changes = []
     for thunk in sorted(current.keys() - previous.keys()):
-        match = _RESULT.fullmatch(thunk)
-        if not match or current[thunk] != PeSymbolType.EXPORTED:
+        parsed = parse_thunk(thunk)
+        if not parsed or current[thunk] != PeSymbolType.EXPORTED:
             continue
-        offset, method = int(match[1]), "_Z" + match[2]
-        owner = _split_slot(old, new, method, offset)
-        if not owner:
+        method = "_Z" + parsed[0]
+        split = _split_slot(old, new, method, parsed[1])
+        if not split:
             continue
+        owner, offset = split
         table = f"_ZTV{len(owner)}{owner}"
         if all(
             side.get(method) == PeSymbolType.EXPORTED

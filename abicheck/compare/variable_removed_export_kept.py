@@ -11,6 +11,7 @@ from __future__ import annotations
 from ..elf_symbol_filter import VARIABLE_SYMBOL_TYPES, exported_symbol_names
 from ..model import AbiSnapshot
 from ..model.availability import FactStatus
+from ..model.c_array_declarators import fixed_array
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
@@ -68,12 +69,13 @@ def same_pe_data(
     if array is not None:
         # Only an explicit definition of this exact fixed-width array
         # on both sides can establish the missing outer bound.
-        _, _, extent = array.partition("[")
+        # A PE64 object cannot have more than twenty decimal digits of
+        # extent. Reject noncanonical spellings, including octal bounds.
+        shape = fixed_array(array) if len(array.partition("[")[2]) <= 21 else None
         return (
-            array == left.type_name
-            and extent.endswith("]")
-            and extent[:-1].isdigit()
-            and not extent.startswith("0")
+            shape is not None
+            and shape[1] > 0
+            and array == left.type_name == f"{shape[0]}[{shape[1]}]"
             and bool(widths[0])
             and widths[0] == widths[1]
         )

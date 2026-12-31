@@ -19,12 +19,12 @@ from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX, header_default_callback
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
-from ..model.export_read import ExportReadState
 from ..model.pe_facts import PeSymbolType
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_binary_exported, is_header_declared
 from .call_axis_shadow import SIGNATURE_KINDS, abi_of, call_axis_shadow
 from .call_interface import AxisStatus
+from .mingw_abi import mingw_amd64_headers
 
 
 def _linux_lp64(snapshot: AbiSnapshot) -> bool:
@@ -174,16 +174,10 @@ def _win64_ignored_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bo
     for side, result in ((old, "void"), (new, "int")):
         pe = side.pe
         layout = side.declarations.debug_layout
-        target = side.ast_toolchain or {}
-        triple = target.get("target_triple_effective", "")
         if (
-            not pe
-            or pe.machine != "IMAGE_FILE_MACHINE_AMD64"
-            or pe.export_read is not ExportReadState.COMPLETE
-            or not side.from_headers
+            pe is None
             or side.language_profile != "c"
-            or not triple.startswith("x86_64-")
-            or not triple.endswith(("-mingw32", "-windows-gnu"))
+            or not mingw_amd64_headers(side)
             or not layout
             or not layout.function_signatures
             or layout.base_types.get("int") != 4

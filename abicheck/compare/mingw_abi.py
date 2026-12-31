@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ..diff_helpers import make_change
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
+from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from ..model.export_read import ExportReadState
 from ..model.mangled_name import itanium_scope_components
 from ..model.mangling_scheme import is_msvc_decorated
@@ -18,6 +19,21 @@ if TYPE_CHECKING:
     from ..model import AbiSnapshot
 
 
+def mingw_amd64_headers(side: AbiSnapshot) -> bool:
+    """A complete AMD64 DLL export table and matching Windows GNU headers."""
+    pe = side.pe
+    target = (side.ast_toolchain or {}).get("target_triple_effective", "")
+    parts = target.lower().split("-")
+    return (
+        pe is not None
+        and pe.machine == "IMAGE_FILE_MACHINE_AMD64"
+        and pe.export_read is ExportReadState.COMPLETE
+        and side.from_headers
+        and parts[0] == "x86_64"
+        and (parts[-1] == "mingw32" or parts[-2:] == ["windows", "gnu"])
+    )
+
+
 def mingw_cxx(side: AbiSnapshot) -> bool:
     """Require agreement between the header target and a local C++ entry.
 
@@ -25,17 +41,7 @@ def mingw_cxx(side: AbiSnapshot) -> bool:
     library does not establish which ABI describes the records in the header.
     """
     pe = side.pe
-    if (
-        pe is None
-        or pe.machine != "IMAGE_FILE_MACHINE_AMD64"
-        or pe.export_read is not ExportReadState.COMPLETE
-        or not side.from_headers
-    ):
-        return False
-    triple = (side.ast_toolchain or {}).get("target_triple_effective", "").lower()
-    if not triple.startswith("x86_64-") or not triple.endswith(
-        ("-mingw32", "-windows-gnu")
-    ):
+    if pe is None or not mingw_amd64_headers(side):
         return False
     if any(not e.name or is_msvc_decorated(e.name) or e.forwarder for e in pe.exports):
         return False
@@ -72,11 +78,12 @@ def narrowed_rtti(
     if not narrowed or not itanium_pair(old, new):
         return []
     common = old.pe.export_map.keys() & new.pe.export_map.keys()
-    vtables = {name[4:] for name in common if name.startswith("_ZTV")}
+    # Match the encoded type exactly, before the owner lookup strips ABI tags.
+    vtables = {name[4:] for name in common if cxx_class_artifact_kind(name) == "vtable"}
     owners = {
         itanium_class_metadata_owner(name): name
         for name in common
-        if name.startswith("_ZTI") and name[4:] in vtables
+        if cxx_class_artifact_kind(name) == "typeinfo" and name[4:] in vtables
     }
     records = RecordLookup(old.declarations.types)
     current = RecordLookup(new.declarations.types)

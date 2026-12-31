@@ -201,7 +201,8 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # 83: a C++-mangled export tells a C++ interface (compare/enum_conversion),
     # and an unnamed type, a C++ symbol and template arguments in a symbol.
     # 78: a C++-mangled export tells a C++ interface (compare/enum_conversion).
-    "grammar": 92,
+    # 91: ELF and PE share one Itanium thunk decoder and prefix check.
+    "grammar": 91,
     # 43: minus outcome_release.unclassified_release_contribution_fields,
     # moved into its test (dead-code plan, Stage D).
     # 49: plus the two path-prefix checks in manifest_tu_scope_field, moved
