@@ -51,6 +51,7 @@ from ....model.header_surface_inputs import (
     CxxFileEvidence,
     ExportLookup,
     ExportTable,
+    SpellingLookup,
 )
 from ...declaration_provenance import build_public_set
 from .clang_semantics import CastxmlClangSemantics, load_clang_semantics
@@ -194,6 +195,7 @@ class CastxmlParserContext:
         #: header -> {linker name: name} of the functions the parse did not build,
         #: because dependency scoping drops them (``dependency_skip``).
         self.skipped_functions: dict[str, dict[str, str]] = {}
+        self.skipped_spellings: list[tuple[str, SpellingLookup]] = []
         #: Whether the parse targeted the Itanium C++ ABI (from its manglings).
         self.itanium_abi_target: bool | None = None
         #: The ``-dumpmachine`` triple of the compiler castxml parsed as

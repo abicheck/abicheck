@@ -291,6 +291,11 @@ class _CastxmlParser:
         return self._ctx.skipped_functions
 
     @property
+    def skipped_spelling_lookups(self) -> list[tuple[str, SpellingLookup]]:
+        """What decides the linker name of each global function not built."""
+        return self._ctx.skipped_spellings
+
+    @property
     def function_dependencies(self) -> dict[int, bool]:
         """``id(function) -> is a dependency declaration`` (ADR-097 step 3)."""
         return self._ctx.function_dependencies

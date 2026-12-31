@@ -77,6 +77,7 @@ def retained_function_elements(
         return ctx.function_els
     retained: list[Element] = []
     skipped = ctx.skipped_functions = {}
+    ctx.skipped_spellings = []
     for el in ctx.function_els:
         header = header_from_location(source_location(ctx, el))
         if header is None or not is_dependency(header):
@@ -88,10 +89,12 @@ def retained_function_elements(
         # castxml may give a constructor no linker name; its class name is none.
         if not symbol and el.tag not in ("Constructor", "Destructor"):
             symbol = name
-        elif el.tag == "Function" and bind_spelling(
-            spelling_lookup(ctx, el, symbol, name), ctx.exports, cxx_only_files(ctx)
-        ):
-            symbol = name
-        if symbol and name and not is_compiler_declared(ctx, el):
-            names[symbol] = name
+        if not symbol or not name or is_compiler_declared(ctx, el):
+            continue
+        lookup = spelling_lookup(ctx, el, symbol, name)
+        if lookup.candidate and symbol != name:
+            ctx.skipped_spellings.append((header, lookup))
+            if bind_spelling(lookup, ctx.exports, cxx_only_files(ctx)):
+                symbol = name
+        names[symbol] = name
     return retained

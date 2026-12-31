@@ -46,8 +46,9 @@ _HEADERS = {
     ),
 }
 #: The third names a specialization no declaration completes: clang's document is
-#: read, found incomplete, and written again with the specialization completed.
-_CLANG_RUNS = {"templates": 1, "inline": 1, "constexpr": 2}
+#: written again with the specialization completed, unless CastXML says so before
+#: clang starts.
+_CLANG_RUNS = {"templates": {1}, "inline": {1}, "constexpr": {1, 2}}
 
 
 _Seen = list[tuple[Path, Any]]
@@ -203,7 +204,7 @@ def test_a_dump_runs_clang_once_and_reads_the_same(
     shared, runs = _dump(monkeypatch, header, library, shared=True)
     alone, _ = _dump(monkeypatch, header, library, shared=False)
     assert shared == alone
-    assert runs == _CLANG_RUNS[name]
+    assert runs in _CLANG_RUNS[name]
 
 
 @pytest.mark.integration

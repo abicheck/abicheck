@@ -224,7 +224,9 @@ def compacted_ast(source: Path, work_dir: Path | None) -> Iterator[CompactedAst]
             log.warning(
                 "no space left in %s to compact the clang AST; reading the "
                 "original instead, which needs several times the memory. Free some "
-                "space there or point TMPDIR at a larger disk.",
+                "space there, or move it: a persistent cache is under "
+                "XDG_CACHE_HOME (LOCALAPPDATA on Windows), temporary files under "
+                "ABICHECK_TEMPORARY_SNAPSHOT_DIR or TMPDIR.",
                 directory,
             )
     except BaseException:  # the run's deadline

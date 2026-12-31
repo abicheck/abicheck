@@ -296,6 +296,7 @@ def _rebind_fields(
         function_export_lookups=function_lookups,
         variables=variables,
         variable_export_lookups=variable_lookups,
+        skipped_dependency_functions=_respelled_skipped(fields, exports, cxx_files),
     )
     collapsed = _collapse_respelled_duplicates(out)
     # Visibility and export annotations are absent from SemanticIR. Its
@@ -306,6 +307,26 @@ def _rebind_fields(
         collapsed,
         semantic_ir=_normalize_header_ast_fields(collapsed, producer=producer),
     )
+
+
+def _respelled_skipped(
+    fields: HeaderAstFields, exports: ExportTable, cxx_files: frozenset[str]
+) -> dict[str, dict[str, str]] | None:
+    """The functions left out, under the linker names *exports* gives them."""
+    from .header_binding import bind_spelling
+
+    skipped = fields.skipped_dependency_functions
+    if not skipped or not fields.skipped_spelling_lookups:
+        return skipped
+    out = {header: dict(names) for header, names in skipped.items()}
+    for header, lookup in fields.skipped_spelling_lookups:
+        names = out[header]
+        # An earlier binding may have chosen the other spelling.
+        if names.pop(lookup.guessed, None) is None:
+            names.pop(lookup.bare_name, None)
+        bare = bind_spelling(lookup, exports, cxx_files)
+        names[lookup.bare_name if bare else lookup.guessed] = lookup.bare_name
+    return out
 
 
 def _collapse_respelled_duplicates(fields: HeaderAstFields) -> HeaderAstFields:

@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,8 +28,15 @@ from abicheck.buildsource.template_graph import TemplateArgUse, TemplateInstanti
 from abicheck.cli import main
 from abicheck.dumper import _CastxmlParser
 from abicheck.extract.dependency_exclusion import dependency_exclusion_scope
+from abicheck.extract.header_surface import (
+    HeaderObservationSource,
+    attach_observation_source,
+    parse_header_ast_fields,
+    rebind_fields,
+)
 from abicheck.extract.headers.castxml import dependency_skip
 from abicheck.model.graph_facts import GraphEdge, GraphNode
+from abicheck.model.header_surface_inputs import ExportTable
 from abicheck.model.source_graph import SourceGraphSummary
 from abicheck.model.vocabulary import ScopeOrigin
 from abicheck.serialization import load_snapshot
@@ -203,7 +211,9 @@ _SYSTEM = "/usr/include/dep.h"
 
 
 def _parse(functions: str, *, skip: bool, exports: frozenset[str] = frozenset()):
-    """The project's functions, and every key the dependency header's have."""
+    """The project's functions, and every key the dependency header's have.
+
+    As a dump reads them: the parser knows no exports, which are bound later."""
     root = fromstring(
         f"""<CastXML format="1.1.0">
         <Namespace id="_1" name="::"/><Namespace id="_2" name="dep" context="_1"/>
@@ -212,17 +222,24 @@ def _parse(functions: str, *, skip: bool, exports: frozenset[str] = frozenset())
         <File id="f1" name="/work/api.hpp"/><File id="f2" name="{_SYSTEM}"/>
         </CastXML>"""
     )
-    parser = _CastxmlParser(
-        root, exported_dynamic=set(exports), exported_static=set(), is_cxx=True
-    )
+    parser = _CastxmlParser(root, set(), set(), is_cxx=True)
+    table = ExportTable.of(exports, frozenset())
+    attach_observation_source(parser, HeaderObservationSource(table))
+    with dependency_exclusion_scope(["/work"]) if skip else nullcontext():
+        fields = parse_header_ast_fields(parser, producer="castxml")
+        # A second library with the same headers and the opposite exports.
+        other = ExportTable.of(frozenset({"foo", "_Z3fooi"}) - exports, frozenset())
+        again = rebind_fields(rebind_fields(fields, other, "castxml"), table, "castxml")
+    assert again.skipped_dependency_functions == fields.skipped_dependency_functions
+    mine = {
+        f.mangled
+        for f in fields.functions
+        if (f.source_location or "").startswith("/work")
+    }
     if skip:
-        with dependency_exclusion_scope(["/work"]):
-            built = parser.parse_functions()
-        dependency = set((parser.skipped_dependency_functions or {}).get(_SYSTEM, {}))
-        return {f.mangled for f in built}, dependency
-    built = parser.parse_functions()
-    mine = {f.mangled for f in built if (f.source_location or "").startswith("/work")}
-    return mine, {f.mangled for f in built} - mine
+        assert len(mine) == len(fields.functions)
+        return mine, set(fields.skipped_dependency_functions[_SYSTEM])
+    return mine, {f.mangled for f in fields.functions} - mine
 
 
 def _function(ident: str, name: str, file: str, attrs: str, context: str = "_1") -> str:

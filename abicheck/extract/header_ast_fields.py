@@ -517,6 +517,9 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
             getattr(parser, "function_dependencies", None), functions
         ),
         cxx_file_evidence=getattr(parser, "cxx_file_evidence", None),
+        skipped_spelling_lookups=tuple(
+            getattr(parser, "skipped_spelling_lookups", None) or ()
+        ),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),

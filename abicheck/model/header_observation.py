@@ -25,7 +25,12 @@ from .declarations import Function, Variable
 from .entities import EnumType, RecordType
 from .fact import Fact
 from .header_spelling import SpellingChoice
-from .header_surface_inputs import CxxFileEvidence, ExportLookup, ParseClass
+from .header_surface_inputs import (
+    CxxFileEvidence,
+    ExportLookup,
+    ParseClass,
+    SpellingLookup,
+)
 from .identity import EntityId
 from .inline_reach import InlineReach
 from .semantic_ir import SemanticIR
@@ -152,6 +157,11 @@ class HeaderAstFields(ClangAstTables):
     function_dependencies: tuple[bool | None, ...] = field(default=(), kw_only=True)
     #: The header evidence the spelling rule reads (castxml only).
     cxx_file_evidence: CxxFileEvidence | None = field(default=None, kw_only=True)
+    #: ``(header, lookup)`` for each entry of ``skipped_dependency_functions``
+    #: whose linker name binding has yet to choose.
+    skipped_spelling_lookups: tuple[tuple[str, SpellingLookup], ...] = field(
+        default=(), kw_only=True
+    )
 
 
 @dataclass(frozen=True)

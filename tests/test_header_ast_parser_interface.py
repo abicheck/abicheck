@@ -67,6 +67,9 @@ BACKEND_SPECIFIC = {
     "skipped_dependency_functions": (
         "clang skips only in a header-only dump, whose graph never named them"
     ),
+    "skipped_spelling_lookups": (
+        "clang has one spelling per declaration, so binding has none to choose"
+    ),
     "_preprocessor_hidden": (
         "castxml re-runs its own command with -E -dD and scans the excluded "
         "branches; the clang frontend has no such run, so it reads as no scan"
