@@ -47,7 +47,7 @@ premises. The reference smoke test cannot certify earlier measurements.
 
 The [rule inventory](sysv-boundary-rules.csv) records applicability, input
 facts, an affected rule and the mechanism for each interaction. Section
-numbers refer to the [AMD64 low-level system interface](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/x86-64-ABI/low-level-sys-info.tex)
+numbers refer to the [AMD64 low-level system interface](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/e1ce098331da5dbd66e1ffc74162380bcc213236/x86-64-ABI/low-level-sys-info.tex)
 (source SHA-256 `2d42f2ab76b99a3b8456e6bc07e18314e85991119f72db90ca1175328e27b705`),
 [Itanium C++ ABI](https://github.com/itanium-cxx-abi/cxx-abi/blob/fae5e46c86147a457a057c6372fa95ec38209fe8/abi.html)
 and [exception ABI](https://github.com/itanium-cxx-abi/cxx-abi/blob/fae5e46c86147a457a057c6372fa95ec38209fe8/abi-eh.html).
@@ -111,7 +111,7 @@ decision procedure for eventual termination or equivalence. [P0 rule inventory](
 ## Crosswalk and minimum evidence
 
 [The evidence table](sysv-boundary-evidence.csv) contains a row for each
-of the **186 original fixtures plus 21 added native witnesses**. Every
+of the **186 original fixtures plus 22 added native witnesses**. Every
 one of the 30 model slots has at least one witness mapped to it. A row
 uses the primary observable part of the operation. A composed fixture
 can exercise other parts as well. The Lean check proves exact agreement
@@ -260,7 +260,7 @@ python -m pytest -q tests/test_sysv_boundary_witnesses.py
 
 The [rule crosswalk](sysv-boundary-rules.csv) extends the initial 40 P0
 rules to 52. Lean checks that each has a named witness, every slot has
-at least one rule, all 62 interaction rows reference distinct valid rules,
+at least one rule, all 99 interaction rows reference distinct valid rules,
 and the 21 named campaign combinations reference
 distinct rules and nonempty campaigns. The 12 original inventory pairs
 are checked against the registry before export. Formalizing the rule
@@ -311,12 +311,22 @@ No complete family or unrestricted interaction is certified yet.
 | Mixed prefixes | 40 | 25 | 7 | 7 | 7 | 7 |
 | Partial return regression | 40 | 25 | 8 | 8 | 8 | 8 |
 | Rule dependencies and MMX mode | 52 | 62 | 9 | 9 | 9 | 9 |
+| [DF and MMX byte sequences](sysv-mode-bytes.md) | 52 | 63 | 10 | 10 | 10 | 10 |
+| [AMD64 clause review](sysv-amd64-clauses.md) | 52 | 99 | 10 | 10 | 10 | 10 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.
+The [AMD64 clause index](sysv-amd64-clauses.csv) contributes 36 more
+ordered combinations. A clause ID in the anchors column refers to its
+specific premise and source lines. The ledger can show a bounded test and
+its measured inputs next to a parent row without certifying the parent.
+The index includes open requirements with no adequate family in the
+current catalogue. These do not disappear from the audit when the
+catalogue is joined.
+
 Each of the 52 rules names one directed dependency. Some coincide with
 existing campaigns. `--pairs` enumerates every unordered pair of distinct
-families. Of 1,326 pairs, 56 have an explicit two-rule obligation and 1,270
+families. Of 1,326 pairs, 83 have an explicit two-rule obligation and 1,243
 are unclassified. A triple is not counted as a proof for any of its pairs.
 The screen does not assert that every pair is feasible or that interactions
 are limited to pairs. Repeated occurrences, order, hidden state and
@@ -324,8 +334,8 @@ higher arities still need independent analysis. Even this count is
 conditional on the current list of families. There is no justified
 platform-wide completion percentage.
 
-The 207 witness rows include 165 unconditional sample profiles. Grouped
-by the lowest **listed** level, 53 use L0, 39 L1 (36 also list L2), 35 L2,
+The 208 witness rows include 166 unconditional sample profiles. Grouped
+by the lowest **listed** level, 54 use L0, 39 L1 (36 also list L2), 35 L2,
 23 L3, 15 L4 and zero L5. This statistic can understate a multi-case
 fixture's maximum requirement. Among 42 conditional rows, 21 observe the
 condition at L0, one at L1 or L2, 18 at L4 and two at L4 with L5. The
@@ -336,7 +346,7 @@ at this revision.
 into its subcases and alternatives. Regenerate with
 `python -m abiforge.run.sysv_boundary_audit --sides`. An alternative is
 one paired observation. Combining the cheapest side from two alternatives
-could invent a profile that never worked. The table retains 281 paired
+could invent a profile that never worked. The table retains 282 paired
 observations, including five conditional ones. In 38 more conditional
 cases only a combined level was recorded. Both separate inputs stay
 unknown. Across 34 witness IDs, 33 alternatives use old L1 and new L2,

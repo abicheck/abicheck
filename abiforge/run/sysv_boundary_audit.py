@@ -21,6 +21,7 @@ from abiforge.run.sysv_catalog import (
     return_combinations,
     side_profiles,
 )
+from abiforge.run.sysv_fragments import bounded_fragments
 
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH = ROOT / "research/standard-space"
@@ -193,6 +194,9 @@ def audit() -> list[dict[str, str]]:
             raise ValueError(f"{name}: missing or inconsistent evidence profiles")
         if bool(row["external_fact"]) != (row["checker_coverage"] == "conditional"):
             raise ValueError(f"{name}: inconsistent deployment condition")
+        witness = row["witness"]
+        if "::" not in witness:
+            witness = "tests/test_sysv_boundary_witnesses.py::" + witness
         result.append(
             {
                 "class": name,
@@ -204,7 +208,7 @@ def audit() -> list[dict[str, str]]:
                 "native_fixture_floor": "fresh-native-probe",
                 "minimal_profiles": row["minimal_profiles"],
                 "external_fact": row["external_fact"],
-                "evidence": f"tests/test_sysv_boundary_witnesses.py::{row['witness']}",
+                "evidence": witness,
             }
         )
     return result
@@ -339,7 +343,19 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         if other not in rules or other == key or not all(rule.values()):
             raise ValueError(f"incomplete normative mapping for {key}")
         interactions[f"{key}×{other}"] = rule["interaction"]
+    interactions["P3×P6"] = (
+        "independent resets of DF and x87 mode can mask one regression while leaving the other"
+    )
+    clauses: dict[str, list[str]] = {}
+    for clause in _read_rows(RESEARCH / "sysv-amd64-clauses.csv"):
+        label = clause["rule"]
+        if not label:
+            continue
+        clauses.setdefault(label, []).append(f"§{clause['section']} {clause['clause']}")
+        if "×" in label:
+            interactions.setdefault(label, clause["requirement"])
     additional = {
+        "P3×P6": "extend the leaf proof to all instructions, including outgoing calls and exception edges",
         "L4×H2": "track empty-type conflicts at reused tail offsets",
         "R2×C1×C3": "replay changed traits and exact text for all stack phases",
         "H3×V4×V2": "resolve construction-phase receiver adjustment through the selected VTT entry",
@@ -388,7 +404,8 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
             {
                 "rule": label,
                 "kind": "family" if label in rules else "interaction",
-                "anchors": " + ".join(dict.fromkeys(anchors[part] for part in parts)),
+                "anchors": " + ".join(dict.fromkeys(anchors[part] for part in parts))
+                + (" | AMD64 " + ", ".join(clauses[label]) if label in clauses else ""),
                 "effect": interactions.get(label)
                 or " × ".join(rules[part]["scope"] for part in parts),
                 "slots": "+".join(rules[part]["slot"] for part in parts),
@@ -414,160 +431,15 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         )
     if supplemental:
         raise ValueError(f"stale family diagnostics: {sorted(supplemental)}")
-    result.append(
-        {
-            "rule": "AMD64 §3.2.1 PUSH×XOR×POP",
-            "anchors": "AMD64 psABI §3.2.1",
-            "effect": "caller resumes with clobbered GPRs",
-            "slots": "savedRegisters",
-            "theorem": "SavedGpr.regression + complete + exactDiagnostic + needBoth",
-            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
-            "diagnostic": "sysv_return_state_violated",
-            "profiles_old_new": '[["old.elf","new.elf"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "machine-code refinement outside the abstract push/clear/restore semantics",
-        }
-    )
-    result.append(
-        {
-            "rule": "R2×C1 receive(Input)",
-            "anchors": anchors["R2"],
-            "effect": "two eightbytes become one invisible pointer",
-            "slots": "argument",
-            "theorem": "SysvCxxInvisibleCall.TraitPair.visible + reduction + requires_both",
-            "native": "tests/test_sysv_cxx_invisible_call.py::test_sysv_cxx_invisible_call_replay",
-            "diagnostic": "value_abi_trait_changed",
-            "profiles_old_new": json.dumps(
-                {
-                    "DWARF text": [["old.DWARF", "new.DWARF"]],
-                    "declaration text": [
-                        ["old.headers", "new.DWARF"],
-                        ["old.DWARF", "new.headers"],
-                        ["old.headers", "new.headers"],
-                    ],
-                },
-                separators=(",", ":"),
-            ),
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "prove extraction of the parameter identity and call trait from compiler output",
-        }
-    )
-    result.append(
-        {
-            "rule": "S2×S4×D2×R4 local V1 alias split",
-            "anchors": "ELF gABI symbol table, GNU dlvsym and dlmopen, AMD64 psABI §10.3",
-            "effect": "first-use TLS write stops reaching the second name",
-            "slots": "version+bindingIdentity+tlsAddress+aliasIdentity+guard",
-            "theorem": "VersionedTls.first_use + isolated + retry + reduction + needBoth",
-            "native": witnesses["versioned-tls-alias-first-use"]["evidence"],
-            "diagnostic": "exported_object_alias_changed",
-            "profiles_old_new": '[["old.elf","new.elf"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "loader refinement with interposition and competing definitions",
-        }
-    )
-    result.append(
-        {
-            "rule": "H3×V4×V2 V-in-L-in-D",
-            "anchors": "Itanium §2.5–2.6 and §3.2",
-            "effect": "construction receiver changes with constant return value",
-            "slots": "constructionTable+adjustment",
-            "theorem": "SysvCxxVttDispatch.receiver_break + entryReport_exact + stripped_insufficient",
-            "native": "tests/test_sysv_vtt_virtual_thunk.py::test_vtt_virtual_thunk_receiver",
-            "diagnostic": "vtt_entry_target_changed",
-            "profiles_old_new": '[["old.namedELF","new.namedELF"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "derive the receiver path from arbitrary table groups and linker relocations",
-        }
-    )
-    result.append(
-        {
-            "rule": "L4×H2 shared Tag in Layout",
-            "anchors": "Itanium §2.4, AMD64 psABI §3.1",
-            "effect": "same-type empty subobject displaces the carrier and tail",
-            "slots": "address+extent",
-            "theorem": "SysvCxxMixedBases.placement_exact + exact_report + minimum_reports + shape_insufficient",
-            "native": "tests/test_sysv_cxx_mixed_bases.py::test_sysv_cxx_mixed_bases_native",
-            "diagnostic": "base_class_offset_changed + type_field_offset_changed + base_class_position_changed + optional tail_padding_reuse_changed",
-            "profiles_old_new": '{"offsets":[["old.DWARF","new.DWARF"]],"with data size":[["old.headers","new.headers"]]}',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "generalize identity conflicts beyond two bases with a common empty ancestor",
-        }
-    )
-    result.append(
-        {
-            "rule": "AMD64 §3.2.1 GPR×RSP×MXCSR×x87×DF",
-            "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
-            "effect": "simultaneous return-state violations after a balanced leaf",
-            "slots": "savedRegisters+stack+controlState",
-            "theorem": "JointReturn.bound + exactMask + reduction + minimum_masks + needBoth",
-            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
-            "diagnostic": "sysv_return_state_violated",
-            "profiles_old_new": '[["old.elf","new.elf"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "prove instruction decoding and physical state refinement for balanced leaves",
-        }
-    )
-    matched = next(row for row in result if row["rule"] == "R2×C1 receive(Input)")
-    result.append(
-        {
-            **matched,
-            "kind": "fragment",
-            "rule": "R2×C1 mixed scalar prefix and long double",
-            "anchors": anchors["R2"],
-            "effect": "spill rollback or register pressure changes the invisible pointer source",
-            "theorem": "SysvCxxInvisibleCall.TraitPair.prefixed_report + pressure_coverage + requires_both",
-            "remaining": "verify extraction and cover non-scalar prefix producers and trailing aligned aggregates",
-        }
-    )
-    result.append(
-        {
-            "rule": "AMD64 §3.2.1 old losses × retained, repaired and newly lost components",
-            "anchors": "AMD64 psABI §3.2.1 and §3.2.2",
-            "effect": "a caller compensating for known losses can depend on another preserved component",
-            "slots": "savedRegisters+stack+controlState",
-            "theorem": "JointReturn.exists_caller + regression_iff + verdict + table_covers + minimum_reports + evidence_injective",
-            "native": witnesses["partial-return-regression"]["evidence"]
-            + " + test_saved_register_matrix",
-            "diagnostic": "sysv_return_state_violated",
-            "profiles_old_new": '[["old.elf","new.elf"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "prove extraction into eleven components and distinguish changes within a previously lost component",
-        }
-    )
-    result.append(
-        {
-            "rule": "AMD64 §3.2.1 register PXOR × EMMS × other return effects",
-            "anchors": "AMD64 psABI §3.2.1, Intel SDM PXOR and EMMS",
-            "effect": "MMX use without a final EMMS leaves all x87 tags valid at return",
-            "slots": "controlState+savedRegisters",
-            "theorem": "JointReturn.last_write + exactMask + verdict + table_covers",
-            "native": witnesses["callee-saved-gpr-combinations"]["evidence"],
-            "diagnostic": "sysv_return_state_violated",
-            "profiles_old_new": '[["old.elf","new.elf"]]',
-            "model": "proved",
-            "generator": "proved",
-            "checker": "tested",
-            "remaining": "prove the tag transition from instruction semantics and cover other MMX opcodes and call sites",
-        }
-    )
-    for row in result:
-        row.setdefault("kind", "fragment")
-    return result
+    fragments = bounded_fragments(witnesses, anchors)
+    # Project the concrete example, never the proof status, onto its parent.
+    for example in fragments:
+        parent = example["rule"].split()[0]
+        for record in result:
+            if record["rule"] == parent and record["diagnostic"] == "unknown":
+                for field in ("native", "diagnostic", "profiles_old_new"):
+                    record[field] = example[field]
+    return result + fragments
 
 
 def summary(rows: list[dict[str, str]]) -> dict[str, Any]:
@@ -736,7 +608,7 @@ example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
 example : composedCampaigns.length = 21 := by decide
-example : registeredInteractions.length = 62 := by decide
+example : registeredInteractions.length = 99 := by decide
 example : (registeredInteractions.map Prod.fst).Nodup := by decide
 example : registeredInteractions.all (fun (parts, campaigns) =>
   2 ≤ parts.length && decide (parts.map Prod.fst).Nodup &&

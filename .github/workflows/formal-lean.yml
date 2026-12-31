@@ -68,6 +68,7 @@ on:
       - 'tests/test_sysv_contextual_*.py'
       - 'tests/test_sysv_boundary_witnesses.py'
       - 'tests/_joint_return.py'
+      - 'tests/test_sysv_mode_bytes.py'
       - 'tests/test_sysv_vtt_virtual_thunk.py'
       - 'tests/_sysv_contextual_*.py'
       - 'tests/sysv_contextual_replay.py'
@@ -248,6 +249,8 @@ jobs:
           diff -u ../fixtures/sysv_joint_return.tsv "$RUNNER_TEMP/sysv_joint_return.tsv"
           lake env lean --run SysvJointReturnExport.lean partial > "$RUNNER_TEMP/sysv_joint_partial.tsv"
           diff -u ../fixtures/sysv_joint_partial.tsv "$RUNNER_TEMP/sysv_joint_partial.tsv"
+          lake env lean --run SysvModeBytesExport.lean > "$RUNNER_TEMP/sysv_mode_bytes.tsv"
+          diff -u ../fixtures/sysv_mode_bytes.tsv "$RUNNER_TEMP/sysv_mode_bytes.tsv"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean
@@ -1769,7 +1772,7 @@ jobs:
           ABICHECK_MIN_EXECUTED: "139"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py tests/test_sysv_vtt_virtual_thunk.py
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py tests/test_sysv_mode_bytes.py tests/test_sysv_vtt_virtual_thunk.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

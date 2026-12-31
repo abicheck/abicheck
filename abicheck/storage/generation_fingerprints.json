@@ -435,7 +435,7 @@
       "abicheck/extract/sycl_spirv_specialization.py": "9453f31fa2dd6149d5b315ae2f38e275d7777c8c258756b8ffa20f2c77cb0c31",
       "abicheck/extract/sycl_zebin_arguments.py": "c76b40086dc1158358a5ce39363d1053c3646285c966bf08da31bf5a9672b120",
       "abicheck/extract/system_header_layout.py": "3784ee2f9386949eb3db9e4d77f9b92a5211106d72e4de1d004c9ea7f7d1a0cd",
-      "abicheck/extract/sysv_return_instructions.py": "5ec7c523b27aa6fbd27a686f8ba0d2dfe56c4a5d7b3349a9cc676f0fb788ce5e",
+      "abicheck/extract/sysv_return_instructions.py": "c0be37533a75bef53b52f20066f89efc941f22dc80629fc907f6ff54f21d967f",
       "abicheck/extract/tar_layout.py": "eb1450c6a7dabf3c868cdb66320e1819d90760fba71d9757ca8732c0b6e9053d",
       "abicheck/extract/target_cpu.py": "975324baefca4194275c6d1fc71ebddf87a3e80f241f9e4b12729714d20f0158",
       "abicheck/extract/target_platform.py": "d2f2774c26bd12eb623a64883c2611782cac8f3d84da51248a969bd1f288e739",
@@ -474,10 +474,10 @@
       "abicheck/workflows/dump/native.py": "008906cda8c65a3c389d6d5b8eda5c935fbcad90e32d112aa274327cf046b3c2",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "7ac301c6c6f37bc74e12db7de6a30a4bdbb4fa68c4c311b8125ac70376dce177",
+    "fingerprint": "970b54765a51d6f096ce14fbce098d7b5716e9e3e925222c8204f20b6449597a",
     "generation": 150,
     "pending_release": true,
-    "reason": "Include shared Clang header traversal, AMD64 return and MMX state, Clang template arguments, MinGW CRT aliases, C definitions and cross-target builtin layouts."
+    "reason": "Track AMD64 register losses and x87 mode after PXOR or MOVQ, shared Clang traversal, template arguments, MinGW aliases, C definitions and cross-target layouts."
   },
   "resolver": {
     "files": {

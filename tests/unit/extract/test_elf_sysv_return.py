@@ -97,3 +97,38 @@ def test_mmx_requires_emms_after_the_last_register_operation():
     # A memory source, an SSE prefix and 3DNow! FEMMS are outside this grammar.
     for body in ("0f ef 00 c3", "66 0f ef c0 c3", "0f 0e c3", "0f ef"):
         assert return_state(bytes.fromhex(body)) is None
+
+
+def test_mmx_control_transitions_and_envelope():
+    # Each prefix establishes one of the four reachable DF/MMX states.
+    # All 196 instruction encodings must preserve the unrelated coordinate.
+    operations = [
+        (b"\x90", 0, 0),
+        (b"\xfd", 16, 16),
+        (b"\xfc", 16, 0),
+        (b"\x0f\x77", 1024, 0),
+    ]
+    for opcode in (0x6F, 0x7F, 0xEF):
+        head = bytes([0x0F, opcode])
+        assert return_state(head) is None
+        for modrm in range(192):
+            assert return_state(head + bytes([modrm, 0xC3])) is None
+        for modrm in range(192, 256):
+            code = head + bytes([modrm])
+            # XMM encodings have a mandatory prefix, no MMX mode transition.
+            for prefix in (b"\x66", b"\xf3"):
+                assert return_state(prefix + code + b"\xc3") is None
+            operations.append((code, 1024, 1024))
+    assert len(operations) == 196
+    for state in (0, 16, 1024, 1040):
+        prefix = (b"\xfd" if state & 16 else b"") + (
+            b"\x0f\xef\xc0" if state & 1024 else b""
+        )
+        for op, writes, value in operations:
+            code = prefix + op + b"\xc3"
+            expected = (state & ~writes) | value
+            assert return_state(code) == expected
+            assert return_state(code + b"\xfd\x0f\xef\xc0") == expected
+            padded = code.rjust(96, b"\x90")
+            assert return_state(padded) == expected
+            assert return_state(b"\x90" + padded) is None

@@ -153,9 +153,14 @@ def _gpr_instruction(code: bytes, state: _Machine) -> int | None:
 
 
 def _instruction(code: bytes, state: _Machine) -> int | None:
-    # Register-only PXOR mm,mm marks all x87 tags valid. Even when
-    # both operands coincide, the mode change remains until EMMS.
-    if len(code) >= 3 and code.startswith(b"\x0f\xef") and code[2] >= 0xC0:
+    # Legacy register PXOR and either direction of MOVQ enter MMX mode
+    # even for identical operands. No mandatory XMM prefix or memory operand.
+    if (
+        len(code) >= 3
+        and code[0] == 0x0F
+        and code[1] in (0x6F, 0x7F, 0xEF)
+        and code[2] >= 0xC0
+    ):
         state.changed |= ReturnState.MMX
         return 3
     if code.startswith(b"\x0f\x77"):

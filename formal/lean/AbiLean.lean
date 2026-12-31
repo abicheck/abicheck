@@ -151,6 +151,7 @@ import AbiLean.SysvCxxMixedAlignment
 import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
+import AbiLean.SysvModeBytes
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention

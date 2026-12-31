@@ -52,12 +52,12 @@ protocol.callback,application contract,callback invocation protocol,protocol,cal
 protocol.capacity,application contract,required caller buffer size,protocol,capacity
 protocol.lifecycle,application contract,permitted order of operations,protocol,lifecycle
 protocol.ownership,application contract,allocation owner or release responsibility,protocol,ownership
-return.direction,P3,clear direction flag on return,abi,direction-flag-on-return callee-saved-gpr-combinations
+return.direction,P3,clear direction flag on return,abi,direction-flag-on-return callee-saved-gpr-combinations mode-byte-transitions
 return.gpr,P1,"preservation of RBX, RBP or R12-R15",abi,callee-saved-rbx callee-saved-gpr-combinations partial-return-regression
 return.mxcsr,P4,MXCSR control bits,abi,mxcsr-control-state callee-saved-gpr-combinations
 return.rsp,P2,stack position after return,abi,stack-restoration callee-saved-gpr-combinations
 return.x87-control,P5,x87 control word,abi,x87-control-state callee-saved-gpr-combinations
-return.x87-mode,P6,x87 mode following register-only MMX PXOR with or without EMMS,abi,callee-saved-gpr-combinations
+return.x87-mode,P6,x87 mode following register-only MMX PXOR or MOVQ with or without EMMS,abi,callee-saved-gpr-combinations mode-byte-transitions
 rtti.cast,E2,valid dynamic cast fails or reaches a different subobject,abi,declared-dynamic-cast hidden-dynamic-cast exported-rtti-dynamic-cast
 rtti.identity,E1,typeinfo address coalescing under the chosen lookup scope,context,cross-dso-rtti-identity
 runtime.guard,R4,publication of a static during concurrent initialization,protocol,hidden-static-guard-concurrent-publication

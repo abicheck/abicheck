@@ -156,7 +156,7 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
     archived = [
         row for row in rows if row["native_fixture_floor"] != "fresh-native-probe"
     ]
-    assert len(archived) == 186 and len(rows) == 207
+    assert len(archived) == 186 and len(rows) == 208
     assert len({row["slot"] for row in rows}) == 30
     assert sum(row["checker_coverage"] == "conditional" for row in archived) == 38
     assert all(
@@ -199,12 +199,12 @@ def test_sysv_campaign_and_representative_tables() -> None:
     assert all(row["remaining"] and row["anchors"] for row in entries)
     assert Counter(r["kind"] for r in entries) == {
         "family": 52,
-        "interaction": 62,
-        "fragment": 9,
+        "interaction": 99,
+        "fragment": 10,
     }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
-        ("mapped", "open", "open"): 114,
-        ("proved", "proved", "tested"): 9,
+        ("mapped", "open", "open"): 151,
+        ("proved", "proved", "tested"): 10,
     }
     for name, records in (
         ("obligations", entries),
@@ -220,17 +220,17 @@ def test_sysv_campaign_and_representative_tables() -> None:
 
 def test_summary_distinguishes_conditions_from_minima() -> None:
     totals = summary(audit())
-    assert list(totals["lowest_listed_level"].values()) == [53, 39, 35, 23, 15, 0]
+    assert list(totals["lowest_listed_level"].values()) == [54, 39, 35, 23, 15, 0]
     assert sum(totals["condition_only"].values()) == 42
-    assert totals["witnesses"] == 207
+    assert totals["witnesses"] == 208
     assert totals["operations"] == 7 and totals["slots"] == 30
 
     assert totals["inventory_classes"] == 186
-    assert totals["supplemental_witnesses"] == 21
-    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 9
+    assert totals["supplemental_witnesses"] == 22
+    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 10
     assert totals["proofs_by_kind"]["interaction"]["model_proved"] == 0
     assert totals["proofs_by_kind"]["family"]["checker_tested"] == 0
-    assert totals["distinct_family_pairs"] == {"nominated": 56, "unclassified": 1270}
+    assert totals["distinct_family_pairs"] == {"nominated": 83, "unclassified": 1243}
 
 
 def test_pair_screen_has_no_silent_exclusions():
@@ -342,3 +342,22 @@ def test_side_profiles_preserve_alternatives_and_missing_data():
         ("L2", "L1"): 33,
     }
     assert all("elf" in r["old"] and "elf" in r["new"] for r in mixed)
+
+
+def test_amd64_clauses_distinguish_rules_and_examples():
+    from abiforge.run.sysv_spec_audit import audit as audit_clauses
+
+    with (RESEARCH / "sysv-amd64-clauses.csv").open(encoding="utf-8") as f:
+        clauses = list(csv.DictReader(f))
+    index = audit_clauses(clauses)
+    assert index["source_verified"] is False
+    assert index["clauses"] == 203
+    assert index["by_force"]["rule"] == {"open": 34, "mapped": 73, "excluded": 12}
+    assert len(index["open"]) == 81
+    assert not index["unregistered_compositions"]
+    with pytest.raises(ValueError, match="unexpected revision"):
+        audit_clauses(clauses, b"wrong edition")
+    with pytest.raises(ValueError, match="missing rule"):
+        audit_clauses([{**clauses[0], "status": "mapped", "rule": ""}])
+    with pytest.raises(ValueError, match="unknown family"):
+        audit_clauses([{**clauses[0], "rule": "P1×UNMAPPED"}])

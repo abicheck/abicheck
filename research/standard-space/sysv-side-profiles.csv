@@ -318,3 +318,4 @@ glibcxx-string-capacity,conditional,Whether the consumer allocates using the old
 callee-saved-gpr-combinations,binary,,,native,elf,elf,L0,L0
 versioned-tls-alias-first-use,binary,,,native,elf,elf,L0,L0
 partial-return-regression,binary,,,native,elf,elf,L0,L0
+mode-byte-transitions,binary,,,native,elf,elf,L0,L0

@@ -20,3 +20,4 @@ glibcxx-string-capacity,representation,L0,L0+old-allocation-contract,conditional
 callee-saved-gpr-combinations,savedRegisters,L0,L0,binary,test_saved_register_matrix,,"[[""elf""]]"
 versioned-tls-alias-first-use,tlsAddress,L0,L0,binary,test_versioned_tls_alias_initialization,,"[[""elf""]]"
 partial-return-regression,savedRegisters,L0,L0,binary,test_new_sysv_loss_despite_existing_violation,,"[[""elf""]]"
+mode-byte-transitions,controlState,L0,L0,binary,tests/test_sysv_mode_bytes.py::test_mode_bytes_and_cli_reports,,"[[""elf""]]"

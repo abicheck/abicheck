@@ -1,0 +1,16 @@
+0	0
+0	16	sysv_return_state_violated	entry	ABI state preserved	direction flag (DF)	SysV return state no longer preserved by entry: direction flag (DF)
+0	1024	sysv_return_state_violated	entry	ABI state preserved	x87 mode after MMX	SysV return state no longer preserved by entry: x87 mode after MMX
+0	1040	sysv_return_state_violated	entry	ABI state preserved	direction flag (DF), x87 mode after MMX	SysV return state no longer preserved by entry: direction flag (DF), x87 mode after MMX
+16	0
+16	16
+16	1024	sysv_return_state_violated	entry	preserved: x87 mode after MMX	x87 mode after MMX	SysV return state no longer preserved by entry: x87 mode after MMX
+16	1040	sysv_return_state_violated	entry	preserved: x87 mode after MMX	x87 mode after MMX	SysV return state no longer preserved by entry: x87 mode after MMX
+1024	0
+1024	16	sysv_return_state_violated	entry	preserved: direction flag (DF)	direction flag (DF)	SysV return state no longer preserved by entry: direction flag (DF)
+1024	1024
+1024	1040	sysv_return_state_violated	entry	preserved: direction flag (DF)	direction flag (DF)	SysV return state no longer preserved by entry: direction flag (DF)
+1040	0
+1040	16
+1040	1024
+1040	1040

@@ -1,9 +1,9 @@
 # Counting candidate changes on the SysV boundary
 
 [The catalogue](sysv-change-classes.csv) groups observations by the requirement
-that changes and the operation observing it. Its 76 predicates have 214 links
-to 207 evidence identifiers. The latter come from the [186 historical
-entries](sysv-boundary-crosswalk.csv) and [21 additional native
+that changes and the operation observing it. Its 76 predicates have 216 links
+to 208 evidence identifiers. The latter come from the [186 historical
+entries](sysv-boundary-crosswalk.csv) and [22 additional native
 entries](sysv-boundary-additions.csv). The legacy column named `class` in
 [the evidence join](sysv-boundary-evidence.csv) identifies an entry. An entry
 can itself run a matrix of cases, including controls.
@@ -64,6 +64,7 @@ used for classification.
 | glibcxx-string-capacity | object.stdlib | The caller and provider can disagree on the libstdc++ string ABI and available storage. |
 | callee-saved-rbx | return.gpr | A live RBX value is lost across the call. |
 | partial-return-regression | return.gpr | A caller tolerating the old RBX loss can still depend on R12. |
+| mode-byte-transitions | return.direction and return.x87-mode | CLD and EMMS restore separate obligations even when their instructions are interleaved. |
 | stack-restoration | return.rsp | A return with immediate cleanup moves the caller's stack position. |
 | direction-flag-on-return | return.direction | The caller expects DF clear. |
 | mxcsr-control-state | return.mxcsr | The caller depends on preserved MXCSR controls. |
