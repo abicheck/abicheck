@@ -149,6 +149,22 @@ def test_a_child_that_cannot_run_is_done_without(
     assert [p.name for p in tmp_path.iterdir()] == ["ast.json"]
 
 
+@pytest.mark.parametrize("count", [1, 2, 5])
+def test_parts_of_any_number_join_into_the_document(tmp_path: Path, count: int) -> None:
+    source, target = tmp_path / "in", tmp_path / "out"
+    source.write_bytes(_clang_text(_wide(30)))
+    json_compact_stream.compact_in_parts(str(source), str(target), count)
+    assert json.loads(target.read_bytes()) == _wide(30)
+
+
+def test_a_failed_part_fails_the_whole(tmp_path: Path) -> None:
+    source = tmp_path / "in"
+    text = _clang_text(_wide(30))
+    source.write_bytes(text + b'\n"\xff"\n')  # not UTF-8, in the last part
+    with pytest.raises(OSError, match="cannot compact a part"):
+        json_compact_stream.compact_in_parts(str(source), str(tmp_path / "out"), 2)
+
+
 def test_an_expired_deadline_leaves_no_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
