@@ -49,3 +49,10 @@ condition = "AND"
 paths = ['''^(b/)?research/standard-space/two-build-evidence\.json$''']
 regexTarget = "match"
 regexes = ['''^(?:api\.(?:h|hpp)|tls-initializer-weak-first-access\.json)": "[0-9a-f]{64}"$''']
+
+[[allowlists]]
+description = "AMD64 psABI bit-width clause digest verified by sysv_spec_audit (lines 343–374)"
+condition = "AND"
+paths = ['''^(b/)?research/standard-space/sysv-amd64-clauses\.csv$''']
+regexTarget = "secret"
+regexes = ['''^e6561b5a161177d4e51e524126af618d0e7ffbfcb01b5a6d2790f0fb1c40f714$''']
