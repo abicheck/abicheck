@@ -213,6 +213,7 @@ def test_next_steps_in_all_pair_views(tmp_path: Path) -> None:
         assert steps[0]["message"] in view
         assert steps[0]["command"] in view
     retry = shlex.split(steps[0]["command"])
-    assert retry == ["abicheck", "compare", "--help-topic", "used-by"]
+    assert retry[0] == "abicheck"
+    assert retry[1:] == ["compare", "--help-topic", "used-by"]
     help_result = CliRunner().invoke(main, retry[1:])
     assert help_result.exit_code == 0 and "--used-by" in help_result.stdout

@@ -38,7 +38,8 @@ def test_retry_is_executable(tmp_path, bad, good):
     error = runner.invoke(main, args + bad)
     assert error.exit_code == 64 and not error.stdout
     retry = shlex.split(error.stderr.split(_HINT)[1])
-    assert retry == ["abicheck", *args, *good]
+    assert retry[0] == "abicheck"
+    assert retry[1:] == [*args, *good]
     result = runner.invoke(main, retry[1:])
     assert result.exit_code == 0, result.stderr
     assert json.loads(result.stdout)
@@ -50,12 +51,9 @@ def test_retry_preserves_output_without_writing_it(tmp_path, options):
     args = ["compare", "old.so", "new.so"]
     error = CliRunner().invoke(main, [*args, *options, "-o", str(report)])
     assert error.exit_code == 64 and not report.exists()
-    assert shlex.split(error.stderr.split(_HINT)[1]) == [
-        "abicheck",
-        *args,
-        "-o",
-        f"json={report}",
-    ]
+    retry = shlex.split(error.stderr.split(_HINT)[1])
+    assert retry[0] == "abicheck"
+    assert retry[1:] == [*args, "-o", f"json={report}"]
 
 
 @pytest.mark.parametrize(

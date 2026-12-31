@@ -10,8 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # each exists. `_normalize_pinned_ref`/`_DIGEST_LINE` in this generator are
 # file-path-agnostic, so the identical two-line convention here is picked up
 # by `--check` without any further changes to that comparison machinery.
-ARG ABICHECK_REF=0e1a22557cc7ffdca9e59dfe1539c08b2a6a43d0
-# ABICHECK_RUNTIME_DIGEST=6b7338574c8b52828c62eb98c7a02f13bf3dd732e7f6ab64a29357e5bfe84d16
+ARG ABICHECK_REF=f56e28c9ac84a3fa550102a477b6527a99cd9f97
+# ABICHECK_RUNTIME_DIGEST=7dd941d2c820f00e6ae8c3faec674a6b0a09d295da8ff7af53202535e0cf9d70
 RUN git clone https://github.com/abicheck/abicheck.git /opt/abicheck-src \
     && cd /opt/abicheck-src \
     && (git checkout "$ABICHECK_REF" 2>/dev/null \

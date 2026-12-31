@@ -226,7 +226,7 @@ def _describe(ctx: click.Context) -> dict[str, Any]:
     return node
 
 
-def _json(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+def _json(ctx: click.Context, _param: click.Parameter, value: bool) -> None:
     if value and not ctx.resilient_parsing:
         document = {
             "schema_version": "abicheck.cli.v1",

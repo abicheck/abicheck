@@ -41,7 +41,8 @@ def test_advice_links_to_existing_help(facts, expected):
     steps = compute_next_steps(_report(**facts))
     assert [s["id"] for s in steps] == [expected]
     args = steps[0]["command"].split()
-    assert args[:3] == ["abicheck", "compare", "--help-topic"]
+    assert args[0] == "abicheck"
+    assert args[1:3] == ["compare", "--help-topic"]
     assert CliRunner().invoke(main, args[1:]).exit_code == 0
 
 

@@ -45,6 +45,7 @@ from ..model.change_catalog.kinds import HasKind
 from .analysis_caveats import analysis_caveats_for
 from .change_operation import entity_for_change
 from .change_summary import ENTITY_LABELS, UNCLASSIFIED_LABEL
+from .direct_next_steps import steps_for
 
 # ADR-061 Phase 2 item 1: the pure HTML projection half of this module.
 # Every ``compute_*`` below returns one of these frozen structs (or, for the
@@ -72,7 +73,6 @@ from .html_sections import (
     build_sections_data,
     compute_not_evaluated_section as compute_not_evaluated_section,
 )
-from .next_steps import steps_for
 from .outcome_summary import project_outcome
 from .policy_facts import accepted_break_ids, compatibility_metrics, kind_str
 from .redundancy_reasons import redundancy_reason_text

@@ -38,6 +38,7 @@ from ..checker_types import DiffResult
 from ..model.change import Change
 from .analysis_caveats import analysis_caveats_for
 from .change_inventory import headline_hygiene_fields, unstamped
+from .direct_next_steps import steps_for
 from .disposition_audit import (
     disposition_audit_dict_reusing_document,
 )
@@ -59,7 +60,6 @@ from .markdown_sections import (
     compute_recommendation_section,
     compute_severity_sections,
 )
-from .next_steps import steps_for
 from .not_evaluated_section import compute_not_evaluated
 from .outcome_summary import headline_verdict, severity_summary_mapping
 from .policy_facts import (
