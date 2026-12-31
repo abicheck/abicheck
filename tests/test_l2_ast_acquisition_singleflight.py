@@ -34,6 +34,7 @@ from abicheck.model import Function, Visibility
 from abicheck.model.header_surface_inputs import ExportLookup, ExportTable
 from abicheck.model.identity import entity_id_for_function
 from abicheck.storage import header_ast_cache as dumper_cache
+from abicheck.storage.ast_size_observer import sole_observer
 from abicheck.storage.header_ast_cache import (
     _ast_memo_slot,
     ast_acquisition_active,
@@ -736,6 +737,7 @@ class _AcquisitionCounters:
         self.compiler = 0
         self.raw_decodes: list[str] = []
         self.normalizations = 0
+        self.owned_normalizations = 0
 
     @property
     def raw_ast_keys(self) -> set[str]:
@@ -746,6 +748,7 @@ class _AcquisitionCounters:
         self.compiler = 0
         self.raw_decodes.clear()
         self.normalizations = 0
+        self.owned_normalizations = 0
 
 
 @pytest.fixture
@@ -779,7 +782,10 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
         counters.compiler += 1
 
     def _bump_normalize() -> None:
-        counters.normalizations += 1
+        if sole_observer():
+            counters.owned_normalizations += 1
+        else:
+            counters.normalizations += 1
 
     # The clang header pass's default runner (``run_clang_ast``) resolves
     # ``run_clang_to_ast_file`` in ``dumper_clang_errors`` at call time, so
@@ -934,10 +940,12 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     raw_keys = {(b, k) for b, k in cold_keys if _is_raw_ast_acquisition(b)}
     normalized_keys = {(b, k) for b, k in cold_keys if b.endswith("-surface")}
     assert cold_compiler >= 1
-    # One decode/compile per distinct raw key, one neutral normalization per
-    # distinct normalization scope -- not one per member.
+    # Member dumps share one normalization per acquired surface key. The
+    # release contract takes ownership of its own observation and runs once
+    # outside that table. Both still use the coordinated raw ASTs.
     assert cold_decodes <= len(raw_keys)
     assert cold_normalizations == len(normalized_keys)
+    assert acquisition_counters.owned_normalizations == 1
 
     acquisition_counters.reset()
     warm = run("warm")
@@ -959,6 +967,7 @@ def test_directory_l2_compare_acquires_one_ast_per_key(
     # derived artifact (the header-graph projection sidecar) decodes nothing.
     assert len(acquisition_counters.raw_decodes) <= len(warm_raw_keys)
     assert acquisition_counters.normalizations == len(warm_normalized_keys)
+    assert acquisition_counters.owned_normalizations == 0
     # CastXML's Clang join is such a consumer: a stored sidecar never asks for
     # the Clang AST, so only the backend's own key must return.
     assert warm_raw_keys <= raw_keys

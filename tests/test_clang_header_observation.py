@@ -40,6 +40,7 @@ from abicheck.extract.headers.clang.explicit_instantiation import (
 )
 from abicheck.storage.ast_cache_location import backend_cache_dir
 from abicheck.storage.header_ast_cache import ast_acquisition_scope
+from abicheck.storage.header_observation_cache import _CACHE_BACKEND
 
 pytestmark = pytest.mark.skipif(shutil.which("clang") is None, reason="needs clang")
 
@@ -71,7 +72,7 @@ def test_clang_observation_does_not_store_missing_builtin_layout(
         return decl.return_type_abi_fact
 
     assert builtin_fact() is None
-    assert not list(backend_cache_dir("header-observation-v5").glob("*.pickle"))
+    assert not list(backend_cache_dir(_CACHE_BACKEND).glob("*.pickle"))
     evidence = layout
     recovered = builtin_fact()
     assert recovered is not None and recovered.is_present
