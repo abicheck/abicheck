@@ -209,7 +209,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `symbol_version_required_added_compat` | COMPATIBLE | 0 | 0 | 1 |
 | `symbol_version_required_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `symbolic_binding_mode_changed` | RISK | 0 | 0 | 2 |
-| `sysv_return_state_violated` | BREAKING | 0 | 0 | 3 |
+| `sysv_return_state_violated` | BREAKING | 0 | 0 | 4 |
 | `tag_type_renamed` | API_BREAK | 1 | 0 | 1 |
 | `target_isa_changed` | RISK | 0 | 0 | 1 |
 | `text_relocation_introduced` | RISK | 0 | 0 | 1 |

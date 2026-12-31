@@ -181,6 +181,18 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # MinGW target triples, Itanium RTTI and thunk encodings, and C declarators.
+    "abicheck.compare.mingw_abi::mingw_cxx::affix.endswith:('-mingw32', '-windows-gnu')": "platform",
+    "abicheck.compare.mingw_abi::mingw_cxx::affix.startswith:'x86_64-'": "platform",
+    "abicheck.compare.mingw_abi::narrowed_rtti::affix.startswith:'_ZTI'": "grammar",
+    "abicheck.compare.mingw_abi::narrowed_rtti::affix.startswith:'_ZTV'": "grammar",
+    "abicheck.compare.pe_covariant::<module>::re:'(?:class |struct )?([a-zA-Z_]\\\\w*)\\\\s*\\\\*'": "spelling",
+    "abicheck.compare.pe_covariant::<module>::re:'_ZTch0_h([1-9][0-9]{0,8})_(N.+)'": "grammar",
+    "abicheck.compare.pe_covariant::_split_slot::affix.startswith:prefix": "grammar",
+    "abicheck.compare.preserved_signature::_win64_ignored_result::affix.endswith:('-mingw32', '-windows-gnu')": "platform",
+    "abicheck.compare.preserved_signature::_win64_ignored_result::affix.startswith:'x86_64-'": "platform",
+    "abicheck.compare.variable_removed_export_kept::same_pe_data::affix.endswith:']'": "spelling",
+    "abicheck.compare.variable_removed_export_kept::same_pe_data::affix.startswith:'0'": "spelling",
     "abicheck.compare.alias_tags::alias_tag_changes::affix.startswith:prefix": "own_format",
     "abicheck.compare.constant_variables::lost_constant_expression::affix.removeprefix:'const '": "spelling",
     "abicheck.compare.debug_declarations::<module>::re:'\\\\blong long\\\\b'": "spelling",
