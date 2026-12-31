@@ -324,6 +324,8 @@ def _lookup(
             "github.repository": _REPO,
             "github.event_name": event,
             "github.base_ref": base_ref,
+            "github.event.pull_request.base.ref": base_ref,
+            "github.event.pull_request.stack.base.ref": "",
             "github.event.merge_group.base_sha": merge_group_base,
             "github.event.repository.default_branch": "main",
             "runner.temp": str(runner_temp),

@@ -42,6 +42,7 @@ from .main_snapshot import (
     outcome_message,
     resolve_snapshot,
     select_base_commit,
+    select_stacked_base,
     snapshot_artifact_name,
 )
 from .main_snapshot_ancestor import (
@@ -107,6 +108,13 @@ def snapshot_name_cmd(sha: str, profile: str) -> None:
 @click.option("--head-parents", default="", help="Space-separated parents of HEAD.")
 @click.option("--merge-bases", default="", help="Space-separated merge-bases.")
 @click.option("--merge-group-base", default="")
+@click.option(
+    "--stack-chain",
+    default="",
+    help="Space-separated <sha>:<compare status> of a stacked pull request's "
+    "first parents, nearest first (mode merge-commit only).",
+)
+@click.option("--stack-base", default="", help="The branch the stack targets.")
 @click.option("--branch", default="main")
 @click.option("--github-output", type=click.Path(path_type=Path), default=None)
 def select_base_cmd(
@@ -114,6 +122,8 @@ def select_base_cmd(
     head_parents: str,
     merge_bases: str,
     merge_group_base: str,
+    stack_chain: str,
+    stack_base: str,
     explicit_base: str,
     branch: str,
     github_output: Path | None,
@@ -130,6 +140,13 @@ def select_base_cmd(
             selection = select_explicit_base(explicit_base)
         except ValueError as exc:
             raise click.UsageError(str(exc)) from exc
+    elif stack_chain.strip():
+        if mode != "merge-commit":
+            raise click.UsageError("--stack-chain needs --mode merge-commit")
+        links = [link.partition(":") for link in stack_chain.split()]
+        selection = select_stacked_base(
+            [(sha, status) for sha, _, status in links], stack_base or branch
+        )
     else:
         selection = select_base_commit(
             mode,

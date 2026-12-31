@@ -1028,6 +1028,8 @@ for _key, _ids in (
             "action.merge_queue_base_build_ignored",
             # The event's older base demanded in place of the merged one.
             "action.event_base_read_as_the_merged_base",
+            # A temporary merge commit taken for the base of a stacked PR.
+            "action.stacked_pr_base_is_a_temporary_merge_commit",
         ),
     ),
     (
