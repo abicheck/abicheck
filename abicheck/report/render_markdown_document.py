@@ -550,6 +550,10 @@ def render_markdown_document(doc: ReportDocument) -> str:
     from .input_provenance import input_provenance_lines
 
     lines: list[str] = render_headline_table(HeadlineTable(**d["headline"]))
+    from .render_review import next_step_lines
+
+    if d.get("next_steps"):
+        lines += next_step_lines(tuple(d["next_steps"]))
     if provenance := input_provenance_lines(d.get("input_provenance")):
         lines += ["", "## Inputs", "", *provenance]
     lines += render_analysis_caveats(d.get("analysis_caveats") or [])

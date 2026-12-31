@@ -65,6 +65,7 @@ def _compare(root: Path, pair: list[str], *args: str, code: int) -> dict:
     validate_instance(data, load_compare_summary_schema())
     assert data["schema_version"] == current("compare-summary")
     report = json.loads(full.read_text())
+    assert data["next_steps"] == report["next_steps"]
     assert data["compatibility_verdict"] == report["verdict"]
     assert data["severity_blocking"] == report.get("severity", {}).get("blocking")
     assert data["gate"] == {"passed": code == 0, "exit_code": report["exit"]["code"]}
@@ -80,6 +81,7 @@ def test_same_removals_different_gates(tmp_path: Path, preset: str, code: int) -
     )
     assert data["compatibility_verdict"] == "BREAKING"
     assert data["severity_blocking"] is (preset == "default")
+    assert data["next_steps"][0]["id"] == "verify_binary_consumers"
     assert data["func_removed"] == {
         "count": 23,
         "symbols": [f"stable_{n:02}" for n in range(20)],
@@ -93,22 +95,30 @@ def test_coverage_can_block_an_unchanged_pair(tmp_path: Path) -> None:
         data = _compare(tmp_path, pair, *args, code=code)
         assert data["compatibility_verdict"] == "NO_CHANGE"
         assert data["severity_blocking"] is None
+        assert [step["id"] for step in data["next_steps"]] == (
+            ["complete_contract"] if code else []
+        )
         assert data["func_removed"] == {"count": 0, "symbols": [], "truncated": False}
 
 
 def test_assurance_can_block_incomplete_evidence(tmp_path: Path) -> None:
-    _compare(
+    data = _compare(
         tmp_path,
         _pair(tmp_path, asymmetric=True),
         "--set",
         "assurance.require_complete=true",
         code=1,
     )
+    assert [step["id"] for step in data["next_steps"]] == [
+        "collect_types",
+        "complete_analysis",
+    ]
 
 
 def test_api_break(tmp_path: Path) -> None:
     data = _compare(tmp_path, _pair(tmp_path, api=True), code=2)
     assert data["compatibility_verdict"] == "API_BREAK"
+    assert data["next_steps"][0]["id"] == "verify_source_consumers"
 
 
 def test_filtered_rows_do_not_narrow_gate(tmp_path: Path) -> None:
@@ -116,6 +126,7 @@ def test_filtered_rows_do_not_narrow_gate(tmp_path: Path) -> None:
         tmp_path, _pair(tmp_path, 1), "--set", 'output.view=["show=variables"]', code=4
     )
     assert "func_removed" not in data["change_counts"]
+    assert data["next_steps"][0]["id"] == "verify_binary_consumers"
     assert data["func_removed"]["count"] == 0
 
 
@@ -180,3 +191,29 @@ def test_distinct_symbol_count_is_independent_of_row_count() -> None:
         "symbols": ["same_name"],
         "truncated": False,
     }
+
+
+def test_next_steps_in_all_pair_views(tmp_path: Path) -> None:
+    import shlex
+
+    paths = {
+        fmt: tmp_path / f"report.{fmt}"
+        for fmt in ("json", "summary-json", "markdown", "html", "review")
+    }
+    args = ["compare", *_pair(tmp_path, 1), "-o", "terminal=-"]
+    for fmt, path in paths.items():
+        args.extend(["-o", f"{fmt}={path}"])
+    result = CliRunner().invoke(main, args)
+    assert result.exit_code == 4
+    views = {fmt: path.read_text(encoding="utf-8") for fmt, path in paths.items()}
+    steps = json.loads(views["json"])["next_steps"]
+    assert steps == json.loads(views["summary-json"])["next_steps"]
+    assert len(steps) == 1
+    for view in (result.stdout, views["review"], views["markdown"], views["html"]):
+        assert steps[0]["message"] in view
+        assert steps[0]["command"] in view
+    retry = shlex.split(steps[0]["command"])
+    assert retry[0] == "abicheck"
+    assert retry[1:] == ["compare", "--help-topic", "used-by"]
+    help_result = CliRunner().invoke(main, retry[1:])
+    assert help_result.exit_code == 0 and "--used-by" in help_result.stdout

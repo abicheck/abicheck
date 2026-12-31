@@ -10,6 +10,10 @@
 | Deployment risk changes | 1 |
 | Compatible changes | 0 |
 
+**Next steps**
+
+- Review the risk findings and test affected clients in the oldest supported runtime environment. `abicheck compare --help-topic dependencies`
+
 ## Analysis Confidence
 
 | Field | Value |

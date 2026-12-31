@@ -38,6 +38,7 @@ from ..checker_types import DiffResult
 from ..model.change import Change
 from .analysis_caveats import analysis_caveats_for
 from .change_inventory import headline_hygiene_fields, unstamped
+from .direct_next_steps import steps_for
 from .disposition_audit import (
     disposition_audit_dict_reusing_document,
 )
@@ -344,6 +345,7 @@ def build_markdown_document(
         "input_provenance": result.input_provenance,
         "demangle": demangle,
         "headline": asdict(headline_table),
+        "next_steps": steps_for(result, shared_document, severity_config),
         "analysis_caveats": [c.message for c in analysis_caveats_for(result, envelope)],
         "rtti_note": _opt_asdict(compute_rtti_note(breaking)),
         "confidence": _opt_asdict(compute_confidence_section(result)),

@@ -10,6 +10,10 @@
 | Deployment risk changes | 0 |
 | Compatible changes | 1 |
 
+**Next steps**
+
+- Confirm that the additions are intentional and document the new public API before release. `abicheck compare --help-topic policy`
+
 ## Analysis Confidence
 
 | Field | Value |

@@ -45,6 +45,7 @@ from ..model.change_catalog.kinds import HasKind
 from .analysis_caveats import analysis_caveats_for
 from .change_operation import entity_for_change
 from .change_summary import ENTITY_LABELS, UNCLASSIFIED_LABEL
+from .direct_next_steps import steps_for
 
 # ADR-061 Phase 2 item 1: the pure HTML projection half of this module.
 # Every ``compute_*`` below returns one of these frozen structs (or, for the
@@ -598,6 +599,9 @@ def build_html_document(
         {
             **shared,
             "mode": "native",
+            "next_steps": steps_for(
+                result, resolved_document(envelope), severity_config
+            ),
             "demangle": demangle,
             "show_only": show_only,
             "show_impact": show_impact,

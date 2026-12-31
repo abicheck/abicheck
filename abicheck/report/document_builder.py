@@ -258,6 +258,9 @@ def build_report_document(
     add_confidence_evidence(d, result)
     add_policy_overrides(d, result, today=today)
     add_trailing_fields(d, result, show_impact, show_only)
+    from .next_steps import compute_next_steps
+
+    d["next_steps"] = compute_next_steps(d)
     return build_report_document_with_side_facts(
         d,
         result,

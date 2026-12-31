@@ -37,7 +37,7 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 OUT_PATH = REPO_DIR / "architecture" / "option-vocabulary-inventory.json"
 
 #: Click's own options, not abicheck options.
-_CLI_SKIP = frozenset({"--help", "--help-all"})
+_CLI_SKIP = frozenset({"--help", "--help-all", "--help-topic", "--help-json"})
 
 
 def _default_text(value: Any) -> str:

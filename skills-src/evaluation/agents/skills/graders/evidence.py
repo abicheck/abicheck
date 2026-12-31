@@ -94,7 +94,7 @@ _NOT_COMPARABLE_EXITS = {
 #: new --help-all` exits 0 having printed help rather than a report. Worse than
 #: an ordinary miss, since that help text names `verdict` many times over,
 #: which is exactly what the artifact readers scan.
-NON_EXECUTING_FLAGS = ("--help", "-h", "--help-all", "--dry-run")
+NON_EXECUTING_FLAGS = ("--help", "-h", "--help-all", "--help-topic", "--help-json", "--dry-run")
 
 #: Eager *global* options that print and exit before the verb runs at all.
 #: Position is the whole distinction and cannot be skipped: `compare` declares
@@ -198,7 +198,7 @@ def comparison_command(call: dict) -> str | None:
     verb = subcommand(call)
     if verb not in COMPARISON_SUBCOMMANDS:
         return None
-    if any(token in NON_EXECUTING_FLAGS for token in call.get("argv", [])):
+    if any(token.partition("=")[0] in NON_EXECUTING_FLAGS for token in call.get("argv", [])):
         return None
     if exits_before_the_verb(call):
         return None

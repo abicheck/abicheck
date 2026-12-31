@@ -816,7 +816,7 @@
         "explain-abi-change",
         "set-up-abi-compatibility-ci"
       ],
-      "digest": "sha256:76e3d026d78cc76a683d803e7b1e4dd35bf89d65258b99f7a41b3e6e35b0131f",
+      "digest": "sha256:77f0256923839ec35f99c40b8676ac04e01496d0c262f20efbdfca8356d8f156",
       "roots": [
         "skills-src/evaluation/agents/skills/grade_bundle.py",
         "skills-src/evaluation/agents/skills/graders",

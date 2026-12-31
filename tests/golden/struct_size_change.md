@@ -10,6 +10,12 @@
 | Deployment risk changes | 0 |
 | Compatible changes | 1 |
 
+**Next steps**
+
+- Check the public header paths and include directories for each version, then verify which exports belong to the public API. `abicheck compare --help-topic headers`
+- Test existing clients against the candidate binary. For comparisons with binary evidence, check affected imports with --used-by. `abicheck compare --help-topic used-by`
+- Confirm that the additions are intentional and document the new public API before release. `abicheck compare --help-topic policy`
+
 > ⚠️ **Analysis incomplete:** public-header scoping could not resolve the public surface and fell back to the full export table; manual review required
 
 ## Analysis Confidence
