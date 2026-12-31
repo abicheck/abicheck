@@ -87,8 +87,35 @@ def struct_change_record_name(c: Change) -> str:
     return c.symbol
 
 
+class _RecordIdentities:
+    """Both snapshots' record identities by every name a change may use."""
+
+    def __init__(self, *snapshots: AbiSnapshot) -> None:
+        self._by_name: dict[str, set[EntityId]] = {}
+        #: By ``RecordType.name`` alone, for the bare-name fallback.
+        self._by_leaf: dict[str, set[EntityId]] = {}
+        for snapshot in snapshots:
+            for t in snapshot.declarations.types:
+                known = set() if t.entity_id is None else {t.entity_id}
+                self._by_leaf.setdefault(t.name, set()).update(known)
+                for name in {t.name, t.qualified_name} - {None}:
+                    self._by_name.setdefault(str(name), set()).update(known)
+
+    def of(self, record_name: str) -> EntityId | None:
+        """The one identity *record_name* has, by the rules
+        :func:`resolve_struct_change_entity_id` states."""
+        found = self._by_name.get(record_name)
+        if found is None:
+            bare = depth_aware_bare_name(record_name)
+            found = set() if bare == record_name else self._by_leaf.get(bare, set())
+        return next(iter(found)) if len(found) == 1 else None
+
+
 def resolve_struct_change_entity_id(
-    c: Change, old: AbiSnapshot, new: AbiSnapshot
+    c: Change,
+    old: AbiSnapshot,
+    new: AbiSnapshot,
+    known: _RecordIdentities | None = None,
 ) -> Change:
     """Borrow a stable identity for *c* from header-AST ``RecordType`` data,
     when *c* itself carries none.
@@ -140,35 +167,15 @@ def resolve_struct_change_entity_id(
     (``"api::Handle"``) as naming the *same* declaration a header-AST
     backend renders leaf-only, wrongly treating it as no exact match at
     all and falling through to an unrelated bare-name namesake exactly
-    the round-8 fix was meant to prevent."""
+    the round-8 fix was meant to prevent.
+
+    *known* is the two snapshots' index, for a caller with many changes."""
     if c.entity_id is not None:
         return c
     record_name = struct_change_record_name(c)
 
-    exact_found = False
-    exact_ids: set[EntityId] = set()
-    for snap in (old, new):
-        for t in snap.declarations.types:
-            if t.name == record_name or t.qualified_name == record_name:
-                exact_found = True
-                if t.entity_id is not None:
-                    exact_ids.add(t.entity_id)
-    if exact_found:
-        if len(exact_ids) == 1:
-            return dataclasses.replace(c, entity_id=next(iter(exact_ids)))
-        return c
-
-    bare = depth_aware_bare_name(record_name)
-    if bare == record_name:
-        return c
-    bare_ids: set[EntityId] = set()
-    for snap in (old, new):
-        for t in snap.declarations.types:
-            if t.name == bare and t.entity_id is not None:
-                bare_ids.add(t.entity_id)
-    if len(bare_ids) == 1:
-        return dataclasses.replace(c, entity_id=next(iter(bare_ids)))
-    return c
+    identity = (_RecordIdentities(old, new) if known is None else known).of(record_name)
+    return c if identity is None else dataclasses.replace(c, entity_id=identity)
 
 
 def downgrade_opaque_struct_changes(
@@ -270,13 +277,13 @@ def downgrade_opaque_struct_changes(
     if not index:
         return changes, []
 
+    known = _RecordIdentities(old, new)
     result: list[Change] = []
     filtered: list[Change] = []
     for c in changes:
-        lookup_c = resolve_struct_change_entity_id(c, old, new)
-        record_name = struct_change_record_name(c)
         if c.kind in OPAQUE_DOWNGRADEABLE_KINDS and index.contains(
-            lookup_c, record_name
+            resolve_struct_change_entity_id(c, old, new, known),
+            struct_change_record_name(c),
         ):
             if c.kind == ChangeKind.TYPE_FIELD_ADDED:
                 # Genuine addition: relabel as its own compatible counterpart.

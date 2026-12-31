@@ -54,7 +54,7 @@ from .storage.header_ast_cache import (
     ast_memoize_active,
 )
 from .storage.json_chunked_write import _atomic_write_json
-from .storage.json_compact import CompactedAst, compacted_ast
+from .storage.json_compact import CompactedAst, compacted_ast, load_compact_ast
 from .storage.scratch_dir import process_scratch_dir
 from .sycl_context import decode_and_select_frontend_context_from_path
 
@@ -684,14 +684,12 @@ def _parse_clang_ast_result(
                 # GC paused: a tree has no cycles (`storage.acyclic_json`).
                 size = doc.path.stat().st_size
                 mark_ast_intake("ast.intake:start", size, backend="clang", source="new")
-                with (
-                    open(doc.path, "rb") as fh,
-                    gc_paused(),
-                ):  # bytes: json detects encoding
+                with gc_paused():
                     if prune_enabled:
-                        root, pruned_count = load_pruned_clang_ast(
-                            fh, header_roots=header_roots
-                        )
+                        with open(doc.path, "rb") as fh:  # json detects encoding
+                            root, pruned_count = load_pruned_clang_ast(
+                                fh, header_roots=header_roots
+                            )
                         if pruned_count:
                             log.debug(
                                 "streaming pruner collapsed %d dependency-header "
@@ -699,7 +697,7 @@ def _parse_clang_ast_result(
                                 pruned_count,
                             )
                     else:
-                        root = json.load(fh)
+                        root = load_compact_ast(doc.path)
                 mark_ast_intake("ast.intake:done", backend="clang", bytes=ast_size)
             except ValueError as exc:
                 # "Extra data" means a second top-level JSON value follows the

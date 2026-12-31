@@ -382,14 +382,14 @@ def _stub_clang_resolution(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None
 
 def _count_json_decodes(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
     decodes = 0
-    original = dumper_cache.json.loads
+    original = json.loads
 
     def counted(value: object, *args: object, **kwargs: object) -> object:
         nonlocal decodes
         decodes += 1
         return original(value, *args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(dumper_cache.json, "loads", counted)
+    monkeypatch.setattr(json, "loads", counted)
     return lambda: decodes
 
 
@@ -799,7 +799,7 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
     # Per thread: the release fan-out runs two workers, and one worker's
     # sidecar read must not hide the other's raw decode.
     in_sidecar = threading.local()
-    # ``dumper_cache.json`` is the process-wide ``json`` module, so a bare
+    # ``json`` is the process-wide ``json`` module, so a bare
     # wrapper would also count every unrelated ``json.loads`` -- notably each
     # whole-snapshot cache hit deserializing a member's snapshot, which a
     # warm ``compare`` now serves (the cache keys on the ``CompileContext``
@@ -813,7 +813,7 @@ def acquisition_counters(monkeypatch: pytest.MonkeyPatch) -> _AcquisitionCounter
             counters.raw_decodes.append("json")
         return original_loads(*args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(dumper_cache.json, "loads", _counting_loads)
+    monkeypatch.setattr(json, "loads", _counting_loads)
     from abicheck.buildsource import header_graph_projection_cache as _proj
 
     original_load = _proj.load_cached_projection

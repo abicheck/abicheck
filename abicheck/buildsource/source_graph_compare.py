@@ -131,8 +131,12 @@ def diff_edge_relations(
     current one. That is a coverage gap, never a role change. Identical role
     sets produce no entry, so identical graphs diff empty.
     """
-    old_roles = _roles_by_key(old_edges)
-    new_roles = _roles_by_key(new_edges)
+    before_rows = {(*e.key(), e.role) for e in old_edges}
+    after_rows = {(*e.key(), e.role) for e in new_edges}
+    # Two sides of one library agree on nearly every edge.
+    touched = {row[:3] for row in before_rows ^ after_rows}
+    old_roles = _roles_by_key(before_rows, touched)
+    new_roles = _roles_by_key(after_rows, touched)
     changed: list[GraphRelationChange] = []
     unknown: list[GraphRelationChange] = []
     for key in sorted(old_roles.keys() & new_roles.keys()):
@@ -147,10 +151,13 @@ def diff_edge_relations(
     return changed, unknown
 
 
-def _roles_by_key(edges: Iterable[GraphEdge]) -> dict[tuple[str, str, str], set[str]]:
+def _roles_by_key(
+    rows: Iterable[tuple[str, str, str, str]], wanted: set[tuple[str, str, str]]
+) -> dict[tuple[str, str, str], set[str]]:
     out: dict[tuple[str, str, str], set[str]] = {}
-    for e in edges:
-        out.setdefault(e.key(), set()).add(e.role)
+    for row in rows if wanted else ():
+        if (key := row[:3]) in wanted:
+            out.setdefault(key, set()).add(row[3])
     return out
 
 

@@ -59,6 +59,7 @@ def test_trees_that_do_not_fit_together_are_built_in_turn(
     ("size", "gib", "wait"),
     [
         (1 << 20, 4.0, True),  # both fit
+        (786_080_951, 13.0, True),  # Intel SVS on a 16 GB machine
         (_GIB, 4.0, False),  # both sides read one header set
         (_GIB, None, True),  # the host does not say what is available
     ],
