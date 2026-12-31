@@ -4,6 +4,7 @@
 import pytest
 
 from abicheck.compare.virtual_base_slots import check_virtual_base_slots
+from abicheck.diff_elf_layout import _class_name
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.covariant_vbase import VbaseWord
 from abicheck.model.elf_facts import ElfMetadata
@@ -33,7 +34,9 @@ def test_virtual_base_slot_change_requires_distinct_public_word_targets(
         rtti_access={descriptor: {left: True, right: public}},
         rtti_virtual_base_words={descriptor: {left: (32, 0, 24), right: second}},
     )
-    changes = check_virtual_base_slots(old, new, {"_ZTV6Direct"})
+    changes = check_virtual_base_slots(
+        old, new, {"_ZTV6Direct"}, class_name=_class_name
+    )
     if expected:
         (change,) = changes
         assert change.kind == ChangeKind.VIRTUAL_BASE_OFFSET_CHANGED

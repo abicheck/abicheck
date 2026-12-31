@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..demangle import demangle
 from ..diff_helpers import make_change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.evidence_status import Confidence
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..model.change import Change
     from ..model.elf_facts import ElfMetadata
 
@@ -35,13 +36,12 @@ def _public_slots(meta: ElfMetadata, descriptor: str) -> dict[int, tuple[str, in
     return slots
 
 
-def _rtti_name(descriptor: str) -> str:
-    name = demangle(descriptor) or descriptor
-    return name.removeprefix("typeinfo for ")
-
-
 def check_virtual_base_slots(
-    old: ElfMetadata, new: ElfMetadata, tables: set[str]
+    old: ElfMetadata,
+    new: ElfMetadata,
+    tables: set[str],
+    *,
+    class_name: Callable[[str], str],
 ) -> list[Change]:
     """Detect old conversion slots that now reach a different subobject."""
     before = old.rtti_virtual_base_words or {}
@@ -61,14 +61,14 @@ def check_virtual_base_slots(
             continue
         # An old conversion loads the word at its original distance. At a
         # moved slot, the anchored word now denotes a different physical base.
-        name = _rtti_name(descriptor)
+        name = class_name(descriptor)
         changes.append(
             make_change(
                 ChangeKind.VIRTUAL_BASE_OFFSET_CHANGED,
                 symbol=name,
                 name=name,
-                old=", ".join(map(_rtti_name, ordered_left)),
-                new=", ".join(map(_rtti_name, ordered_right)),
+                old=", ".join(map(class_name, ordered_left)),
+                new=", ".join(map(class_name, ordered_right)),
                 confidence=Confidence.HIGH,
             )
         )
