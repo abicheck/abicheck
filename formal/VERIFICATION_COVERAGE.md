@@ -252,28 +252,42 @@ certifies a whole source class.
 
 <!-- proof-coverage:begin -->
 
-| Language | Basis classes | Basis edits | Scheduled variants | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C | 98 | 113 | 4,457 | 3,467 (77.8%) | 3,464 | 3 | 565 |
-| C++ | 313 | 367 | 17,980 | 15,225 (84.7%) | 15,187 | 38 | 0 |
-| Union | 405 | 480 | 22,437 | 18,692 (83.3%) | 18,651 | 41 | 565 |
+| Language | Basis classes | Basis edits | Scheduled variants | Generated | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C | 98 | 113 | 4,457 | 3,467 | 3,467 (77.8%) | 3,464 | 3 | 565 |
+| C++ | 313 | 367 | 17,980 | 15,225 | 15,225 (84.7%) | 15,187 | 38 | 0 |
+| Union | 405 | 480 | 22,437 | 18,692 | 18,692 (83.3%) | 18,651 | 41 | 565 |
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
 * **All scheduled variants of a class.** 308 of 405 classes
   have a model outcome for every scheduled variant.
   In 297 classes every variant also has a recorded pass.
+* **Generator backlog.** Of 3,745 variants without a generator,
+  565 conflict with the baseline schedule and
+  3,180 have no recorded schedule conflict.
+  0 generated variants lack a Lean outcome and
+  0 lack a recorded comparison.
 * **Interacting pairs.** Of 36,075 registered class pairs,
+  13,601 have composable edits,
   13,601 have model outcomes and
   4,663 meet the paired checker criterion.
-* **SysV boundary.** 204 fixtures map to 30 primary slots
-  across 7 operations. The split is 150 artifact-diagnostic, 11 binary, 42 conditional, 1 header.
+* **SysV boundary.** 208 fixtures map to 30 primary slots
+  across 7 operations. The split is 150 artifact-diagnostic, 15 binary, 42 conditional, 1 header.
 * **Original two-build audit.** Of 186 fixtures,
   36 use ELF alone,
   112 use other artifact profiles and
   38 require external context.
 
 <!-- proof-coverage:end -->
+
+Generated means that a renderer exists for the scheduled variant.
+For a class pair, generation requires two edits that meet and compose.
+The checker criterion requires a passing cell on both header backends
+and no failing measured cell for that pair. Unmeasured pairs and
+disagreements both require work. Counts here mix source and binary
+outcomes. The separate [SysV ledger](../research/standard-space/sysv-obligations.csv)
+tracks ABI rule families and the scope of their proofs.
 
 C and C++ share some basis classes. Union counts each class once. The
 percentage divides computed outcomes by the scheduled variants in that
