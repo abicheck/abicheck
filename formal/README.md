@@ -1,20 +1,237 @@
-# Formal model: `TYPE_FIELD_OFFSET_CHANGED` (Lean 4 experiment)
+# C and C++ compatibility proofs and experiments
 
-A small, core-only Lean 4 project that states **exactly when** abicheck's
-field-offset rule may conclude BREAKING, proves that statement, and ties the
-model to the implementation through fixtures and conformance tests.
+Use the [coverage map](VERIFICATION_COVERAGE.md) to find a theorem, its
+input domain and its open assumptions. The [registry breakdown](VERIFICATION_COVERAGE.md#registry-coverage)
+counts generated edit variants and independent comparisons. It cannot
+measure the fraction of every possible C or C++ program covered by Lean.
 
-This is an experiment, not a verified analyzer. What is proved, what is
-tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
+## Start with the client
+
+| Question | Where to look |
+| --- | --- |
+| Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
+| Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
+| Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
+| Which pages have already become read-only at a failed lookup? | [Ordered diagnostics, page protection and ten possible startup sequences](STARTUP_EVENTS.md) |
+| What does a snapshot of a loaded process establish? | [Dynamic pointer adjustment, all file-backed bytes and the limits of reconstruction](LOADER_PHASES.md) |
+| Can a prior relocation change the tables used by a later lookup? | [Live metadata reads, partial writes and a check for changed bytes](LIVE_RELOCATION.md) |
+| Can the loader choose another file or resolve the two pointers in different libraries? | [Directory search and competing providers](OWNER_SELECTION.md) |
+| Can both returns vary independently? Can equal normal returns hide a fault? | [Two versioned pointers into one owner](SHARED_READS.md) |
+| Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
+| Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
+| How do the proofs relate to product reports? | [Independent claim checks](CLAIM_VERIFICATION.md), [field-offset pilot](OFFSET_PILOT.md) and [evidence assumptions](#boundaries) |
+
+**Two calls through forwarding libraries.** For supported
+files, the inspector and the placed instruction machine yield the same
+observation for every admissible placement and DSO relocation order.
+Losing a previous pair is equivalent to a witness in one of seven first
+discrepancy categories. [The proof and replay](RELAY_GRAPH.md) spell out
+the loader, instruction and environment assumptions. These do not extend
+to arbitrary ELF or C++ objects. The [plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+tracks the missing steps.
+
+**Two calls through fixed providers.** The [data replacement proof](DATA_RELOCATION.md)
+uses a different set of eligible files. Three binding failure stages and
+four possible positions of a first changed byte suffice for the return
+contract. [One client](lean/DataRealized.lean) requires all seven when
+the witness meanings stay fixed. No claim about arbitrary object layouts
+or source compatibility follows.
+
+**Page access after binding.** The [four-page extension](PAGE_ACCESS.md)
+identifies a denied pointer read, a denied word read or a changed value.
+There are 17 local witnesses for losing a successful pair and 14 for
+losing the previous exit. [PageCertificate](lean/AbiLean/PageCertificate.lean)
+connects them to placed runs. [PageAlternatives](lean/AbiLean/PageAlternatives.lean)
+compares sets of possible events under independently chosen permissions.
+
+**Two reads from one owner.** The [shared data profile](SHARED_READS.md)
+keeps the executable and two PIC readers fixed. [AliasReach](lean/AbiLean/AliasReach.lean)
+characterizes reachable pairs of words using equality on their shared
+bytes. [AliasSharp](lean/AliasSharp.lean) proves the exact count for each
+overlap width on the pinned host. A failed second read retains the first
+return. [AliasProbes](lean/AbiLean/AliasProbes.lean) recovers every mode
+from the ordinary observation and one data-page denial.
+[One observation can miss a change](lean/AliasRealized.lean).
+
+**Choosing the provider of each read.** [OwnerCertificate](lean/AbiLean/OwnerCertificate.lean)
+covers ordered directory search, version admission, first matching
+definitions and execution with one or two data images. After lookup,
+all permutations of the six or eight disjoint writes give the same
+report. [OwnerLocal](lean/AbiLean/OwnerLocal.lean) ties a changed word
+to its first differing byte in the winning images. Even a complete
+event table can [hide whether the addresses coincide](lean/OwnerRealized.lean).
+The [provider experiment](OWNER_SELECTION.md) distinguishes what the
+client sees from what an instrumented observer can recover.
+
+**Reading the tables again.** The [live loader](LIVE_RELOCATION.md)
+fetches dynamic entries and all required tables before each write and
+the final refusal or success. [LiveExact](lean/AbiLean/LiveExact.lean)
+decides when every metadata fetch is invariant under arbitrary write
+prefixes. [LiveTrace](lean/AbiLean/LiveTrace.lean) checks the trace and
+the resulting client report for the admitted files. A missing first
+definition leaves two writes in place. A missing second definition
+leaves three. The [linked boundary case](lean/LiveRealized.lean) places
+the end of the relocation table at the first destination address.
+
+**Comparing observed memory.** The [startup model](LOADER_PHASES.md)
+reads the dynamic segment again after adjusting pointer fields and
+the executable's debugger entry. Its cache can revisit selected
+objects at each relocation step. [PhaseProof](lean/AbiLean/PhaseProof.lean)
+checks a raw snapshot against the full set of file-backed ranges,
+the initialization and relocation writes and the resulting client
+report. [PhaseLimits](lean/AbiLean/PhaseLimits.lean) proves that every
+permutation of successful relocation stores explains the same snapshot
+under this contract. Establishing glibc's actual order requires other
+measurements.
+
+**Checking early refusals.** [Startup events](STARTUP_EVENTS.md)
+add the actual GNU_RELRO ranges and a model of successful protection
+calls. [SealNames](lean/AbiLean/SealNames.lean) checks the fixed import
+spellings, diagnostic suffix and every protection offset against the
+numerical syscall stream. [SealClosed](lean/SealClosed.lean) identifies
+exactly ten sequences after erasing addresses and the client report.
+[SealSharp](lean/SealSharp.lean) proves that adding an unused earlier
+provider changes the sequence while preserving the report.
+
+**From the first lookup to the last diagnostic.**
+[Discovery](DISCOVERY.md) verifies the ordered file probes, link-map
+geometry, file-backed mappings, syscall argument and status against the whole
+diagnostic stream and a filtered strace. The two-directory profile
+has [26 attainable views](lean/DiscoverClosed.lean).
+[Two different data files](lean/DiscoverAmbiguity.lean) explain the
+same evidence while changing the return pair. [One measured byte](lean/DiscoverIdentity.lean)
+separates this particular choice. Allow both 32-bit words to vary and
+the [sharp bound](lean/DiscoverExact.lean) becomes 32 additional bits
+with the full exit argument or 56 with only the status byte. For a
+fixed mapping and write sequence, [DiscoverWindows](lean/AbiLean/DiscoverWindows.lean)
+computes the file offsets needed to preserve the requested reads.
+[Atomic replacement](lean/DiscoverRename.lean) shows how reopening
+a path can supply the wrong bytes even with the same descriptor number.
+
+**Which file was actually read?** [Retained objects](ORIGIN.md) connect
+the annotated descriptor calls to sealed DSO samples. For a fixed host
+and preload [one trusted sample](lean/AbiLean/OriginUnique.lean)
+at the selected provider key suffices to determine the report from
+an accepted annotated log. [OriginLimit](lean/OriginLimit.lean)
+proves the exact remaining ambiguity if that association is lost.
+Each compiler and language combination reproduced all
+[24 views with a provider](lean/OriginViews.lean). The
+[local diagnoses](lean/AbiLean/OriginLoss.lean) cover three refusals
+and eight byte positions for the pair, or three refusals and one
+combined change for the exit contract.
+
+**When did the read happen?** [Ordinary files](LIFETIME.md) allow
+replacement, shared descriptions, private stores, partial unmapping
+and address reuse. [LifetimeClosed](lean/LifetimeClosed.lean) reuses
+the selected ELF bytes and actual ordered stores of the origin model.
+[LifetimeInterval](lean/AbiLean/LifetimeInterval.lean) classifies
+the last effective change between any two probes at one address.
+[LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
+answer from the absence of the next probe on an infinite schedule.
+
+**Can two working builds fail when mixed?** [Record replacement](RECORD_REPLACEMENT.md)
+proves the outcome for an old executable and a new library from separate
+checks of their own source and ELF artifacts. It distinguishes loading
+from value preservation and gives sharp test counts for distinguishing
+integer positions.
+
+**What if the library exports the data?** [Versioned objects](EXPORTED_OBJECT.md)
+connect a GNU executable's GLOB_DAT slot with the new provider's bytes.
+A successful binding can still leave a field outside the object. Lean
+proves six local explanations and exhibits indistinguishable files for
+observers missing the old client or the rebuilt reader.
+
+**Which clients cover an old header?** [Direct field reads](HEADER_SOURCE.md)
+start with source bytes. Lean checks grammar, binding and initialization,
+locates the first failure and constructs a complete suite per old header.
+A pair of replacements with identical exit status shows why observing the
+full integer can matter.
+
+**How far can a proof extend?** The [general boundary](COVERAGE_BOUNDARY.md)
+separates extraction, both observation inclusions and the existence of
+finite distinguishing prefixes. It includes a finite-branching theorem,
+an explicit missing infinite behavior, optimal verdicts for incomplete
+evidence and an adaptive testing limit. [CoverageSource](lean/AbiLean/CoverageSource.lean)
+and [CoverageBinary](lean/AbiLean/CoverageBinary.lean) instantiate the
+framework on different inputs.
+
+**When are the tests complete?** [Repeated local opens](TIMED.md)
+allow publications and data writes between commands of one fixed client.
+[TimedSuite](lean/AbiLean/TimedSuite.lean) reduces preservation of all
+successful finite histories to eleven probes for two readers and five
+provider keys. [TimedBasis](lean/AbiLean/TimedBasis.lean) relates the
+result to measured prefixes. [TimedClosed](lean/TimedClosed.lean)
+separately compares relocation stores and the terminal decision after
+edits between metadata reads.
+
+To check these profiles with Lean 4.15.0, start at the repository root
+
+```sh
+cd formal/lean
+lake build AbiLean.RelayLocal
+lake env lean RelayAudit.lean
+bash ../experiments/page_kernel.sh
+bash ../experiments/alias_kernel.sh
+bash ../experiments/owner_kernel.sh --reuse-alias
+bash ../experiments/live_kernel.sh --reuse-owner
+bash ../experiments/phase_kernel.sh --reuse-live
+bash ../experiments/seal_kernel.sh --reuse-phase
+bash ../experiments/discover_kernel.sh --reuse-seal
+bash ../experiments/origin_kernel.sh --reuse-discover
+bash ../experiments/lifetime_kernel.sh --reuse-origin
+bash ../experiments/timed_kernel.sh --reuse-lifetime
+bash ../experiments/coverage_kernel.sh
+bash ../experiments/header_kernel.sh
+bash ../experiments/record_kernel.sh
+lake env lean -j1 -s 131072 RelaySharp.lean
+```
+
+The audits follow transitive proof dependencies. The page script includes
+the earlier data certificates. See the native replay commands for
+[relocated data](DATA_RELOCATION.md#reproduce),
+[page faults](PAGE_ACCESS.md#reproduce),
+[shared reads](SHARED_READS.md#reproduce),
+[provider selection](OWNER_SELECTION.md#reproduce),
+[live relocation](LIVE_RELOCATION.md#reproduce),
+[post-binding snapshots](LOADER_PHASES.md#reproduce),
+[ordered startup events](STARTUP_EVENTS.md#reproduce),
+[file discovery](DISCOVERY.md#reproduce),
+[retained objects](ORIGIN.md#reproduce),
+[private mappings](LIFETIME.md#reproduce) and
+[repeated opens](TIMED.md#reproduce). When checking a profile
+on its own, omit the reuse flag to build its dependencies first.
+The certificates use kernel
+reduction. Older parts of the full library also use `Lean.ofReduceBool`.
+The original field-offset experiment and its
+own axiom report follow the module index.
 
 ## Layout
 
 | Path | What |
 |---|---|
+| [`EXPORTED_OBJECT.md`](EXPORTED_OBJECT.md) | DSO-owned data, strong versioned binding, direct GOT loads, object bounds and limits of ELF-only observation. |
+| [`RECORD_REPLACEMENT.md`](RECORD_REPLACEMENT.md) | LP64 layout, object bytes and displacements, matched and mixed builds, exact position test counts |
+| [`HEADER_SOURCE.md`](HEADER_SOURCE.md) | Source bytes, a complete per-header client suite, first failing selections and the information lost by exit status |
+| [`COVERAGE_BOUNDARY.md`](COVERAGE_BOUNDARY.md) | Greatest domain for exact translation and local explanations, finite tests and missing infinite observations |
+| [`TIMED.md`](TIMED.md) | Complete suite for two repeated readers, Linux counterexample to cold tests and changed relocation decisions |
+| [`LIFETIME.md`](LIFETIME.md) | Ordinary file histories, exact source bytes, last effective changes, restored values and silent schedules |
+| [`ORIGIN.md`](ORIGIN.md) | Retained objects, ordered descriptor use, 24 views with a provider, and exact limits of file attribution |
+| [`DISCOVERY.md`](DISCOVERY.md) | Ordered directory search, ELF link maps, two file mappings per DSO, 26 views and a limit on file identification |
+| [`STARTUP_EVENTS.md`](STARTUP_EVENTS.md) | Ten address-free startup histories, seven first differences, RELRO and evidence at a partial refusal |
+| [`LOADER_PHASES.md`](LOADER_PHASES.md) | Startup changes in PT_DYNAMIC, scheduled reads, final memory and a proof of what order information is lost |
+| [`LIVE_RELOCATION.md`](LIVE_RELOCATION.md) | Fetches from current memory, exact byte checks, partial relocation traces and a linked boundary case |
+| [`OWNER_SELECTION.md`](OWNER_SELECTION.md) | Directory permutations, version admission, competing providers, first changed bytes and limits of observation |
+| [`SHARED_READS.md`](SHARED_READS.md) | Two versioned imports, six relocated slots, overlapping reads, joint returns, faults during either call and exact observation bounds |
+| [`PAGE_ACCESS.md`](PAGE_ACCESS.md) | File-backed and zero-filled reads, post-binding faults, nondeterministic page policies and exact minima for two views |
+| [`DATA_RELOCATION.md`](DATA_RELOCATION.md) | Two fixed providers, a replaceable data dependency, three binding failures and exact coverage of all first words and process exits |
+| [`NEEDED_GRAPH.md`](NEEDED_GRAPH.md) | Transitive dependencies, two eager PLT relocations, partial binding and an exact 28-observation bound for a fixed caller |
+| [`RELAY_GRAPH.md`](RELAY_GRAPH.md) | Eager PLT imports inside DSOs, absolute machine steps, infinite tail calls and a sharp 34-observation bound for a fixed caller |
+| [`DSO_SCOPE.md`](DSO_SCOPE.md) | Ordered ELF lookup, interposition, nondeterministic scopes and the limits of finite evidence for divergence |
+| [`DSO_REPLACEMENT.md`](DSO_REPLACEMENT.md) | A frozen client, one versioned shared library and an eager relocation through PLT, GOT and RET |
 | [`ELF_PROJECTION.md`](ELF_PROJECTION.md) | Complete static ELF byte lists, a checked loader and direct call through RET, and a native Linux cross-check |
 | [`SYSV_PROJECTION.md`](SYSV_PROJECTION.md) | When a projection preserves client failures, with a checked pair of MOV encodings, a direct source-read fragment and a GCC/G++ replay |
 | `CLAIM_VERIFICATION.md` | [Reports checked against independent measurements](CLAIM_VERIFICATION.md), the phase campaign and the bounded domains |
-| `VERIFICATION_COVERAGE.md` | [What the campaigns cover, before and after, and what they leave out](VERIFICATION_COVERAGE.md) |
+| `VERIFICATION_COVERAGE.md` | [Theorem scope, C and C++ registry coverage and independent campaigns](VERIFICATION_COVERAGE.md) |
 | `CACHE_EQUIVALENCE.md` | [One question asked cold, warm, damaged, stored and in parallel](CACHE_EQUIVALENCE.md) |
 | `GENERATED_EDITS.md` | [Generated libraries and edits, confusable names, and promotion of failures](GENERATED_EDITS.md) |
 | `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
@@ -224,6 +441,8 @@ Three different claims are kept apart:
 
 ## Theorems (all checked, no `sorry`)
 
+The statements below concern the field-offset model.
+
 | Theorem | Statement |
 |---|---|
 | `fires_sound` | `EvSound ∧ NamesUnique new ∧ fires e` ⇒ for **every** consumer built against `old` that reads `e.name`: (b) holds |
@@ -398,6 +617,10 @@ unaffected — correct, because the verdict is existential over consumers.
    not treating "no finding" as a claim.
 
 ## Boundaries
+
+This table describes the original `TYPE_FIELD_OFFSET_CHANGED` experiment.
+The [proof coverage map](VERIFICATION_COVERAGE.md) gives the scope of
+the separate call, ELF, source and runtime results.
 
 | Layer | Status |
 |---|---|
@@ -711,20 +934,19 @@ are paths in both graphs, and both are the E7 count-balancing shape.
 
 ## Next steps
 
-The roadmap (generator completeness, Lean/TLA+ roles, experiments E1–E14) is
-[`docs/contribute/plans/formal-methods-and-generator-completeness.md`](../docs/contribute/plans/formal-methods-and-generator-completeness.md).
-Candidate rules if the per-rule line is ever resumed:
+The [Linux x86-64 expansion plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+orders the remaining work and defines the exit test for each stage. The
+next data experiment follows a GOT reference to an exported object and a
+local relocated pointer. Existing call, data and C++ rules still need to
+be connected to the same placed execution.
 
 ### Next rules worth formalising
 
-1. `TYPE_SIZE_CHANGED` with consumer-side allocation (needs a memory model with
-   bounds; the conclusion is "out-of-bounds write exists", i.e. UB — state it
-   as such, not as an observed value).
-2. `TYPE_FIELD_TYPE_CHANGED` (width/representation) — extends `readAt` with widths.
-3. `FUNC_PARAMS_CHANGED` / calling-convention rules — small model of argument slots.
-4. `ENUM_MEMBER_VALUE_CHANGED` — very small model; good for the switch/serialize consumer split.
-5. The evidence-combination layer (tri-state `Fact`, ADR-063) — the "unknown
-   never fabricates a finding" property generalised across detectors.
+For the field-offset pilot, the missing observations include consumer
+allocation, access width and the effect of unknown extraction evidence.
+Use the existing [layout and call proofs](#sysv-amd64-call-boundary-scope)
+when specifying those operations. An invalid access requires its own
+outcome and cannot be assigned a fabricated return value.
 
 ## Field-offset pilot
 

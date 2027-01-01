@@ -108,6 +108,17 @@ target extensions and modeled runtime contracts. For unbounded execution,
 the first-contact result applies to each finite prefix. It supplies no
 decision procedure for eventual termination or equivalence. [P0 rule inventory](../../docs/contribute/plans/abiforge-abi-inventory.md)
 
+## How the byte-level results fit
+
+The [relay proof](../../formal/RELAY_GRAPH.md) takes complete ELF files
+and relates the loader and call graph to a placed instruction machine
+for one restricted contract. Its seven first discrepancies classify
+loss of a binding or of a previous pair of returns. The seven operations
+above organize contacts across the whole boundary vocabulary. There is
+no one-to-one correspondence between the two lists. See the
+[coverage map](../../formal/VERIFICATION_COVERAGE.md) and the
+[extension criteria](../../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64).
+
 ## Crosswalk and minimum evidence
 
 [The evidence table](sysv-boundary-evidence.csv) contains a row for each

@@ -176,7 +176,7 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla'))) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 80
     env:
       # Must equal the version in formal/lean/lean-toolchain (checked below).
       LEAN_VERSION: '4.15.0'
@@ -229,7 +229,33 @@ jobs:
         run: |
           set -euo pipefail
           lake build
+          lake env lean CoverageCheck.lean
           lake env lean ElfInspect.lean
+          lake env lean DsoInspect.lean
+          lake env lean DsoScopeAudit.lean
+          lake env lean NeededInspect.lean
+          lake env lean NeededAudit.lean
+          lake env lean -j1 -s 131072 WindowWitness.lean
+          lake env lean RelayInspect.lean
+          lake env lean RelayAudit.lean
+          lake env lean -j1 -s 131072 RelaySharp.lean
+          # Also recheck the original data witnesses used by the page proofs.
+          bash ../experiments/page_kernel.sh
+          # Keep the two large shared-read certificates sequential.
+          bash ../experiments/alias_kernel.sh
+          # Import the AliasWitness just checked in this job.
+          bash ../experiments/owner_kernel.sh --reuse-alias
+          bash ../experiments/live_kernel.sh --reuse-owner
+          bash ../experiments/phase_kernel.sh --reuse-live
+          bash ../experiments/seal_kernel.sh --reuse-phase
+          bash ../experiments/discover_kernel.sh --reuse-seal
+          bash ../experiments/origin_kernel.sh --reuse-discover
+          bash ../experiments/lifetime_kernel.sh --reuse-origin
+          bash ../experiments/timed_kernel.sh --reuse-lifetime
+          bash ../experiments/coverage_kernel.sh
+          bash ../experiments/header_kernel.sh
+          bash ../experiments/record_kernel.sh
+          bash ../experiments/export_kernel.sh
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -957,7 +983,7 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios'))) }}
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       matrix:
         # GCC with CastXML in a pull request. Most witnesses have an integration
@@ -973,7 +999,7 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ clang binutils strace
       - uses: ./.github/actions/install-system-deps
         with:
           packages: clang-19 g++-14
@@ -982,6 +1008,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Check the unweighted proof coverage report against registries and receipts
+        if: matrix.cc == 'gcc' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+        run: python -m formal.experiments.proof_coverage --check
       - name: Replay the SysV load and source projection checked by Lean
         if: matrix.cc == 'gcc'
         run: |
@@ -996,6 +1025,131 @@ jobs:
           diff -u formal/lean/AbiLean/ElfImages.lean "$RUNNER_TEMP/language/ElfImages.lean"
           cp "$RUNNER_TEMP/elf-projection/c17/receipt.json" "$RUNNER_TEMP/language/elf-c17.json"
           cp "$RUNNER_TEMP/elf-projection/c++17/receipt.json" "$RUNNER_TEMP/language/elf-cpp17.json"
+      - name: Compare ordered lookup and binding with the native loader
+        if: matrix.cc == 'gcc'
+        run: python -m formal.experiments.dso_scope --out "$RUNNER_TEMP/loader-scope"
+      - name: Rebuild direct field reads in C17 and C++17
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/header"
+          mkdir -p "$out"
+          python -m formal.experiments.header_native --out "$out/native"
+          python -m formal.experiments.header_exit --out "$out/exit"
+          python -m formal.experiments.header_pair --out "$out/pair"
+          python -m formal.experiments.header_tables "$out/native" "$out/exit" "$out/pair" --out "$out/measured.lean"
+          python -m formal.experiments.header_tables --out "$out/expected.lean"
+          diff -u "$out/expected.lean" "$out/measured.lean"
+      - name: Compare source, matched builds and frozen record calls
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/record"
+          mkdir -p "$out"
+          python -m formal.experiments.record_native --out "$out/native"
+          python -m formal.experiments.record_denials --out "$out/denials"
+          python -m formal.experiments.record_tables --archive "$out" --out "$out/measured.lean"
+          python -m formal.experiments.record_tables --out "$out/expected.lean"
+          diff -u "$out/expected.lean" "$out/measured.lean"
+      - name: Compare frozen object imports with the GNU loader
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/exported-object"
+          python -m formal.experiments.export_native --out "$out"
+          python -m formal.experiments.export_tables --archive "$out" --out "$out/ExportWitness.lean"
+          # GNU ld versions can differ in offsets. Compare all source inputs,
+          # release pairings and observations after the image declarations.
+          sed -n '/^def client :/,$p' "$out/ExportWitness.lean" > "$out/observed"
+          sed -n '/^def client :/,$p' formal/lean/ExportWitness.lean > "$out/expected"
+          test -s "$out/expected"
+          diff -u "$out/expected" "$out/observed"
+      - name: Check the frozen client against versioned DSO replacements
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          python -m formal.experiments.dso_replacement \
+            --out "$RUNNER_TEMP/dso" --lean "$RUNNER_TEMP/language/DsoImages.lean"
+          diff -u formal/lean/AbiLean/DsoImages.lean "$RUNNER_TEMP/language/DsoImages.lean"
+          python -m formal.experiments.dso_windows --out "$RUNNER_TEMP/dso-windows"
+          for lang in c17 c++17; do
+            cp "$RUNNER_TEMP/dso-windows/$lang/windows.json" "$RUNNER_TEMP/language/windows-$lang.json"
+            cp "$RUNNER_TEMP/dso/$lang/receipt.json" "$RUNNER_TEMP/language/dso-$lang.json"
+          done
+      - name: Replay transitive dependencies and both return sites
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/needed"
+          reports="$RUNNER_TEMP/language/needed"
+          mkdir -p "$reports"
+          python -m formal.experiments.needed_graph --compiler "$CC" --out "$out/images"
+          python -m formal.experiments.needed_windows --compiler "$CC" --out "$out/windows"
+          python -m formal.experiments.relay_graph --compiler "$CC" --out "$out/relays"
+          python -m formal.experiments.data_relocation --compiler "$CC" --out "$out/data"
+          python -m formal.experiments.page_access --compiler "$CC" --out "$out/pages"
+          python -m formal.experiments.page_combined --compiler "$CC" --out "$reports/combined"
+          python -m formal.experiments.data_residues --compiler "$CC" --out "$reports/residues"
+          python -m formal.experiments.graph_witness "$out/images/c17" "$reports/GraphWitness.lean" \
+            diamond changed missingDependency wrongVersion missingSymbol
+          python -m formal.experiments.needed_sharp "$out/windows/c17" "$reports/WindowWitness.lean"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/graphs-$lang.json"
+            cp "$out/windows/$lang/receipt.json" "$reports/windows-$lang.json"
+            cp "$out/relays/$lang/receipt.json" "$reports/relays-$lang.json"
+            cp "$out/data/$lang/receipt.json" "$reports/data-$lang.json"
+            cp "$out/pages/$lang/receipt.json" "$reports/pages-$lang.json"
+            python -m formal.experiments.page_witness "$out/pages/$lang" "$reports/PageWitness-$lang.lean"
+            python -m formal.experiments.data_witness "$out/data/$lang" "$reports/DataWitness-$lang.lean"
+            python -m formal.experiments.relay_witness "$out/relays/$lang" "$reports/RelayWitness-$lang.lean"
+            python -m formal.experiments.relay_sharp \
+              "$out/windows/$lang" "$out/images/$lang" "$out/relays/$lang" "$reports/RelaySharp-$lang.lean"
+          done
+          cmp "$reports/PageWitness-c17.lean" "$reports/PageWitness-c++17.lean"
+          cmp "$reports/DataWitness-c17.lean" "$reports/DataWitness-c++17.lean"
+      - name: Replay two reads of shared data and all exit codes
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/alias"
+          reports="$RUNNER_TEMP/language/alias"
+          mkdir -p "$reports"
+          python -m formal.experiments.alias_reads --compiler "$CC" --out "$out/images"
+          python -m formal.experiments.alias_reads --compiler "$CC" --edges --out "$out/edges"
+          python -m formal.experiments.alias_exits --compiler "$CC" --out "$reports/exits"
+          python -m formal.experiments.alias_combined --compiler "$CC" --out "$reports/combined"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/images-$lang.json"
+            cp "$out/edges/$lang/receipt.json" "$reports/edges-$lang.json"
+            python -m formal.experiments.alias_witness "$out/images/$lang" "$reports/AliasWitness-$lang.lean"
+            python -m formal.experiments.alias_witness --edges "$out/edges/$lang" "$reports/AliasEdges-$lang.lean"
+          done
+          # Section metadata may differ across assemblers.
+          cmp "$reports/AliasWitness-c17.lean" "$reports/AliasWitness-c++17.lean"
+          cmp "$reports/AliasEdges-c17.lean" "$reports/AliasEdges-c++17.lean"
+      - name: Check ordered owner search and symbol interposition
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/owners"
+          reports="$RUNNER_TEMP/language/owners"
+          mkdir -p "$reports"
+          python -m formal.experiments.owner_reads --compiler "$CC" --out "$out/images"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/owners-$lang.json"
+            python -m formal.experiments.owner_witness "$out/images/$lang" "$reports/OwnerWitness-$lang.lean" \
+              --alias-witness "$RUNNER_TEMP/language/alias/AliasWitness-$lang.lean"
+          done
+          cmp "$reports/OwnerWitness-c17.lean" "$reports/OwnerWitness-c++17.lean"
+          python -m formal.experiments.live_tables "$out/images/c17" "$out/images/c++17" \
+            --out "$reports/live-tables.json" --boundary "$out/boundary"
+          # The compiler matrix has no Lean toolchain. Retain the summary only.
+          python -m formal.experiments.phase_snapshot --compiler "$CC" --out "$out/snapshot"
+          python -m formal.experiments.phase_compare "$out/snapshot" --native-only \
+            --out "$reports/phase-summary.json"
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}

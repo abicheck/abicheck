@@ -387,6 +387,133 @@ CI validates the full **232-case catalog** on every pull request that touches th
 
 When adding a compatibility case or workflow scenario, record it in the [appropriate validation suite](docs/contribute/abiforge.md#add-a-case-or-scenario) with its expected result and required evidence.
 
+### What the Lean proofs cover
+
+For a [frozen Linux x86-64 client](formal/RELAY_GRAPH.md), Lean checks
+the ELF bytes, follows versioned imports across shared libraries and
+relates GOT and PLT binding to the values returned at two call sites.
+It also covers a loader refusal and a tail-call cycle.
+
+A [second profile](formal/DATA_RELOCATION.md) keeps both function
+providers fixed and replaces only the library that owns a pointer.
+Lean follows the relocated pointer to the four bytes the client reads.
+Changing one byte can change a return from 7 to 263 while the process
+still exits with 123. A binding check, a return-value guarantee and a
+successful rebuild of C or C++ source answer different questions.
+
+[Page-boundary reads](formal/PAGE_ACCESS.md) extend that proof to
+zero-filled data and changes in page access after binding. Lean identifies
+the first failing instruction and byte. On Linux, moving a read by one
+byte can change the fault address while preserving both successful
+returns. The coverage needed depends on what the client can observe.
+
+[Two calls into shared data](formal/SHARED_READS.md) show why the two
+returns must be considered together. One changed byte can affect both
+calls. With the same address the two words must agree. Moving one read
+by a byte permits 256 times as many result pairs. For this fixed client,
+Lean also proves which two page settings suffice to compare all possible
+outcomes, including a fault after the first return.
+
+[Choosing a data provider](formal/OWNER_SELECTION.md) adds directory
+search and a competing versioned definition. Two readers can use the
+same offset and return 7 and 13 if they bind to different libraries.
+Conversely, Lean exhibits two deployments with identical returns and
+faults under all nine page settings. Only one reads the same address
+twice. Recording the provider and offset of each read resolves this
+ambiguity for the supported files.
+
+[Reading loader tables during relocation](formal/LIVE_RELOCATION.md)
+checks what happens after each write. A file can supply a symbol before
+the loader relocates that file's own pointers. Lean proves when the
+loader can safely reuse its earlier answers and how many writes precede
+a failed lookup. A Linux check follows a table ending exactly where the
+first write begins.
+
+[Checking a loaded process](formal/LOADER_PHASES.md) takes this a step
+further. On glibc 2.41 the loader changes pointers inside each library's
+dynamic table. A Lean checker accounts for these changes and compares
+every captured file-backed byte with the model at the observed addresses.
+The same final bytes can result from different relocation orders. Lean
+proves exactly which orders the snapshot leaves possible in this profile.
+
+[Ordered startup events](formal/STARTUP_EVENTS.md) also cover failures
+before the client runs. Lean checks which pages have already become
+read-only when a symbol is missing. The two-reader profile has exactly
+ten sequences of version checks, binding results and protection events
+when addresses are omitted. The same sequence can precede every pair
+of 32-bit results. A client that depends on those values needs a
+separate check.
+
+[Finding and mapping the replacement](formal/DISCOVERY.md) connects
+the first file opened to the ELF program headers, both mappings of
+each shared object and the later bindings. Keeping the winning
+directory and preload presence gives exactly 26 views in the
+two-directory profile. Even a trace ending in `exit(123)` can be
+consistent with 2³² different pairs of returned words on one fixed
+client. For the supported two-word edits, four bytes measured from
+the mapped file suffice to recover the pair. Lean proves that fewer
+bits cannot always do so.
+
+[Retaining the opened library](formal/ORIGIN.md) connects each successful
+open and both mappings to independently measured bytes. With a fixed
+host and preload, the annotated trace and the selected provider's
+trusted bytes determine the report. If the claimed bytes can be changed
+alongside the input, all 2³² pairs remain possible in the example.
+Each of four Linux builds exercised all 24 modeled views with a provider.
+In each build 40 of 44 cases violated the two-word contract. Checking
+only for successful return with the old status detected 30 of them.
+
+[Ordinary files and private pages](formal/LIFETIME.md) add a time
+dimension. A relocation can detach an entire page from later file
+changes. Lean computes which file offsets still matter for each selected
+DSO. On four Linux builds the replay and an independent scan agreed on
+all 1,472 pairs of probes at a common address. In 272 pairs a value
+changed and came back. Even two identical snapshots allow every 32-bit
+intermediate word when the intervening write values are hidden.
+
+[Two readers and one replaceable provider](formal/TIMED.md) give a case
+where short tests cover **every successful finite command sequence**
+in the model. Eleven probes suffice across admitted families. Seven
+apply to the archived baseline. Lean checks that the Linux transcripts
+contain those seven prefixes. In a separate counterexample the ten
+cold checks pass, yet the same write before opening makes B return 6
+with one provider and 27 with the other.
+
+[From record declarations to a frozen call](formal/RECORD_REPLACEMENT.md)
+connects both headers to the initialized executable bytes and the field
+offset decoded from each shared library. On a two-int example, a reorder
+changes the frozen return from 7 to 11 while rebuilding preserves 7.
+An initializer-only edit produces the opposite result.
+
+When the [library owns the record](formal/EXPORTED_OBJECT.md), the
+old client reads the new bytes at its original offset. Lean proves when
+that read stays inside a versioned ELF object. On Linux a reader still
+returned 0 after the object shrank past its offset. The old value was
+also 0. A second example proves why the old executable and both libraries
+alone cannot always predict the result of rebuilding.
+
+For [direct reads from C and C++ headers](formal/HEADER_SOURCE.md),
+Lean starts with the client and both header files as bytes. For each
+old header it generates a finite set of clients that decides whether
+all supported reads still compile or preserve their integer results.
+No fixed finite set works across every header in this grammar.
+
+The [general coverage theorem](formal/COVERAGE_BOUNDARY.md) gives the
+largest domain where a fixed translation preserves observations and
+each lost behavior has a finite distinguishing prefix. It also shows
+why a nondeterministic replacement can match every finite prefix and
+still lose an infinite behavior. The theorem applies to the declared
+semantics. Proving that the Linux implementation realizes those rules
+is a separate obligation.
+
+The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
+theorems from compiler replays and counts the scheduled C and C++ edits
+with model outcomes. It also reports how many classes passed every
+scheduled variant and [what a proof for all inputs requires](formal/VERIFICATION_COVERAGE.md#what-would-establish-full-coverage).
+The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+lists what is needed to cover wider loader, data and language semantics.
+These research results give no global correctness guarantee for abicheck.
+
 ## Documentation
 
 - **Start:** [Getting Started](https://abicheck.github.io/abicheck/start/getting-started/) · [Install](https://abicheck.github.io/abicheck/start/install/) · [Choose Your Workflow](https://abicheck.github.io/abicheck/start/choose-your-workflow/)

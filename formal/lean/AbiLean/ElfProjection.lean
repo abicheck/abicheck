@@ -24,7 +24,7 @@ theorem inspect_iff (file : Bytes) (r : Reading) :
 
 /-- Exact four bytes at the effective address. This proof only relates
 the two ways of slicing the buffer and does not depend on the decoder. -/
-private theorem take_load (bs : Bytes) (d : Nat) :
+theorem take_load (bs : Bytes) (d : Nat) :
     load32 ((bs.drop d).take 4) 0 = load32 bs d := by
   unfold load32
   rw [List.drop_zero]

@@ -103,7 +103,7 @@ floor separately from the checker result.
   the same provider fingerprints under different contexts.
 
 All 186 declared classes have a disposition. ELF alone is sufficient for
-35 classes. For 113 classes, the inventory gives the minimal additional
+36 classes. For 112 classes, the inventory gives the minimal additional
 artifact profiles and the diagnostic they preserve. The remaining 38
 classes depend on a demonstrated external fact. Across the two static
 groups, 110 classes can be distinguished using ELF, public headers, and

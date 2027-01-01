@@ -115,6 +115,18 @@ Lean build checks. A compiler producing different instructions triggers review.
 Source rejection requires an error at the expression. The replay compares
 outcomes, without proving diagnostic text corresponds to a particular rule.
 
+## From projection to deployed ELF files
+
+The [two-call relay profile](RELAY_GRAPH.md) discharges a separate
+byte-to-observation obligation for a restricted dynamic deployment.
+`RelayFiles.domain_iff` connects a semantic input predicate to the inspector.
+`physical_inspection` connects the result to a loader refusal or a placed
+instruction run. The [local theorem](lean/AbiLean/RelayLocal.lean)
+then characterizes the loss of an old pair. The projection criterion
+above still needs a proof for each newly admitted instruction, loader
+policy or source construct. The [coverage map](VERIFICATION_COVERAGE.md)
+tracks these obligations across the models.
+
 ## Remaining trust boundary
 
 [The static ELF proof](ELF_PROJECTION.md) checks the mapping and call for a
