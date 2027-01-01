@@ -49,17 +49,19 @@ private theorem applied (base : Primary h u) (d : Data) (b : Bases) :
 
 /-- No alias or extra patch is assumed away in execution. The computed
 addresses follow from the first matching definitions and RELA record. -/
-theorem install_iff (base : Primary h u) (file : Supplied u f d) :
+theorem install_export_iff (base : Primary h u) (file : DataLink.Export u d)
+    (rela : ∃ rel, GnuImage.read d.img (GnuTables.tag d.img 7) 24 = some rel ∧
+      word rel 0 8 = d.slot.value ∧ word rel 8 8 = 8 ∧ word rel 16 8 = d.info.addend ∧
+      d.info.addend < 2^63) :
     Install u d b ps ↔ Bound u d ∧ ps.Perm (patches (layout u d) b) := by
-  have mem : d.slot ∈ d.info.lib.symbols := by simp [file.2.2.1]
-  obtain ⟨rel,hit,slot,kind,addend,_⟩ := file.2.1.relative mem
+  obtain ⟨rel,hit,slot,kind,addend,_⟩ := rela
   have actual : relative b rel :: (writes u d).map (relocate u b) =
       patches (layout u d) b := by
     rw [applied base,relative,slot,addend]
     rfl
   have winners (bound : Bound u d) :=
-    (RelayLink.ready_iff.mp ((DataLink.ready_iff base file).mpr
-      ((DataLink.binds_iff base file).mp bound))).2.2
+    (RelayLink.ready_iff.mp ((DataLink.Export.ready_iff base file).mpr
+      ((DataLink.Export.binds_iff base file).mp bound))).2.2
   constructor
   · rintro ⟨bound,ws,record,plan,read,_,perm⟩
     have eq := (RelayPatch.success_iff.mpr plan).symm.trans
@@ -69,6 +71,11 @@ theorem install_iff (base : Primary h u) (file : Supplied u f d) :
     exact ⟨bound,actual ▸ perm⟩
   · rintro ⟨bound,perm⟩
     exact ⟨bound,_,rel,winners bound,hit,kind,actual.symm ▸ perm⟩
+
+theorem install_iff (base : Primary h u) (file : Supplied u f d) :
+    Install u d b ps ↔ Bound u d ∧ ps.Perm (patches (layout u d) b) :=
+  install_export_iff base (DataLink.exported file)
+    (file.2.1.relative (s := d.slot) (by simp [file.2.2.1]))
 
 theorem all_orders (base : Primary h u) (file : Supplied u f d)
     (placed : Placed b) (installed : Install u d b ps) :

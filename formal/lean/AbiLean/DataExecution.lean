@@ -36,7 +36,7 @@ def body (u : Base) (d : Data) (b : Bases) (ps : List Patch) : RelayCPU.Body :=
 
 variable {h : Host} {u : Base} {d : Data} {f : File} {b : Bases} {ps : List Patch} {x y : Nat}
 
-private theorem instructions (primary : Primary h u) :
+theorem instructions (primary : Primary h u) :
     DataCPU.Left u.left u.symA.value u.symA.size u.a.request.got ∧
     DataCPU.Right u.right u.symB.value u.symB.size := by
   obtain ⟨_,_,_,_,_,_,_,_,_,fixed⟩ := primary

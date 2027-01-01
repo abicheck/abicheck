@@ -133,34 +133,46 @@ abbrev DataBounds (i : Image) (s : Definition) (addend : Nat) : Prop :=
   addend % 4 = 0 ∧ writable i addend 4 = true ∧
   (s.value + 8 ≤ addend ∨ addend + 4 ≤ s.value)
 
-abbrev OwnerRules (i : Image) (t : Tables) (rel : Bytes) : Prop :=
+/-- Symbol metadata and RELA parsing are shared. The memory policy for
+the destination and pointee can vary with the supported mapping. -/
+abbrev OwnerRulesFor (fits : Definition → Nat → Prop)
+    (i : Image) (t : Tables) (rel : Bytes) : Prop :=
   i.tags.map Prod.fst = ownerKeys ∧ Common i t ∧ tag i 0x6ffffff9 = 1 ∧
   dependencies i t = [] ∧
   read i (tag i 4) 24 = some [1,0,0,0,3,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0] ∧
   OwnerSymbols i t ∧ word rel 0 8 = (objectSymbol t).value ∧ word rel 8 8 = 8 ∧
-  word rel 16 8 < 2^63 ∧ DataBounds i (objectSymbol t) (word rel 16 8)
+  word rel 16 8 < 2^63 ∧ fits (objectSymbol t) (word rel 16 8)
 
 instance (i t) : Decidable (OwnerSymbols i t) := by unfold OwnerSymbols; infer_instance
 
-def ownerData (i : Image) : Option Owner := do
+def ownerDataFor (fits : Definition → Nat → Prop)
+    [∀ s a, Decidable (fits s a)] (i : Image) : Option Owner := do
   let t ← GnuTables.chunks i false
   let rel ← read i (tag i 7) 24
-  if OwnerRules i t rel then some (owner i t rel) else none
+  if OwnerRulesFor fits i t rel then some (owner i t rel) else none
 
-def Provider (i : Image) (d : Owner) : Prop :=
+def ProviderFor (fits : Definition → Nat → Prop) (i : Image) (d : Owner) : Prop :=
   ∃ t rel, GnuTables.Slices i false t ∧ read i (tag i 7) 24 = some rel ∧
-    OwnerRules i t rel ∧ owner i t rel = d
+    OwnerRulesFor fits i t rel ∧ owner i t rel = d
 
-theorem owner_iff (i : Image) (d : Owner) : ownerData i = some d ↔ Provider i d := by
-  simp only [ownerData,bind,Option.bind_eq_some,GnuTables.chunks_iff,
-    Option.ite_none_right_eq_some,Option.some.injEq,Provider]
+theorem ownerFor_iff (fits : Definition → Nat → Prop) [∀ s a, Decidable (fits s a)]
+    (i : Image) (d : Owner) : ownerDataFor fits i = some d ↔ ProviderFor fits i d := by
+  simp only [ownerDataFor,bind,Option.bind_eq_some,GnuTables.chunks_iff,
+    Option.ite_none_right_eq_some,Option.some.injEq,ProviderFor]
   constructor
   · rintro ⟨t,slices,rel,h,ok,eq⟩
     exact ⟨t,rel,slices,h,ok,eq⟩
   · rintro ⟨t,rel,slices,h,ok,eq⟩
     exact ⟨t,slices,rel,h,ok,eq⟩
 
-variable {i : Image} {d : Relay} {p : Owner}
+abbrev OwnerRules (i : Image) := OwnerRulesFor (DataBounds i) i
+def ownerData (i : Image) := ownerDataFor (DataBounds i) i
+def Provider (i : Image) (p : Owner) := ProviderFor (DataBounds i) i p
+
+theorem owner_iff (i : Image) (d : Owner) : ownerData i = some d ↔ Provider i d :=
+  ownerFor_iff (DataBounds i) i d
+
+variable {i : Image} {d : Relay} {p : Owner} {fits : Definition → Nat → Prop}
 
 theorem Reader.single (valid : Reader i d) :
     ∃ s, d.lib.symbols = [s] ∧ d.lib.versions = [s.key.version] ∧ Code i s ∧
@@ -197,28 +209,44 @@ theorem Reader.glob_dat (valid : Reader i d) :
   obtain ⟨_,_,_,_,_,_,_,_,idx,_⟩ := versions
   exact ⟨r,reads,rfl,rfl,kind,zero,roles.1,symbols.1,idx,RelayTables.hash_reaches hash roles.1⟩
 
+theorem ProviderFor.single (valid : ProviderFor fits i p) :
+    ∃ s, p.lib.symbols = [s] ∧ p.lib.versions = [s.key.version] ∧
+      p.lib.needed = [] ∧ fits s p.addend := by
+  obtain ⟨t,_,_,_,⟨_,_,_,noDeps,_,_,_,_,_,bounds⟩,rfl⟩ := valid
+  exact ⟨objectSymbol t,rfl,rfl,noDeps,bounds⟩
+
+theorem ProviderFor.bounds (valid : ProviderFor fits i p) {s : Definition}
+    (mem : s ∈ p.lib.symbols) : fits s p.addend := by
+  obtain ⟨_,syms,_,_,bounds⟩ := valid.single
+  rw [syms] at mem
+  exact (List.mem_singleton.mp mem).symm ▸ bounds
+
 theorem Provider.single (valid : Provider i p) :
     ∃ s, p.lib.symbols = [s] ∧ p.lib.versions = [s.key.version] ∧
       p.lib.needed = [] ∧ s.size = 8 := by
-  obtain ⟨t,_,_,_,⟨_,_,_,noDeps,_,_,_,_,_,bounds⟩,rfl⟩ := valid
-  exact ⟨objectSymbol t,rfl,rfl,noDeps,bounds.1⟩
+  obtain ⟨s,syms,versions,deps,bounds⟩ := ProviderFor.single valid
+  exact ⟨s,syms,versions,deps,bounds.1⟩
 
 theorem Provider.bounds (valid : Provider i p) {s : Definition} (mem : s ∈ p.lib.symbols) :
     s.size = 8 ∧ 8192 ≤ s.value ∧ s.value + 8 ≤ 12288 ∧ s.value % 8 = 0 ∧
     writable i s.value 8 = true ∧ 8192 ≤ p.addend ∧ p.addend + 4 ≤ 12288 ∧
     p.addend % 4 = 0 ∧ writable i p.addend 4 = true ∧
-    (s.value + 8 ≤ p.addend ∨ p.addend + 4 ≤ s.value) := by
-  obtain ⟨_,_,_,_,⟨_,_,_,_,_,_,_,_,_,bounds⟩,rfl⟩ := valid
-  cases List.mem_singleton.mp mem
-  exact bounds
+    (s.value + 8 ≤ p.addend ∨ p.addend + 4 ≤ s.value) :=
+  ProviderFor.bounds valid mem
 
 /-- Reading the whole r_info word verifies both symbol index zero and
 type R_X86_64_RELATIVE. The explicit signed addend is nonnegative. -/
-theorem Provider.relative (valid : Provider i p) {s : Definition} (mem : s ∈ p.lib.symbols) :
+theorem ProviderFor.relative (valid : ProviderFor fits i p) {s : Definition}
+    (mem : s ∈ p.lib.symbols) :
     ∃ rel, read i (tag i 7) 24 = some rel ∧ word rel 0 8 = s.value ∧
       word rel 8 8 = 8 ∧ word rel 16 8 = p.addend ∧ p.addend < 2^63 := by
   obtain ⟨_,rel,_,hit,⟨_,_,_,_,_,_,slot,info,positive,_⟩,rfl⟩ := valid
   cases List.mem_singleton.mp mem
   exact ⟨rel,hit,slot,info,rfl,positive⟩
+
+theorem Provider.relative (valid : Provider i p) {s : Definition} (mem : s ∈ p.lib.symbols) :
+    ∃ rel, read i (tag i 7) 24 = some rel ∧ word rel 0 8 = s.value ∧
+      word rel 8 8 = 8 ∧ word rel 16 8 = p.addend ∧ p.addend < 2^63 :=
+  ProviderFor.relative valid mem
 
 end AbiLean.DataTables

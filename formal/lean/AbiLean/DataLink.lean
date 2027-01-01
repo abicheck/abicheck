@@ -71,10 +71,20 @@ private def Eligible (u : Base) : Option Data → Prop
   | none => True
   | some d => d.info.lib.name = u.need ∧ d.info.lib.needed = []
 
-private theorem eligible (supplied : Supplied u f d) : Eligible u (some d) := by
-  obtain ⟨_,provider,_,_,name,_⟩ := supplied
+/-- Only the exported interface is used in graph lookup. Data access
+and initialization requirements belong to the memory profile. -/
+structure Export (u : Base) (d : Data) : Prop where
+  name : d.info.lib.name = u.need
+  leaf : d.info.lib.needed = []
+  symbol : d.info.lib.symbols = [d.slot]
+
+theorem exported (file : Supplied u f d) : Export u d := by
+  obtain ⟨_,provider,symbol,_,name,_⟩ := file
   obtain ⟨_,_,_,deps,_⟩ := provider.single
-  exact ⟨name,deps⟩
+  exact ⟨name,deps,symbol⟩
+
+private theorem eligible (file : Export u d) : Eligible u (some d) :=
+  ⟨file.name,file.leaf⟩
 
 private theorem first (u : Base) (c : Option Data) :
     select (world u c).libs u.first = some u.a.lib := by
@@ -176,13 +186,13 @@ private theorem requests (s : Shape u) (d : Data) :
       [⟨some u.first,u.a.request⟩,⟨none,u.frame.left⟩,⟨none,u.frame.right⟩] := by
   simp [World.requests,World.block,World.jobs,world,schedule,s.imports,s.ca,Ne.symm s.ab]
 
-private theorem targets (s : Shape u) (supplied : Supplied u f d) :
+private theorem targets (s : Shape u) (supplied : Export u d) :
     (world u (some d)).targets = [⟨u.first,u.symA⟩,⟨u.second,u.symB⟩,⟨u.need,d.slot⟩] := by
   rw [World.targets,loaded_eq s (eligible supplied)]
-  obtain ⟨_,_,slot,_,name,_⟩ := supplied
+  obtain ⟨name,_,slot⟩ := supplied
   simp [scope,s.sa,s.sb,slot,name,Base.first,Base.second]
 
-private theorem patches (s : Shape u) (supplied : Supplied u f d) :
+private theorem patches (s : Shape u) (supplied : Export u d) :
     commit (world u (some d)).targets ((world u (some d)).requests (schedule u)) =
       if u.a.request.key ≠ d.slot.key then ([],some ⟨some u.first,u.a.request⟩)
       else (writes u d,none) := by
@@ -191,7 +201,9 @@ private theorem patches (s : Shape u) (supplied : Supplied u f d) :
   · simp [commit,pick,matchesKey,s.left,s.right,s.diff,s.ka,s.kb,writes,eq]
   · simp [commit,pick,matchesKey,s.left,s.right,eq,Ne.symm eq]
 
-theorem link_eq (base : Primary h u) (supplied : Supplied u f d) :
+namespace Export
+
+theorem link_eq (base : Primary h u) (supplied : Export u d) :
     link (world u (some d)) (schedule u) =
       if u.a.requirement.version ∉ d.info.lib.versions then .version (some u.first,u.a.requirement)
       else if u.a.request.key ≠ d.slot.key then .symbol [] ⟨some u.first,u.a.request⟩
@@ -202,44 +214,83 @@ theorem link_eq (base : Primary h u) (supplied : Supplied u f d) :
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;>
     by_cases k : u.a.request.key = d.slot.key <;> simp [v,k]
 
-theorem version_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem version_iff (base : Primary h u) (supplied : Export u d) :
     link (world u (some d)) (schedule u) = .version (some u.first,u.a.requirement) ↔
       u.a.requirement.version ∉ d.info.lib.versions := by
   rw [link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;>
     by_cases k : u.a.request.key = d.slot.key <;> simp [v,k]
 
-theorem symbol_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem symbol_iff (base : Primary h u) (supplied : Export u d) :
     link (world u (some d)) (schedule u) = .symbol [] ⟨some u.first,u.a.request⟩ ↔
       u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key ≠ d.slot.key := by
   rw [link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;> simp [v]
 
-theorem ready_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem ready_iff (base : Primary h u) (supplied : Export u d) :
     link (world u (some d)) (schedule u) = .ready (writes u d) ↔
       u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key = d.slot.key := by
   rw [link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;> simp [v]
 
-theorem version_failure_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem version_failure_iff (base : Primary h u) (supplied : Export u d) :
     Failure (world u (some d)) .versionAdmission ↔
       u.a.requirement.version ∉ d.info.lib.versions := by
   rw [failure_iff (valid (shape base) (eligible supplied)),link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;>
     by_cases k : u.a.request.key = d.slot.key <;> simp [stage,v,k]
 
-theorem symbol_failure_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem symbol_failure_iff (base : Primary h u) (supplied : Export u d) :
     Failure (world u (some d)) .name ↔
       u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key ≠ d.slot.key := by
   rw [failure_iff (valid (shape base) (eligible supplied)),link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;>
     by_cases k : u.a.request.key = d.slot.key <;> simp [stage,v,k]
 
-theorem binds_iff (base : Primary h u) (supplied : Supplied u f d) :
+theorem binds_iff (base : Primary h u) (supplied : Export u d) :
     Binds (world u (some d)) ↔
       u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key = d.slot.key := by
   rw [binding_iff (valid (shape base) (eligible supplied)),link_eq base supplied]
   by_cases v : u.a.requirement.version ∈ d.info.lib.versions <;>
     by_cases k : u.a.request.key = d.slot.key <;> simp [v,k]
+
+end Export
+
+theorem link_eq (base : Primary h u) (supplied : Supplied u f d) :
+    link (world u (some d)) (schedule u) =
+      if u.a.requirement.version ∉ d.info.lib.versions then .version (some u.first,u.a.requirement)
+      else if u.a.request.key ≠ d.slot.key then .symbol [] ⟨some u.first,u.a.request⟩
+      else .ready (writes u d) :=
+  Export.link_eq base (exported supplied)
+
+theorem version_iff (base : Primary h u) (supplied : Supplied u f d) :
+    link (world u (some d)) (schedule u) = .version (some u.first,u.a.requirement) ↔
+      u.a.requirement.version ∉ d.info.lib.versions :=
+  Export.version_iff base (exported supplied)
+
+theorem symbol_iff (base : Primary h u) (supplied : Supplied u f d) :
+    link (world u (some d)) (schedule u) = .symbol [] ⟨some u.first,u.a.request⟩ ↔
+      u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key ≠ d.slot.key :=
+  Export.symbol_iff base (exported supplied)
+
+theorem ready_iff (base : Primary h u) (supplied : Supplied u f d) :
+    link (world u (some d)) (schedule u) = .ready (writes u d) ↔
+      u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key = d.slot.key :=
+  Export.ready_iff base (exported supplied)
+
+theorem version_failure_iff (base : Primary h u) (supplied : Supplied u f d) :
+    Failure (world u (some d)) .versionAdmission ↔
+      u.a.requirement.version ∉ d.info.lib.versions :=
+  Export.version_failure_iff base (exported supplied)
+
+theorem symbol_failure_iff (base : Primary h u) (supplied : Supplied u f d) :
+    Failure (world u (some d)) .name ↔
+      u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key ≠ d.slot.key :=
+  Export.symbol_failure_iff base (exported supplied)
+
+theorem binds_iff (base : Primary h u) (supplied : Supplied u f d) :
+    Binds (world u (some d)) ↔
+      u.a.requirement.version ∈ d.info.lib.versions ∧ u.a.request.key = d.slot.key :=
+  Export.binds_iff base (exported supplied)
 
 end AbiLean.DataLink

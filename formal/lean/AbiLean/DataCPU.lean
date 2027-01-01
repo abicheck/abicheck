@@ -37,7 +37,7 @@ abbrev Placed (bl br : Nat) : Prop :=
 /-- Local instruction offset is computed from the absolute PC by body.
 Only these MOV encodings and RET are supported. The memory maps supply
 the respective 64-bit and 32-bit operands at absolute addresses. -/
-private def instr (img : Image) (base pc : Nat) (words data : Words) (r : Regs) : Option Regs := do
+def instr (img : Image) (base pc : Nat) (words data : Words) (r : Regs) : Option Regs := do
   match ← read img pc 1 with
   | [0x48] =>
     match ← read img (pc+1) 2 with
@@ -80,7 +80,7 @@ def Execution (app : Image) (f : Frame) (provider : Body) (words : Words) (x y :
 variable {app left right : Image} {f : Frame} {bl br pcA sizeA pcB sizeB got : Nat}
   {slot ptr x y : Nat} {words data : Words} {provider : Body}
 
-private theorem left_tick (placed : Placed bl br) (pc di ax r12 saved : Nat)
+theorem left_tick (placed : Placed bl br) (pc di ax r12 saved : Nat)
     (fit : pc < 4096) :
     tick app words (body left right bl br words data)
       (.live ⟨bl+pc,di,ax,r12,some saved⟩) =

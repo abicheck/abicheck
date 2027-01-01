@@ -15,35 +15,38 @@ open GnuImage (Image Segment Raw Header Load Embedded Covers headers select rows
   TagSpec tags_iff read locate offsetOf uint slice_eq)
 open DataMemory (Memory Contains)
 
-abbrev Layout (file : Raw) (ro rw dyn : Segment) : Prop :=
+/-- Both data profiles use the same loading conditions except for the
+upper bound on the writable mapping. The original limit is three pages. -/
+abbrev Layout (file : Raw) (ro rw dyn : Segment) (limit : Nat := 12288) : Prop :=
   (headers file).all GnuImage.auxiliaryOK = true ∧
   Load file ro 4 ∧ Load file rw 6 ∧ ro.offset = 0 ∧ ro.filesz = ro.memsz ∧
   64 + GnuImage.word file 56 2 * 56 ≤ ro.filesz ∧ ro.filesz ≤ rw.offset ∧
-  ro.va + ro.memsz ≤ 4096 ∧ 4096 ≤ rw.va ∧ rw.va + rw.memsz ≤ 12288 ∧
+  ro.va + ro.memsz ≤ 4096 ∧ 4096 ≤ rw.va ∧ rw.va + rw.memsz ≤ limit ∧
   ro.va = 0 ∧ GnuImage.word file 24 8 = 0 ∧ select (headers file) 3 = [] ∧
   Embedded rw dyn ∧ dyn.flags = 6 ∧ dyn.align = 8 ∧ dyn.va % 8 = 0 ∧
   16 ≤ dyn.filesz ∧ dyn.filesz % 16 = 0 ∧ dyn.va + dyn.filesz ≤ 8192
 
-def parse (file : Raw) : Option Image :=
+def parseAt (limit : Nat) (file : Raw) : Option Image :=
   if Header file false then
     match select (headers file) 1, select (headers file) 2 with
     | [ro,rw],[d] =>
-      if Layout file ro rw d then
+      if Layout file ro rw d limit then
         (GnuImage.decode (rows file d)).map fun tags => ⟨file,[ro,rw],tags,0⟩
       else none
     | _,_ => none
   else none
 
-def Profile (file : Raw) (img : Image) : Prop :=
+def ProfileAt (limit : Nat) (file : Raw) (img : Image) : Prop :=
   Header file false ∧ ∃ ro rw d,
     select (headers file) 1 = [ro,rw] ∧ select (headers file) 2 = [d] ∧
-    Layout file ro rw d ∧ img.raw = file ∧ img.loads = [ro,rw] ∧ img.entry = 0 ∧
+    Layout file ro rw d limit ∧ img.raw = file ∧ img.loads = [ro,rw] ∧ img.entry = 0 ∧
     TagSpec (rows file d) img.tags
 
-theorem parse_iff (file : Raw) (img : Image) : parse file = some img ↔ Profile file img := by
+theorem parseAt_iff (limit : Nat) (file : Raw) (img : Image) :
+    parseAt limit file = some img ↔ ProfileAt limit file img := by
   constructor
   · intro h
-    unfold parse at h
+    unfold parseAt at h
     split at h
     · rename_i head
       split at h
@@ -56,10 +59,16 @@ theorem parse_iff (file : Raw) (img : Image) : parse file = some img ↔ Profile
       · contradiction
     · contradiction
   · cases img
-    simp only [Profile]
+    simp only [ProfileAt]
     rintro ⟨head,ro,rw,d,loads,dyn,layout,rfl,rfl,rfl,tags⟩
-    simp only [parse,if_pos head,loads,dyn,if_pos layout,(tags_iff _ _).mpr tags]
+    simp only [parseAt,if_pos head,loads,dyn,if_pos layout,(tags_iff _ _).mpr tags]
     rfl
+
+def parse (file : Raw) := parseAt 12288 file
+def Profile (file : Raw) (img : Image) := ProfileAt 12288 file img
+
+theorem parse_iff (file : Raw) (img : Image) : parse file = some img ↔ Profile file img :=
+  parseAt_iff 12288 file img
 
 /-- A physical byte is fetched from its file offset in the owning load.
 Only file-backed addresses can supply the two data operands. -/
@@ -72,18 +81,21 @@ def Ordered (img : Image) : Prop :=
 
 variable {file : Raw} {img : Image} {p n x : Nat} {bs : Bytes} {s : Segment}
 
-theorem Profile.ordered (h : Profile file img) : Ordered img := by
+theorem ProfileAt.ordered {limit : Nat} (h : ProfileAt limit file img) : Ordered img := by
   obtain ⟨_,ro,rw,_,_,_,layout,_,loads,_⟩ := h
   obtain ⟨_,_,_,_,size,_,_,hi,lo,_⟩ := layout
   exact ⟨ro,rw,loads,by omega⟩
+
+theorem Profile.ordered (h : Profile file img) : Ordered img := ProfileAt.ordered h
 
 theorem ordinary {client : Bool} (h : GnuImage.Profile file client img) : Ordered img := by
   obtain ⟨_,a,b,_,_,_,layout,_,loads,_⟩ := h
   obtain ⟨_,_,_,_,size,_,_,sep,_⟩ := layout
   exact ⟨a,b,loads,by omega⟩
 
-theorem Profile.extent (h : Profile file img) (mem : s ∈ img.loads) :
-    s ∈ headers file ∧ s.kind = 1 ∧ s.va + s.memsz ≤ 12288 := by
+theorem ProfileAt.extent {limit : Nat} (front : 4096 ≤ limit)
+    (h : ProfileAt limit file img) (mem : s ∈ img.loads) :
+    s ∈ headers file ∧ s.kind = 1 ∧ s.va + s.memsz ≤ limit := by
   obtain ⟨_,a,b,d,ph,_,layout,_,loads,_⟩ := h
   obtain ⟨_,_,_,_,_,_,_,ha,_,hb,_⟩ := layout
   rw [loads] at mem
@@ -93,6 +105,10 @@ theorem Profile.extent (h : Profile file img) (mem : s ∈ img.loads) :
   refine ⟨hdr.1,hdr.2,?_⟩
   simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
   rcases mem with rfl | rfl <;> omega
+
+theorem Profile.extent (h : Profile file img) (mem : s ∈ img.loads) :
+    s ∈ headers file ∧ s.kind = 1 ∧ s.va + s.memsz ≤ 12288 :=
+  ProfileAt.extent (by decide) h mem
 
 theorem Ordered.locates (h : Ordered img) (mem : s ∈ img.loads)
     (cov : Covers img.raw s p n) : locate img p n = some s := by
