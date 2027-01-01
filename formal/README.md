@@ -1,11 +1,41 @@
-# Formal model: `TYPE_FIELD_OFFSET_CHANGED` (Lean 4 experiment)
+# C and C++ compatibility proofs and experiments
 
-A small, core-only Lean 4 project that states **exactly when** abicheck's
-field-offset rule may conclude BREAKING, proves that statement, and ties the
-model to the implementation through fixtures and conformance tests.
+Use the [coverage map](VERIFICATION_COVERAGE.md) to find a theorem, its
+input domain and its open assumptions. The [registry breakdown](VERIFICATION_COVERAGE.md#registry-coverage)
+counts generated edit variants and independent comparisons. It cannot
+measure the fraction of every possible C or C++ program covered by Lean.
 
-This is an experiment, not a verified analyzer. What is proved, what is
-tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
+## Start with the client
+
+| Question | Where to look |
+| --- | --- |
+| Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
+| Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
+| Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
+| How do the proofs relate to product reports? | [Independent claim checks](CLAIM_VERIFICATION.md), [field-offset pilot](OFFSET_PILOT.md) and [evidence assumptions](#boundaries) |
+
+**Strongest connected ELF result for the two-call profile.** For supported
+files, the inspector and the placed instruction machine yield the same
+observation for every admissible placement and DSO relocation order.
+Losing a previous pair is equivalent to a witness in one of seven first
+discrepancy categories. [The proof and replay](RELAY_GRAPH.md) spell out
+the loader, instruction and environment assumptions. These do not extend
+to arbitrary ELF or C++ objects. The [plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+tracks the missing steps.
+
+For a quick check from the repository root with Lean 4.15.0 run
+
+```sh
+cd formal/lean
+lake build AbiLean.RelayLocal
+lake env lean RelayAudit.lean
+lake env lean -j1 -s 131072 RelaySharp.lean
+```
+
+The audit follows transitive dependencies in the relay modules. The
+literal certificate uses kernel reduction. Older parts of the full library
+also use `Lean.ofReduceBool`. The original field-offset experiment and its
+own axiom report follow the module index.
 
 ## Layout
 
@@ -18,7 +48,7 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | [`ELF_PROJECTION.md`](ELF_PROJECTION.md) | Complete static ELF byte lists, a checked loader and direct call through RET, and a native Linux cross-check |
 | [`SYSV_PROJECTION.md`](SYSV_PROJECTION.md) | When a projection preserves client failures, with a checked pair of MOV encodings, a direct source-read fragment and a GCC/G++ replay |
 | `CLAIM_VERIFICATION.md` | [Reports checked against independent measurements](CLAIM_VERIFICATION.md), the phase campaign and the bounded domains |
-| `VERIFICATION_COVERAGE.md` | [What the campaigns cover, before and after, and what they leave out](VERIFICATION_COVERAGE.md) |
+| `VERIFICATION_COVERAGE.md` | [Theorem scope, C and C++ registry coverage and independent campaigns](VERIFICATION_COVERAGE.md) |
 | `CACHE_EQUIVALENCE.md` | [One question asked cold, warm, damaged, stored and in parallel](CACHE_EQUIVALENCE.md) |
 | `GENERATED_EDITS.md` | [Generated libraries and edits, confusable names, and promotion of failures](GENERATED_EDITS.md) |
 | `lean/AbiLean/BoundedDomains.lean`, `lean/BoundedDomainsExport.lean` | Argument slots and small records, enumerated in full and exported to `fixtures/bounded_{calls,records}.csv` |
@@ -228,6 +258,8 @@ Three different claims are kept apart:
 
 ## Theorems (all checked, no `sorry`)
 
+The statements below concern the field-offset model.
+
 | Theorem | Statement |
 |---|---|
 | `fires_sound` | `EvSound ∧ NamesUnique new ∧ fires e` ⇒ for **every** consumer built against `old` that reads `e.name`: (b) holds |
@@ -402,6 +434,10 @@ unaffected — correct, because the verdict is existential over consumers.
    not treating "no finding" as a claim.
 
 ## Boundaries
+
+This table describes the original `TYPE_FIELD_OFFSET_CHANGED` experiment.
+The [proof coverage map](VERIFICATION_COVERAGE.md) gives the scope of
+the separate call, ELF, source and runtime results.
 
 | Layer | Status |
 |---|---|
@@ -715,20 +751,19 @@ are paths in both graphs, and both are the E7 count-balancing shape.
 
 ## Next steps
 
-The roadmap (generator completeness, Lean/TLA+ roles, experiments E1–E14) is
-[`docs/contribute/plans/formal-methods-and-generator-completeness.md`](../docs/contribute/plans/formal-methods-and-generator-completeness.md).
-Candidate rules if the per-rule line is ever resumed:
+The [Linux x86-64 expansion plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+orders the remaining work and defines the exit test for each stage. The
+next data experiment follows a GOT reference to an exported object and a
+local relocated pointer. Existing call, data and C++ rules still need to
+be connected to the same placed execution.
 
 ### Next rules worth formalising
 
-1. `TYPE_SIZE_CHANGED` with consumer-side allocation (needs a memory model with
-   bounds; the conclusion is "out-of-bounds write exists", i.e. UB — state it
-   as such, not as an observed value).
-2. `TYPE_FIELD_TYPE_CHANGED` (width/representation) — extends `readAt` with widths.
-3. `FUNC_PARAMS_CHANGED` / calling-convention rules — small model of argument slots.
-4. `ENUM_MEMBER_VALUE_CHANGED` — very small model; good for the switch/serialize consumer split.
-5. The evidence-combination layer (tri-state `Fact`, ADR-063) — the "unknown
-   never fabricates a finding" property generalised across detectors.
+For the field-offset pilot, the missing observations include consumer
+allocation, access width and the effect of unknown extraction evidence.
+Use the existing [layout and call proofs](#sysv-amd64-call-boundary-scope)
+when specifying those operations. An invalid access requires its own
+outcome and cannot be assigned a fabricated return value.
 
 ## Field-offset pilot
 

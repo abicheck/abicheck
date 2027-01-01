@@ -1,4 +1,105 @@
-# What the verification campaigns cover
+# Proof coverage and verification campaigns
+
+**What fraction of C and C++ is proved?** There is no established
+denominator for all source programs, client contracts or SysV executions.
+The project has exact results for specified input languages and separate
+counts for edit schedules, real fixtures and checker comparisons. A point
+in one of those schedules can have a model answer while the proof connecting
+its source or machine semantics to that answer is still missing.
+
+## Which claim is closed
+
+Fix the old client, target and runtime, deployment options, legal inputs
+and observation. Require the old release to satisfy the contract. A loss
+occurs when the new release violates that same contract. For a source
+contract hold the **source** fixed and rebuild. For a binary contract hold
+the **executable bytes** fixed. For a behavior contract specify which
+values, refusals or nonterminating executions are permitted.
+
+| Layer | Quantified result and proof entry point | Remaining boundary |
+| --- | --- | --- |
+| Projection | [SysvProjection.factors_iff](lean/AbiLean/SysvProjection.lean) characterizes exactly when equal projections force equal verdicts. A simulation with progress relates hidden steps, contacts and terminal results. | Construct the simulation and prove its domain and progress for each new semantics. An unobserved infinite loop defeats finite-prefix reasoning. |
+| General SysV contact model | [SysvBoundary](lean/AbiLean/SysvBoundary.lean) locates the first differing contact in a finite comparison. Inputs and histories can vary without a fixed length bound. | Contacts are already expressed in the model. A different contact need not violate a client contract. The [boundary audit](../research/standard-space/sysv-boundary.md) maps native cases to this vocabulary. |
+| ELF admission and eager binding | [RelayFiles.parseApp_iff](lean/AbiLean/RelayImages.lean) and [RelayContract.binding_complete](lean/AbiLean/RelayContract.lean) cover the declared byte profile, transitive dependencies, strong versions and eager JUMP_SLOT requests, including calls between DSOs. | Eligible files are supplied. Search policy, alternate hash formats, weak lookup, data relocations and initialization have no general translation here. |
+| Placed calls and returns | [RelayFiles.runs_at_iff](lean/AbiLean/RelayDeployment.lean) equates graph observations and absolute instruction runs at every admitted placement and relocation order. [RelayContract.placed_replacement](lean/AbiLean/RelayLocal.lean) gives exact local evidence for a lost pair. | Two call sites, an immutable record, tail transfers, one saved return address. The machine and the dynamic linker are modeled. Their implementation on Linux is tested. |
+| Nondeterminism and divergence | [RelayAlternatives.placed_complete](lean/AbiLean/RelayLocal.lean) covers families of whole deployments, including cycles before and after the first return. [ReturnLimits.no_exact_certificates](lean/AbiLean/ReturnLimits.lean) rules out a complete finite-certificate verifier expressible in the unbounded language for loss of eventual return. | The relay graph has finitely many targets. The negative theorem on unbounded programs needs the translation and verifier assumptions of `transfer` to apply elsewhere. Thread interleavings, fairness and signals are separate obligations. |
+| C and common SysV data and calls | [Recursive aggregate classification](lean/AbiLean/SysvAggregateClassification.lean), [call allocation](lean/AbiLean/SysvCallAllocation.lean), [variadic consumption](lean/AbiLean/SysvVariadicCursor.lean) and [pointer conversions](lean/AbiLean/PointerConversion.lean) prove rules for their admitted types and states. | Join these classifiers to actual calling sequences, including spills, pointers, object bounds and result buffers. See the [composition inventory](README.md#sysv-amd64-call-boundary-scope). |
+| Itanium C++ ABI | Separate models cover [invisible arguments](lean/AbiLean/SysvCxxInvisibleCall.lean), [member pointers](lean/AbiLean/SysvCxxMemberPointers.lean), [construction tables](lean/AbiLean/SysvCxxVttLifetime.lean) and [typed catches and cleanup](lean/AbiLean/SysvCxxExceptions.lean). | Link emitted tables, thunks, RTTI, exception metadata and object lifetimes to a common loader and machine. An extern C function compiled as C++ exercises no virtual dispatch. |
+| Source API and rebuilt behavior | [SourceProjection](lean/AbiLean/SourceProjection.lean) separates failure to rebuild from changed reads over elaborated names and public aggregates at arbitrary finite depth. [CompatibilityProjection](lean/AbiLean/CompatibilityProjection.lean) combines that source fragment with a terminating binary read under an explicit restoration premise. | A semantics-preserving map from raw C/C++ tokens, macros, lookup environments, overload sets and template instantiations remains open. |
+| Production checker | [Independent claim verification](CLAIM_VERIFICATION.md) and compiler replays test extraction and verdicts on selected artifacts. | For each evidence level prove the requested diagnostic factors through its observations, then connect extraction, matching and policy. A kernel proof about a model does not verify the Python implementation. |
+
+### What the finite numbers mean
+
+* The [direct-reader client](NEEDED_GRAPH.md) has a sharp bound of 28
+  observations. [Forwarding DSOs](RELAY_GRAPH.md) admit six additional
+  loop outcomes. For a fixed supported caller the bound is 34. A real
+  executable attains it. These are two overlapping profiles.
+* The seven relay witnesses identify the first lost obligation against
+  a successful pair. Three concern binding and four concern the calls.
+  A different observation, such as a single exit byte, has different
+  equivalence classes. The [literal certificate](lean/RelaySharp.lean)
+  proves irredundancy only with those witness meanings.
+* A finite list of parameterized causes can describe infinitely many
+  failures. It provides neither a universal finite test suite nor a
+  decision procedure for every behavior. See `finite_requests_do_not_bound_tests`
+  and `SourceProjection.no_uniform_suite`. [The projection criterion](SYSV_PROJECTION.md)
+  explains how to disprove a proposed summary with a collision.
+
+## Registry coverage
+
+The following unweighted counts use the tracked plan and saved receipts.
+A basis class has a representative edit. A variant adds a type, position,
+scope, spelling or standard. A computed outcome is a row of the Lean
+export. A recorded pass is a measured variant outside the receipt's open
+set. These units measure different things. Neither a basis row nor a pass
+certifies a whole source class.
+
+<!-- proof-coverage:begin -->
+
+| Language | Basis classes | Basis edits | Scheduled variants | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C | 98 | 113 | 4,457 | 3,467 (77.8%) | 3,464 | 3 | 565 |
+| C++ | 313 | 367 | 17,980 | 15,225 (84.7%) | 15,187 | 38 | 0 |
+| Union | 405 | 480 | 22,437 | 18,692 (83.3%) | 18,651 | 41 | 565 |
+
+* **Single edits.** The registry has 405 classes.
+  960 recorded edit/backend comparisons accompany the basis.
+* **Interacting pairs.** Of 36,075 registered class pairs,
+  13,601 have model outcomes and
+  4,663 meet the paired checker criterion.
+* **SysV boundary.** 204 fixtures map to 30 primary slots
+  across 7 operations. The split is 150 artifact-diagnostic, 11 binary, 42 conditional, 1 header.
+* **Original two-build audit.** Of 186 fixtures,
+  36 use ELF alone,
+  112 use other artifact profiles and
+  38 require external context.
+
+<!-- proof-coverage:end -->
+
+C and C++ share some basis classes. Union counts each class once. The
+percentage divides computed outcomes by the scheduled variants in that
+row. The schedule conflict column applies [space.infeasible](../abiforge/model/space.py)
+to the baseline GCC profile for the variant's construct, edit, language
+and standard. Some rows scheduled for C require C++ features. Keep them
+in the published denominator until the two registries agree and the
+factor coverage of the revised plan has been checked. For example, a C row requiring template syntax is a scheduling conflict.
+A C23 comparison of a fixed-base enumeration and its
+underlying type in a callback signature reached the compiler and exposed
+a disagreement. Triage the type-compatibility rule independently of the
+schedule.
+
+The [basis](fixtures/api_basis.csv), [variant outcomes](fixtures/api_variants.csv),
+[pair criterion](../abiforge/pairs.py) and [SysV evidence](../research/standard-space/sysv-boundary-evidence.csv)
+are the inputs to this accounting. The two-build audit is a subset
+of the boundary inventory. The counts are unweighted even for pairs that
+the survey never observed together. Regenerate with
+`python -m formal.experiments.proof_coverage --write` from the repository
+root and verify with `--check`. To inspect open rows use
+`python -m abiforge.run.api_variants report`. The
+[expansion plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+lists the next proof obligations.
+
+## Independent checker campaigns
 
 Each row counts against a fixed total. The first group follows from the code,
 and [a test](../tests/test_verification_coverage.py) keeps it current. The
@@ -89,9 +190,10 @@ the models. That the checker follows them is tested, not proved.
 | What did nobody think of? | [generated_edits](GENERATED_EDITS.md) | 24 cases, seed 0 | Up to 400, new seed |
 | Does the way of running change the answer? | [analysis_equivalence](CACHE_EQUIVALENCE.md) | G++ | Also Clang, longer walk |
 
-## Not covered
+## Limits of the independent campaigns
 
-- 433 kinds have no independent rule. Among them are `type_removed` and
+- Subtract the independent rules from the total in [declared scope](#declared-scope)
+  to count the uncovered kinds. They include `type_removed` and
   `type_added`, so a lost record is confirmed only through its functions. The
   generator found a missed `type_removed` by accident, beside another finding.
 - Four rules have no compiled pair: `struct_field_offset_changed`,

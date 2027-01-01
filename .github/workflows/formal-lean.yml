@@ -974,6 +974,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Check the unweighted proof coverage report against registries and receipts
+        if: matrix.cc == 'gcc' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+        run: python -m formal.experiments.proof_coverage --check
       - name: Replay the SysV load and source projection checked by Lean
         if: matrix.cc == 'gcc'
         run: |

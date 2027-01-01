@@ -5,16 +5,21 @@ lifecycle: active
 generated: false
 ---
 
-# Formal methods: a provably complete edit-corpus space, and where Lean and TLA+ fit
+# Formal methods and generator completeness
 
-**Status:** Experiments run. E0–E10 are done; results are in
-`formal/EXPERIMENTS.md` (repository root). Headline results:
+The [Linux proof expansion](#proof-expansion-for-linux-x86-64) tracks
+the path from real artifacts and source inputs to compatibility verdicts.
+The earlier generator experiments answer a separate question about
+coverage of declared edit spaces. Their results are in
+`formal/EXPERIMENTS.md` in the repository.
 
-- one representative per layout edit class is **unsound** (E4);
-- generator completeness is proved only for one explicitly stated fragment
-  (E10, `formal/FRAGMENT.md`): 6368 cases, bijective generator, every case
-  compiled with gcc and clang and checked with abicheck, 32 proved
-  equivalence classes. E3's table alone is not a completeness result;
+## Results from the initial experiments
+
+- One representative per layout edit class can hide a failure (E4).
+- The E10 layout fragment has a bijective generator and a proved
+  equivalence partition. GCC, Clang and abicheck replays exercise the
+  bounded space. Later experiments address enums, functions, return
+  types and ordered record edits under their own assumptions.
 - abicheck is exact on the bounded layout fragment (E5);
 - the generator now covers append-, insert- and remove-into-padding
   (`field_added_in_tail_padding`, `field_inserted_in_padding`,
@@ -31,7 +36,7 @@ generated: false
 
 ## Problem
 
-We want two claims, and today we can state neither precisely:
+Two different claims require explicit domains and separate evidence.
 
 1. **The generator is complete.** The generated ABI edit corpus
    (`abiforge/`, formerly `tests/_edit_corpus_*`; space model in `abiforge/model/space.py`)
@@ -40,33 +45,23 @@ We want two claims, and today we can state neither precisely:
 2. **abicheck detects that space.** Every case in it gets the expected
    finding and verdict.
 
-"Complete" only means something relative to a formally defined space.
-"Every ABI change in C/C++" is not a mathematical object, so the target
-claim is:
-
-> abicheck detects every class in space **P**. The generator covers **P**
-> without gaps, and **P** is complete with respect to model **M**, whose
-> boundaries are listed explicitly.
+A completeness claim names the space of legal inputs, the allowed
+observations, the fault model and any platform assumptions. An exact
+oracle on generated model inputs can coexist with incomplete coverage
+of source programs or real deployments.
 
 ## What can and cannot be proved
 
-```text
-[1] Abstract change space M, P           <- Lean: defined and proved
-      | totality, surjectivity, oracle soundness, class reduction
-[2] Generator operators (abstract)       <- Lean: proved on the model
-      | NOT provable: C/C++ text realizes the abstract edit
-[3] Real C/C++ + compiler                <- execution oracle, layout probes (tests)
-      |
-[4] abicheck finds every class           <- exhaustive run over P (tests)
-```
-
-Levels 1–2 are mathematics. Levels 3–4 are tests: exhaustive over a finite
-space, but tests. Reports must never call a conformance test a proof of the
-implementation.
+| Question | Evidence needed |
+| --- | --- |
+| Does a generator cover its domain? | A definition independent of the generator, coverage in both directions and a proof of any reduction by equivalence |
+| Does text or an ELF file realize the model? | A verified translation or an artifact certificate, with the remaining correspondence assumptions stated |
+| Did the native toolchain behave as expected? | Compiler, loader and execution receipts on the named inputs |
+| Does the checker implement the rule? | A refinement of the implementation, or an explicitly scoped conformance campaign for empirical claims |
 
 ## Decision: not one formal model per ChangeKind
 
-Formalizing all 428 kinds one by one is rejected:
+The proof units are shared mechanisms and their composition.
 
 - Most detectors compare records. A per-rule proof there is near-tautological.
 - Defects concentrate at the seams instead: extraction, unknown vs. empty,
@@ -159,6 +154,113 @@ value but none had to stay equal. The new edits are therefore products (record
 edit with context, slot with spelling, template head with kind of template), and
 every edit that breaks nothing stands beside its nearest breaking sibling.
 
+## Proof expansion for Linux x86-64
+
+**Status.** The research profile covers a restricted SysV LP64 executable
+and versioned shared objects, including eager calls between libraries.
+The frozen client passes a pointer to a record at two call sites.
+The byte reader, the abstract loader and the instruction model agree
+on binding failure, ordered results and infinite tail transfers within
+the admitted grammar. A finite path into a nonempty cycle establishes
+divergence there. A timeout alone cannot establish it.
+
+The proof applies to a subset of ELF inputs. The [P0 inventory](abiforge-abi-inventory.md)
+defines the broader binary target. The [language workstream](abiforge-formal-language-scenarios.md)
+tracks old and rebuilt clients. The [compatibility basis](abiforge-compatibility-basis.md)
+owns the reduction criterion for representatives. In a checkout,
+`formal/VERIFICATION_COVERAGE.md` maps each claim to its theorems and
+open premises. `formal/RELAY_GRAPH.md` specifies the current executable
+profile and replay. These are development artifacts. The product has
+no runtime Lean dependency.
+
+### Contract and completion test
+
+Fix a client, build and runtime profile, legal inputs, deployment choices
+and permitted observations **before** choosing a classifier. Establish
+that the old release satisfies the contract. Separate three questions.
+
+* **Source.** Does the unchanged source still translate and link under
+  the selected dialect and configuration? Record changed lookup or
+  overload selection separately from rejection.
+* **Binary.** Can the unchanged executable load, bind, exchange values,
+  access its objects and resume under the declared ABI guarantees?
+* **Behavior.** Does every new permitted execution satisfy the promised
+  result or trace relation? State whether failures, divergence and loss of
+  old alternatives matter. Name the fairness assumptions if there are any.
+
+For each row below, keep an executable recognizer and an independent
+semantic predicate for admissibility. Prove both directions. Start from
+real input bytes or tokens. Prove initialization, each visible step,
+preservation across hidden steps, and terminal outcomes. A hidden path
+must make progress or be accounted for as a possible infinite execution.
+For nondeterminism compare sets of complete correlated runs, in both
+directions when claiming equality. Exhibit at least one execution where
+the contract requires existence.
+
+For an admitted upgrade prove loss **iff** a witness in the stated
+catalog exists. Constrain the information in the witness independently
+of the verdict. If claiming a first category is unique, specify the
+order and prove uniqueness. If claiming a finite set of representatives,
+also prove that all allowed contexts with the same key preserve the
+observation under composition. Count unsupported inputs explicitly.
+A recognizer that accepts no cases must fail the positive controls.
+
+### Ordered work and exit criteria
+
+The rows are cumulative. A proof for a component can precede its
+integration. The integration claim stays open until its dependencies and
+the cross-component cases have been checked.
+
+| Order and scope | Existing evidence | Next proof and discriminating replay |
+| --- | --- | --- |
+| 1. Discovery and scope | Closed inventory, transitive dependency paths, distinct lookup and relocation orders | Specify filesystem and namespace choices, search paths and aliases. Derive the selected file or refusal from that environment. Replay two directories containing the same SONAME in reversed order and a missing transitive dependency. |
+| 2. Symbol and version resolution | Strong versioned imports, SysV hash and a first eligible provider | Relate GNU hash traversal, version admission, exact and default versions, weak and hidden definitions to a reference lookup relation. Show how failed admission differs from a missing definition. Include interposition by another owner. |
+| 3. Relocations and data | Eager function slots, address separation and the prefix committed on lookup failure | Start with a DSO reading an exported object through GLOB_DAT and a local pointer initialized by RELATIVE. Establish load bias, signed addend, mapped byte ranges and the bytes read back. Keep COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. Replay old and changed data with identical function bindings. |
+| 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
+| 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
+| 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
+| 7. Composition and outcomes | First-contact theorem, finite relay cycles, whole-deployment alternatives | Compose the relations across the stages above. Include cuts where a changed intermediate value is masked later, an early refusal, and an infinite silent path. Preserve correlations across calls. Specify scheduling and fairness before adding concurrent clients. |
+| 8. Checker and evidence | Independent measurements and conformance campaigns | Prove which diagnostic is determined by a given evidence profile. When two deployments have identical evidence but different answers, expose the missing premise or return unknown. Relate the extracted facts and policy to that proposition separately. |
+
+**First data milestone.** Keep the existing ET_EXEC frozen within the
+experiment. Compile a new provider and a transitive data owner separately.
+Record the on-disk pointer, relocations, provider identity, resulting address
+relative to its owner and value loaded by the consumer. Check a preserving
+replacement, a changed object value, and an unresolved data import on GCC
+and Clang. Require kernel-checked byte certificates and a proof for all
+admitted inputs. Keep a wrong code shape outside the grammar and verify
+that it receives no compatibility answer. A changed value is a behavioral
+loss only under a value guarantee.
+
+### Coverage and limits
+
+Track the following backlogs independently.
+
+* Reconcile the C variant schedule with the language applicability rules
+  before choosing new representatives. Recompute factor coverage after
+  rescheduling. Keep every measured row with its key or document its
+  replacement. Triage observed disagreements separately.
+* Keep the [interaction plan](abiforge-compatibility-basis.md) explicit.
+  A successful single edit gives no automatic result for a second edit
+  in the same declaration. A context that hides a break is a required
+  counterexample to a proposed reduction.
+* For each extension record the exact theorem, its quantifiers, trusted
+  correspondence steps, supported and excluded inputs, paired native
+  controls, and the check command. Recompute the inventory with
+  `python -m formal.experiments.proof_coverage --check`. Report model
+  evaluations separately from measured checker outcomes and theorem scope.
+
+A finite set of cause labels alone proves no coverage. A projection is
+inadequate if equal summaries admit opposite verdicts. For an unbounded
+program language, `ReturnLimits.no_exact_certificates` proves that every
+verifier expressible in that language misses a divergence or accepts an
+invalid witness if asked to characterize all losses of eventual return.
+Applying the obstruction elsewhere requires a regression-preserving
+translation and a verifier expressibility proof. For a finite closed
+deterministic machine, an exhaustive state inventory instead permits a
+decision by recurrence. Neither result establishes the required semantics
+of arbitrary C/C++ programs on Linux.
+
 ## Next steps after the experiments
 
 1. ✅ **Generator:** split the layout operators by the proved conditions, and add
@@ -174,8 +276,9 @@ every edit that breaks nothing stands beside its nearest breaking sibling.
    `FUNC_REMOVED` inputs.
 4. ✅ (offset; `byte_size` narrowed in known-gaps) **DWARF layout channel:** make `FieldInfo.byte_offset` optional (schema
    change), and audit `byte_size == 0` as "unknown" (E9).
-5. ✅ **E8**, then the next fragments in the stated order: function signatures
-   (✅ E13, return types ✅ E14), enums (✅ E12), ELF versioning, C++ layout.
+5. The E8, enum, function and return experiments are recorded above.
+   Versioned ELF and C++ layout now have separate restricted results.
+   Their integration follows the [proof expansion](#proof-expansion-for-linux-x86-64).
 
 6. **Outside the proved fragments:** the evidence-level model (`observable_at`),
    the stripped binary + headers cell, configuration-space coverage and
@@ -187,13 +290,10 @@ every edit that breaks nothing stands beside its nearest breaking sibling.
 
 - Lean and TLA+ stay **development tools**. They are never an abicheck
   dependency or a runtime component.
-- Every exported table (like `formal/lean/fires_truth_table.json`) is
-  checked in CI against the generator's own data, so model drift turns the
-  build red instead of making the proofs fiction. CI job: optional at
-  first, required once E3 lands. The job exists: `.github/workflows/formal-lean.yml`
-  (`lake build`, no `sorry`/`admit`/`axiom`, regenerate both JSON tables and
-  `git diff --exit-code` them, run `formal/tla/check_disposition.py`); it is
-  not yet a required status check.
+- Keep exported tables under drift checks in `.github/workflows/formal-lean.yml`.
+  Audit the transitive axiom dependencies of new proofs and run literal
+  certificates through the Lean kernel. Record which native campaigns
+  check fresh compiler outputs and which jobs verify pinned files.
 - Each report states what is proved, what is tested and what is assumed,
   using `formal/README.md` § Boundaries as the template.
 
@@ -206,12 +306,12 @@ every edit that breaks nothing stands beside its nearest breaking sibling.
   oracle and E6's layout probes.
 - **Maintenance skill.** Someone must read and maintain Lean/TLA+.
   Mitigation: the drift check above, and small, fragment-scoped modules.
-- **Cost.** Each experiment has a stop criterion. If E3 does not produce a
-  computed table that is cheaper than the hand-written one, stop the Lean
-  line and keep E2-style SMT checks.
+- **Cost.** Use general proofs for shared mechanisms and selected executable
+  witnesses for translation checks. Record any sampling in the results.
 
 ## Out of scope
 
-- Proving the Python implementation correct.
-- Proving compilers or platform ABIs correct.
-- Formal models for individual detectors beyond E0.
+The current results provide no general correctness theorem for the Python
+implementation, the compiler, glibc or the processor. Verifying a single
+detector in isolation leaves the extraction and composition obligations
+open.

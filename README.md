@@ -387,6 +387,21 @@ CI validates the full **232-case catalog** on every pull request that touches th
 
 When adding a compatibility case or workflow scenario, record it in the [appropriate validation suite](docs/contribute/abiforge.md#add-a-case-or-scenario) with its expected result and required evidence.
 
+### What the Lean proofs cover
+
+For a [frozen Linux x86-64 client](formal/RELAY_GRAPH.md), Lean checks
+the ELF bytes, follows versioned imports across shared libraries and
+relates GOT and PLT binding to the values returned at two call sites.
+It also covers a loader refusal and a tail-call cycle. The proof applies
+to a specified binary profile. Rebuilding a C or C++ client asks a
+separate source compatibility question.
+
+The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
+theorems from compiler replays and counts the scheduled C and C++ edits
+with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+lists what is needed to cover wider loader, data and language semantics.
+These research results give no global correctness guarantee for abicheck.
+
 ## Documentation
 
 - **Start:** [Getting Started](https://abicheck.github.io/abicheck/start/getting-started/) · [Install](https://abicheck.github.io/abicheck/start/install/) · [Choose Your Workflow](https://abicheck.github.io/abicheck/start/choose-your-workflow/)

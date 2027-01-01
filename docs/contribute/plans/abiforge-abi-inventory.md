@@ -33,7 +33,10 @@ named profile transitions. No blanket CPU/backend configuration multiplier.
 
 Every row requires predicates, admissibility constraints, an independent oracle,
 positive and negative controls, a generator mapping and evidence of checker behavior.
-Only L2/A1–A4 have partial research evidence so far; no row is certified complete.
+The [proof expansion plan](formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+tracks the restricted ELF and call results and the missing links between
+layers. No row is certified for the whole P0 profile. A C++17 DSO with
+C linkage cannot establish coverage of Itanium C++ object semantics.
 
 | ID | Family | Required obligation | Source anchor |
 |---|---|---|---|

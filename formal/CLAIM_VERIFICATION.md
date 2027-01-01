@@ -116,7 +116,8 @@ No Rattle code, build or runtime is used.
 ## Limits
 
 - Linux ELF only. Other platforms, SYCL, build data and source evidence have no rule.
-- 54 of 496 kinds have a rule. 4 of those rules have no compiled case yet:
+- [The coverage table](VERIFICATION_COVERAGE.md#declared-scope) tracks the current
+  number of independent rules. Four of those rules have no compiled case yet.
   `struct_field_offset_changed`, `struct_field_type_changed`,
   `struct_size_changed` and `symbol_version_defined_removed`.
 - A lost export of an inline member that every consumer defines for itself is
