@@ -368,6 +368,9 @@ import AbiLean.TimedTransfer
 import AbiLean.TimedSnapshot
 import AbiLean.TimedLoss
 import AbiLean.TimedBreak
+import AbiLean.CoverageMaximum
+import AbiLean.CoverageEvidence
+import AbiLean.CoverageLimit
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap
