@@ -239,6 +239,7 @@ jobs:
           bash ../experiments/alias_kernel.sh
           # Import the AliasWitness just checked in this job.
           bash ../experiments/owner_kernel.sh --reuse-alias
+          bash ../experiments/live_kernel.sh --reuse-owner
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -1077,6 +1078,8 @@ jobs:
               --alias-witness "$RUNNER_TEMP/language/alias/AliasWitness-$lang.lean"
           done
           cmp "$reports/OwnerWitness-c17.lean" "$reports/OwnerWitness-c++17.lean"
+          python -m formal.experiments.live_tables "$out/images/c17" "$out/images/c++17" \
+            --out "$reports/live-tables.json" --boundary "$out/boundary"
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}
