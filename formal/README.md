@@ -11,6 +11,7 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | --- | --- |
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
 | Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
+| Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
 | Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
 | Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
 | How do the proofs relate to product reports? | [Independent claim checks](CLAIM_VERIFICATION.md), [field-offset pilot](OFFSET_PILOT.md) and [evidence assumptions](#boundaries) |
@@ -31,19 +32,27 @@ contract. [One client](lean/DataRealized.lean) requires all seven when
 the witness meanings stay fixed. No claim about arbitrary object layouts
 or source compatibility follows.
 
-To check both profiles with Lean 4.15.0, start at the repository root
+**Page access after binding.** The [four-page extension](PAGE_ACCESS.md)
+identifies a denied pointer read, a denied word read or a changed value.
+There are 17 local witnesses for losing a successful pair and 14 for
+losing the previous exit. [PageCertificate](lean/AbiLean/PageCertificate.lean)
+connects them to placed runs. [PageAlternatives](lean/AbiLean/PageAlternatives.lean)
+compares sets of possible events under independently chosen permissions.
+
+To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
 cd formal/lean
 lake build AbiLean.RelayLocal
 lake env lean RelayAudit.lean
-bash ../experiments/data_kernel.sh
+bash ../experiments/page_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
-The audits follow transitive proof dependencies in both profiles. The
-[additional commands for data](DATA_RELOCATION.md#reproduce) check the
-literal images and their consequences. The certificates use kernel
+The audits follow transitive proof dependencies. The page script includes
+the earlier data certificates. See the native replay commands for
+[relocated data](DATA_RELOCATION.md#reproduce) and
+[page faults](PAGE_ACCESS.md#reproduce). The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
 The original field-offset experiment and its
 own axiom report follow the module index.
@@ -52,6 +61,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`PAGE_ACCESS.md`](PAGE_ACCESS.md) | File-backed and zero-filled reads, post-binding faults, nondeterministic page policies and exact minima for two views |
 | [`DATA_RELOCATION.md`](DATA_RELOCATION.md) | Two fixed providers, a replaceable data dependency, three binding failures and exact coverage of all first words and process exits |
 | [`NEEDED_GRAPH.md`](NEEDED_GRAPH.md) | Transitive dependencies, two eager PLT relocations, partial binding and an exact 28-observation bound for a fixed caller |
 | [`RELAY_GRAPH.md`](RELAY_GRAPH.md) | Eager PLT imports inside DSOs, absolute machine steps, infinite tail calls and a sharp 34-observation bound for a fixed caller |

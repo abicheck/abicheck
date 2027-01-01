@@ -215,7 +215,7 @@ the cross-component cases have been checked.
 | --- | --- | --- |
 | 1. Discovery and scope | Closed inventory, transitive dependency paths, distinct lookup and relocation orders | Specify filesystem and namespace choices, search paths and aliases. Derive the selected file or refusal from that environment. Replay two directories containing the same SONAME in reversed order and a missing transitive dependency. |
 | 2. Symbol and version resolution | Strong versioned imports, SysV hash and a first eligible provider | Relate GNU hash traversal, version admission, exact and default versions, weak and hidden definitions to a reference lookup relation. Show how failed admission differs from a missing definition. Include interposition by another owner. |
-| 3. Relocations and data | Two eager JUMP_SLOTs, a versioned GLOB_DAT and one nonnegative RELATIVE addend. Four disjoint writes and both returns in a shared byte model for the fixed-reader profile. | Extend to multiple objects and aliases. Derive the first failed access from bounds and permissions, including a page boundary. Follow with COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. |
+| 3. Relocations and data | Two eager JUMP_SLOTs, a versioned GLOB_DAT and one nonnegative RELATIVE addend. Four disjoint writes, file and zero-filled bytes, a cross-page word and first denial after binding. | Connect multiple imported objects and aliases to the same byte map. Derive permitted schedules and check the first visible write conflict. Follow with COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -235,16 +235,38 @@ on-disk pointer from its addend, and a changed pointer from a changed
 value. See `formal/DATA_RELOCATION.md` in the repository for the input
 grammar, pinned certificates, commands and trust boundary.
 
-**Next data milestone.** Admit multiple data imports, an alias and a
-consumer that reads across a page boundary. Keep a successful old run.
-Specify the map from file bytes, zero-filled tails and permissions to
-memory before evaluating the access. Derive either the exact operand or
-a fault at a particular instruction. Prove when swapping overlapping
-updates preserves that observation. Replay a changed alias, a protected
-page and a successful control with the same function bindings. Check that
-the recognizer separates an unsupported instruction from a modeled fault.
-Do not transfer the current seven labels or observation bounds without
-a fresh coverage proof.
+**Page access checked in Lean.** The extension in
+`formal/PAGE_ACCESS.md` admits an unaligned word crossing into a fourth
+page, including a zero-filled tail. `PageCertificate` connects loader
+refusal, the first denied byte of a reached instruction and a successful
+return to independently placed runs. `PageExecution.no_divergence`
+rules out an infinite live execution for an installed reader in this
+profile. A prior success has 17 possible local causes of pair loss and
+14 of exit loss. `PageAlternatives` compares possible outcomes even when
+each run chooses its own permissions. `PageMinimum` counts installations
+separately from individual runs. Keeping the relative fault address
+distinguishes two libraries with the same address-free observations.
+Sharpness of the address-sensitive bound remains open.
+
+**Next data milestone.** Use two versioned data imports and two readers.
+Keep the old executable fixed and compare two independent objects with
+an alias and with two partially overlapping reads. Derive the actual
+symbol owners, biases and addends from the deployed bytes. Establish
+which bytes must agree in both returned words, including zero-filled
+bytes, and how an earlier refusal masks a later difference. Replay a
+preserving alias, a changed owner, a changed shared byte and a denied
+page. Compare the joint pair of observations with the unsound product
+of two independent choices.
+
+**Order and lifetime.** `PageOrder.stable_iff` already checks whether a
+backed read is invariant under all permutations of eight-byte writes.
+The loader profile still requires disjoint writes. Specify which
+overlapping writes are legal and which orders Linux permits before
+using the general swap witness. Model relocation, permission changes
+and constructor writes as distinct stages. Then compose a read with
+a forwarding cycle and compare a refusal, a fault, a return and an
+infinite path in one execution relation. Reprove input coverage,
+observation equivalence and irredundancy at each extension.
 
 ### Coverage and limits
 

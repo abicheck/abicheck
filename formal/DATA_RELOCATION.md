@@ -6,6 +6,11 @@ Lean proves which requests bind, which bytes the first function reads
 and what happens at both returns. All addresses below are relative to the
 owning DSO unless stated otherwise.
 
+For zero-filled data, unaligned reads and permissions that change after
+binding, see the [four-page extension](PAGE_ACCESS.md).
+[PageRefinement](lean/AbiLean/PageRefinement.lean) relates the two
+profiles on the original inputs under normal permissions.
+
 ## What counts as a break
 
 Start from an installation returning a specified pair. Choose what the

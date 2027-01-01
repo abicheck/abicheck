@@ -401,6 +401,12 @@ Changing one byte can change a return from 7 to 263 while the process
 still exits with 123. A binding check, a return-value guarantee and a
 successful rebuild of C or C++ source answer different questions.
 
+[Page-boundary reads](formal/PAGE_ACCESS.md) extend that proof to
+zero-filled data and changes in page access after binding. Lean identifies
+the first failing instruction and byte. On Linux, moving a read by one
+byte can change the fault address while preserving both successful
+returns. The coverage needed depends on what the client can observe.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
