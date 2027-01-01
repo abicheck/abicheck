@@ -413,6 +413,18 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         for label in labels.split():
             if "×" in label:
                 campaigns.setdefault(label, []).append(command)
+    # These consequences are observed jointly. They do not certify the
+    # instruction-level causes or erase an existing normative dependency.
+    joint = {
+        row["new_losses"]: row
+        for row in return_combinations()
+        if "×" in row["new_losses"]
+    }
+    for label, group in joint.items():
+        interactions.setdefault(
+            label,
+            f"new losses in {label} combine in one operand across {group['reports']} modeled reports",
+        )
     result = []
     for label in [
         *rules,
@@ -464,6 +476,16 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
                 ),
             }
         )
+        if label in joint:
+            group = joint[label]
+            result[-1].update(
+                theorem="slot_complete + bounded " + group["lean"],
+                native=" | ".join(filter(None, (native, group["native"]))),
+                diagnostic=group["diagnostic"],
+                profiles_old_new='[["old.elf","new.elf"]]',
+                remaining=additional.get(label)
+                or "cover instruction causes, intermediate observations and changes within a previously lost component",
+            )
     combined = next(r for r in result if r["rule"] == cet)
     combined["native"] = (
         "tests/test_sysv_integer_excess.py::test_integer_excess_with_cet_delta"
@@ -475,6 +497,11 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         raise ValueError(f"stale family diagnostics: {sorted(supplemental)}")
     fragments = bounded_fragments(witnesses, anchors)
     _project_examples(result, fragments)
+    for fragment in fragments:
+        parent = fragment["rule"].split()[0]
+        if parent in joint:
+            entry = next(r for r in result if r["rule"] == parent)
+            entry["native"] += " | " + fragment["native"]
     return result + fragments
 
 
@@ -595,6 +622,13 @@ def lean_checks(rows: list[dict[str, str]]) -> str:
         machine_proofs.append(
             f"example : SavedGpr.labels {key} = {expected} := by decide"
         )
+    for group in return_combinations():
+        support, spare = int(group["support"]), int(group["outside_bit"])
+        if support != 2047:
+            machine_proofs.append(
+                f"-- {group['new_losses']} outside context\n"
+                f"example : ({spare} : JointReturn.Bits) &&& ~~~({support} : JointReturn.Bits) ≠ 0 := by decide"
+            )
     return_checks = "\n".join(machine_proofs)
     return f"""import AbiLean.SysvBoundary
 import AbiLean.CAbiEvidenceFloor
@@ -644,7 +678,7 @@ example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
 example : composedCampaigns.length = 21 := by decide
-example : registeredInteractions.length = 117 := by decide
+example : registeredInteractions.length = 169 := by decide
 example : (registeredInteractions.map Prod.fst).Nodup := by decide
 example : registeredInteractions.all (fun (parts, campaigns) =>
   2 ≤ parts.length && decide (parts.map Prod.fst).Nodup &&

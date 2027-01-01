@@ -199,11 +199,11 @@ def test_sysv_campaign_and_representative_tables() -> None:
     assert all(row["remaining"] and row["anchors"] for row in entries)
     assert Counter(r["kind"] for r in entries) == {
         "family": 52,
-        "interaction": 117,
+        "interaction": 169,
         "fragment": 13,
     }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
-        ("mapped", "open", "open"): 169,
+        ("mapped", "open", "open"): 221,
         ("proved", "proved", "tested"): 13,
     }
     for name, records in (
@@ -230,7 +230,7 @@ def test_summary_distinguishes_conditions_from_minima() -> None:
     assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 13
     assert totals["proofs_by_kind"]["interaction"]["model_proved"] == 0
     assert totals["proofs_by_kind"]["family"]["checker_tested"] == 0
-    assert totals["distinct_family_pairs"] == {"nominated": 90, "unclassified": 1236}
+    assert totals["distinct_family_pairs"] == {"nominated": 100, "unclassified": 1226}
 
 
 def test_pair_screen_has_no_silent_exclusions():
@@ -285,6 +285,7 @@ def test_pinned_profile_records_loaded_dependencies():
 
 def test_return_combinations_partition_the_lean_reports():
     from abiforge.run.sysv_catalog import return_combinations
+    from tests._joint_return import outside_loss
 
     rows = return_combinations()
     table = StringIO()
@@ -295,6 +296,20 @@ def test_return_combinations_partition_the_lean_reports():
     assert len(rows) == 64
     assert sum(int(row["mask_pairs"]) for row in rows) == 2048**2
     assert sum(int(row["reports"]) for row in rows) == 4094
+    ledger = {entry["rule"]: entry for entry in obligations(audit())}
+    for row in rows:
+        support, spare = int(row["support"]), int(row["outside_bit"])
+        assert spare & support == 0
+        assert spare.bit_count() == int(support != 2047)
+        if spare:
+            assert outside_loss(int(row["example_mask"])) == spare
+        if "×" in row["new_losses"]:
+            entry = ledger[row["new_losses"]]
+            assert entry["kind"] == "interaction"
+            assert row["lean"] in entry["theorem"]
+            assert row["native"] in entry["native"]
+            assert entry["diagnostic"] == row["diagnostic"]
+            assert entry["checker"] == "open"
     # Independently group the rendered operands of both Lean tables.
     groups = {
         "RSP": "P2",
