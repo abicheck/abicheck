@@ -12,6 +12,7 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
 | Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
 | Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
+| Can both returns vary independently? Can equal normal returns hide a fault? | [Two versioned pointers into one owner](SHARED_READS.md) |
 | Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
 | Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
 | How do the proofs relate to product reports? | [Independent claim checks](CLAIM_VERIFICATION.md), [field-offset pilot](OFFSET_PILOT.md) and [evidence assumptions](#boundaries) |
@@ -39,6 +40,15 @@ losing the previous exit. [PageCertificate](lean/AbiLean/PageCertificate.lean)
 connects them to placed runs. [PageAlternatives](lean/AbiLean/PageAlternatives.lean)
 compares sets of possible events under independently chosen permissions.
 
+**Two reads from one owner.** The [shared data profile](SHARED_READS.md)
+keeps the executable and two PIC readers fixed. [AliasReach](lean/AbiLean/AliasReach.lean)
+characterizes reachable pairs of words using equality on their shared
+bytes. [AliasSharp](lean/AliasSharp.lean) proves the exact count for each
+overlap width on the pinned host. A failed second read retains the first
+return. [AliasProbes](lean/AbiLean/AliasProbes.lean) recovers every mode
+from the ordinary observation and one data-page denial.
+[One observation can miss a change](lean/AliasRealized.lean).
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -46,13 +56,15 @@ cd formal/lean
 lake build AbiLean.RelayLocal
 lake env lean RelayAudit.lean
 bash ../experiments/page_kernel.sh
+bash ../experiments/alias_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
 The audits follow transitive proof dependencies. The page script includes
 the earlier data certificates. See the native replay commands for
-[relocated data](DATA_RELOCATION.md#reproduce) and
-[page faults](PAGE_ACCESS.md#reproduce). The certificates use kernel
+[relocated data](DATA_RELOCATION.md#reproduce),
+[page faults](PAGE_ACCESS.md#reproduce) and
+[shared reads](SHARED_READS.md#reproduce). The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
 The original field-offset experiment and its
 own axiom report follow the module index.
@@ -61,6 +73,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`SHARED_READS.md`](SHARED_READS.md) | Two versioned imports, six relocated slots, overlapping reads, joint returns, faults during either call and exact observation bounds |
 | [`PAGE_ACCESS.md`](PAGE_ACCESS.md) | File-backed and zero-filled reads, post-binding faults, nondeterministic page policies and exact minima for two views |
 | [`DATA_RELOCATION.md`](DATA_RELOCATION.md) | Two fixed providers, a replaceable data dependency, three binding failures and exact coverage of all first words and process exits |
 | [`NEEDED_GRAPH.md`](NEEDED_GRAPH.md) | Transitive dependencies, two eager PLT relocations, partial binding and an exact 28-observation bound for a fixed caller |

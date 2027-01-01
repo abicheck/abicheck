@@ -407,6 +407,13 @@ the first failing instruction and byte. On Linux, moving a read by one
 byte can change the fault address while preserving both successful
 returns. The coverage needed depends on what the client can observe.
 
+[Two calls into shared data](formal/SHARED_READS.md) show why the two
+returns must be considered together. One changed byte can affect both
+calls. With the same address the two words must agree. Moving one read
+by a byte permits 256 times as many result pairs. For this fixed client,
+Lean also proves which two page settings suffice to compare all possible
+outcomes, including a fault after the first return.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)

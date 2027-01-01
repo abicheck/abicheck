@@ -7,6 +7,11 @@ class of data libraries. The four-byte word may be unaligned, cross a
 page boundary, or include zeros supplied by the loader. Once binding
 finishes, either of two pages can become inaccessible.
 
+The [two-reader experiment](SHARED_READS.md) replaces the second
+function provider with another pointer reader. It keeps that new host
+fixed while varying the data owner. This adds partial overlap and
+second-call faults that record the first return.
+
 [PageCertificate](lean/AbiLean/PageCertificate.lean) states the results
 over loader refusal and the instruction machine. Given a successful old
 run, a supported replacement and independently chosen legal placements

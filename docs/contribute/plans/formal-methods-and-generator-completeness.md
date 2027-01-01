@@ -215,7 +215,7 @@ the cross-component cases have been checked.
 | --- | --- | --- |
 | 1. Discovery and scope | Closed inventory, transitive dependency paths, distinct lookup and relocation orders | Specify filesystem and namespace choices, search paths and aliases. Derive the selected file or refusal from that environment. Replay two directories containing the same SONAME in reversed order and a missing transitive dependency. |
 | 2. Symbol and version resolution | Strong versioned imports, SysV hash and a first eligible provider | Relate GNU hash traversal, version admission, exact and default versions, weak and hidden definitions to a reference lookup relation. Show how failed admission differs from a missing definition. Include interposition by another owner. |
-| 3. Relocations and data | Two eager JUMP_SLOTs, a versioned GLOB_DAT and one nonnegative RELATIVE addend. Four disjoint writes, file and zero-filled bytes, a cross-page word and first denial after binding. | Connect multiple imported objects and aliases to the same byte map. Derive permitted schedules and check the first visible write conflict. Follow with COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. |
+| 3. Relocations and data | Two eager JUMP_SLOTs, two versioned GLOB_DATs and two RELATIVE addends. Six disjoint writes, overlapping or separate words, file and zero-filled bytes and first denial in either reader. | Derive data ownership in the presence of competing definitions. Derive permitted schedules and check the first visible write conflict. Follow with COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -248,15 +248,31 @@ separately from individual runs. Keeping the relative fault address
 distinguishes two libraries with the same address-free observations.
 Sharpness of the address-sensitive bound remains open.
 
-**Next data milestone.** Use two versioned data imports and two readers.
-Keep the old executable fixed and compare two independent objects with
-an alias and with two partially overlapping reads. Derive the actual
-symbol owners, biases and addends from the deployed bytes. Establish
-which bytes must agree in both returned words, including zero-filled
-bytes, and how an earlier refusal masks a later difference. Replay a
-preserving alias, a changed owner, a changed shared byte and a denied
-page. Compare the joint pair of observations with the unsound product
-of two independent choices.
+**Two imports checked in Lean.** In `formal/SHARED_READS.md` the client
+and two readers are fixed. One provider owns both versioned pointer
+slots. `AliasCertificate` covers refusals in binding order and memory
+accesses in call order. `AliasReach` proves the shared-byte condition
+necessary on all supported images and sufficient with an editable seed.
+`AliasSharp` instantiates every overlap width. Each additional shared
+byte cuts the number of possible return pairs by a factor of 256.
+`AliasProbes` reconstructs the full event for each of nine modes from
+two controlled observations. `AliasRealized` proves that a single mode
+can miss a change even for a known reference. The tests exercise a
+single changed byte seen twice, independent words, an earlier fault
+hiding a later difference, and exit-preserving changes to both returns.
+
+**Next loader milestone.** Introduce a second owner able to satisfy
+one or both data imports. Keep the executable and reader bytes fixed.
+Specify the filesystem, object identity, lookup scope and version rules
+independently of the parser. Compare two orders with the same SONAME
+and a control where a version mismatch stops the load before lookup.
+Derive whether the two selected addresses refer to the same mapped
+bytes from the winning definitions and placements. Reprove the joint
+return criterion and the boundary fault at both call sites. Include
+two runs with equal scalar results but different address sharing.
+Check the lookup transcript against Linux. Prove that pending
+metadata reads are unaffected by earlier writes or admit an explicit
+counterexample to snapshot lookup.
 
 **Order and lifetime.** `PageOrder.stable_iff` already checks whether a
 backed read is invariant under all permutations of eight-byte writes.
