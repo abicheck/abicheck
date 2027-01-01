@@ -363,6 +363,11 @@ import AbiLean.LifetimeGap
 import AbiLean.LifetimeDiagnose
 import AbiLean.LifetimeStream
 import AbiLean.LifetimeWindows
+import AbiLean.TimedClient
+import AbiLean.TimedTransfer
+import AbiLean.TimedSnapshot
+import AbiLean.TimedLoss
+import AbiLean.TimedBreak
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap

@@ -57,7 +57,7 @@ def lengths (fs : Images) : Sizes := fun k => (fs k).size
 /- Scanning the literal characters once avoids repeated UTF-8 indexing
 during kernel reduction of complete archived logs. Only canonical decimal
 spellings of unsigned integers and a final newline are accepted. -/
-private def fields (c : Char) (s : List Char) :=
+def fields (c : Char) (s : List Char) :=
   s.foldr (fun a acc => if a = c then [] :: acc else
     match acc with
     | [] => [[a]]
@@ -68,7 +68,7 @@ private def digits (n : Nat) : List Char → Option Nat
   | a :: xs => if 48 ≤ a.toNat ∧ a.toNat ≤ 57 then
       digits (10*n+(a.toNat-48)) xs else none
 
-private def number : List Char → Option Nat
+def number : List Char → Option Nat
   | [] => none
   | '0' :: _ :: _ => none
   | xs => digits 0 xs
