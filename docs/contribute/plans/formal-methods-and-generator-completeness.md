@@ -213,9 +213,9 @@ the cross-component cases have been checked.
 
 | Order and scope | Existing evidence | Next proof and discriminating replay |
 | --- | --- | --- |
-| 1. Discovery and scope | A frozen mapping from directories and names to object IDs and bytes. The first hit wins. Reversing directories with the same SONAME can change both results and admission. | Model object reuse, aliases, namespace and path expansion, cache decisions and search errors. Compare two paths to one loaded image with two distinct images and test missing transitive dependencies. |
+| 1. Discovery and scope | Ordered first-hit search, full glibc diagnostics and file operations for two directories. Each DSO mapping agrees with its ELF segment bytes. | Bind each descriptor to its immutable file contents. Cover loaded-object reuse, aliases, namespaces, cache hits and search errors. Compare a second path to one loaded image with two separate images. |
 | 2. Symbol and version resolution | Strong versioned imports and a first eligible definition per symbol. An earlier leaf can supply missing names. A missing required version still stops the load. | Extend to multiple earlier objects, GNU hash traversal, default versions, weak and hidden definitions. Prove agreement with independent lookup rules and check a transcript where the winning object changes on just one request. |
-| 3. Relocations and data | Adjustments to PT_DYNAMIC, cache choices, eager binding, snapshots and ordered RELRO events. All ten address-free startup sequences are realized. | Derive store intervals and cache visits from an independent loader semantics. Verify search and mapping prefixes. Cover multiple RELRO pages and independent changes to page access. Extend separately to overlapping stores, COPY, TLS, IFUNC, lazy binding and constructors. |
+| 3. Relocations and data | Adjustments to PT_DYNAMIC, cache choices, eager binding, snapshots and ordered RELRO events. All ten address-free startup sequences are realized. | Derive store intervals and cache visits from an independent loader semantics. Extend the two-mapping proof to BSS, multiple RELRO pages and independent changes to page access. Extend separately to overlapping stores, COPY, TLS, IFUNC, lazy binding and constructors. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -321,12 +321,48 @@ files. The seven labels for the first difference apply only if the
 ordered marks are part of the contract. Equal marks allow all 2⁶⁴
 return pairs, and different marks can leave the report unchanged.
 
-**Next loader milestone.** Connect directory search and creation of
-the link map to the prefix that precedes the verified stderr suffix.
-Use the same basename in two directories, a missing transitive file,
-a previously loaded object and a failed first candidate. Compare
-chosen file identity and mapped ranges independently. Then model
-internal loader steps using a fixed implementation and build. Check
+**Discovery and mapping checked in Lean.** The profile in
+`formal/DISCOVERY.md` checks the complete diagnostic stream, successful
+and unsuccessful opens, link maps, mapping calls, closes and the order
+of protection operations. The proof connects every DSO load byte to
+the relocation machine, conditional on descriptor contents and the
+modeled Linux mapping semantics. There are 26 possible views when
+preload presence and directory index are retained. All occurred in
+each native build. The seven first-change diagnoses use a fixed
+observation order. Their correctness is independent of the 148 replays.
+
+**What must be measured.** One accepted trace can match both (7,11)
+and (6,27). A byte at offset 8188 distinguishes these files. For the
+whole family of two-word edits, recovery from a trace ending in
+`exit(123)` requires 32 further bits. With only status 123 checked,
+56 bits are necessary. Both bounds are attained by reading the file.
+For specified reads, fixed mappings and common writes the exact
+source offsets are also proved. Changing ELF metadata can invalidate
+these premises. Recompute the required offsets if a replacement
+changes the selected definitions, stores or subsequent control flow.
+
+**Atomic replacement.** The immutable handle model follows the
+opened image through publication at the same path, subsequent mapping,
+close and reuse of the descriptor number. Both the old and the new
+image can pass the same trace check with different answers. The Linux
+mapping experiment reproduces the file lifetime in isolation.
+
+**Next loader milestone.** Obtain evidence from the actual loader.
+Give each successful open an identity that survives descriptor reuse.
+Relate both mapping calls to the same live description and its measured
+contents. Preserve the link through close, page replacement and unmap.
+Require a witness that the measured ranges remain unchanged until use.
+Distinguish two paths to the same inode from a fresh inode containing
+the same bytes.
+A path, SONAME or inode number alone cannot establish immutable contents.
+Test the collector on both sides of an atomic replacement, a repeated
+descriptor number, hard links and an in-place change. Reject incomplete
+evidence. The milestone is complete when the captured events imply
+the handle premises for each modeled file read and a stale snapshot
+cannot pass as the original. Keep the executable's kernel mapping and
+zero-filled load tails as separate proof obligations.
+
+**Loader progress.** Model internal steps using a fixed loader build. Check
 the order of the debugger update, actual cache reads and individual
 RELATIVE, GLOB_DAT and JUMP_SLOT stores around protection operations.
 The present protocol assumes when hidden stores can occur. Derive

@@ -444,6 +444,16 @@ when addresses are omitted. The same sequence can precede every pair
 of 32-bit results. A client that depends on those values needs a
 separate check.
 
+[Finding and mapping the replacement](formal/DISCOVERY.md) connects
+the first file opened to the ELF program headers, both mappings of
+each shared object and the later bindings. Keeping the winning
+directory and preload presence gives exactly 26 views in the
+two-directory profile. Even a trace ending in `exit(123)` can be
+consistent with 2³² different pairs of returned words on one fixed
+client. For the supported two-word edits, four bytes measured from
+the mapped file suffice to recover the pair. Lean proves that fewer
+bits cannot always do so.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)

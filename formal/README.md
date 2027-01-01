@@ -93,6 +93,21 @@ exactly ten sequences after erasing addresses and the client report.
 [SealSharp](lean/SealSharp.lean) proves that adding an unused earlier
 provider changes the sequence while preserving the report.
 
+**From the first lookup to the last diagnostic.**
+[Discovery](DISCOVERY.md) verifies the ordered file probes, link-map
+geometry, file-backed mappings, syscall argument and status against the whole
+diagnostic stream and a filtered strace. The two-directory profile
+has [26 attainable views](lean/DiscoverClosed.lean).
+[Two different data files](lean/DiscoverAmbiguity.lean) explain the
+same evidence while changing the return pair. [One measured byte](lean/DiscoverIdentity.lean)
+separates this particular choice. Allow both 32-bit words to vary and
+the [sharp bound](lean/DiscoverExact.lean) becomes 32 additional bits
+with the full exit argument or 56 with only the status byte. For a
+fixed mapping and write sequence, [DiscoverWindows](lean/AbiLean/DiscoverWindows.lean)
+computes the file offsets needed to preserve the requested reads.
+[Atomic replacement](lean/DiscoverRename.lean) shows how reopening
+a path can supply the wrong bytes even with the same descriptor number.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -105,6 +120,7 @@ bash ../experiments/owner_kernel.sh --reuse-alias
 bash ../experiments/live_kernel.sh --reuse-owner
 bash ../experiments/phase_kernel.sh --reuse-live
 bash ../experiments/seal_kernel.sh --reuse-phase
+bash ../experiments/discover_kernel.sh --reuse-seal
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -115,8 +131,9 @@ the earlier data certificates. See the native replay commands for
 [shared reads](SHARED_READS.md#reproduce),
 [provider selection](OWNER_SELECTION.md#reproduce),
 [live relocation](LIVE_RELOCATION.md#reproduce),
-[post-binding snapshots](LOADER_PHASES.md#reproduce) and
-[ordered startup events](STARTUP_EVENTS.md#reproduce). When checking a profile
+[post-binding snapshots](LOADER_PHASES.md#reproduce),
+[ordered startup events](STARTUP_EVENTS.md#reproduce) and
+[file discovery](DISCOVERY.md#reproduce). When checking a profile
 on its own, omit the reuse flag to build its dependencies first.
 The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
@@ -127,6 +144,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`DISCOVERY.md`](DISCOVERY.md) | Ordered directory search, ELF link maps, two file mappings per DSO, 26 views and a limit on file identification |
 | [`STARTUP_EVENTS.md`](STARTUP_EVENTS.md) | Ten address-free startup histories, seven first differences, RELRO and evidence at a partial refusal |
 | [`LOADER_PHASES.md`](LOADER_PHASES.md) | Startup changes in PT_DYNAMIC, scheduled reads, final memory and a proof of what order information is lost |
 | [`LIVE_RELOCATION.md`](LIVE_RELOCATION.md) | Fetches from current memory, exact byte checks, partial relocation traces and a linked boundary case |

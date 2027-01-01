@@ -10,6 +10,10 @@ The [previous experiment](LOADER_PHASES.md) compared the final contents
 of loaded segments. This one compares an ordered stream of diagnostics
 and successful protection requests, including runs that stop early.
 
+The [discovery check](DISCOVERY.md) adds the preceding diagnostics,
+file operations and mapping geometry. It retains the winning directory
+and preload presence separately, which distinguishes more views.
+
 ## What is finite
 
 Fix the [two-reader profile](OWNER_SELECTION.md). Retain the roles of

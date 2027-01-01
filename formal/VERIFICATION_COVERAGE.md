@@ -29,6 +29,7 @@ values, refusals or nonterminating executions are permitted.
 | Current memory during relocation | [LiveTrace](lean/LiveTrace.lean) proves input coverage and two-way correspondence of traced execution and the inspector. [LiveExact](lean/AbiLean/LiveExact.lean) characterizes preservation of raw metadata under all write prefixes. [LiveCertificate](lean/AbiLean/LiveCertificate.lean) transfers the loss equivalences. | [Same owner profile](LIVE_RELOCATION.md) with an additional local range check for the placement-independent result. Fixed mappings and eager lookup. A changed raw byte need not affect the client. The ordering evidence on glibc is at object and binding level. |
 | Startup and captured memory | [PhaseCertificate](lean/AbiLean/PhaseCertificate.lean) proves coverage and loss equivalences with dynamic adjustments in caller memory. [PhaseProof.verify_iff](lean/AbiLean/PhaseProof.lean) relates a raw capture to a complete ready trace, every file-backed byte and a report. [PhaseLimits](lean/AbiLean/PhaseLimits.lean) characterizes all possible orders given the same bytes. | [Selected images and placed addresses](LOADER_PHASES.md). The cache policy is a model parameter. A capture cannot identify the actual loader schedule, validate an earlier refusal or authenticate its own origin. |
 | Ordered startup and RELRO | [SealClosed](lean/SealClosed.lean) proves exactly ten sequences of address-free loading marks. [SealSharp](lean/SealSharp.lean) proves seven first differences under an explicit trace contract. [SealNames](lean/AbiLean/SealNames.lean) relates diagnostic bytes, placement and syscall offsets to execution. | [One effective GNU_RELRO page per selected object](STARTUP_EVENTS.md), after successful discovery. The raw search prefix and numerical trace extraction are external. Binding-to-store intervals are protocol assumptions. The marks omit the returned values. |
+| Search through return | [DiscoverExecution.through_exit](lean/DiscoverExact.lean) joins the diagnostic and syscall streams to the same mappings, relocation writes and modeled registers before exit. [DiscoverClosed](lean/DiscoverClosed.lean) proves exactly 26 views. [DiscoverMemory](lean/AbiLean/DiscoverMemory.lean) proves DSO segment agreement across common writes. | [Two installation directories](DISCOVERY.md), two private mappings from the same descriptor per DSO and no BSS. The filtered trace, environment and association with immutable file bytes are trusted. [A collision](lean/DiscoverAmbiguity.lean) demonstrates what the logs omit. |
 | Whole deployments | [PhaseRefinement](lean/AbiLean/PhaseRefinement.lean) preserves the relocation trace in both directions on the startup domain. [PhaseChoices](lean/AbiLean/PhaseChoices.lean) characterizes loss of a guarantee by one bad choice and loss of a possibility by witnesses for every new choice. [PhaseTotal](lean/PhaseTotal.lean) constructs a verifying model stream for each achievable return. | Nonempty sets of admitted alternatives with a fixed client. No mixing outcomes from different calls or deployments. Infinite sets may require infinitely many witness obligations. |
 | Nondeterminism and divergence | [RelayAlternatives.placed_complete](lean/AbiLean/RelayLocal.lean) covers families of whole deployments, including cycles before and after the first return. [ReturnLimits.no_exact_certificates](lean/AbiLean/ReturnLimits.lean) rules out a complete finite-certificate verifier expressible in the unbounded language for loss of eventual return. | The relay graph has finitely many targets. The negative theorem on unbounded programs needs the translation and verifier assumptions of `transfer` to apply elsewhere. Thread interleavings, fairness and signals are separate obligations. |
 | C and common SysV data and calls | [Recursive aggregate classification](lean/AbiLean/SysvAggregateClassification.lean), [call allocation](lean/AbiLean/SysvCallAllocation.lean), [variadic consumption](lean/AbiLean/SysvVariadicCursor.lean) and [pointer conversions](lean/AbiLean/PointerConversion.lean) prove rules for their admitted types and states. | Join these classifiers to actual calling sequences, including spills, pointers, object bounds and result buffers. See the [composition inventory](README.md#sysv-amd64-call-boundary-scope). |
@@ -113,6 +114,29 @@ values, refusals or nonterminating executions are permitted.
   suffice for every property of the ordered marks. This bound does not
   apply to the result pair. The seven first-difference labels describe
   a different contract from the 30 pair and 23 exit diagnoses.
+* [Discovery and mapping](DISCOVERY.md) cover 37 configurations in
+  each of four builds, including a preload supplying neither requested
+  name when the required owner lacks the left one. Across 148 traces
+  there were 528 DSO images, 1,056 file mappings and 72 early refusals.
+  The 26 views refine the earlier ten. The [seven labels](lean/DiscoverMismatch.lean)
+  now check preload presence and directory before the binding marks.
+  A separate two-file experiment obtained different pairs with
+  `exit(123)` and the same accepted log. [DiscoverIdentity](lean/DiscoverIdentity.lean)
+  characterizes additional evidence sufficient for that choice.
+* For the [disjoint provider](DISCOVERY.md#how-much-information-remains-missing)
+  the same accepted evidence admits 2⁵⁶ pairs with only the parent status
+  checked or 2³² with the full exit argument checked. The sharp measurement
+  costs are 56 and 32 bits for recovering the entire pair on the edited
+  files. [DiscoverWindows](lean/AbiLean/DiscoverWindows.lean) gives a
+  separate minimality result for direct comparisons of file bytes at
+  fixed placements and common writes. The 36 additional overflow checks
+  test both kinds of arithmetic, independently of the 148 deployments.
+* [Immutable open files](lean/AbiLean/DiscoverHandles.lean) model
+  atomic publication and descriptor reuse. An existing mapping keeps
+  its original backing bytes. [The pinned example](lean/DiscoverRename.lean)
+  proves that substituting a later path snapshot can give a different
+  pair on an accepted receipt. Obtaining the original bytes from the
+  process and validating their lifetime remains an external obligation.
 * A finite list of parameterized causes can describe infinitely many
   failures. It provides neither a universal finite test suite nor a
   decision procedure for every behavior. See `finite_requests_do_not_bound_tests`
