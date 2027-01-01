@@ -374,6 +374,8 @@ import AbiLean.CoverageLimit
 import AbiLean.HeaderSuite
 import AbiLean.HeaderUnseen
 import AbiLean.HeaderScalar
+import AbiLean.RecordFamily
+import AbiLean.RecordAgreement
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap
