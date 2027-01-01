@@ -169,6 +169,7 @@ import AbiLean.DsoProjection
 import AbiLean.DsoCertificate
 import AbiLean.DsoImages
 import AbiLean.DsoWitness
+import AbiLean.DsoCompleteness
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention

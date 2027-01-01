@@ -66,6 +66,35 @@ keeps its address relative to the DSO yet breaks the promised result.
    dependency in the closed search model, ten unsupported mutations and
    the difference between a stale and a consistently updated version index.
 
+## Relative completeness
+
+[DsoCompleteness](lean/AbiLean/DsoCompleteness.lean) fixes a client and
+a promised 32-bit value. `Domain` uses supported file, lookup and local
+instruction shapes. `Holds` requires a valid binding and the expected
+register after return for every allowed bias and initial DI/AX. Neither
+predicate calls the outcome classifier.
+
+* `domain_iff` proves that the checker returns a decision exactly on this
+  domain. For a missing candidate no library bytes are required. For an
+  admission failure the function body need not be supported.
+* `holds_iff` relates the universal register contract to the computed
+  return value. Its proof uses execution at arbitrary biases and one
+  concrete admissible bias to exclude vacuity.
+* `break_iff` and `sound` show that a supported contract violation is
+  equivalent to a diagnosis of dependency, version admission, name or
+  result. All four are witnessed by the same client. This is a scoped
+  completeness claim. Domain membership still depends on the table
+  grammar and instruction profile just described.
+* `replacement_complete` obtains the reference value from a successful
+  old run. On the same client, losing this value or failing to bind is
+  equivalent to having exactly one first failing slot with a local
+  witness. `LocalFailure` uses the request, offer and binding facts or
+  a `FirstMismatch` on the old record. It does not use the classifier,
+  the decision function or the list of slots. `local_iff` proves that
+  these witnesses agree with the computed diagnoses. The witness
+  `version_first` combines the wrong name and wrong version and proves
+  that only version admission can be the first failure of the two.
+
 ## Reproduce
 
 Use Linux x86-64 with glibc, GCC, G++, GNU objcopy, Python 3.11+ and Lean
@@ -76,7 +105,7 @@ out=$(mktemp -d)
 python -m formal.experiments.dso_replacement --out "$out" --lean "$out/DsoImages.lean"
 diff -u formal/lean/AbiLean/DsoImages.lean "$out/DsoImages.lean"
 cd formal/lean
-lake build AbiLean.DsoWitness
+lake build AbiLean.DsoCompleteness
 for lang in c17 c++17; do
   dir="$out/$lang"
   lake env lean --run DsoInspect.lean "$dir/client" "$dir"/*/libtag.so.1
