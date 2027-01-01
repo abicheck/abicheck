@@ -479,6 +479,12 @@ contain those seven prefixes. In a separate counterexample the ten
 cold checks pass, yet the same write before opening makes B return 6
 with one provider and 27 with the other.
 
+For [direct reads from C and C++ headers](formal/HEADER_SOURCE.md),
+Lean starts with the client and both header files as bytes. For each
+old header it generates a finite set of clients that decides whether
+all supported reads still compile or preserve their integer results.
+No fixed finite set works across every header in this grammar.
+
 The [general coverage theorem](formal/COVERAGE_BOUNDARY.md) gives the
 largest domain where a fixed translation preserves observations and
 each lost behavior has a finite distinguishing prefix. It also shows

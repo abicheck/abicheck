@@ -191,10 +191,33 @@ counting it as closed.
 | Testability | Establish an explicit distinguishing suite or a proof-based decision procedure with support and termination. `CoverageLimit.no_adaptive` rules out an unrestricted black-box strategy even for a family of total programs. |
 
 The two-reader profile now has the binary and frozen-result instances.
-The elaborated field-use profile has separate source and rebuilt-result
-instances. The next step is to prove the missing input translations for
-the loader and a specified source subset, keeping new or unsupported
-observations visible in the reports.
+The [direct-read profile](../../../formal/HEADER_SOURCE.md) now starts
+with bytes for both headers and the client. Lean derives the environments
+and proves a complete finite suite per baseline for source acceptance and
+rebuilt integer results. The 26 native pairs do not change the registry
+denominator. The whole-library audit includes `Lean.ofReduceBool`. The
+17 new source modules use only `propext`, `Classical.choice` and `Quot.sound`.
+
+### Joining source and frozen binary observations
+
+1. Specify representable object sizes, nesting limits, build flags and
+   header search. Prove that every admitted input has an expansion and
+   binding matching the selected language rules. Exercise resource-limit
+   rejections separately from expression failures.
+2. Compute LP64 layouts for admitted records. Prove by field path that
+   offsets and loads select the initialized value. Include alternative
+   field orders, padding and a changed offset that preserves the source
+   result. Reject unrepresentable layouts explicitly.
+3. Export the record through a versioned library and decode a single
+   old executable. Relate the old access instructions to the old layout
+   and the replacement bytes to the new layout. Prove both observation
+   inclusions under the documented loader conditions. Keep a frozen
+   client failure with a successful rebuild as a negative control.
+4. Extend the grammar one construct at a time. Start with arrays and
+   designated initializers in C, then C++ bases and overload selection.
+   Require an independent membership judgment, a witness for each new
+   failure mechanism, and a proof or counterexample for finite testing.
+   Track uncovered loader behavior independently of source coverage.
 
 ### Registry work in parallel
 

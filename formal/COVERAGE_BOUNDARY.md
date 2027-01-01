@@ -128,6 +128,7 @@ which one world loses the contract and the other keeps it.
 | Independent input and observation | Instantiation and remaining boundary |
 | --- | --- |
 | Two fixed ELF readers and five provider files, serialized updates, old successful histories | [CoverageTimed.input_iff and translated](lean/AbiLean/CoverageTimed.lean) prove extraction coverage and both inclusions for the admitted grammar and relational execution. [CoverageBinary.binary](lean/AbiLean/CoverageBinary.lean) proves that ten cold checks of open availability suffice when numbers are hidden. [TimedSuite](lean/AbiLean/TimedSuite.lean) adds one write probe for exact values. `TimedTables.separates` checks actual ELF literals that preserve availability and change the returned value. See [the measured runs](TIMED.md). |
+| Client and two header files as bytes | [HeaderContract.certified](lean/AbiLean/HeaderContract.lean) proves the direct-read translation through elaboration to observation tables. [HeaderSuite.complete](lean/AbiLean/HeaderSuite.lean) gives a finite family for each baseline. [HeaderUnseen.impossible](lean/AbiLean/HeaderUnseen.lean) rules out a universal fixed family. See the [grammar and trust boundary](HEADER_SOURCE.md). |
 | Finite elaborated environments with ordered declarations and nested integer field uses | [CoverageSource.translation](lean/AbiLean/CoverageSource.lean) proves coverage and exactness of projection to two result vectors for old-valid inputs. Four mechanisms explain rejection. The fifth changes a value after a successful rebuild. `unseen` proves that any fixed finite collection of uses can miss such a change. This input starts after elaboration. |
 
 The [direct-read experiment](experiments/coverage_cfg.py) builds an
@@ -136,8 +137,10 @@ C++17. All four runs returned 7 for the original and for an unrelated
 field change. Four headers per run were rejected. A changed integer
 and a shadowing declaration each returned 8. The generated certificate
 compares all 32 outcomes with the elaborated environments in Lean.
-Correspondence between headers and environments, compiler diagnostics
-and native runs remains external evidence.
+That experiment supplied its environments by hand. The [byte-level
+replay](HEADER_SOURCE.md) includes all eight cases and derives the
+environments from source in Lean. Compiler conformance, diagnostics and
+native capture still require independent evidence.
 
 The profiles activate only their own channels. A missing channel is
 outside the advertised scope. No theorem here translates arbitrary

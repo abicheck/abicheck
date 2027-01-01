@@ -129,6 +129,12 @@ the last effective change between any two probes at one address.
 [LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
 answer from the absence of the next probe on an infinite schedule.
 
+**Which clients cover an old header?** [Direct field reads](HEADER_SOURCE.md)
+start with source bytes. Lean checks grammar, binding and initialization,
+locates the first failure and constructs a complete suite per old header.
+A pair of replacements with identical exit status shows why observing the
+full integer can matter.
+
 **How far can a proof extend?** The [general boundary](COVERAGE_BOUNDARY.md)
 separates extraction, both observation inclusions and the existence of
 finite distinguishing prefixes. It includes a finite-branching theorem,
@@ -163,6 +169,7 @@ bash ../experiments/origin_kernel.sh --reuse-discover
 bash ../experiments/lifetime_kernel.sh --reuse-origin
 bash ../experiments/timed_kernel.sh --reuse-lifetime
 bash ../experiments/coverage_kernel.sh
+bash ../experiments/header_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -189,6 +196,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`HEADER_SOURCE.md`](HEADER_SOURCE.md) | Source bytes, a complete per-header client suite, first failing selections and the information lost by exit status |
 | [`COVERAGE_BOUNDARY.md`](COVERAGE_BOUNDARY.md) | Greatest domain for exact translation and local explanations, finite tests and missing infinite observations |
 | [`TIMED.md`](TIMED.md) | Complete suite for two repeated readers, Linux counterexample to cold tests and changed relocation decisions |
 | [`LIFETIME.md`](LIFETIME.md) | Ordinary file histories, exact source bytes, last effective changes, restored values and silent schedules |
