@@ -92,7 +92,7 @@ jobs:
     # Nightly too: a pull request runs one part of the long test lists.
     name: integration (${{ matrix.os }}, shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.shard == 1 && 330 || 140 }}
+    timeout-minutes: ${{ matrix.shard == 1 && 355 || 140 }}
     permissions:
       contents: read
       id-token: write  # Codecov OIDC upload (Linux)
@@ -220,8 +220,9 @@ jobs:
 
       - name: Linux x86-64 C ABI at L2
         if: (success() || failure()) && matrix.shard == 1
-        # Both L2 frontends alone took over 110 minutes on a full run.
-        timeout-minutes: 165
+        # The 426 L2 cases across three frontends exceeded 125 minutes
+        # under subprocess coverage in run 53078570848.
+        timeout-minutes: 200
         env:
           COVERAGE_FILE: .coverage-c-abi-linux
           COVERAGE_CORE: sysmon
