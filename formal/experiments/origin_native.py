@@ -26,7 +26,7 @@ from tempfile import TemporaryDirectory
 
 from . import alias_reads as alias, owner_reads as owners
 from .data_relocation import LEFT, RIGHT, SHARED, write_json
-from .discover_pairs import VARIANTS, offsets
+from .discover_pairs import SELECTED, VARIANTS, offsets
 from .live_compare import BOUNDARY, inputs
 from .live_tables import boundary, require
 from .needed_graph import identity
@@ -34,11 +34,24 @@ from .seal_compare import Report, compare
 from .seal_log import normalize
 from .seal_native import DEBUG, DISCOVERY, SYSCALLS
 
-# Keep both captures at the same reversed search path. The two full misses
+# Each additional assembly fixture toggles one bit in just one read byte.
+ALL_VARIANTS = {
+    **VARIANTS,
+    **{
+        f"{side}{i}": alias.Case(
+            f"{side}{i}",
+            (0, 4),
+            (7 ^ (1 << (8 * i)), 11, 0) if side == "a" else (7, 11 ^ (1 << (8 * i)), 0),
+        )
+        for side in ("a", "b")
+        for i in range(4)
+    },
+}
+
+# Keep all variants at the same reversed search path. The two full misses
 # search the system cache, outside the sealed-fixture profile.
 CASES = {
-    "old": DISCOVERY["reversed"],
-    "new": DISCOVERY["reversed"],
+    **dict.fromkeys(ALL_VARIANTS, DISCOVERY["reversed"]),
     **{
         name: case
         for name, case in DISCOVERY.items()
@@ -206,11 +219,13 @@ def capture(
     )
 
 
-def scenario(root: Path, dest: Path, label: str, changed: bytes, tools: Report) -> None:
+def scenario(
+    root: Path, dest: Path, label: str, variants: dict[str, bytes], tools: Report
+) -> None:
     case = CASES[label]
     paths = inputs(root, case)
-    if label == "new":
-        (root / case.name / "late" / SHARED).write_bytes(changed)
+    if label in variants:
+        (root / SELECTED).write_bytes(variants[label])
     with ExitStack() as stack:
         handles = {}
         for key, path in paths.items():
@@ -235,12 +250,14 @@ def scenario(root: Path, dest: Path, label: str, changed: bytes, tools: Report) 
             path.write_bytes(data)
         row = compare(dest, case, dict(files=files, **record), False)
         stale = None
-        if label in VARIANTS:
+        if label in ALL_VARIANTS:
+            x, y = ALL_VARIANTS[label].words[:2]
             require(
-                row["values"] == list(VARIANTS[label].words[:2]) and row["exit"] == 123,
+                row["values"] == [x, y] and row["exit"] == (16 * x + y) % 256,
                 label,
             )
         if label == "old":
+            changed = variants["new"]
             old = handles["late"]
             path = root / old["path"]
             pending = root / "pending"
@@ -298,14 +315,24 @@ def campaign(out: Path, compiler: str, std: str) -> None:
         boundary(root / BOUNDARY.name / "early")
         (root / BOUNDARY.name / "late").mkdir()
         fixed = owners.host(root)
-        alt = VARIANTS["new"]
-        alias.build(Path(other), compiler, std, (alt,))
-        dso = Path(other) / alt.name / SHARED
-        alias.owner(dso, alt)
-        changed = dso.read_bytes()
+        alternatives = {k: v for k, v in ALL_VARIANTS.items() if k != "old"}
+        alias.build(Path(other), compiler, std, tuple(alternatives.values()))
+        variants = {}
+        for label, spec in alternatives.items():
+            dso = Path(other) / spec.name / SHARED
+            alias.owner(dso, spec)
+            variants[label] = dso.read_bytes()
         for label in CASES:
-            scenario(root, out / label, label, changed, tools)
-        offsets(out, VARIANTS)
+            scenario(root, out / label, label, variants, tools)
+        positions = offsets(out, ALL_VARIANTS)
+        baseline = (out / "old" / SELECTED).read_bytes()
+        for word, side in enumerate(("a", "b")):
+            for i in range(4):
+                expected = bytearray(baseline)
+                expected[positions[word] + i] ^= 1
+                require(
+                    (out / f"{side}{i}" / SELECTED).read_bytes() == expected, (side, i)
+                )
         require(owners.host(root) == fixed, "host changed")
 
 

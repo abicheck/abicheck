@@ -1,5 +1,5 @@
 /- SPDX-License-Identifier: Apache-2.0 -/
-import AbiLean.OriginReceipt
+import AbiLean.OriginLoss
 import Lean.Data.Json
 
 /-! Read archived inputs and evidence. All addresses and paths in the
@@ -45,11 +45,15 @@ private def inspect (cap : Option OriginReceipt.Capture) (c : Context) (host : A
   let keys := match cap with
     | none => []
     | some obs => (OriginPlan.sites s pre).map obs.keys
+  let changed := match cap with
+    | none => ([],[])
+    | some obs => OriginLoss.diagnose host pre (OriginLoss.last obs.raw) obs.samples 7 11
   let t ← DiscoverStrace.parse b r.event e.trace
   let (stop,values) ← view r.event
   let files := DiscoverTape.recorded t
   let plan ← DiscoverPlan.plan c host s pre b
-  return Json.mkObj [("keys",toJson keys),("winner",toJson (DiscoverSearch.winner s need)),
+  return Json.mkObj [("pair_loss",toJson changed.1),("exit_loss",toJson changed.2),
+    ("keys",toJson keys),("winner",toJson (DiscoverSearch.winner s need)),
     ("preload",toJson pre.isSome),("stop",toJson stop),("values",toJson values),
     ("attempts",toJson ((DiscoverSearch.attempts s need).map Prod.fst)),
     ("ops",toJson (String.intercalate "," ((DiscoverTape.ops t).map op))),

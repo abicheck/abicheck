@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../lean"
 if [[ ${1:-} != --reuse-discover ]]; then
   bash ../experiments/discover_kernel.sh
 fi
-lake build AbiLean.OriginAlternate AbiLean.OriginUnique
+lake build AbiLean.OriginAlternate AbiLean.OriginLoss
 lake env lean -j1 -s 131072 OriginInspect.lean
 for name in OriginClosed OriginViews OriginMatrix OriginLimit; do
   lake env lean -j1 -s 131072 -o ".lake/build/lib/$name.olean" "$name.lean"

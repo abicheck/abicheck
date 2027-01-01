@@ -1,5 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 -/
 import OriginLimit
+import AbiLean.OriginLoss
 import OriginMatrix
 import Lean
 
@@ -10,6 +11,7 @@ open Lean
   let env ← getEnv
   let names := [`AbiLean.OriginAlternate,
     `AbiLean.OriginLast,
+    `AbiLean.OriginLoss,
     `AbiLean.OriginMapping,
     `AbiLean.OriginPlan,
     `AbiLean.OriginReceipt,
@@ -62,3 +64,8 @@ open Lean
 #print axioms AbiLean.OriginLimit.exact_count
 #print axioms AbiLean.OriginLimit.bits_iff
 #print axioms AbiLean.OriginLimit.measured_iff
+#print axioms AbiLean.OriginLoss.recover
+#print axioms AbiLean.OriginLoss.sizes
+#print axioms AbiLean.OriginLoss.pair_loss
+#print axioms AbiLean.OriginLoss.exit_loss
+#print axioms AbiLean.OriginLoss.changes

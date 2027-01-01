@@ -17,26 +17,43 @@ import json
 import os
 import re
 import subprocess
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .data_relocation import LEFT, RIGHT, SHARED, write_json
-from .discover_pairs import SELECTED, VARIANTS, offsets
+from .discover_pairs import SELECTED, offsets
 from .live_compare import inputs
 from .live_tables import require
 from .needed_graph import identity
-from .origin_native import CASES, FDS, SEALS, annotations
+from .origin_native import ALL_VARIANTS, CASES, FDS, SEALS, annotations
 from .phase_compare import same, unique
 from .seal_compare import Report, compare, summary, tape
 
 TAG = re.compile(rb"3</memfd:abicheck-([0-9]+)>\(deleted\)")
 Slot = tuple[int, int, Path | str]
+REFUSALS = {"version", "missingPeer", "missingSlot"}
+BYTE_LABELS = {f"{word}{i}" for word in "ab" for i in range(4)}
 
 
 def read(path: Path) -> Report:
     return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def losses(stop: str, values: list[int], status: int) -> Report:
+    """Compare the independent word probe and process status with (7, 11) and 123."""
+    if stop != "ready":
+        require(stop in REFUSALS and not values, (stop, values))
+        return dict(pair_loss=[stop], exit_loss=[stop])
+    exit_loss = ["combined"] if status != 123 else []
+    for label, old, new in zip("ab", (7, 11), values, strict=True):
+        before, after = old.to_bytes(4, "little"), new.to_bytes(4, "little")
+        for i, (x, y) in enumerate(zip(before, after, strict=True)):
+            if x != y:
+                return dict(pair_loss=[f"{label}{i}"], exit_loss=exit_loss)
+    return dict(pair_loss=[], exit_loss=exit_loss)
 
 
 def plain_trace(raw: bytes, pipe: int) -> bytes:
@@ -158,6 +175,7 @@ def prepare(root: Path, tmp: Path) -> tuple[Receipt, Report, Report]:
         preload=bool(case.before),
         stop=row["stop"],
         values=row["values"],
+        **losses(row["stop"], row["values"], row["exit"]),
         attempts=list(range(winner + 1)),
         ops=tape(trace)[0],
         file_ops=sum(
@@ -247,6 +265,16 @@ def coverage(reports: Report, rows: Report) -> Report:
     objects = sum(len(r["keys"]) for r in reports.values())
     ops = sum(r["file_ops"] for r in reports.values())
     counts = summary({"observed": rows})
+    for name, labels in (
+        ("pair", REFUSALS | BYTE_LABELS),
+        ("exit", REFUSALS | {"combined"}),
+    ):
+        field = f"{name}_loss"
+        counts[field] = dict(Counter(k for row in reports.values() for k in row[field]))
+        require(counts[field].keys() == labels, (field, counts[field]))
+        counts[f"{name}_kept"] = sum(not row[field] for row in reports.values())
+    for label in BYTE_LABELS:
+        require(reports[label]["pair_loss"] == [label], label)
     counts.update(
         views=len(views),
         objects=objects,
@@ -263,14 +291,16 @@ def controls(run: Receipt, expected: Report, stale: Path, tmp: Path) -> Report:
     left, right, owner, extra = run.slots
     require(run.files[3] == owner[2] and expected["values"] == [7, 11], run.files)
     swapped = replace(run, files=(*run.files[:3], stale, *run.files[4:]))
-    alternative = dict(expected, values=[6, 27], keys=[])
+    alternative = dict(expected, values=[6, 27], keys=[], pair_loss=[], exit_loss=[])
     swapped.check("plain", alternative)
     # Deliberately violate acquisition trust: now the alleged retained
     # owner bytes and the proposed provider agree with each other but
     # both describe the post-publication path. The trace alone cannot
     # distinguish this claim from the genuine key-to-bytes assignment.
     forged = replace(swapped, slots=(left, right, (*owner[:2], stale), extra))
-    forged.check("sealed", dict(expected, values=[6, 27]))
+    forged.check(
+        "sealed", dict(expected, values=[6, 27], **losses("ready", [6, 27], 123))
+    )
     raw = run.raw.read_bytes()
 
     def altered(name: str, content: bytes) -> Receipt:
@@ -330,12 +360,13 @@ def controls(run: Receipt, expected: Report, stale: Path, tmp: Path) -> Report:
 
 
 def check(root: Path, negative: bool, jobs: int) -> Report:
+    require(len(CASES) == 44 and BYTE_LABELS <= ALL_VARIANTS.keys(), root)
     require({p.parent.name for p in root.glob("*/manifest.json")} == CASES.keys(), root)
     for fixed in ("client", "probe", LEFT, RIGHT):
         require(
             len({identity(root / label / fixed) for label in CASES}) == 1, (root, fixed)
         )
-    require(offsets(root, VARIANTS) == [8188, 8192], root)
+    require(offsets(root, ALL_VARIANTS) == [8188, 8192], root)
     stale = root / "old" / "stale" / SHARED
     info = read(root / "old" / "manifest.json")["stale"]
     require(

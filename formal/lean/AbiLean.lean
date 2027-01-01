@@ -358,6 +358,7 @@ import AbiLean.OriginStore
 import AbiLean.OriginTag
 import AbiLean.OriginTrace
 import AbiLean.OriginUnique
+import AbiLean.OriginLoss
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap
