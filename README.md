@@ -392,9 +392,14 @@ When adding a compatibility case or workflow scenario, record it in the [appropr
 For a [frozen Linux x86-64 client](formal/RELAY_GRAPH.md), Lean checks
 the ELF bytes, follows versioned imports across shared libraries and
 relates GOT and PLT binding to the values returned at two call sites.
-It also covers a loader refusal and a tail-call cycle. The proof applies
-to a specified binary profile. Rebuilding a C or C++ client asks a
-separate source compatibility question.
+It also covers a loader refusal and a tail-call cycle.
+
+A [second profile](formal/DATA_RELOCATION.md) keeps both function
+providers fixed and replaces only the library that owns a pointer.
+Lean follows the relocated pointer to the four bytes the client reads.
+Changing one byte can change a return from 7 to 263 while the process
+still exits with 123. A binding check, a return-value guarantee and a
+successful rebuild of C or C++ source answer different questions.
 
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits

@@ -7,6 +7,11 @@ GNU ld executable attains all 34. A baseline that returns two words gives
 observation, the calling code and the profile. It gives no percentage of
 Linux ABI or C/C++ API coverage.
 
+The [data-owner experiment](DATA_RELOCATION.md) reuses the caller with a
+different provider grammar. Its first return can be any 32-bit word even
+with a single successful lookup plan. The 34-outcome bound here relies
+on reading windows of the fixed caller record.
+
 The new step beyond the direct-reader experiment is an import **inside**
 a shared object. For example, the client calls `read_a` from the left
 library. Its tail jump goes through the left library's PLT and GOT to

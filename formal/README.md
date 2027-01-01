@@ -10,11 +10,12 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | Question | Where to look |
 | --- | --- |
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
+| Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
 | Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
 | Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
 | How do the proofs relate to product reports? | [Independent claim checks](CLAIM_VERIFICATION.md), [field-offset pilot](OFFSET_PILOT.md) and [evidence assumptions](#boundaries) |
 
-**Strongest connected ELF result for the two-call profile.** For supported
+**Two calls through forwarding libraries.** For supported
 files, the inspector and the placed instruction machine yield the same
 observation for every admissible placement and DSO relocation order.
 Losing a previous pair is equivalent to a witness in one of seven first
@@ -23,24 +24,35 @@ the loader, instruction and environment assumptions. These do not extend
 to arbitrary ELF or C++ objects. The [plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
 tracks the missing steps.
 
-For a quick check from the repository root with Lean 4.15.0 run
+**Two calls through fixed providers.** The [data replacement proof](DATA_RELOCATION.md)
+uses a different set of eligible files. Three binding failure stages and
+four possible positions of a first changed byte suffice for the return
+contract. [One client](lean/DataRealized.lean) requires all seven when
+the witness meanings stay fixed. No claim about arbitrary object layouts
+or source compatibility follows.
+
+To check both profiles with Lean 4.15.0, start at the repository root
 
 ```sh
 cd formal/lean
 lake build AbiLean.RelayLocal
 lake env lean RelayAudit.lean
+bash ../experiments/data_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
-The audit follows transitive dependencies in the relay modules. The
-literal certificate uses kernel reduction. Older parts of the full library
-also use `Lean.ofReduceBool`. The original field-offset experiment and its
+The audits follow transitive proof dependencies in both profiles. The
+[additional commands for data](DATA_RELOCATION.md#reproduce) check the
+literal images and their consequences. The certificates use kernel
+reduction. Older parts of the full library also use `Lean.ofReduceBool`.
+The original field-offset experiment and its
 own axiom report follow the module index.
 
 ## Layout
 
 | Path | What |
 |---|---|
+| [`DATA_RELOCATION.md`](DATA_RELOCATION.md) | Two fixed providers, a replaceable data dependency, three binding failures and exact coverage of all first words and process exits |
 | [`NEEDED_GRAPH.md`](NEEDED_GRAPH.md) | Transitive dependencies, two eager PLT relocations, partial binding and an exact 28-observation bound for a fixed caller |
 | [`RELAY_GRAPH.md`](RELAY_GRAPH.md) | Eager PLT imports inside DSOs, absolute machine steps, infinite tail calls and a sharp 34-observation bound for a fixed caller |
 | [`DSO_SCOPE.md`](DSO_SCOPE.md) | Ordered ELF lookup, interposition, nondeterministic scopes and the limits of finite evidence for divergence |
