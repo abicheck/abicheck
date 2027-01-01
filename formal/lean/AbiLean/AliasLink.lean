@@ -266,4 +266,22 @@ theorem plan (base : Primary h u) (file : Supplied u f d) (ok : Bound u d) :
   simp [v,b,a] at hit
   exact (RelayLink.ready_iff.mp hit).2.2
 
+/-- Graph facts used when a separately loaded leaf contributes definitions
+to lookup but cannot discharge a dependency on a different SONAME. -/
+theorem scope_inputs (base : Primary h u) (file : Supplied u f d) :
+    let w := world u (some d)
+    NeededLink.AllFiles w.app w.libs ∧
+    (Versions w ↔ u.a.requirement.version ∈ d.lib.versions) ∧
+    w.targets = [⟨u.first,u.symA⟩,⟨u.second,u.symB⟩,⟨u.need,d.slot⟩,⟨u.need,d.peer⟩] ∧
+    w.requests (schedule u) =
+      [⟨some u.second,u.b.request⟩,⟨some u.first,u.a.request⟩,⟨none,u.frame.left⟩,⟨none,u.frame.right⟩] ∧
+    u.symA.key ≠ u.a.request.key ∧ u.symB.key ≠ u.a.request.key ∧
+    u.symA.key ≠ u.b.request.key ∧ u.symB.key ≠ u.b.request.key ∧
+    u.symA.key ≠ u.symB.key := by
+  have s := shape base
+  refine ⟨NeededLink.files_iff.mp (files s (eligible file)),?_,targets s file,
+    requests s d,s.left,s.right,s.leftB,s.rightB,s.diff⟩
+  rw [← RelayLink.versions_iff, versions s (eligible file)]
+  by_cases ok : u.a.requirement.version ∈ d.lib.versions <;> simp [ok]
+
 end AbiLean.AliasLink
