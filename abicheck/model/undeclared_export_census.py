@@ -47,6 +47,8 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from .qualified_name_split import outside_angles
+
 #: A recognizable cause of an undeclared export: ``(cause id, demangled
 #: substring, macro that usually guards the declaration)``. Matching is on the
 #: demangled signature, so a parameter type is enough to attribute it.
@@ -103,16 +105,7 @@ def function_base_name(text: str) -> str:
         elif ch == "(" and depth == 0:
             head = text[:i]
             break
-    out: list[str] = []
-    depth = 0
-    for ch in head:
-        if ch == "<":
-            depth += 1
-        elif ch == ">":
-            depth = max(0, depth - 1)
-        elif depth == 0:
-            out.append(ch)
-    stripped = "".join(out).strip()
+    stripped = outside_angles(head).strip()
     return stripped.rsplit("::", 1)[-1].split()[-1] if stripped else ""
 
 

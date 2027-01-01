@@ -95,6 +95,10 @@ def canonical_specialization_spelling(name: str) -> str:
     return "".join(parts)
 
 
+#: What can change the nesting of a name, and the quotes that hide it.
+_NESTING = re.compile(r"[\"'<>()\[\]]")
+
+
 def _literal_end(text: str, i: int) -> int:
     """Index just past the quoted literal opening at ``text[i]`` (the end of
     *text* when it is unterminated)."""
@@ -117,24 +121,23 @@ def split_top_level(text: str, sep: str) -> list[str]:
         return [text]
     parts: list[str] = []
     depth = 0
-    start = 0
+    start = 0  # of the part being read
     i = 0
     while i < len(text):
-        c = text[i]
+        mark = _NESTING.search(text, i)
+        end = mark.start() if mark is not None else len(text)
+        if depth == 0:
+            while (at := text.find(sep, i, end)) != -1:
+                parts.append(text[start:at])
+                start = i = at + len(sep)
+        if mark is None:
+            break
+        c = text[end]
         if c in "\"'":
-            close = _literal_end(text, i)
-            i = close
+            i = _literal_end(text, end)
             continue
-        if c in "<([":
-            depth += 1
-        elif c in ">)]":
-            depth = max(depth - 1, 0)
-        elif depth == 0 and text.startswith(sep, i):
-            parts.append(text[start:i])
-            i += len(sep)
-            start = i
-            continue
-        i += 1
+        depth = depth + 1 if c in "<([" else max(depth - 1, 0)
+        i = end + 1
     parts.append(text[start:])
     return parts
 

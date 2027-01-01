@@ -122,6 +122,27 @@ def is_inline_abi_namespace_segment(segment: str) -> bool:
     return version_suffix(segment) is not None or bool(_ABI_TAG_NS_RE.match(segment))
 
 
+_SCOPE_MARK = _re.compile(r"[<>]|::")
+_ANGLE = _re.compile(r"[<>]")
+
+
+def outside_angles(text: str) -> str:
+    """*text* without what stands between a ``<`` and its ``>``. An unopened
+    ``>`` is dropped and an unclosed ``<`` hides the rest."""
+    if "<" not in text:
+        return text.replace(">", "")
+    out: list[str] = []
+    depth = start = 0
+    for mark in _ANGLE.finditer(text):
+        if depth == 0:
+            out.append(text[start : mark.start()])
+        depth = depth + 1 if mark.group() == "<" else max(depth - 1, 0)
+        start = mark.end()
+    if depth == 0:
+        out.append(text[start:])
+    return "".join(out)
+
+
 def split_top_level_scopes(qualified: str) -> list[str]:
     """Split *qualified* on ``"::"`` at template-nesting depth zero only,
     keeping each segment's own template arguments intact.
@@ -148,27 +169,17 @@ def split_top_level_scopes(qualified: str) -> list[str]:
     if "::" not in qualified and "<" not in qualified:
         return [qualified]
     out: list[str] = []
-    buf: list[str] = []
-    depth = 0
-    i = 0
-    n = len(qualified)
-    while i < n:
-        ch = qualified[i]
-        if ch == "<":
+    depth = start = 0
+    for mark in _SCOPE_MARK.finditer(qualified):
+        token = mark.group()
+        if token == "<":
             depth += 1
-        elif ch == ">":
-            if depth > 0:
-                depth -= 1
-        elif depth == 0 and ch == ":" and i + 1 < n and qualified[i + 1] == ":":
-            if buf:
-                out.append("".join(buf).strip())
-                buf = []
-            i += 2
-            continue
-        buf.append(ch)
-        i += 1
-    if buf:
-        out.append("".join(buf).strip())
+        elif token == ">":
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            out.append(qualified[start : mark.start()].strip())
+            start = mark.end()
+    out.append(qualified[start:].strip())
     return [s for s in out if s]
 
 

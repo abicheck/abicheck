@@ -456,12 +456,9 @@ def _drop_untrusted_role_edges(
     graph: SourceGraphSummary, untrusted_roles: dict[str, frozenset[str]]
 ) -> SourceGraphSummary:
     """A shallow copy of *graph* with every edge whose ``(kind, role)`` is in
-    *untrusted_roles* removed -- everything else (nodes, coverage flags,
-    every other edge) is the identical object, only the closure-relevant
-    edge list narrows. Returns *graph* itself, unchanged, when
-    *untrusted_roles* is empty (the overwhelming common case: both sides
-    collected by the same abicheck version, so every role key already
-    agrees) -- no copy needed for a no-op filter."""
+    *untrusted_roles* removed; everything else is the identical object.
+    Returns *graph* itself when nothing is removed (the common case: one
+    abicheck version collected both sides, so every role key agrees)."""
     if not untrusted_roles:
         return graph
     kept = [
@@ -1575,12 +1572,9 @@ def diff_source_graph_findings(
     an artifact-proven break.
 
     ``source_diff_changes`` is the optional L4 ``source_diff.diff_source_abi``
-    finding list for the same version pair (ADR-041 P0 roadmap item 2) — when
-    supplied, ``_internal_dependency_findings`` correlates a public entry's own
-    body/type_hash change with it newly reaching an internal dependency,
-    instead of leaving a reader to connect the two disjoint findings.
-    Omitted (``None``) by callers with no L4 surface diff (e.g. `graph diff`),
-    which get the uncorrelated description exactly as before.
+    finding list for the same version pair (ADR-041 P0 roadmap item 2): with
+    it ``_internal_dependency_findings`` correlates a public entry's own
+    body/type_hash change with it newly reaching an internal dependency.
     """
     boundary = f"[{EVIDENCE_TIER_L5}]"
     old_labels, new_labels = label_map(old), label_map(new)
@@ -1594,9 +1588,13 @@ def diff_source_graph_findings(
     findings += _call_reachability_findings(old, new, new_labels, boundary)
     findings += _include_graph_drift_findings(old, new, boundary)
     findings += _build_option_reach_findings(old, new, new_labels, boundary)
-    from .graph_reconcile import reconcile_graph_diff
+    from .graph_reconcile import reconcile_added_removed
+    from .source_graph_compare import diff_source_graph
 
-    reconciliation = reconcile_graph_diff(old, new)
+    diff = diff_source_graph(old, new)
+    reconciliation = reconcile_added_removed(
+        diff.removed_nodes, diff.added_nodes, old, new
+    )
     dependency_findings, renamed_new_ids = _internal_dependency_findings(
         old, new, new_labels, boundary, source_diff_changes, reconciliation
     )
@@ -1608,5 +1606,7 @@ def diff_source_graph_findings(
     )
     from ..policy.source_graph_role_findings import role_change_findings
 
-    findings += role_change_findings(old, new, _untrusted_dependency_roles(old, new))
+    findings += role_change_findings(
+        old, new, _untrusted_dependency_roles(old, new), diff
+    )
     return findings

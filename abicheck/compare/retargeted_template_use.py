@@ -25,7 +25,7 @@ from ..model.surface_facts import (
 )
 from .detection_memo import memoized
 from .template_declarations import record_name
-from .type_name_boundary import occurs_as_identifier
+from .type_name_boundary import identifiers, is_identifier, occurs_as_identifier
 
 if TYPE_CHECKING:
     from ..model.declarations import Function, Variable
@@ -124,20 +124,47 @@ def _spellings(side: AliasSide) -> Iterable[tuple[str, str]]:
 
 def _words(side: AliasSide, alias: str) -> frozenset[str]:
     """The leaf of *alias* and of every alias that is spelled with it."""
+    spelled_with = memoized(
+        "aliases_spelled_with", side, None, lambda: _leaves_by_identifier(side)
+    )
     words = {_leaf(alias)}
-    # Classes that have an alias of one name each spell it differently.
-    pending = {(_leaf(name), text) for name, text in _spellings(side)}
-    while found := {
-        leaf
-        for leaf, text in pending
-        if leaf not in words and any(occurs_as_identifier(w, text) for w in words)
-    }:
+    frontier = list(words)
+    while frontier:
+        word = frontier.pop()
+        if is_identifier(word):
+            found = spelled_with.get(word, set())
+        else:  # a leaf cut from template arguments (``Tr<a::b>`` -> ``b>``)
+            found = {
+                _leaf(name)
+                for name, text in _spellings(side)
+                if occurs_as_identifier(word, text)
+            }
+        frontier += found - words
         words |= found
     return frozenset(words)
 
 
+def _leaves_by_identifier(side: AliasSide) -> dict[str, set[str]]:
+    """The leaves of the aliases whose spelling contains each identifier."""
+    found: dict[str, set[str]] = {}
+    # Classes that have an alias of one name each spell it differently.
+    for leaf, text in {(_leaf(name), text) for name, text in _spellings(side)}:
+        for word in identifiers(text):
+            found.setdefault(word, set()).add(leaf)
+    return found
+
+
 def _names(words: frozenset[str]) -> Callable[[str | None], bool]:
-    return lambda text: any(occurs_as_identifier(w, text or "") for w in words)
+    whole = frozenset(filter(is_identifier, words))
+    cut = words - whole
+
+    def names(text: str | None) -> bool:
+        return text is not None and (
+            not whole.isdisjoint(identifiers(text))
+            or any(occurs_as_identifier(w, text) for w in cut)
+        )
+
+    return names
 
 
 def _record_types(record: RecordType) -> Iterable[str]:

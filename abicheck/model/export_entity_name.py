@@ -36,6 +36,7 @@ from .mangled_name_template_args import (
     skip_substitution as _skip_substitution,
     skip_template_args,
 )
+from .qualified_name_split import outside_angles
 from .source_name_table import (
     CONSTRUCTOR,
     TEMPLATE_CLASS,
@@ -314,16 +315,7 @@ def has_synthetic_component(name: EntityName) -> bool:
 
 def strip_template_args(name: str) -> str:
     """``ns::Box<int, ns::T<2>>::get`` -> ``ns::Box::get`` (bracket-aware)."""
-    out: list[str] = []
-    depth = 0
-    for ch in name:
-        if ch == "<":
-            depth += 1
-        elif ch == ">":
-            depth = max(depth - 1, 0)
-        elif depth == 0:
-            out.append(ch)
-    return "".join(out).strip()
+    return outside_angles(name).strip()
 
 
 def split_qualified(name: str) -> tuple[str, ...]:

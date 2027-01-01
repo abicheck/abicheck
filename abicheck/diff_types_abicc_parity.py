@@ -255,6 +255,12 @@ def _diff_const_overloads(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes: list[Change] = []
     # Reconciled, not raw -- see compare/template_surface.py.
     old_funcs, new_funcs = reconciled_abi_visible_functions(old, new)
+    # Only a const member NEW does not declare can be the overload removed.
+    lost = {
+        len(f.params)
+        for f in old_funcs
+        if f.is_const and f.mangled not in new.function_map
+    }
 
     # Group by (qualified name, param_signature) to find const/non-const pairs
     _ParamSig = tuple[str, int, str]  # (type, pointer_depth, kind)
@@ -276,7 +282,8 @@ def _diff_const_overloads(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     ):
         name_of = qualified_name_lookup(snap)
         for f in funcs:
-            groups[_group_key(f, name_of)].append(f)
+            if len(f.params) in lost:
+                groups[_group_key(f, name_of)].append(f)
 
     for key, old_fns in old_groups.items():
         old_const = [
