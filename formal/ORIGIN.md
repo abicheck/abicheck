@@ -57,7 +57,7 @@ from preserving arbitrary reads or distinguishing all ELF files.
    and passes them to the child. Links inside a private tree point at
    `/proc/self/fd/N`. The launcher checks device, inode, size and bytes
    around execution and archives the result of `pread` on the retained
-   object. The executable stays unchanged across all 36 cases in a build.
+   object. The executable stays unchanged across all 44 cases in a build.
 2. [OriginTrace](lean/AbiLean/OriginTrace.lean) checks a proposed
    normalization by reconstructing the annotated text line for line,
    including the pipe, failed opens and terminal newline. The parser
@@ -117,6 +117,32 @@ a missing view. These results establish completeness for this particular
 observation on the stated model. They give no percentage for the set of
 all ABI, source API or behavior changes.
 
+## Diagnosing a replacement
+
+[OriginLoss.recover](lean/AbiLean/OriginLoss.lean) computes a report from
+the fixed host, the specified preload, the last annotated close and the
+inventory. Certification is still necessary before using this reduction.
+It checks which close is last, the selected files, both mappings and all
+the remaining evidence.
+
+Consider **any two accepted receipts** for the same host, with the first
+returning x, y and status n. Their searches, placements and preloads can
+differ. The following two observations give different loss criteria.
+Each failure has a unique witness. Conversely each witness implies loss.
+
+| Required contract | Local witnesses on the second receipt | Catalog size |
+|---|---|---:|
+| Both return words and the associated process status | Rejection of the version, missing peer, missing slot, or the first unequal byte among the four bytes of A followed by the four bytes of B | 11 |
+| Successful return with the same process status | The same three refusals or a change in the low byte of the combined result | 4 |
+
+The checker evaluates these witnesses without receiving the replacement
+report or the proposed search tree. The proofs of `pair_loss` and
+`exit_loss` eliminate faults and full misses from the wider page
+catalogs using successful owner selection and the normal page policy.
+The `changes` theorem connects both equivalences to the executable
+lists of labels. These catalogs fix the granularity of the observations.
+They do not count all possible root causes in a source program.
+
 ## Linux cross-check
 
 GCC 14.2 and Clang 19.1 each built C17 and C++17 fixtures using GNU ld
@@ -126,14 +152,26 @@ validate arbitrary Itanium C++ class layouts or source elaboration.
 
 | Measurement | Per build | Four builds |
 |---|---:|---:|
-| Captures | 36 | 144 |
+| Captures | 44 | 176 |
 | Different views | 24 of 24 | 24 of 24 in each |
-| Returned | 20 | 80 |
+| Returned | 28 | 112 |
 | Version, missing peer, missing slot | 4, 6, 6 | 16, 24, 24 |
-| Retained objects, including unvisited alternatives | 152 | 608 |
-| Loaded objects and successful closes | 130 | 520 |
-| File mappings | 260 | 1,040 |
-| Failed path probes | 300 | 1,200 |
+| Retained objects, including unvisited alternatives | 184 | 736 |
+| Loaded objects and successful closes | 154 | 616 |
+| File mappings | 308 | 1,232 |
+| Failed path probes | 356 | 1,424 |
+
+The old client returns (7,11) and exits with status 123. Among the
+44 cases in each build, **40** violate the word contract and **30**
+violate the exit contract. The difference is ten changed pairs that
+still end with status 123. All **11** word diagnoses and **4** exit
+diagnoses occur in each build. Eight additional fixtures toggle one
+bit at each successive byte of the two little-endian words. The archived
+ELF comparisons check the offsets and equality of all other bytes.
+Changing the low byte of A or B produces status 107 or 122 respectively.
+The other six changes alter the full syscall argument but preserve 123
+in the parent. Both contracts distinguish failure to return from a
+successful return with the same numerical process status.
 
 Each case has a normal run, a separate word probe and a traced run.
 The probe is an independent execution. The captured process does not
@@ -143,7 +181,7 @@ extended checker rejects a stale candidate, stale sample, missing write
 seal, duplicate key, wrong mapping label, wrong close label, wrong pipe
 and reversed mapping order in every build. Changing both copies together
 passes and illustrates the authentication premise. These control cases
-are separate from the 144 captures.
+are separate from the 176 captures.
 
 ## Trust boundary
 
@@ -180,7 +218,7 @@ bash formal/experiments/origin_kernel.sh --reuse-discover
 ```
 
 [OriginAudit](lean/OriginAudit.lean) audits all theorem declarations in
-the 13 new proof modules, including generated auxiliaries. Its transitive
+the 14 new proof modules, including generated auxiliaries. Its transitive
 allowlist contains only `propext`, `Classical.choice` and `Quot.sound`.
 The compiled evidence checker, file I/O and JSON conversion are outside
 the Lean kernel. The kernel checks the theorems about model functions.

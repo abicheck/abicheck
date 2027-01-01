@@ -140,12 +140,19 @@ values, refusals or nonterminating executions are permitted.
   process and validating their lifetime remains an external obligation.
 * [Retained object evidence](ORIGIN.md) checks **24 of 24** modeled
   views per build. Two of the 26 earlier views have no winning object.
-  The 144 new captures comprise 80 returns and 64 refusals, with 520
-  opened DSOs and 1,040 file mappings. The [set comparison](lean/OriginMatrix.lean)
+  The 176 new captures comprise 112 returns and 64 refusals, with 616
+  opened DSOs and 1,232 file mappings. The [set comparison](lean/OriginMatrix.lean)
   checks complete ordered marks. These overlapping experiments add no
   new edit classes to the source registry. For a pinned accepted trace,
   independently fixing the winning key's bytes reduces the possible
   return pairs from 2³² to one. A seal mask and a name alone cannot do so.
+* [Replacement losses](lean/AbiLean/OriginLoss.lean) have a necessary
+  and sufficient unique local witness for two accepted receipts with a
+  successful baseline. The word contract distinguishes three refusals and
+  eight first unequal byte positions. The exit contract distinguishes the
+  three refusals and a changed combined status. All 11 and all 4 labels
+  occurred in each build. Comparing against the same baseline, 40 of
+  44 cases changed the pair or refused, while 30 failed the exit contract.
 * A finite list of parameterized causes can describe infinitely many
   failures. It provides neither a universal finite test suite nor a
   decision procedure for every behavior. See `finite_requests_do_not_bound_tests`

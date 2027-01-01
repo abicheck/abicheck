@@ -358,6 +358,11 @@ measurement at that key determines the report. If an observer can
 change both the claimed bytes and the candidate, a fixed accepted
 example still admits 2³² different pairs. This result separates
 consistency of a record from authentication of its source.
+For two accepted receipts and a successful baseline, `OriginLoss`
+proves necessity, sufficiency and uniqueness for the word and status
+contracts. The 11 and 4 diagnoses were all observed in each build.
+When widening the mapping and fault model, rederive the reachable
+diagnoses before reusing either list.
 
 **Next loader milestone.** Extend the acquisition contract to ordinary
 files and shared opens. Model separate file descriptions for the same

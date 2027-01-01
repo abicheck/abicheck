@@ -115,7 +115,10 @@ at the selected provider key suffices to determine the report from
 an accepted annotated log. [OriginLimit](lean/OriginLimit.lean)
 proves the exact remaining ambiguity if that association is lost.
 Each compiler and language combination reproduced all
-[24 provider-present views](lean/OriginViews.lean).
+[24 views with a provider](lean/OriginViews.lean). The
+[local diagnoses](lean/AbiLean/OriginLoss.lean) cover three refusals
+and eight byte positions for the pair, or three refusals and one
+combined change for the exit contract.
 
 To check these profiles with Lean 4.15.0, start at the repository root
 

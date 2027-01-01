@@ -460,6 +460,8 @@ host and preload, the annotated trace and the selected provider's
 trusted bytes determine the report. If the claimed bytes can be changed
 alongside the input, all 2³² pairs remain possible in the example.
 Each of four Linux builds exercised all 24 modeled views with a provider.
+In each build 40 of 44 cases violated the two-word contract. Checking
+only for successful return with the old status detected 30 of them.
 
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
