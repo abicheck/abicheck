@@ -83,6 +83,7 @@ class _Reach:
 
     inst: Instance
     name: str
+    guarded: bool = False
 
     @property
     def by_value(self) -> bool:
@@ -141,11 +142,13 @@ def record_pair(
     reads: Sequence[str] = (),
     refilled: str = "",
     also: str = "",
+    guarded: bool = False,
 ) -> Pair:
     """The library pair that changes *old* into *new*. Both programs look at
     the members *reads*, by default every one of the old record; the client
-    writes each element of the array member *refilled* itself."""
-    reach = _Reach(inst, "VRec")
+    writes each element of the array member *refilled* itself. With *guarded*
+    it also checks two integers following a by-value parameter."""
+    reach = _Reach(inst, "VRec", guarded)
     reads = reads or list(old.roles)
     movable = all(f.type.bind != "&&" for f in (*old.fields, *new.fields))
     support = includes(
@@ -192,10 +195,11 @@ def _library(
             f"for (; n; ++p, --n) r += {total(tests)}; return r; }}"
         )
     if inst.position == "parameter":
-        functions.append(f"int v_take({q} s);")
-        code.append(
-            f"int v_take({q} s) {{ return {total(_tests(body, reads, 's.'))}; }}"
-        )
+        extra = ", int x, int y" if reach.guarded else ""
+        guard = "if (x != 17 || y != 29) return 0; " if reach.guarded else ""
+        sig = f"int v_take({q} s{extra})"
+        functions.append(sig + ";")
+        code.append(f"{sig} {{ {guard}return {total(_tests(body, reads, 's.'))}; }}")
     if inst.position == "result":
         functions.append(f"{q} v_make(void);")
         code.append(f"{q} v_make(void) {{ return v_store[0]; }}")
@@ -285,7 +289,8 @@ def _client(
     elif movable:
         out.append(f"{box} mine = p[0]; r += 1000 * {ns}v_sum(&mine, 1);")
     if inst.position == "parameter":
-        out.append(f"r += 100000 * {ns}v_take(p[0]);")
+        extra = ", 17, 29" if reach.guarded else ""
+        out.append(f"r += 100000 * {ns}v_take(p[0]{extra});")
     if inst.position == "result":
         out.append(f"{reach.record(old.key, True)} made = {ns}v_make();")
         out.append(_read_all(old, reads, "made.", 1 << 20))
@@ -531,6 +536,9 @@ BIT_EDITS = (
 )
 STRUCT_EDITS = (
     *BIT_EDITS,
+    "member_access_change",
+    "pointee_rename",
+    "record_triviality_change",
     "insert_head_shifts",
     "insert_middle_shifts",
     "insert_tail_shifts",

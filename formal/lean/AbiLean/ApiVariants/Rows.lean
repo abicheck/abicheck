@@ -1,3 +1,5 @@
+import AbiLean.ApiVariants.RecordTriviality
+import AbiLean.ApiVariants.RecordNames
 import AbiLean.ApiVariants.BitUnits
 import AbiLean.ApiBasis
 import AbiLean.ApiVariants.Objects
@@ -38,7 +40,17 @@ def Case.outcome (c : Case) : Option Outcome := do
     if c.construct = "struct" || c.construct = "union" then
       match BitUnits.edit c.edit with
       | some (x,y) => some (BitUnits.outcome x y)
-      | none => c.record bare other
+      | none =>
+        match c.edit with
+        | "record_triviality_change" =>
+          if c.cxx then some (c.recordTriviality bare) else none
+        | "member_access_change" =>
+          if c.cxx then
+            some (RecordNames.observe false bare RecordNames.exposed RecordNames.hidden)
+          else none
+        | "pointee_rename" =>
+          some (RecordNames.observe true bare RecordNames.exposed RecordNames.renamed)
+        | _ => c.record bare other
     else
       let a ← place c.position bare
       let b ← place c.position other

@@ -59,11 +59,6 @@ TYPED: dict[str, tuple[str, ...]] = {
 #: Classes that name an operand type and have no schema yet. Their instances
 #: are part of the denominator and count as open.
 UNWRITTEN: dict[str, tuple[str, ...]] = {
-    "struct": (
-        "member_access_change",
-        "pointee_rename",
-        "record_triviality_change",
-    ),
     "function": ("calling_convention_change",),
     "method": (
         "return_cv_ref_change",
@@ -365,6 +360,10 @@ def _edit_problem(inst: Instance) -> str:
     c, edit, t = inst.construct, inst.edit, TYPES[inst.type]
     is_ref = t.category == "reference" or inst.position == "referent"
     is_array = t.category == "array" and inst.position in ("-", "plain", *REACHES)
+    if inst.is_c and edit == "member_access_change":
+        return "[class.access]: C has no private member access specifier"
+    if inst.is_c and edit == "record_triviality_change":
+        return "[class.dtor]: C has no user-provided destructor"
     if c == "union" or edit == "record_kind_change":
         if t.category == "reference":
             return "[class.union]/2: a union has no member of reference type"

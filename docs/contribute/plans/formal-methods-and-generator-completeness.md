@@ -241,15 +241,16 @@ therefore needs more evidence on such inputs.
 
 ### Registry work in parallel
 
+See the [record matrix](../../../research/standard-space/sysv-record-access.md) for the three newly generated classes and the distinction between source use and binary transport.
+
 Keep the 22,437 variant denominator stable through reconciliation. The
 following are conditional upper bounds if each stage resolves every
 listed row and all earlier results still hold.
 
 | Stage | Additional rows | Cumulative recorded passes | Classes with all variants passing |
 | --- | ---: | ---: | ---: |
-| Current receipts | 0 | 18,927 | 303 |
-| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 18,968 | 314 |
-| Verify structure layouts, widths and access rules | 129 | 19,097 | 317 |
+| Current receipts | 0 | 19,056 | 306 |
+| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 19,097 | 317 |
 | Cover C++ special member selection and deletion | 350 | 19,447 | 326 |
 | Cover template selection and integration | 336 | 19,783 | 326 |
 | Finish other unmodeled rows with no detected conflict | 2,089 | 21,872 | 367 |

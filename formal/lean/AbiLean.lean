@@ -487,4 +487,5 @@ import AbiLean.UnnamedRecords
 import AbiLean.DataObjects
 import AbiLean.PointerConversion
 import AbiLean.SymbolBinding
+import AbiLean.ApiVariants.FieldAccess
 import AbiLean.ApiVariants.Rows

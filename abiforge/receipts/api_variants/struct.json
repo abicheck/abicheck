@@ -85,8 +85,8 @@
   "open": {}
  },
  "struct/member_access_change": {
-  "digest": "4e6f69bf574eded7",
-  "instances": 6,
+  "digest": "b0e8ecf087bc1fee",
+  "instances": 49,
   "open": {}
  },
  "struct/member_cv_change": {
@@ -110,8 +110,8 @@
   "open": {}
  },
  "struct/pointee_rename": {
-  "digest": "9025d86918adbd47",
-  "instances": 6,
+  "digest": "427bb2cb5dac722c",
+  "instances": 49,
   "open": {}
  },
  "struct/record_added": {
@@ -145,8 +145,8 @@
   "open": {}
  },
  "struct/record_triviality_change": {
-  "digest": "494541e8c4e706e7",
-  "instances": 6,
+  "digest": "dc8a72fcc56168f9",
+  "instances": 49,
   "open": {}
  },
  "struct/remove_head_shifts": {

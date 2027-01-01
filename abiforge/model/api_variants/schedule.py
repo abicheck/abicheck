@@ -32,6 +32,8 @@ from abiforge.model.api_variants.objects import (
     object_pair,
     typedef_pair,
 )
+from abiforge.model.api_variants.record_names import pair as names_pair
+from abiforge.model.api_variants.record_triviality import pair as triviality_pair
 from abiforge.model.api_variants.records import struct_pair, union_pair
 from abiforge.model.api_variants.types import CXX, C
 
@@ -195,6 +197,10 @@ def renderer(inst: Instance) -> Render | None:
     """Who writes *inst*, or ``None`` when no generator does yet."""
     if inst.type == "-":
         return carried_pair if inst.cls in basis() else None
+    if inst.cls in ("struct/member_access_change", "struct/pointee_rename"):
+        return names_pair
+    if inst.cls == "struct/record_triviality_change":
+        return triviality_pair
     return _SCHEMA[inst.construct] if rules.is_typed(inst.cls) else None
 
 

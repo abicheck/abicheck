@@ -73,14 +73,14 @@ Current receipts, weighted by the survey, out of 22,437 scheduled instances:
 
 | Track | Share | Instances |
 |---|---:|---:|
-| Generator | 90.7 % | 18,968 |
-| Lean | 90.7 % | 18,968 |
-| Checker, with gcc and clang as the oracle | 90.6 % | 18,927 pass, 41 open, of 18,968 measured |
+| Generator | 90.7 % | 19,097 |
+| Lean | 90.7 % | 19,097 |
+| Checker, with gcc and clang as the oracle | 90.6 % | 19,056 pass, 41 open, of 19,097 measured |
 
 Every written instance is measured. The checker share differs from the generator share only by the open instances.
 
 * The 41 open instances have six stated reasons in `CAUSES` of `abiforge/variant_goal.py`. Five are checker defects, described in [known gaps](../known-gaps.md); most are an enumeration or a character type that becomes the integer type of its representation. In the sixth, one instance, the Lean model and gcc disagree.
-* 91 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. The heaviest groups are base classes, virtual functions, templates and anonymous members with an operand of another type.
+* 88 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. The heaviest groups are base classes, virtual functions, templates and anonymous members with an operand of another type.
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 
 Measure again after a change of the checker or the generator, into a new file, because `measure` keeps the rows a file already has. Then join the rows into the receipts (about 3 hours on four cores; the weekly `api-variants` job runs eight shards):

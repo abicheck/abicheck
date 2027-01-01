@@ -68,6 +68,9 @@ def test_every_scheduled_instance_exists(cls: str) -> None:
 #: One class per schema and strength; the search below visits every row.
 _SEARCHED = (
     "struct/insert_tail_absorbed",
+    "struct/member_access_change",
+    "struct/record_triviality_change",
+    "struct/pointee_rename",
     "union/union_member_added_grows",
     "function/param_added_defaulted"
     if rules.is_typed("function/param_added_defaulted")
@@ -185,7 +188,7 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 #: The weighted share of the scheduled instances each track covers. A share
 #: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
 #: libraries: that added 32 classes and 4,026 instances, none of them measured.
-FLOOR = {"generator": 0.906, "lean": 0.906, "checker": 0.905}
+FLOOR = {"generator": 0.907, "lean": 0.907, "checker": 0.906}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)
