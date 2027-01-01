@@ -192,18 +192,18 @@ def test_sysv_boundary_evidence_preserves_catalogue_and_measured_profiles() -> N
 def test_sysv_campaign_and_representative_tables() -> None:
     entries = obligations(audit())
     assert len({r["rule"] for r in entries}) == len(entries)
-    assert {"H3×V4", "D2×S4", "L3×C1×C3"} <= {r["rule"] for r in entries}
+    assert {"H3×V4", "D2×S4", "L3×C1×C3", "I1×L1×C1"} <= {r["rule"] for r in entries}
     family = [row for row in entries if row["kind"] == "family"]
     assert all(row["diagnostic"] not in ("", "unknown") for row in family)
     assert sum(row["diagnostic"].startswith("contextual:") for row in family) == 5
     assert all(row["remaining"] and row["anchors"] for row in entries)
     assert Counter(r["kind"] for r in entries) == {
         "family": 52,
-        "interaction": 116,
+        "interaction": 117,
         "fragment": 12,
     }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
-        ("mapped", "open", "open"): 168,
+        ("mapped", "open", "open"): 169,
         ("proved", "proved", "tested"): 12,
     }
     for name, records in (

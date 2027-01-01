@@ -78,13 +78,24 @@ def _reports() -> tuple[_Reports, _Basis]:
     return reports, basis
 
 
-def _assert_decl(path: Path, spelling: str, result: str) -> None:
+def _assert_decl(path: Path, spelling: str, result: str, cet: bool) -> None:
     from elftools.elf.elffile import ELFFile
+
+    from abicheck.extract.elf_notes import (
+        decode_gnu_property_desc,
+        iter_gnu_property_descs,
+    )
 
     with path.open("rb") as stream:
         elf = ELFFile(stream)
         assert elf.elfclass == 64 and elf.little_endian
         assert elf["e_machine"] == "EM_X86_64" and elf["e_type"] == "ET_DYN"
+        properties = {
+            feature
+            for desc in iter_gnu_property_descs(elf)
+            for feature in decode_gnu_property_desc(desc, elf.little_endian)
+        }
+        assert properties & {"IBT", "SHSTK"} == ({"IBT", "SHSTK"} if cet else set())
         symbols = elf.get_section_by_name(".dynsym")
         (export,) = symbols.get_symbol_by_name("receive")
         assert export["st_info"]["type"] == "STT_FUNC"
@@ -108,7 +119,7 @@ def _assert_decl(path: Path, spelling: str, result: str) -> None:
             )
 
 
-def _build(root: Path, cc: str, spelling: str, body: str) -> Path:
+def _build(root: Path, cc: str, spelling: str, body: str, *, cet: bool = False) -> Path:
     root.mkdir()
     param = "int" if spelling == "int" else "long"
     (root / "api.h").write_text(f"long receive({param});\n", encoding="ascii")
@@ -127,6 +138,8 @@ def _build(root: Path, cc: str, spelling: str, body: str) -> Path:
             "-shared",
             "-nostdlib",
             "-fno-stack-protector",
+            # GCC and Clang may inherit different distribution defaults.
+            "-fcf-protection=full" if cet else "-fcf-protection=none",
             "-Wl,--build-id=none,--hash-style=gnu",
             "api.c",
             "-o",
@@ -142,7 +155,9 @@ def _build(root: Path, cc: str, spelling: str, body: str) -> Path:
         check=True,
         timeout=30,
     )
-    _assert_decl(root / "lib.so", spelling, "long" if cc == "clang" else "long int")
+    _assert_decl(
+        root / "lib.so", spelling, "long" if cc == "clang" else "long int", cet
+    )
     return root
 
 
@@ -170,6 +185,7 @@ def _client(old: Path, cc: str, inputs: tuple[int, ...] = _WORDS) -> Path:
             "-std=c17",
             "-march=x86-64",
             "-O2",
+            "-fcf-protection=none",
             "main.c",
             "probe.S",
             "-L.",
@@ -209,7 +225,10 @@ def _compare(old: Path, new: Path, out: Path, verdict: str) -> list[dict[str, An
     actual = json.loads(out.read_text(encoding="utf-8"))
     assert actual["verdict"] == verdict, (old, new, actual["changes"])
     assert (
-        result.exit_code == {"BREAKING": 4, "NO_CHANGE": 0, "UNCONFIRMED": 1}[verdict]
+        result.exit_code
+        == {"BREAKING": 4, "NO_CHANGE": 0, "UNCONFIRMED": 1, "COMPATIBLE_WITH_RISK": 0}[
+            verdict
+        ]
     )
     return actual["changes"]
 
@@ -311,3 +330,27 @@ def test_integer_excess(tmp_path: Path, matrix: str) -> None:
             assert (
                 _compare(old / "bare.so", other / "bare.so", out, "UNCONFIRMED") == []
             )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not native_glibc_version(), reason="needs glibc SysV AMD64")
+def test_integer_excess_with_cet_delta(tmp_path: Path) -> None:
+    """CET loss adds a finding even when the decoded parameter is unchanged."""
+    if not all(which(tool) for tool in ("gcc", "clang", "strip")):
+        pytest.skip("requires GCC, Clang and strip")
+    old = _build(tmp_path / "old", "gcc", "int", "return x;", cet=True)
+    same = _build(tmp_path / "same", "clang", "int", "return x;")
+    wide = _build(tmp_path / "wide", "clang", "long", "return x;")
+    out = tmp_path / "report.json"
+    risk = _compare(old / "lib.so", same / "lib.so", out, "COMPATIBLE_WITH_RISK")
+    assert [c["kind"] for c in risk] == ["cet_protection_weakened"]
+    assert risk[0]["symbol"] == ".note.gnu.property"
+    both = _compare(old / "lib.so", wide / "lib.so", out, "BREAKING")
+    assert [c["kind"] for c in both] == [
+        "func_params_changed",
+        "cet_protection_weakened",
+    ]
+    assert both[1] == risk[0]
+    # Without the declarations, L0 still exposes the hardening delta.
+    stripped = _compare(old / "bare.so", wide / "bare.so", out, "UNCONFIRMED")
+    assert [c["kind"] for c in stripped] == ["cet_protection_weakened"]

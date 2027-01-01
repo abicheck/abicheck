@@ -380,7 +380,15 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         raise ValueError("missing specification anchors")
     anchors = {key: rule["anchor"] for key, rule in rules.items()}
     interactions, clauses = _rule_interactions(rules)
+    cet = "I1×L1×C1"
+    interactions[cet] = (
+        "losing IBT and SHSTK adds a risk finding independently of argument width"
+    )
+    clauses[cet] = [
+        "AMD64 §3.2.3 integer-excess-rdi and §13 GNU_PROPERTY_X86_FEATURE_1_AND"
+    ]
     additional = {
+        cet: "prove joint report preservation and model the loader policy and CPU requirements for actual CET enforcement",
         "P3×P6": "extend the leaf proof to all instructions, including outgoing calls and exception edges",
         "L4×H2": "track empty-type conflicts at reused tail offsets",
         "R2×C1×C3": "replay changed traits and exact text for all stack phases",
@@ -388,6 +396,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         "S2×S4×D2×R4": "trace versioned TLS initialization through scope changes and retry",
     }
     extra_codes = {
+        cet: "cet_protection_weakened + optional func_params_changed",
         "I1": "elf_class_changed",
         "B2": "exported_object_alias_changed",
         **{f"P{i}": "sysv_return_state_violated" for i in range(1, 7)},
@@ -455,6 +464,13 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
                 ),
             }
         )
+    combined = next(r for r in result if r["rule"] == cet)
+    combined["native"] = (
+        "tests/test_sysv_integer_excess.py::test_integer_excess_with_cet_delta"
+    )
+    combined["profiles_old_new"] = (
+        '{"risk":[["old.elf","new.elf"]],"joint":[["old.DWARF","new.DWARF"]]}'
+    )
     if supplemental:
         raise ValueError(f"stale family diagnostics: {sorted(supplemental)}")
     fragments = bounded_fragments(witnesses, anchors)
@@ -628,7 +644,7 @@ example : ruleWitnesses.map Prod.fst = specificationRules.map Prod.fst := rfl
 example : ruleWitnesses.all (fun (_, index, name) =>
   allWitnesses[index]?.map Prod.fst == some name) = true := by decide
 example : composedCampaigns.length = 21 := by decide
-example : registeredInteractions.length = 116 := by decide
+example : registeredInteractions.length = 117 := by decide
 example : (registeredInteractions.map Prod.fst).Nodup := by decide
 example : registeredInteractions.all (fun (parts, campaigns) =>
   2 ≤ parts.length && decide (parts.map Prod.fst).Nodup &&

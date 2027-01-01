@@ -11,7 +11,9 @@ existing parameter-type change class.
 Fix Linux x86-64 SysV LP64, little endian, two's-complement C17 and the
 same default-visible, unversioned ELF function `long receive(T x)` on
 both sides. The only parameter is a signed `int` or signed `long`.
-Both occupy RDI. The result always occupies RAX. There is no hidden
+Both occupy RDI. The two providers and probe use `-fcf-protection=none`
+for the width-only experiment. The ELF check requires the absence of both
+IBT and SHSTK flags in these providers. The result always occupies RAX. There is no hidden
 pointer, variadic argument, linker interposition, header input or competing
 export. The caller may supply any upper half for an old `int`. A caller
 of the old `long` supplies all 64 bits.
@@ -139,3 +141,33 @@ The link from compiler emission and loader behavior to the model remains
 empirical. Other registers, stack arguments, hidden arguments, integer
 results with excess bits, unsigned types, `_Bool`, `_BitInt`, variadics,
 C++ linkage and arbitrary body-dependent behavior remain outside this proof.
+
+## Independent CET delta
+
+The first cross-compiler run on Ubuntu also changed the GNU property
+note. A GCC default of `-fcf-protection=full` and a Clang default of
+`none` reproduced the two unexpected reports locally. The compiler flags
+are now explicit, and every ELF fixture is checked for the expected
+`GNU_PROPERTY_X86_FEATURE_1_AND` bits. No finding is filtered out.
+
+The separate `test_integer_excess_with_cet_delta` changes both flags
+from present to absent. It observes the following three cases.
+
+| Argument | Facts on both sides | Verdict | Findings |
+| --- | --- | --- | --- |
+| int to int | L1 | COMPATIBLE_WITH_RISK | cet_protection_weakened |
+| int to long | L1 | BREAKING | func_params_changed and the same CET finding |
+| int to long | L0 | UNCONFIRMED | cet_protection_weakened |
+
+The note alone cannot establish a failing call. For example, rejection
+would require an active loader policy refusing a DSO without the required
+properties. Establish the policy for this process and the active hardware
+features before inferring that scenario. The int-to-long argument witness
+needs neither. The mixed observation remains open in the ledger. The five
+reports proved above have a fixed CET profile.
+
+With GCC 14.2 configured through a wrapper to default to full protection
+and Clang 19.1.7, the corrected reduced, expanded, erasure and CET tests
+took 2.44, 2.30, 1.73 and 0.51 seconds respectively (7.68 s total).
+The earlier timings above measure the width-only experiment on hosts
+where the two unmodified defaults agreed.

@@ -260,7 +260,7 @@ python -m pytest -q tests/test_sysv_boundary_witnesses.py
 
 The [rule crosswalk](sysv-boundary-rules.csv) extends the initial 40 P0
 rules to 52. Lean checks that each has a named witness, every slot has
-at least one rule, all 116 interaction rows reference distinct valid rules,
+at least one rule, all 117 interaction rows reference distinct valid rules,
 and the 21 named campaign combinations reference
 distinct rules and nonempty campaigns. The 12 original inventory pairs
 are checked against the registry before export. Formalizing the rule
@@ -316,6 +316,7 @@ No complete family or unrestricted interaction is certified yet.
 | [Effective C bit-field sign](sysv-bit-sign.md) | 52 | 99 | 11 | 11 | 11 | 11 |
 | [Itanium construction tables](sysv-itanium-clauses.md) | 52 | 116 | 11 | 11 | 11 | 11 |
 | [Signed int and long in RDI](sysv-integer-excess.md) | 52 | 116 | 12 | 12 | 12 | 12 |
+| [CET loss and RDI width](sysv-integer-excess.md#independent-cet-delta) | 52 | 117 | 12 | 12 | 12 | 12 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.
