@@ -159,7 +159,7 @@ def compile_one(out: Path, cc: str, std: str, name: str) -> tuple[bytes, bytes, 
 
 def execute(out: Path, app: bytes, lib: bytes, tracer: str) -> int:
     out.mkdir(parents=True)
-    with TemporaryDirectory(dir="/tmp") as temp:
+    with TemporaryDirectory() as temp:
         cwd = Path(temp)
         (cwd / "app").write_bytes(app)
         (cwd / "app").chmod(0o700)

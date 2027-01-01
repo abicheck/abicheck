@@ -297,7 +297,7 @@ def compile_one(cc: str, std: str, name: str, out: Path) -> tuple[bytes, bytes, 
 
 def execute(folder: Path, app: bytes, lib: bytes, tracer: str) -> int:
     folder.mkdir(parents=True)
-    with TemporaryDirectory(dir="/tmp") as temp:
+    with TemporaryDirectory() as temp:
         cwd = Path(temp)
         (cwd / "app").write_bytes(app)
         (cwd / SONAME).write_bytes(lib)

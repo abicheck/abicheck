@@ -50,12 +50,8 @@ def inspect(old: Path, new: Path, log: Path, *, reject: bool = False) -> Report:
     return json.loads(run.stdout, object_pairs_hook=unique)
 
 
-def reference(
-    raw: bytes,
-    images: dict[int, bytes],
-    *,
-    timeline: dict[int, list[int | None]] | None = None,
-) -> Report:
+def _index(raw: bytes) -> tuple[list[Event], dict[int, int]]:
+    """Resolve each map and file write against the fd at that instant."""
     events: list[Event] = []
     paths: dict[int, int] = {}
     fds: dict[int, int] = {}
@@ -79,37 +75,67 @@ def reference(
         elif tag in ("map", "write"):
             keys[i] = fds[a[0]]
 
-    def source(index: int, addr: int) -> tuple[str, int | None]:
-        cutoff = index
-        for j in reversed(range(index)):
-            tag, a = events[j]
-            if tag == "store" and a[0] // PAGE == addr // PAGE:
-                if a[0] == addr:
-                    return f"i:{j}", a[1]
-                # Continue back to the first private store since installation.
-                cutoff = j
-            if tag == "unmap" and a[0] <= addr < a[0] + a[1]:
-                break
-            if tag == "map" and a[1] <= addr < a[1] + a[2]:
-                key = keys[j]
-                off = a[3] + addr - a[1]
-                for k in reversed(range(cutoff)):
-                    op, w = events[k]
-                    if op == "write" and keys[k] == key and w[1] == off:
-                        return f"i:{k}", w[2]
-                return f"f:{key}:{off}", images[key][off]
-        return "-", None
+    return events, keys
 
+
+def _file_source(
+    events: list[Event],
+    keys: dict[int, int],
+    images: dict[int, bytes],
+    cutoff: int,
+    key: int,
+    off: int,
+) -> tuple[str, int]:
+    for k in reversed(range(cutoff)):
+        op, w = events[k]
+        if op == "write" and keys[k] == key and w[1] == off:
+            return f"i:{k}", w[2]
+    return f"f:{key}:{off}", images[key][off]
+
+
+def _source(
+    events: list[Event],
+    keys: dict[int, int],
+    images: dict[int, bytes],
+    index: int,
+    addr: int,
+) -> tuple[str, int | None]:
+    cutoff = index
+    for j in reversed(range(index)):
+        tag, a = events[j]
+        if tag == "store" and a[0] // PAGE == addr // PAGE:
+            if a[0] == addr:
+                return f"i:{j}", a[1]
+            # Continue back to the first private store since installation.
+            cutoff = j
+        if tag == "unmap" and a[0] <= addr < a[0] + a[1]:
+            break
+        if tag == "map" and a[1] <= addr < a[1] + a[2]:
+            off = a[3] + addr - a[1]
+            return _file_source(events, keys, images, cutoff, keys[j], off)
+    return "-", None
+
+
+def reference(
+    raw: bytes,
+    images: dict[int, bytes],
+    *,
+    timeline: dict[int, list[int | None]] | None = None,
+) -> Report:
+    events, keys = _index(raw)
     sources = []
     for i, (tag, a) in enumerate(events):
         if tag in ("read", "fault"):
-            name, value = source(i, a[0])
+            name, value = _source(events, keys, images, i, a[0])
             require(value == (a[1] if tag == "read" else None), (i, name, value))
             sources.append(name)
             if timeline is not None and a[0] not in timeline:
                 # Entry j is the value after the first j actions, even when
                 # this address was not probed at that boundary.
-                timeline[a[0]] = [source(j, a[0])[1] for j in range(len(events) + 1)]
+                timeline[a[0]] = [
+                    _source(events, keys, images, j, a[0])[1]
+                    for j in range(len(events) + 1)
+                ]
     return dict(events=len(events), observations=len(sources), sources=sources)
 
 

@@ -42,94 +42,117 @@ class Page:
     stored: set[int] = field(default_factory=set)
 
 
+@dataclass
+class _Replay:
+    backing: dict[int, bytearray]
+    paths: dict[int, int] = field(default_factory=dict)
+    descriptors: dict[int, int] = field(default_factory=dict)
+    histories: dict[int, list[int]] = field(default_factory=lambda: defaultdict(list))
+    mapped: dict[int, Page] = field(default_factory=dict)
+    seen: set[int] = field(default_factory=set)
+    sources: Counter[str] = field(default_factory=Counter)
+
+    def file(self, tag: str, args: list[int], n: int) -> None:
+        if tag == "publish":
+            path, key = args
+            require(key in self.backing, n)
+            self.paths[path] = key
+        elif tag == "alias":
+            src, dst = args
+            require(dst not in self.paths, n)
+            self.paths[dst] = self.paths[src]
+        elif tag == "unlink":
+            (path,) = args
+            del self.paths[path]
+        elif tag in ("acquire", "dup"):
+            src, fd = args
+            require(fd >= 3 and fd not in self.descriptors, n)
+            key = (self.paths if tag == "acquire" else self.descriptors)[src]
+            self.descriptors[fd] = key
+            self.histories[fd].append(key)
+        elif tag == "close":
+            (fd,) = args
+            del self.descriptors[fd]
+        elif tag == "write":
+            fd, position, value = args
+            self.backing[self.descriptors[fd]][position] = value
+
+    def mapping(self, tag: str, args: list[int], n: int) -> None:
+        if tag == "map":
+            fd, start, size, off = args
+            key = self.descriptors[fd]
+            require(size > 0 and start % PAGE == size % PAGE == off % PAGE == 0, n)
+            # The last reservation page can include bytes beyond EOF.
+            require(off + size - PAGE < len(self.backing[key]), n)
+            for delta in range(0, size, PAGE):
+                base = start + delta
+                self.mapped[base] = Page(key, off + delta)
+                self.seen.add(base)
+        elif tag == "unmap":
+            start, size = args
+            require(start % PAGE == size % PAGE == 0 and size > 0, n)
+            for base in range(start, start + size, PAGE):
+                del self.mapped[base]
+        elif tag == "fault":
+            (address,) = args
+            base = address - address % PAGE
+            require(base in self.seen and base not in self.mapped, n)
+
+    def access(self, tag: str, args: list[int], n: int) -> None:
+        address, value = args
+        index = address % PAGE
+        page = self.mapped[address - index]
+        data = self.backing[page.key]
+        require(page.offset + index < len(data), n)
+        if tag == "store":
+            if page.private is None:
+                page.private = data[page.offset : page.offset + PAGE]
+            page.private[index] = value
+            page.stored.add(index)
+        elif page.private is None:
+            require(data[page.offset + index] == value, n)
+            self.sources["file"] += 1
+        else:
+            require(page.private[index] == value, n)
+            self.sources["store" if index in page.stored else "snapshot"] += 1
+
+    def finish(self, images: dict[int, bytes], counts: Counter[str]) -> dict[str, Any]:
+        require(
+            not self.descriptors
+            and not self.paths
+            and not self.mapped
+            and self.backing == images,
+            "cleanup",
+        )
+        require([1, 2, 1] in self.histories.values() and counts["fault"] == 1, counts)
+        require(set(self.sources) == {"file", "store", "snapshot"}, self.sources)
+        return dict(
+            events=sum(counts.values()),
+            counts=counts,
+            read_sources=self.sources,
+            descriptor_keys=self.histories,
+        )
+
+
 def replay(raw: bytes, images: dict[int, bytes]) -> dict[str, Any]:
     """Follow each fd lifetime and each mapping separately, including aliases."""
-    backing = {k: bytearray(data) for k, data in images.items()}
-    paths: dict[int, int] = {}
-    descriptors: dict[int, int] = {}
-    histories: dict[int, list[int]] = defaultdict(list)
-    mapped: dict[int, Page] = {}
-    seen: set[int] = set()
+    state = _Replay({k: bytearray(data) for k, data in images.items()})
     counts: Counter[str] = Counter()
-    sources: Counter[str] = Counter()
     require(raw.endswith(b"\n"), "incomplete log")
     for n, line in enumerate(raw.decode("ascii").split("\n")[:-1], 1):
         tag, *fields = line.split(" ")
         require(all(f.isdecimal() for f in fields), line)
         args = [int(v) for v in fields]
         counts[tag] += 1
-        if tag == "publish":
-            path, key = args
-            require(key in images, n)
-            paths[path] = key
-        elif tag == "alias":
-            src, dst = args
-            require(dst not in paths, n)
-            paths[dst] = paths[src]
-        elif tag == "unlink":
-            (path,) = args
-            del paths[path]
-        elif tag in ("acquire", "dup"):
-            src, fd = args
-            require(fd >= 3 and fd not in descriptors, n)
-            key = (paths if tag == "acquire" else descriptors)[src]
-            descriptors[fd] = key
-            histories[fd].append(key)
-        elif tag == "close":
-            (fd,) = args
-            del descriptors[fd]
-        elif tag == "map":
-            fd, start, size, off = args
-            key = descriptors[fd]
-            require(size > 0 and start % PAGE == size % PAGE == off % PAGE == 0, n)
-            # The last reservation page can include bytes beyond EOF.
-            require(off + size - PAGE < len(backing[key]), n)
-            for delta in range(0, size, PAGE):
-                base = start + delta
-                mapped[base] = Page(key, off + delta)
-                seen.add(base)
-        elif tag == "unmap":
-            start, size = args
-            require(start % PAGE == size % PAGE == 0 and size > 0, n)
-            for base in range(start, start + size, PAGE):
-                del mapped[base]
-        elif tag == "write":
-            fd, position, value = args
-            backing[descriptors[fd]][position] = value
-        elif tag == "fault":
-            (address,) = args
-            base = address - address % PAGE
-            require(base in seen and base not in mapped, n)
+        if tag in ("publish", "alias", "unlink", "acquire", "dup", "close", "write"):
+            state.file(tag, args, n)
+        elif tag in ("map", "unmap", "fault"):
+            state.mapping(tag, args, n)
         elif tag in ("store", "read"):
-            address, value = args
-            index = address % PAGE
-            page = mapped[address - index]
-            data = backing[page.key]
-            require(page.offset + index < len(data), n)
-            if tag == "store":
-                if page.private is None:
-                    page.private = data[page.offset : page.offset + PAGE]
-                page.private[index] = value
-                page.stored.add(index)
-            elif page.private is None:
-                require(data[page.offset + index] == value, n)
-                sources["file"] += 1
-            else:
-                require(page.private[index] == value, n)
-                sources["store" if index in page.stored else "snapshot"] += 1
+            state.access(tag, args, n)
         else:
             raise ValueError(line)
-    require(
-        not descriptors and not paths and not mapped and backing == images, "cleanup"
-    )
-    require([1, 2, 1] in histories.values() and counts["fault"] == 1, counts)
-    require(set(sources) == {"file", "store", "snapshot"}, sources)
-    return dict(
-        events=sum(counts.values()),
-        counts=counts,
-        read_sources=sources,
-        descriptor_keys=histories,
-    )
+    return state.finish(images, counts)
 
 
 def run(origin: Path, out: Path, cc: str, std: str) -> None:

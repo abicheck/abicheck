@@ -50,7 +50,7 @@ def archive_inputs() -> dict[str, bytes]:
 
 
 def measure(app: bytes, lib: bytes, log: Path) -> int:
-    with TemporaryDirectory(dir="/tmp") as tmp:
+    with TemporaryDirectory() as tmp:
         cwd = Path(tmp)
         for name, raw in (("app", app), (dso.SONAME, lib)):
             (cwd / name).write_bytes(raw)

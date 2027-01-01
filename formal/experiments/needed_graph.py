@@ -405,29 +405,11 @@ def inspect_lean(client: Path, directory: Path, expected: dict[str, object]) -> 
         raise ValueError(f"{log}: expected {expected}, got {run.stdout}")
 
 
-def replay(client: Path, case: Case, check_lean: bool = False) -> dict[str, object]:
-    directory = client.parent / case.name
-    files = {
-        SONAME[node]: check_elf(directory / SONAME[node], spec)
-        for node, spec in case.graph.items()
-    }
-    if set(files) != {p.name for p in directory.glob("*.so.1")}:
-        raise ValueError(f"{directory}: unexpected shared object")
-    run = subprocess.run(
-        [client],
-        env={
-            "LC_ALL": "C",
-            "LD_LIBRARY_PATH": str(directory),
-            "LD_DEBUG": "files,bindings,versions",
-        },
-        capture_output=True,
-        text=True,
-        timeout=5,
-        check=False,
-    )
-    log = directory / "loader.log"
-    log.write_text(run.stderr, encoding="utf-8")
-    lines = [re.sub(r"^\s*\d+:\s*", "", line) for line in run.stderr.splitlines()]
+def _loader_requests(
+    client: Path, log: Path, case: Case, lines: list[str]
+) -> tuple[list[str], list[str], list[str]]:
+    """Validate mappings, first requests (including a missing leaf) and versions."""
+    directory = log.parent
     maps = [
         m[1]
         for line in lines
@@ -455,7 +437,13 @@ def replay(client: Path, case: Case, check_lean: bool = False) -> dict[str, obje
         for node in required
     ]:
         raise ValueError(f"{log}: unexpected version checks {checks}")
+    return maps, [name for name, _ in requests], [SONAME[node] for node in required]
 
+
+def _loader_bindings(
+    client: Path, log: Path, case: Case, lines: list[str], exit_code: int
+) -> dict[str, str]:
+    directory = log.parent
     # One relocation has succeeded before read_b fails in missingSymbol.
     bindings = [
         line for line in lines if line.startswith(f"binding file {client} [0] to ")
@@ -473,15 +461,41 @@ def replay(client: Path, case: Case, check_lean: bool = False) -> dict[str, obje
         "symbol": f"{client}: error: symbol lookup error: undefined symbol: read_b, version TAG_1.0",
     }
     if isinstance(case.outcome, int):
-        if run.returncode != case.outcome or len(bindings) != 2:
-            raise ValueError(f"{log}: unexpected exit {run.returncode}")
-    elif run.returncode <= 0 or not any(
+        if exit_code != case.outcome or len(bindings) != 2:
+            raise ValueError(f"{log}: unexpected exit {exit_code}")
+    elif exit_code <= 0 or not any(
         line.startswith(errors[case.outcome]) for line in lines
     ):
         raise ValueError(f"{log}: expected loader failure {case.outcome}")
+    return observed
+
+
+def replay(client: Path, case: Case, check_lean: bool = False) -> dict[str, object]:
+    directory = client.parent / case.name
+    files = {
+        SONAME[node]: check_elf(directory / SONAME[node], spec)
+        for node, spec in case.graph.items()
+    }
+    if set(files) != {p.name for p in directory.glob("*.so.1")}:
+        raise ValueError(f"{directory}: unexpected shared object")
+    run = subprocess.run(
+        [client],
+        env={
+            "LC_ALL": "C",
+            "LD_LIBRARY_PATH": str(directory),
+            "LD_DEBUG": "files,bindings,versions",
+        },
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
+    log = directory / "loader.log"
+    log.write_text(run.stderr, encoding="utf-8")
+    lines = [re.sub(r"^\s*\d+:\s*", "", line) for line in run.stderr.splitlines()]
+    maps, order, versions = _loader_requests(client, log, case, lines)
+    observed = _loader_bindings(client, log, case, lines, run.returncode)
     if check_lean:
-        # Requests, unlike successfully mapped objects, include a missing leaf.
-        order = [name for name, _ in requests]
         outcome = run.returncode if isinstance(case.outcome, int) else case.outcome
         inspect_lean(
             client, directory, expected_lean(client, files, order, observed, outcome)
@@ -493,7 +507,7 @@ def replay(client: Path, case: Case, check_lean: bool = False) -> dict[str, obje
         "case": case.name,
         "files": files,
         "load_order": maps,
-        "version_checks": [SONAME[node] for node in required],
+        "version_checks": versions,
         "bindings": observed,
         "outcome": case.outcome,
         "exit": run.returncode,

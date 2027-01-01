@@ -125,6 +125,52 @@ def report(directory: Path) -> dict:
     return json.loads((directory / "receipt.json").read_text(encoding="utf-8"))
 
 
+def _window_input(a: int, b: int, row: dict, files: dict) -> tuple[str, dict, str]:
+    name = f"a{a}-b{b}"
+    if row["case"] != name or row["offsets"] != [a, b] or row["status"] != "returned":
+        raise ValueError(f"{name}: unexpected window receipt")
+    selected = {}
+    for node, soname in SONAME.items():
+        offset = {"right": a, "leaf": b}.get(node)
+        key = soname if offset is None else f"offset{offset}/{soname}"
+        selected[soname] = files[key]
+    x, y = row["values"]
+    if (
+        not all(type(n) is int and n >= 0 for n in (x, y))
+        or (16 * x + y) % 256 != row["exit"]
+    ):
+        raise ValueError(f"{name}: inconsistent return pair")
+    return name, selected, f".ran (.returned {x} {y})"
+
+
+def _cycle_event(name: str, row: dict) -> str:
+    expected = row["expected"]
+    if not row["timed_out"] or not name.startswith(expected["status"]):
+        raise ValueError(f"{name}: inconsistent cycle receipt")
+    if name == "cycleFirst":
+        if expected["values"]:
+            raise ValueError(f"{name}: unexpected prior return")
+        return ".ran .cycleFirst"
+    (x,) = expected["values"]
+    if type(x) is not int or x < 0:
+        raise ValueError(f"{name}: invalid prior return")
+    return f".ran (.cycleSecond {x})"
+
+
+def _inventory(
+    images: dict[bytes, str], directory: Path, selected: dict, order: list[str]
+) -> str:
+    """Verify and intern the images, preserving this inventory's relocation order."""
+    if sorted(order) != sorted(p.name for p in directory.glob("*.so.1")):
+        raise ValueError(f"{directory}: unexpected inventory")
+    entries = []
+    for name in order:
+        raw = verified_bytes(directory / name, selected[name]["sha256"])
+        image = images.setdefault(raw, f"obj{len(images)}")
+        entries.append(f"({name_bytes(name)}, {image})")
+    return f"  -- {directory.name}\n  [" + ",\n   ".join(entries) + "]"
+
+
 def generate(windows: Path, graphs: Path, relays: Path) -> str:
     sweep, graph, relay = map(report, (windows, graphs, relays))
     files = sweep["files"]
@@ -136,41 +182,12 @@ def generate(windows: Path, graphs: Path, relays: Path) -> str:
     events = []
 
     def add(directory: Path, selected: dict, order: list[str], event: str) -> None:
-        if sorted(order) != sorted(p.name for p in directory.glob("*.so.1")):
-            raise ValueError(f"{directory}: unexpected inventory")
-        entries = []
-        for name in order:
-            raw = verified_bytes(directory / name, selected[name]["sha256"])
-            image = images.setdefault(raw, f"obj{len(images)}")
-            entries.append(f"({name_bytes(name)}, {image})")
-        inventories.append(f"  -- {directory.name}\n  [" + ",\n   ".join(entries) + "]")
+        inventories.append(_inventory(images, directory, selected, order))
         events.append(event)
 
     for (a, b), row in zip(product(range(5), repeat=2), sweep["cases"], strict=True):
-        name = f"a{a}-b{b}"
-        if (
-            row["case"] != name
-            or row["offsets"] != [a, b]
-            or row["status"] != "returned"
-        ):
-            raise ValueError(f"{name}: unexpected window receipt")
-        selected = {}
-        for node, soname in SONAME.items():
-            offset = {"right": a, "leaf": b}.get(node)
-            key = soname if offset is None else f"offset{offset}/{soname}"
-            selected[soname] = files[key]
-        x, y = row["values"]
-        if (
-            not all(type(n) is int and n >= 0 for n in (x, y))
-            or (16 * x + y) % 256 != row["exit"]
-        ):
-            raise ValueError(f"{name}: inconsistent return pair")
-        add(
-            windows / name,
-            selected,
-            sorted(selected, reverse=True),
-            f".ran (.returned {x} {y})",
-        )
+        name, selected, event = _window_input(a, b, row, files)
+        add(windows / name, selected, sorted(selected, reverse=True), event)
 
     for name, stage in FAILURES:
         row = report(graphs / name)
@@ -191,18 +208,7 @@ def generate(windows: Path, graphs: Path, relays: Path) -> str:
         selected = recheck(relays, cases[name], row)
         if app != verified_bytes(relays / "client", selected["client"]["sha256"]):
             raise ValueError(f"{name}: different client")
-        expected = row["expected"]
-        if not row["timed_out"] or not name.startswith(expected["status"]):
-            raise ValueError(f"{name}: inconsistent cycle receipt")
-        if name == "cycleFirst":
-            if expected["values"]:
-                raise ValueError(f"{name}: unexpected prior return")
-            event = ".ran .cycleFirst"
-        else:
-            (x,) = expected["values"]
-            if type(x) is not int or x < 0:
-                raise ValueError(f"{name}: invalid prior return")
-            event = f".ran (.cycleSecond {x})"
+        event = _cycle_event(name, row)
         add(relays / name, selected, row["lean_order"], event)
 
     if len(set(events)) != 34:

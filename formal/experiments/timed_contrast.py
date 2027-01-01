@@ -95,7 +95,7 @@ def capture(root: Path, source: Path) -> None:
             "-Wextra",
             "-Werror",
         ]
-        with TemporaryDirectory(dir="/tmp") as tmp:
+        with TemporaryDirectory() as tmp:
             exe = Path(tmp) / "probe"
             subprocess.run(
                 [cc, *flags, native.PROBE, "-ldl", "-o", exe],
@@ -161,8 +161,9 @@ def replay(root: Path) -> None:
             require(events == ("\n".join(plan) + "\n").encode("ascii"), folder)
             debug = read(folder / "loader.log")
             log = debug.decode("ascii")
+            # Older archives used an absolute private directory.
             match = re.search(
-                r"in file (/tmp/[^/\s]+)/libshared\.so\.1 \[0\] required by", log
+                r"in file (\.|/tmp/[^/\s]+)/libshared\.so\.1 \[0\] required by", log
             )
             if match is None:
                 raise ValueError(folder)

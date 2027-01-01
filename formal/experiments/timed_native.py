@@ -253,14 +253,16 @@ def run_case(
     out.mkdir()
     log = out / "loader.log"
     events = []
-    with TemporaryDirectory(dir="/tmp") as tmp, log.open("wb") as debug:
+    with TemporaryDirectory() as tmp, log.open("wb") as debug:
         cwd = Path(tmp)
         checked_copy(cwd / LEFT, files["left"])
         checked_copy(cwd / RIGHT, files["right"])
         # Keep the old descriptor even if its last path is atomically replaced.
         old = cwd / "old"
         checked_copy(old, files["old"])
-        env = {"LC_ALL": "C", "LD_LIBRARY_PATH": tmp, "LD_DEBUG": "versions,bindings"}
+        # The child works in this private directory. A TMPDIR containing
+        # path-list separators must never add extra loader search paths.
+        env = {"LC_ALL": "C", "LD_LIBRARY_PATH": ".", "LD_DEBUG": "versions,bindings"}
         with (
             old.open("r+b", buffering=0) as backing,
             subprocess.Popen(
@@ -292,7 +294,7 @@ def run_case(
     return dict(
         events_sha256=digest(raw),
         loader_sha256=digest(log.read_bytes()),
-        **loader_check(log.read_text("ascii"), tmp, events),
+        **loader_check(log.read_text("ascii"), ".", events),
     )
 
 
@@ -312,7 +314,7 @@ def build(
         "-Wextra",
         "-Werror",
     ]
-    with TemporaryDirectory(dir="/tmp") as tmp:
+    with TemporaryDirectory() as tmp:
         exe = Path(tmp) / "probe"
         subprocess.run(
             [cc, *flags, PROBE, "-ldl", "-o", exe], cwd=tmp, check=True, timeout=30

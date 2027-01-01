@@ -334,6 +334,77 @@ def execute(client: Path, directory: Path, case: Case) -> tuple[list[str], int |
     ], code
 
 
+def _loader_error(
+    line: str, paths: dict[str, str], requests: list[tuple[str, str]]
+) -> tuple[str, str, str] | None:
+    if m := re.match(
+        r".+: error while loading shared libraries: ([^:]+): cannot open shared object file",
+        line,
+    ):
+        return "dependency", requests[-1][1], m[1]
+    if m := re.match(
+        r"(.+): error: version lookup error: version `TAG_1.0' not found \(required by (.+?\.so\.1)\)",
+        line,
+    ):
+        return "version", paths[m[2]], paths[m[1]]
+    if m := re.match(
+        r"(.+): error: symbol lookup error: undefined symbol: (.+), version TAG_1.0",
+        line,
+    ):
+        return "symbol", paths[m[1]], m[2]
+    return None
+
+
+def _check_requests(
+    directory: Path,
+    case: Case,
+    files: dict[str, dict[str, Any]],
+    maps: list[str],
+    requests: list[tuple[str, str]],
+    checks: list[tuple[str, str]],
+) -> None:
+    parents = {name: "client" for name in files["client"]["needed"]}
+    for name in maps:
+        for child in files[name]["needed"]:
+            parents.setdefault(child, name)
+    needed = [
+        (name, dep)
+        for name in ["client", *maps]
+        for dep, _, _ in files[name].get("versions", [])
+    ]
+    if (
+        requests != list(parents.items())
+        or maps != [name for name in parents if name in files]
+        or checks != ([] if case.outcome == "dependency" else needed)
+    ):
+        raise ValueError(f"{directory}: unexpected mapping or version requests")
+
+
+def _check_relocations(
+    directory: Path,
+    case: Case,
+    files: dict[str, dict[str, Any]],
+    processing: list[str],
+    patches: list[list[Any]],
+    failures: list[tuple[str, str, str]],
+) -> None:
+    expected = []
+    if case.failure:
+        owner, key = case.failure
+        expected = [(case.outcome, SONAME[owner], SONAME.get(key, key))]
+    if failures != expected:
+        raise ValueError(f"{directory}: unexpected loader failures {failures}")
+    # Preserve the observed order, even for a partial plan on symbol failure.
+    imports = [(name, sym) for name in processing for sym in files[name]["slots"]]
+    if case.outcome == "symbol" and imports.pop() != failures[0][1:]:
+        raise ValueError(f"{directory}: failure not at the next import")
+    if imports != [(p[0], p[1]) for p in patches] or (
+        not failures
+        and (sorted(processing) != sorted(files) or processing[-1] != "client")
+    ):
+        raise ValueError(f"{directory}: incomplete binding trace")
+
+
 def loader_trace(
     client: Path,
     directory: Path,
@@ -377,51 +448,10 @@ def loader_trace(
                     target["value"],
                 ]
             )
-        elif m := re.match(
-            r".+: error while loading shared libraries: ([^:]+): cannot open shared object file",
-            line,
-        ):
-            failures.append(("dependency", requests[-1][1], m[1]))
-        elif m := re.match(
-            r"(.+): error: version lookup error: version `TAG_1.0' not found \(required by (.+?\.so\.1)\)",
-            line,
-        ):
-            failures.append(("version", paths[m[2]], paths[m[1]]))
-        elif m := re.match(
-            r"(.+): error: symbol lookup error: undefined symbol: (.+), version TAG_1.0",
-            line,
-        ):
-            failures.append(("symbol", paths[m[1]], m[2]))
-    parents = {name: "client" for name in files["client"]["needed"]}
-    for name in maps:
-        for child in files[name]["needed"]:
-            parents.setdefault(child, name)
-    needed = [
-        (name, dep)
-        for name in ["client", *maps]
-        for dep, _, _ in files[name].get("versions", [])
-    ]
-    if (
-        requests != list(parents.items())
-        or maps != [name for name in parents if name in files]
-        or checks != ([] if case.outcome == "dependency" else needed)
-    ):
-        raise ValueError(f"{directory}: unexpected mapping or version requests")
-    expected = []
-    if case.failure:
-        owner, key = case.failure
-        expected = [(case.outcome, SONAME[owner], SONAME.get(key, key))]
-    if failures != expected:
-        raise ValueError(f"{directory}: unexpected loader failures {failures}")
-    # Preserve the observed order, even for a partial plan on symbol failure.
-    imports = [(name, sym) for name in processing for sym in files[name]["slots"]]
-    if case.outcome == "symbol" and imports.pop() != failures[0][1:]:
-        raise ValueError(f"{directory}: failure not at the next import")
-    if imports != [(p[0], p[1]) for p in patches] or (
-        not failures
-        and (sorted(processing) != sorted(files) or processing[-1] != "client")
-    ):
-        raise ValueError(f"{directory}: incomplete binding trace")
+        elif failure := _loader_error(line, paths, requests):
+            failures.append(failure)
+    _check_requests(directory, case, files, maps, requests, checks)
+    _check_relocations(directory, case, files, processing, patches, failures)
     return dict(
         requests=requests,
         load_order=maps,
