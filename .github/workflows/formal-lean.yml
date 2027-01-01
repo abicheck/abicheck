@@ -242,6 +242,7 @@ jobs:
           bash ../experiments/live_kernel.sh --reuse-owner
           bash ../experiments/phase_kernel.sh --reuse-live
           bash ../experiments/seal_kernel.sh --reuse-phase
+          bash ../experiments/discover_kernel.sh --reuse-seal
 
       - name: Compare ordered lookup and binding with the native loader
         run: |

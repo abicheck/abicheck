@@ -165,7 +165,9 @@ int main(int argc, char **argv) {
 )
 
 
-def build(root: Path, compiler: str, std: str) -> None:
+def build(
+    root: Path, compiler: str, std: str, *, cases: tuple[Scenario, ...] = CASES
+) -> None:
     with TemporaryDirectory() as temp:
         src = Path(temp)
         alias.build(src, compiler, std, tuple(PRIMARY.values()))
@@ -173,7 +175,7 @@ def build(root: Path, compiler: str, std: str) -> None:
             shutil.copy2(src / name, root / name)
         for name in (LEFT, RIGHT):
             shutil.copy2(src / "equal" / name, root / name)
-        for case in CASES:
+        for case in cases:
             for role in case.order:
                 target = root / case.name / role
                 target.mkdir(parents=True)

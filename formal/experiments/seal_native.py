@@ -21,6 +21,23 @@ from .live_tables import require
 from .seal_log import normalize
 
 SCENARIOS = {s.name: s for s in (*owners.CASES, BOUNDARY)}
+# Include both positions of each winner and the previously untested
+# missing-slot case where an earlier object supplies neither name.
+MORE = (
+    owners.Scenario("unusedBefore", "missingSlot", None, "beforeNeither"),
+    owners.Scenario("lateVersion", None, "wrongVersion"),
+    owners.Scenario("lateVersionPre", None, "wrongVersion", "beforeBoth"),
+    owners.Scenario("latePeer", None, "missingPeer"),
+    owners.Scenario("latePeerPre", None, "missingPeer", "beforeNeither"),
+    owners.Scenario("lateSlot", None, "missingSlot"),
+    owners.Scenario("lateSlotPre", None, "missingSlot", "beforeNeither"),
+    owners.Scenario("lateSlotPeer", None, "missingSlot", "onlyPeer"),
+    owners.Scenario("lateBoth", None, "equal", "beforeBoth"),
+    owners.Scenario("lateOnlySlot", None, "equal", "onlySlot"),
+    owners.Scenario("lateOnlyPeer", None, "equal", "onlyPeer"),
+    owners.Scenario("lateNeither", None, "equal", "beforeNeither"),
+)
+DISCOVERY = {**SCENARIOS, **{s.name: s for s in MORE}}
 DEBUG = "files,libs,versions,bindings,reloc"
 SYSCALLS = "mprotect,exit,exit_group,writev,write"
 
@@ -36,10 +53,12 @@ def replay(out: Path) -> dict[str, Any]:
         hashlib.sha256(trace).hexdigest() == meta["syscalls_sha256"],
         "syscall log changed",
     )
-    return normalize(SCENARIOS[meta["case"]], log, trace, meta["returncode"])
+    return normalize(DISCOVERY[meta["case"]], log, trace, meta["returncode"])
 
 
-def acquire(root: Path, spec: owners.Scenario, out: Path) -> dict[str, Any]:
+def acquire(
+    root: Path, spec: owners.Scenario, out: Path, *, discovery: bool = False
+) -> dict[str, Any]:
     """Run the new test client once. Neither the tracer nor caller inherits test preloads."""
     tracer = shutil.which("strace")
     if tracer is None:
@@ -48,13 +67,14 @@ def acquire(root: Path, spec: owners.Scenario, out: Path) -> dict[str, Any]:
     out = out.resolve()
     require(os.sysconf("SC_PAGE_SIZE") == 4096, "requires 4096-byte pages")
     require(not any(c in str(root) for c in ":; \t\r\n$"), "unexpected loader path")
-    require(SCENARIOS.get(spec.name) == spec, spec.name)
+    require((DISCOVERY if discovery else SCENARIOS).get(spec.name) == spec, spec.name)
     out.mkdir(parents=True)
     env = owners.environment(root, spec)
     env["LD_DEBUG"] = DEBUG
     # Pass LD_* to the tracee alone, with no ambient library paths. Only
     # syscall return counts matter, so abbreviate strace's string arguments.
-    trace = out / "syscalls.log"
+    trace = out / ("discovery.log" if discovery else "syscalls.log")
+    calls = SYSCALLS + (",openat,mmap,munmap,close" if discovery else "")
     run = subprocess.run(
         [
             tracer,
@@ -62,7 +82,7 @@ def acquire(root: Path, spec: owners.Scenario, out: Path) -> dict[str, Any]:
             "-s",
             "1",
             "-e",
-            "trace=" + SYSCALLS,
+            "trace=" + calls,
             "-o",
             trace,
             *(arg for k, v in env.items() for arg in ("-E", f"{k}={v}")),
@@ -78,6 +98,17 @@ def acquire(root: Path, spec: owners.Scenario, out: Path) -> dict[str, Any]:
         trace.is_file() and trace.stat().st_size > 0,
         run.stderr.decode(errors="replace"),
     )
+    if discovery:
+        # Keep the prior receipt as a projection of the same process.
+        full = trace.read_bytes()
+        trace = out / "syscalls.log"
+        trace.write_bytes(
+            b"".join(
+                line
+                for line in full.splitlines(keepends=True)
+                if not line.startswith((b"openat(", b"mmap(", b"munmap(", b"close("))
+            )
+        )
     (out / "loader.log").write_bytes(run.stderr)
     meta = dict(
         case=spec.name,
@@ -85,6 +116,8 @@ def acquire(root: Path, spec: owners.Scenario, out: Path) -> dict[str, Any]:
         loader_sha256=hashlib.sha256(run.stderr).hexdigest(),
         syscalls_sha256=hashlib.sha256(trace.read_bytes()).hexdigest(),
     )
+    if discovery:
+        meta["discovery_sha256"] = hashlib.sha256(full).hexdigest()
     (out / "capture.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="ascii"
     )
