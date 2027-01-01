@@ -375,15 +375,28 @@ leave a sharp 32-bit gap for a transient word. The next-probe theorem
 covers arbitrary families of infinite serialized schedules. Silence
 cannot in general be certified by a finite prefix of actions.
 
-**Next loader milestone.** Connect actual ordinary-file loading to
-this history. Retain the identity of each open description through
-the final access. Measure file writes, private stores and mappings
-in their real order, including those before lookup and during binding.
-Prove that the observed inputs cover each read from current memory or
-produce an explicit unsupported case. Check a fixed executable with
-both a clean alias and a detached page, including a restored mutation.
-An edit that changes the binding or relocation plan must trigger a new
-derivation. Establish progress independently of successful capture.
+**A complete suite for one client contract.** In `formal/TIMED.md` the
+same client opens two local readers of an ordinary provider. The model
+allows arbitrary finite sequences of publications, paired writes,
+opens, reads and closes. Eleven probes suffice for preservation of every
+successful finite history. Seven apply to the archived files and occur
+in the Linux logs. The same criterion handles all successful paths of
+adaptive clients, including silent infinite internal steps. Calls still
+complete atomically. Four builds independently reproduce the counterexample
+to the ten cold probes. At the relocation level a separate theorem
+recomputes the next step after backing edits and distinguishes a changed
+store, a changed stop and leaving the decoder's domain.
+
+**Next loader milestone.** Relate actual cache fill and each subsequent
+glibc metadata fetch to the private memory at that instant. Preserve the
+identity of each open description through the final access. Include
+changes before lookup and during binding. Exhibit an observed changed
+plan or a justified unsupported case. Show which earlier stores survive
+a failed open, when a new group can observe them and whether rollback
+preserves the old provider. Connect a single instruction trace of both
+readers and the calling client to that history. Prove progress through
+silent steps independently of successful capture. Recheck the finite
+suite after adding any new observation or possible state.
 Treat executable mappings, truncation, SIGBUS, partial last pages, BSS,
 protection failures and failed cache lookups as distinct obligations.
 

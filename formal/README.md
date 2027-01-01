@@ -129,6 +129,15 @@ the last effective change between any two probes at one address.
 [LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
 answer from the absence of the next probe on an infinite schedule.
 
+**When are the tests complete?** [Repeated local opens](TIMED.md)
+allow publications and data writes between commands of one fixed client.
+[TimedSuite](lean/AbiLean/TimedSuite.lean) reduces preservation of all
+successful finite histories to eleven probes for two readers and five
+provider keys. [TimedBasis](lean/AbiLean/TimedBasis.lean) relates the
+result to measured prefixes. [TimedClosed](lean/TimedClosed.lean)
+separately compares relocation stores and the terminal decision after
+edits between metadata reads.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -144,6 +153,7 @@ bash ../experiments/seal_kernel.sh --reuse-phase
 bash ../experiments/discover_kernel.sh --reuse-seal
 bash ../experiments/origin_kernel.sh --reuse-discover
 bash ../experiments/lifetime_kernel.sh --reuse-origin
+bash ../experiments/timed_kernel.sh --reuse-lifetime
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -157,8 +167,9 @@ the earlier data certificates. See the native replay commands for
 [post-binding snapshots](LOADER_PHASES.md#reproduce),
 [ordered startup events](STARTUP_EVENTS.md#reproduce),
 [file discovery](DISCOVERY.md#reproduce),
-[retained objects](ORIGIN.md#reproduce) and
-[private mappings](LIFETIME.md#reproduce). When checking a profile
+[retained objects](ORIGIN.md#reproduce),
+[private mappings](LIFETIME.md#reproduce) and
+[repeated opens](TIMED.md#reproduce). When checking a profile
 on its own, omit the reuse flag to build its dependencies first.
 The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
@@ -169,6 +180,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`TIMED.md`](TIMED.md) | Complete suite for two repeated readers, Linux counterexample to cold tests and changed relocation decisions |
 | [`LIFETIME.md`](LIFETIME.md) | Ordinary file histories, exact source bytes, last effective changes, restored values and silent schedules |
 | [`ORIGIN.md`](ORIGIN.md) | Retained objects, ordered descriptor use, 24 views with a provider, and exact limits of file attribution |
 | [`DISCOVERY.md`](DISCOVERY.md) | Ordered directory search, ELF link maps, two file mappings per DSO, 26 views and a limit on file identification |

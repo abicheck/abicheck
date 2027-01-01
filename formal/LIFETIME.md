@@ -202,8 +202,10 @@ in-file byte accesses exclude truncation, partial last-page padding,
 SIGBUS, protection faults, races, failed opens, arbitrary hardware effects
 and recovery in a faulting process. A map records a successful placement.
 The model does not predict address allocation or every flag check.
-Real mutable-file dynamic linking, translation from arbitrary C/C++ source,
-and the effect of unseen loader instructions remain open.
+[Repeated local opens](TIMED.md) extend the experiment to two actual
+readers with serialized changes of an ordinary provider. General dynamic
+linking, translation from arbitrary C/C++ source and the effects of
+unseen loader instructions remain open.
 
 ## Reproduce
 

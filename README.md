@@ -471,6 +471,14 @@ all 1,472 pairs of probes at a common address. In 272 pairs a value
 changed and came back. Even two identical snapshots allow every 32-bit
 intermediate word when the intervening write values are hidden.
 
+[Two readers and one replaceable provider](formal/TIMED.md) give a case
+where short tests cover **every successful finite command sequence**
+in the model. Eleven probes suffice across admitted families. Seven
+apply to the archived baseline. Lean checks that the Linux transcripts
+contain those seven prefixes. In a separate counterexample the ten
+cold checks pass, yet the same write before opening makes B return 6
+with one provider and 27 with the other.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. It also reports how many classes passed every
