@@ -180,6 +180,25 @@ values, refusals or nonterminating executions are permitted.
   and `SourceProjection.no_uniform_suite`. [The projection criterion](SYSV_PROJECTION.md)
   explains how to disprove a proposed summary with a collision.
 
+## Exact domain for local explanations
+
+[CoverageMaximum.maximal_iff](lean/AbiLean/CoverageMaximum.lean)
+characterizes the largest domain for a fixed translation and observation
+policy. It requires extraction, both inclusions of observations and
+relative closure of the target traces. [CoverageBranching](lean/AbiLean/CoverageBranching.lean)
+derives closure from finitely many successors per visible event with
+every infinite path admitted. [CoverageFrontier](lean/AbiLean/CoverageFrontier.lean)
+exhibits a missing infinite behavior with no finite separating prefix.
+[The general contract](COVERAGE_BOUNDARY.md) distinguishes this boundary
+from the information needed for one verdict and from finite testability.
+
+For the current registry the 3,786 rows without a recorded pass split
+into 41 open comparisons, 3,180 unmodeled rows without a detected
+schedule conflict, and 565 conflicts. If all nonconflicting rows pass
+with the denominator fixed, the ceiling **without resolving conflicts**
+is 21,872 of 22,437 variants and 367 of 405 classes. This conditional
+ceiling says nothing about completeness for other programs.
+
 ## What would establish full coverage
 
 Choose a domain independently of the checker. For example, include an old

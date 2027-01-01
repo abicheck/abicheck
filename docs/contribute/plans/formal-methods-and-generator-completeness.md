@@ -173,6 +173,55 @@ open premises. `formal/RELAY_GRAPH.md` specifies the current executable
 profile and replay. These are development artifacts. The product has
 no runtime Lean dependency.
 
+### What qualifies as a complete profile
+
+The general theorems in `formal/COVERAGE_BOUNDARY.md` are now checked
+in Lean. For a fixed extractor and model, `CoverageMaximum.maximal_iff`
+characterizes the exact domain for faithful translation and finite
+explanations of each missing behavior. `outside_iff` gives the remaining
+obligations. Apply these criteria to each proposed profile before
+counting it as closed.
+
+| Work | Acceptance evidence |
+| --- | --- |
+| Independent domain | State the language version, build, environment, namespace, allowed faults and concurrency. Cover all inputs including parser failures, and prove coverage of overlaps between profiles. |
+| Artifact and source translation | Cover every input and show both observation inclusions for every reached intermediate artifact. Use `CoverageTransfer.compose` to join theorems. If a collision mixes a pass and a loss, separate it with a measurement justified by `CoverageEvidence.repair_iff`. |
+| Progress and nondeterminism | Include refusals, finite events followed by silence, and infinite visible paths. Prove closure relative to the required traces or exhibit the missing limit. Finite branching counts after any hidden steps and requires an argument about admitted infinite paths. |
+| Local causes | For every observable loss, derive an ELF, machine or source-language cause under an independent semantics. Prove the converse. A first lost observation alone does not discharge this obligation. |
+| Testability | Establish an explicit distinguishing suite or a proof-based decision procedure with support and termination. `CoverageLimit.no_adaptive` rules out an unrestricted black-box strategy even for a family of total programs. |
+
+The two-reader profile now has the binary and frozen-result instances.
+The elaborated field-use profile has separate source and rebuilt-result
+instances. The next step is to prove the missing input translations for
+the loader and a specified source subset, keeping new or unsupported
+observations visible in the reports.
+
+### Registry work in parallel
+
+Keep the 22,437 variant denominator stable through reconciliation. The
+following are conditional upper bounds if each stage resolves every
+listed row and all earlier results still hold.
+
+| Stage | Additional rows | Cumulative recorded passes | Classes with all variants passing |
+| --- | ---: | ---: | ---: |
+| Current receipts | 0 | 18,651 | 297 |
+| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 18,692 | 308 |
+| Verify structure layouts, widths and access rules | 405 | 19,097 | 317 |
+| Cover C++ special member selection and deletion | 350 | 19,447 | 326 |
+| Cover template selection and integration | 336 | 19,783 | 326 |
+| Finish other unmodeled rows with no detected conflict | 2,089 | 21,872 | 367 |
+| Resolve 565 C schedule conflicts across 38 classes | 565 | 22,437 | 405 |
+
+Reproduce the open comparisons independently before changing a verdict.
+Decide which conflicts are genuine C tests, require a corrected generator
+or are outside the declared dialect. For any denominator change publish
+the old and new counts and the mapping. In parallel, investigate 8,938
+modeled pairs without a paired pass and 22,474 pairs with no model.
+Preserve the 4,663 existing pair passes. Require the joint result and
+both independent component results. Separate the P0 work on 40 ABI
+families and 12 interactions from source-language inventory and from
+registry counts. A passing row does not close an entire family.
+
 ### Contract and completion test
 
 Fix a client, build and runtime profile, legal inputs, deployment choices

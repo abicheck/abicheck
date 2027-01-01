@@ -479,6 +479,14 @@ contain those seven prefixes. In a separate counterexample the ten
 cold checks pass, yet the same write before opening makes B return 6
 with one provider and 27 with the other.
 
+The [general coverage theorem](formal/COVERAGE_BOUNDARY.md) gives the
+largest domain where a fixed translation preserves observations and
+each lost behavior has a finite distinguishing prefix. It also shows
+why a nondeterministic replacement can match every finite prefix and
+still lose an infinite behavior. The theorem applies to the declared
+semantics. Proving that the Linux implementation realizes those rules
+is a separate obligation.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. It also reports how many classes passed every

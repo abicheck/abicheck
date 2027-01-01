@@ -43,6 +43,13 @@ word. All six labels are necessary with reader and observation preserved.
 This is a classification of first answers. Different internal causes of
 one answer can share its label.
 
+[CoverageBinary.binary](lean/AbiLean/CoverageBinary.lean) proves that
+when the contract retains successful commands and hides returned numbers,
+the ten cold checks of open availability decide preservation. The generated
+`TimedTables.separates` checks that replacing the original by the new
+provider preserves this binary contract but loses a required returned
+value. Both results instantiate the [general theory](COVERAGE_BOUNDARY.md).
+
 ### Why eleven probes suffice
 
 [TimedSuite.complete_iff](lean/AbiLean/TimedSuite.lean) is uniform over

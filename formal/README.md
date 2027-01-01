@@ -129,6 +129,14 @@ the last effective change between any two probes at one address.
 [LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
 answer from the absence of the next probe on an infinite schedule.
 
+**How far can a proof extend?** The [general boundary](COVERAGE_BOUNDARY.md)
+separates extraction, both observation inclusions and the existence of
+finite distinguishing prefixes. It includes a finite-branching theorem,
+an explicit missing infinite behavior, optimal verdicts for incomplete
+evidence and an adaptive testing limit. [CoverageSource](lean/AbiLean/CoverageSource.lean)
+and [CoverageBinary](lean/AbiLean/CoverageBinary.lean) instantiate the
+framework on different inputs.
+
 **When are the tests complete?** [Repeated local opens](TIMED.md)
 allow publications and data writes between commands of one fixed client.
 [TimedSuite](lean/AbiLean/TimedSuite.lean) reduces preservation of all
@@ -154,6 +162,7 @@ bash ../experiments/discover_kernel.sh --reuse-seal
 bash ../experiments/origin_kernel.sh --reuse-discover
 bash ../experiments/lifetime_kernel.sh --reuse-origin
 bash ../experiments/timed_kernel.sh --reuse-lifetime
+bash ../experiments/coverage_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -180,6 +189,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`COVERAGE_BOUNDARY.md`](COVERAGE_BOUNDARY.md) | Greatest domain for exact translation and local explanations, finite tests and missing infinite observations |
 | [`TIMED.md`](TIMED.md) | Complete suite for two repeated readers, Linux counterexample to cold tests and changed relocation decisions |
 | [`LIFETIME.md`](LIFETIME.md) | Ordinary file histories, exact source bytes, last effective changes, restored values and silent schedules |
 | [`ORIGIN.md`](ORIGIN.md) | Retained objects, ordered descriptor use, 24 views with a provider, and exact limits of file attribution |
