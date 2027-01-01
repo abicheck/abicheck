@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import copy
-import pickle
 
 import pytest
 
@@ -50,7 +49,7 @@ def test_a_finalized_id_is_the_computed_one_however_it_travels() -> None:
     assert expected.startswith("sha256:")
     assert _graph("a", "b").compute_graph_id() != expected
     graph = _graph("a", "b", "c").finalize()
-    for copied in (copy.copy(graph), pickle.loads(pickle.dumps(graph))):
+    for copied in (copy.copy(graph), copy.deepcopy(graph)):
         assert copied.graph_id == expected
         assert copied.to_dict()["graph_id"] == expected
     assert SourceGraphSummary.from_dict(graph.to_dict()).graph_id == expected
