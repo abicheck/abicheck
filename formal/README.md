@@ -11,6 +11,7 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 
 | Path | What |
 |---|---|
+| [`DSO_SCOPE.md`](DSO_SCOPE.md) | Ordered ELF lookup, interposition, nondeterministic scopes and the limits of finite evidence for divergence |
 | [`DSO_REPLACEMENT.md`](DSO_REPLACEMENT.md) | A frozen client, one versioned shared library and an eager relocation through PLT, GOT and RET |
 | [`ELF_PROJECTION.md`](ELF_PROJECTION.md) | Complete static ELF byte lists, a checked loader and direct call through RET, and a native Linux cross-check |
 | [`SYSV_PROJECTION.md`](SYSV_PROJECTION.md) | When a projection preserves client failures, with a checked pair of MOV encodings, a direct source-read fragment and a GCC/G++ replay |

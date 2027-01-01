@@ -226,6 +226,12 @@ jobs:
           lake build
           lake env lean ElfInspect.lean
           lake env lean DsoInspect.lean
+          lake env lean DsoScopeAudit.lean
+
+      - name: Compare ordered lookup and binding with the native loader
+        run: |
+          set -euo pipefail
+          python3 -m formal.experiments.dso_scope --out "$RUNNER_TEMP/loader-scope" --check-lean
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -983,7 +989,9 @@ jobs:
           python -m formal.experiments.dso_replacement \
             --out "$RUNNER_TEMP/dso" --lean "$RUNNER_TEMP/language/DsoImages.lean"
           diff -u formal/lean/AbiLean/DsoImages.lean "$RUNNER_TEMP/language/DsoImages.lean"
+          python -m formal.experiments.dso_windows --out "$RUNNER_TEMP/dso-windows"
           for lang in c17 c++17; do
+            cp "$RUNNER_TEMP/dso-windows/$lang/windows.json" "$RUNNER_TEMP/language/windows-$lang.json"
             cp "$RUNNER_TEMP/dso/$lang/receipt.json" "$RUNNER_TEMP/language/dso-$lang.json"
           done
       - name: Compare compiler and checker observations
