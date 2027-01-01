@@ -349,6 +349,15 @@ import AbiLean.DiscoverExit
 import AbiLean.DiscoverFootprint
 import AbiLean.DiscoverFormat
 import AbiLean.DiscoverHandles
+import AbiLean.OriginAlternate
+import AbiLean.OriginLast
+import AbiLean.OriginMapping
+import AbiLean.OriginPlan
+import AbiLean.OriginReceipt
+import AbiLean.OriginStore
+import AbiLean.OriginTag
+import AbiLean.OriginTrace
+import AbiLean.OriginUnique
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap
