@@ -25,7 +25,7 @@ class DerivedGraphId:
     #: What ``finalize`` assigns.
     DERIVE = "\0derive"
 
-    def __get__(self, graph: Any, owner: type | None = None) -> str:
+    def __get__(self, graph: Any, _owner: type | None = None) -> str:
         if graph is None:
             return ""  # the dataclass default: no id before ``finalize``
         value: str = graph.__dict__[_SLOT]
