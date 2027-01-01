@@ -505,7 +505,7 @@ Extract an ABI snapshot from a native binary (ELF, PE, or Mach-O).
 | `headers` | `list[Path] \| None` | `None` |
 | `includes` | `list[Path] \| None` | `None` |
 | `version` | `str` | `''` |
-| `lang` | `str` | `'c++'` |
+| `lang` | `str \| None` | `'c++'` |
 | *(keyword-only below)* | | |
 | `lang_explicit` | `bool` | `False` |
 | `pdb_path` | `Path \| None` | `None` |

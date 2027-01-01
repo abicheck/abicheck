@@ -156,7 +156,7 @@
       "abicheck/extract/headers/castxml/callback_noexcept.py": "317c2a8acd15a17cdc6fca78f49af2fc8871f890c41a9f50b5dde2051f3cc665",
       "abicheck/extract/headers/castxml/calling_convention.py": "4b2fd14769099090977c29862e70753e465637e0dfc66feb155403add5be4dcc",
       "abicheck/extract/headers/castxml/clang_semantics.py": "5df67678491f21bb1f538e58e34c16fe977ac97e59a4efafd0516c8f54147979",
-      "abicheck/extract/headers/castxml/clang_semantics_join.py": "df024348b464b648696b82b2750172349d9b5d47b5326ebd64004d9f652394ea",
+      "abicheck/extract/headers/castxml/clang_semantics_join.py": "9d6fd5aacace57b6535b6f01b341176f5a1d7c75907faa20595fc35badc83dbe",
       "abicheck/extract/headers/castxml/context.py": "9c4aefc48367a2fb006843e9383aca71849842e8d1b6781b1fe16742299fdb04",
       "abicheck/extract/headers/castxml/cxx_header_evidence.py": "3447c0ffb2e0814b56e11f45ff3ed30d22cdd7dbd22bf01e90fc35860c504506",
       "abicheck/extract/headers/castxml/data_size.py": "60a39e0ff55b5101fd8c06e32ad1af802343b83875a8befca5b6e451f40ced08",
@@ -193,7 +193,7 @@
       "abicheck/extract/headers/castxml/resolved_slots.py": "6aef82023fb921c75afe78f76f2f3488b55a8b132be93c46925e6a8e8c8698e7",
       "abicheck/extract/headers/castxml/return_by_value.py": "abc15501dad2277d55fd93cfd763b8fb39a4a53941a9a9869bf6e16e0a0876b6",
       "abicheck/extract/headers/castxml/scope.py": "41cecc8dd996c10a58c022e5dca4003cce9d7775adf674b339cc199fb59297c7",
-      "abicheck/extract/headers/castxml/shared_clang_tree.py": "df622d3d138ed1eb43c74716bbbbbdc0b9b6dbc8c2d04fafacdde482131d0ccc",
+      "abicheck/extract/headers/castxml/shared_clang_tree.py": "df948b7dd5c4267efc073dcb4371c9615444c00a600c98bdfa214c0093c86524",
       "abicheck/extract/headers/castxml/source_contracts.py": "fe83ac36d73d1005712352bdab74c5f392bf66b679ca2940dba9649526042c8d",
       "abicheck/extract/headers/castxml/specialization.py": "3f9f021672df1b84de42bc8de5f3c915508b3f3850e0a8acbaa80a3dee04c6f3",
       "abicheck/extract/headers/castxml/specialization_completion.py": "26a3b82be66dcee1647d3a88bab3a06c0981d492e5d64026a6796282afb4b5e3",
@@ -475,10 +475,10 @@
       "abicheck/workflows/dump/native.py": "2b40d9dbd596745be25545c74e0bfee042258312eb736b25c1f40d61a8ad9514",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "c548413d00fb0c080984041cba61782fe4c71ab458a4578e2f4480f0d2874a96",
+    "fingerprint": "de52692e5ec41c04e52ab74b58565ce4cfd5fc4d6ef31df8f94b7fe4c37f19ea",
     "generation": 150,
     "pending_release": true,
-    "reason": "Track AMD64 return state including MMX, GCC bit-field signedness, C linkage, MinGW time aliases, platform data identities, C++ parameter and header joins and Darwin names."
+    "reason": "Track AMD64 return state including MMX, GCC bit-field signedness, C linkage, MinGW time aliases, platform data identities, C++ parameter and header joins Darwin names and coordinated AST publication across CastXML joins."
   },
   "resolver": {
     "files": {

@@ -580,12 +580,9 @@ def join_clang_semantics(
             root, payload.get("declaration_rows"), local_ids=local_ids
         )
         return _with_semantics(root, mention_files, *cached)
-    # The header graph's clang may be parsing these headers right now.
     handoff = current_ast_handoff()
     tree = clang_tree or SharedClangTree()
     try:
-        if handoff is not None:
-            handoff.wait_stored()
         with cache_dep_manifest.recording() as clang_parse:
             clang_root, _kind, _force_cpp = tree.acquire(
                 clang_header_dump,

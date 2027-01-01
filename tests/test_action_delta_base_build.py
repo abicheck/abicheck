@@ -209,7 +209,18 @@ _COMPARISON_ONLY = {
     "-v",
     "--help",
     "--help-all",
+    "--help-json",
+    "--help-topic",
 }
+
+
+@pytest.mark.parametrize("command", ["dump", "compare"])
+@pytest.mark.parametrize("args", [("--help-json",), ("--help-topic", "list")])
+def test_discovery_exits_before_extraction(command: str, args: tuple[str, ...]) -> None:
+    # Neither side needs a binary or a base-dump invocation to show help.
+    result = CliRunner().invoke(main, [command, *args])
+    assert result.exit_code == 0, result.output
+    assert result.stdout.strip()
 
 
 def _cli_options(command: str) -> set[str]:

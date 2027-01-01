@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ....storage.ast_handoff import current_ast_handoff
 from ....storage.header_ast_cache import _ast_memo_slot
 from ... import cache_dep_manifest
 
@@ -53,6 +54,11 @@ class SharedClangTree:
             for manifest in self._deps:
                 cache_dep_manifest.note(manifest)
             return self._dump
+        # The vector and variable-template joins can ask before the semantic
+        # join. Let the graph publish its document before any of them looks
+        # in the cache, or they can start a second clang on the same headers.
+        if handoff := current_ast_handoff():
+            handoff.wait_stored()
         stored_as: list[str] = []
         with cache_dep_manifest.recording() as recorded:
             dump = clang_header_dump(

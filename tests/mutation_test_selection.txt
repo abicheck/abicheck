@@ -167,6 +167,7 @@ tests/test_cli_compare_stored_versioned_member_pairing.py
 tests/test_cli_compare_summary.py
 tests/test_cli_compare_variant_selection.py
 tests/test_cli_contract.py
+tests/test_cli_corrections.py
 tests/test_cli_coverage.py
 tests/test_cli_coverage_extra.py
 tests/test_cli_export_grammar.py
