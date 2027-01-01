@@ -158,7 +158,10 @@ EXEMPTION_CEILINGS: dict[str, int] = {
     # an enumeration constant as a template argument (uninstantiated_records).
     # 174: plus the operators and qualifiers in the declarator of a pointer to a
     # callable (compare/callable_pointee_cv).
-    "spelling": 253,
+    # 255: plus two lexers over C++ text that read no particular name: the next
+    # bracket or operator token (compare/template_surface) and the identifiers
+    # of a spelling (compare/type_name_boundary).
+    "spelling": 255,
     # 44: the merge with main brought model/symbol_ownership.py into the scan
     # (main made it the vocabulary owner) and main's shared
     # match_frozen_namespace -- both one pre-existing `_Z` mangling check.

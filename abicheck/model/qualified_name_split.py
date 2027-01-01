@@ -123,7 +123,8 @@ def is_inline_abi_namespace_segment(segment: str) -> bool:
 
 
 _SCOPE_MARK = _re.compile(r"[<>]|::")
-_ANGLE = _re.compile(r"[<>]")
+#: A template bracket, for the scanners that go from one to the next.
+ANGLE = _re.compile(r"[<>]")
 
 
 def outside_angles(text: str) -> str:
@@ -133,7 +134,7 @@ def outside_angles(text: str) -> str:
         return text.replace(">", "")
     out: list[str] = []
     depth = start = 0
-    for mark in _ANGLE.finditer(text):
+    for mark in ANGLE.finditer(text):
         if depth == 0:
             out.append(text[start : mark.start()])
         depth = depth + 1 if mark.group() == "<" else max(depth - 1, 0)

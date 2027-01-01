@@ -30,6 +30,8 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
+from ..model.qualified_name_split import ANGLE
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -66,9 +68,8 @@ _ABI_TAG_RE = re.compile(r"\[abi:[^\]]*\]")
 _OPERATOR_SYMBOL_RE = re.compile(r"\boperator\s*(?:<=>|<<=|>>=|<<|>>|<=|>=|->\*?|<|>)")
 
 
-#: What the scan below stops at: outside every list, and inside one.
+#: What the scan below stops at outside every list; inside one, ``ANGLE``.
 _TOP_LEVEL_ANGLE = re.compile(_OPERATOR_SYMBOL_RE.pattern + r"|[<>]")
-_ANGLE = re.compile(r"[<>]")
 
 
 @memoized(maxsize=1 << 16)
@@ -85,7 +86,7 @@ def strip_template_args(name: str) -> str:
         token = m.group()
         if token == "<":
             depth = 1
-            for angle in _ANGLE.finditer(name, pos):
+            for angle in ANGLE.finditer(name, pos):
                 depth += 1 if angle.group() == "<" else -1
                 if depth == 0:
                     pos = angle.end()

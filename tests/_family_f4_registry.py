@@ -489,7 +489,6 @@ HEURISTICS: dict[str, str] = {
     "abicheck.compare.spelling_matcher::SpellingMatcher.occurrences::affix.startswith:word": "spelling",
     "abicheck.compare.template_surface::<module>::re:'\\\\[abi:[^\\\\]]*\\\\]'": "grammar",
     "abicheck.compare.template_surface::<module>::re:'\\\\boperator\\\\s*(?:<=>|<<=|>>=|<<|>>|<=|>=|->\\\\*?|<|>)'": "spelling",
-    "abicheck.compare.template_surface::<module>::re:'[<>]'": "spelling",
     "abicheck.compare.template_surface::<module>::re:_OPERATOR_SYMBOL_RE.pattern + '|[<>]'": "spelling",
     "abicheck.compare.template_surface::_needs_demangle::affix.startswith:'_Z'": "grammar",
     "abicheck.compare.template_surface::_needs_demangle::affix.startswith:'operator'": "spelling",
