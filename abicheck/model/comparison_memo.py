@@ -70,9 +70,10 @@ _MEMO = ScopedCache("abicheck.model.comparison_memo")
 
 
 @contextmanager
-def comparison_memo_scope() -> Iterator[None]:
-    """Open a comparison-lifetime memo scope; join the enclosing one if any."""
-    with _MEMO.scope():
+def comparison_memo_scope(*, own: bool = False) -> Iterator[None]:
+    """Open a comparison-lifetime memo scope; join the enclosing one if any,
+    unless *own* asks for a separate one (a comparison of throwaway snapshots)."""
+    with _MEMO.scope(own=own):
         yield
 
 

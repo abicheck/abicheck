@@ -23,6 +23,7 @@ from ..model.surface_facts import (
     is_export_confirmed_absent,
     is_export_table_only_record,
 )
+from .detection_memo import memoized
 from .template_declarations import record_name
 from .type_name_boundary import occurs_as_identifier
 
@@ -63,19 +64,26 @@ def is_template_instance(function: Function) -> bool:
     )
 
 
-def _exported_instances(side: AliasSide, template: str) -> Iterator[Function]:
+def _exported_instances(side: AliasSide, template: str) -> Iterable[Function]:
     """The instances of the function template *template*, or of a member of a
     class template, that *side*'s headers declare and its library may export."""
+    return memoized(
+        "exported_template_instances",
+        side,
+        None,
+        lambda: _instances_by_template(side),
+    ).get(template, ())
+
+
+def _instances_by_template(side: AliasSide) -> dict[str, list[Function]]:
+    found: dict[str, list[Function]] = {}
     for symbol, function in side.functions.items():
         if is_export_table_only_record(function) or _only_a_copy(function):
             continue
         parsed = entity_name_components(symbol)
-        if (
-            parsed is not None
-            and parsed.template_positions
-            and "::".join(parsed.components) == template
-        ):
-            yield function
+        if parsed is not None and parsed.template_positions:
+            found.setdefault("::".join(parsed.components), []).append(function)
+    return found
 
 
 def _only_a_copy(function: Function) -> bool:

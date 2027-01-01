@@ -56,7 +56,7 @@ class _Scope:
 class ScopedCache:
     """A memo that exists only inside :meth:`scope` (one request or pass).
 
-    Nested scopes join the outermost. Scopes are per execution context: a
+    Nested scopes join the outermost, unless they ask for their own. Scopes are per execution context: a
     worker thread that did not inherit the context computes for itself.
     *pin*, when given, is kept alive by the entry and must be the very
     object a hit was stored for -- the safe way to key on ``id(obj)``.
@@ -70,8 +70,10 @@ class ScopedCache:
         self.stats = register_cache(name, "scoped")
 
     @contextmanager
-    def scope(self) -> Iterator[None]:
-        if self._var.get() is not None:
+    def scope(self, *, own: bool = False) -> Iterator[None]:
+        """*own* opens a new scope even inside another, for work on objects
+        nothing outside reads: what it stored goes when it ends."""
+        if self._var.get() is not None and not own:
             yield
             return
         s = _Scope()

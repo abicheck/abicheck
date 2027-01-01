@@ -399,7 +399,7 @@
     },
     {
       "path": "abicheck/contract_evidence_collect.py",
-      "baseline_lines": 1102,
+      "baseline_lines": 1095,
       "target": "see ADR-061 ownership map",
       "rule": "no_growth",
       "disposition": "migrate",

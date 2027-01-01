@@ -26,6 +26,8 @@ see :func:`is_cxx_class_artifact_symbol`.
 
 from __future__ import annotations
 
+from .execution_cache import memoized
+
 #: Compiler-generated C++ ABI artifacts that belong to a *class* rather than
 #: to a free function or variable, by special-name prefix, with the noun a
 #: report uses for each: Itanium vtables, typeinfo, typeinfo names, VTTs,
@@ -118,6 +120,7 @@ def _skip_class_type(s: str, i: int) -> int:
     return i
 
 
+@memoized(maxsize=131_072)
 def _structor_kind(s: str) -> str | None:
     """``constructor``/``destructor`` when *s* is an Itanium structor, else ``None``.
 

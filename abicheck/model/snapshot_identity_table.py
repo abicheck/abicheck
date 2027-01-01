@@ -59,6 +59,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "ast_special_member_names",
+    "declared_identities",
     "identities_for_snapshot",
 ]
 
@@ -74,6 +75,15 @@ def ast_special_member_names(keys: Iterable[str]) -> frozenset[str]:
         if itanium_structors.locate(name) is not None:
             out.add(name)
     return frozenset(out)
+
+
+def declared_identities(snap: AbiSnapshot) -> SnapshotIdentities:
+    """:func:`snapshot_identities` of the declarations alone, without the
+    export tables, shared across one comparison as
+    :func:`identities_for_snapshot` is."""
+    return comparison_memoized(
+        "declared_identities", snap, lambda: snapshot_identities(snap)
+    )
 
 
 def identities_for_snapshot(

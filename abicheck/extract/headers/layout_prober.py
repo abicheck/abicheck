@@ -30,6 +30,7 @@ import subprocess
 import tempfile
 from collections.abc import Collection, Iterable, Sequence
 from concurrent.futures import as_completed
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -56,22 +57,81 @@ if TYPE_CHECKING:
     from ...compile_context import CompileContext
     from ...model import AbiSnapshot, RecordType
 
-__all__ = ["Containers", "Prober"]
+__all__ = ["Containers", "Prober", "Replies"]
 
 log = logging.getLogger(__name__)
 
 _ANSWER = re.compile(
     r"probe\.\w+:(\d+):\d+: (?:error|warning): .*char \(\*\) ?\[(\d+)\] ?\[(\d+)\]"
 )
-_IN_THE_PROBE = re.compile(r"(?:.*[/\\])?probe\.\w+:")
+#: The compiler indents the source it quotes.
+_DIAGNOSTIC = re.compile(r"\S.*?:\d+:\d+: (error|warning|note): ")
+_IN_THE_PROBE = re.compile(r"(?:.*[/\\])?probe\.\w+:(\d+):")
 # Clang can print MSVC locations even when driven by another frontend.
-_MSVC_LOCATION = re.compile(r"\((\d+),(\d+)\): (?=(?:fatal error|error|warning): )")
+_MSVC_LOCATION = re.compile(
+    r"\((\d+),(\d+)\): (?=(?:fatal error|error|warning|note): )"
+)
 #: The driver refused an option, or a header is not there. ``unknown type name`` in
 #: a line of the probe is about one record.
 _STOPPED = re.compile(r"fatal error: |^(?!.*:\d+:\d+: ).*\berror: ", re.MULTILINE)
 _WORD = re.compile(r"[A-Za-z_]\w*")
 _MOST_RECORDS = 400
 _IS_DEFINED = "<defined>"
+
+
+@dataclass(frozen=True)
+class _Reply:
+    """What one compiler run said."""
+
+    asked: frozenset[str]
+    #: Question to the two numbers that answer it.
+    answers: dict[str, tuple[int, int]]
+    #: Complaints about the headers themselves.
+    errors: frozenset[str]
+    stopped: bool = False
+    #: Whether a question made the compiler read what one of them is about.
+    caused: bool = False
+
+    def covers(self, questions: frozenset[str]) -> bool:
+        """Whether a run with only *questions* would have said the same."""
+        return not self.stopped and (
+            self.asked == questions or (not self.caused and self.asked > questions)
+        )
+
+
+def _header_errors(text: str, first: int) -> tuple[frozenset[str], bool]:
+    """The errors of *text* in the headers, and whether a question can have
+    caused one.
+
+    The compiler follows a complaint about a template with a note at the line that
+    made it instantiate it; the questions start at line *first*. Only the first
+    complaint of one instantiation has the note, and it can be a warning.
+    """
+    errors: set[str] = set()
+    asked = in_header = False
+    for line in text.splitlines():
+        said = _DIAGNOSTIC.match(line)
+        if said is None:
+            continue  # A line of the source can hold any of these words.
+        probe = _IN_THE_PROBE.match(line)
+        if said.group(1) != "note":
+            in_header = probe is None
+            if in_header and said.group(1) == "error":
+                errors.add(line)
+        elif in_header and probe is not None:
+            asked = asked or int(probe.group(1)) >= first
+    return frozenset(errors), asked and bool(errors)
+
+
+@dataclass
+class Replies:
+    """Compiler runs of one header set, for a prober that asks the same later.
+
+    Keyed by everything a run reads: its command line and its includes."""
+
+    runs: dict[tuple[str, ...], _Reply] = field(default_factory=dict)
+    #: Records a prober may ask about.
+    most: int = _MOST_RECORDS
 
 
 class Containers:
@@ -116,8 +176,10 @@ class Prober:
         macros: Sequence[str] = (),
         *,
         first: Collection[str] = (),
+        replies: Replies | None = None,
     ) -> None:
         self._snap = snap
+        self._replies = Replies() if replies is None else replies
         self._headers = [header.resolve() for header in headers]
         self._includes = list(includes)
         self._ctx = compile_ctx
@@ -126,6 +188,8 @@ class Prober:
         self._varied: set[str] = set()
         #: What each line after the includes asks for.
         self._lines: list[tuple[str, str | None] | None] = []
+        #: The same line without its number, to find it in another source.
+        self._questions: list[str] = []
         self._source = "".join(f'#include "{h.as_posix()}"\n' for h in self._headers)
         self._first = len(self._headers) + 1
         known = [
@@ -138,8 +202,8 @@ class Prober:
         ]
         known.sort(key=lambda found: (found[0] not in first, found[0]))
         #: Records beyond the limit, those of *first* last.
-        self.left_out = len(known[_MOST_RECORDS:])
-        for key, record in known[:_MOST_RECORDS]:
+        self.left_out = len(known[self._replies.most :])
+        for key, record in known[: self._replies.most]:
             self._ask_for(key, record)
         self.asks = bool(known)
         #: Macros the last :meth:`measure` found defined in the plain parse.
@@ -147,7 +211,7 @@ class Prober:
         #: The same for every variant, by its options.
         self.defined_with: dict[tuple[str, ...], set[str]] = {}
         #: What the plain parse complained about in the headers themselves.
-        self._usual: set[str] | None = None
+        self._usual: frozenset[str] | None = None
         for macro in macros:
             self._line(f"#ifdef {macro}")
             self._ask(macro, _IS_DEFINED, "1", "1")
@@ -165,14 +229,21 @@ class Prober:
                     size = f"sizeof((({text} *)0)->{f.name})"
                     self._ask(key, f.name, offset, size)
 
-    def _line(self, text: str, asks: tuple[str, str | None] | None = None) -> None:
+    def _line(
+        self,
+        text: str,
+        asks: tuple[str, str | None] | None = None,
+        question: str = "",
+    ) -> None:
         self._lines.append(asks)
+        self._questions.append(question)
         self._source += text + "\n"
 
     def _ask(self, name: str, member: str | None, one: str, two: str) -> None:
         number = len(self._lines)
         text = f"int abicheck_layout_{number} = (char (*)[{one}][{two}])0;"
-        self._line(text, (name, member))
+        question = f"#ifdef {name}" if member == _IS_DEFINED else f"{one}; {two}"
+        self._line(text, (name, member), question)
 
     def measure(
         self, variants: Sequence[tuple[str, ...]], *, without: tuple[str, ...] = ()
@@ -199,52 +270,75 @@ class Prober:
         self, options: tuple[str, ...], without: tuple[str, ...]
     ) -> dict[str, MeasuredLayout]:
         try:
-            with tempfile.TemporaryDirectory(prefix="abicheck-layouts-") as folder:
-                probe = Path(folder) / ("probe.cpp" if self._cpp else "probe.c")
-                probe.write_text(self._source, encoding="utf-8")
-                done = run_bounded(
-                    self._command(probe, options, without),
-                    capture_output=True,
-                    text=True,
-                    errors="replace",
-                    timeout=PROBE_HANG_TIMEOUT_S,
-                )
+            reply = self._reply(options, without)
         except (
             *(OSError, ValueError, subprocess.SubprocessError),
             *(SnapshotError, ValidationError),
         ) as exc:
             log.debug("layout probe with %s failed: %s", options, exc)
             return {}
-        text = _MSVC_LOCATION.sub(r":\1:\2: ", done.stderr or "")
-        if _STOPPED.search(text):
-            log.debug("layout probe with %s stopped: %s", options, text[:2000])
+        if reply.stopped:
             return {}
         plain = not options and not without
-        errors = {
-            line
-            for line in text.splitlines()
-            if " error: " in line and not _IN_THE_PROBE.match(line)
-        }
         if plain:
-            self._usual = errors
-        elif self._usual is not None and errors - self._usual:
+            self._usual = reply.errors
+        elif self._usual is not None and reply.errors - self._usual:
             # ``#error``: nobody can build with this setting.
-            log.debug("the headers reject %s: %s", options, sorted(errors)[:3])
+            log.debug("the headers reject %s: %s", options, sorted(reply.errors)[:3])
             return {}
-        return self._read(text, options, plain=plain)
+        return self._read(reply.answers, options, plain=plain)
+
+    def _reply(self, options: tuple[str, ...], without: tuple[str, ...]) -> _Reply:
+        """The compiler's answers, from an earlier run if one has them all."""
+        asked = frozenset(filter(None, self._questions))
+        with tempfile.TemporaryDirectory(prefix="abicheck-layouts-") as folder:
+            probe = Path(folder) / ("probe.cpp" if self._cpp else "probe.c")
+            command = self._command(probe, options, without)
+            key = (
+                *(part.replace(folder, "") for part in command),
+                *map(str, self._headers),
+            )
+            known = self._replies.runs.get(key)
+            if known is not None and known.covers(asked):
+                return known
+            probe.write_text(self._source, encoding="utf-8")
+            done = run_bounded(
+                command,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=PROBE_HANG_TIMEOUT_S,
+            )
+        text = _MSVC_LOCATION.sub(r":\1:\2: ", done.stderr or "")
+        errors, caused = _header_errors(text, self._first)
+        stopped = _STOPPED.search(text) is not None
+        if stopped:
+            log.debug("layout probe with %s stopped: %s", options, text[:2000])
+        answers: dict[str, tuple[int, int]] = {}
+        for match in _ANSWER.finditer(text):
+            line, one, two = map(int, match.groups())
+            at = line - self._first
+            if 0 <= at < len(self._questions):
+                answers[self._questions[at]] = (one, two)
+        reply = self._replies.runs[key] = _Reply(
+            asked, answers, errors, stopped, caused
+        )
+        return reply
 
     def _read(
-        self, text: str, options: tuple[str, ...], *, plain: bool
+        self,
+        answers: dict[str, tuple[int, int]],
+        options: tuple[str, ...],
+        *,
+        plain: bool,
     ) -> dict[str, MeasuredLayout]:
         found: dict[str, MeasuredLayout] = {}
         members: dict[str, dict[str, list[int]]] = {}
         defined: set[str] = set()
-        for match in _ANSWER.finditer(text):
-            line, one, two = map(int, match.groups())
-            at = line - self._first
-            asked = self._lines[at] if 0 <= at < len(self._lines) else None
-            if asked is None:
+        for asked, question in zip(self._lines, self._questions, strict=True):
+            if asked is None or question not in answers:
                 continue
+            one, two = answers[question]
             record, member = asked
             if member == _IS_DEFINED:
                 defined.add(record)

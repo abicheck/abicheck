@@ -54,10 +54,9 @@ class SharedClangTree:
             for manifest in self._deps:
                 cache_dep_manifest.note(manifest)
             return self._dump
-        # The vector and variable-template joins can ask before the semantic
-        # join. Let the graph publish its document before any of them looks
-        # in the cache, or they can start a second clang on the same headers.
-        if handoff := current_ast_handoff():
+        handoff = current_ast_handoff()
+        if handoff is not None:
+            # The header graph's clang may be parsing these headers right now.
             handoff.wait_stored()
         stored_as: list[str] = []
         with cache_dep_manifest.recording() as recorded:

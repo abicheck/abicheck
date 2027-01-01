@@ -65,6 +65,26 @@ def test_other_inputs_are_another_parse(
     assert tree.stored_as == ["key2"]
 
 
+def test_the_first_reader_waits_for_the_graphs_document() -> None:
+    """Whichever join is first: the vector join did not wait, and a ``dump`` of
+    SVS ran the same clang command twice, 18 s each."""
+    done: list[str] = []
+
+    class Handoff(AstHandoff):
+        def wait_stored(self) -> None:
+            done.append("stored")
+
+    def clang(*args: Any, **kwargs: Any) -> Any:
+        done.append("read")
+        return _Clang()(*args, **kwargs)
+
+    tree = SharedClangTree()
+    with ast_handoff_scope(Handoff()):
+        tree.acquire(clang, _H)
+        tree.acquire(clang, _H)
+    assert done == ["stored", "read"]
+
+
 def test_a_failure_is_not_kept() -> None:
     clang, tree = _Clang(failures=1), SharedClangTree()
     with pytest.raises(SnapshotError):

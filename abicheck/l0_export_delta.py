@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING, cast
 from .compare.detection_memo import detection_memo_scope
 from .compare.export_owner_resolution import special_member_export_coverage
 from .model.change import Change
+from .model.comparison_memo import comparison_memo_scope
 
 if TYPE_CHECKING:
     from .model import AbiSnapshot
@@ -409,7 +410,10 @@ def fold_l0_hard_removals(
     # it back here made a rebuild at -O2 a BREAKING removal, and only while the
     # binaries were still at the paths they were dumped from. When the contract
     # is the export table, the lost export itself is the broken promise.
-    removals = collect_l0_export_delta_from_snapshots(old, new, lang)
+    # Nothing reads the two symbols-only views after it, so what is derived
+    # from them must not stay for the whole comparison.
+    with comparison_memo_scope(own=True):
+        removals = collect_l0_export_delta_from_snapshots(old, new, lang)
     # One scope for the filter: the coverage indexes are built once per side.
     with detection_memo_scope():
         l0_hard_removals = [

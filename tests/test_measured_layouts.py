@@ -704,7 +704,9 @@ def test_windows_layout_diagnostics_respect_header_rejections(
     probe = layout_prober.Prober(
         _parsed_sizes({"Vec": 256}), [tmp_path / "api.h"], [], None, {"Vec"}
     )
-    monkeypatch.setattr(probe, "_command", lambda *args: [])
+    monkeypatch.setattr(
+        probe, "_command", lambda path, options, without: ["clang", *options, str(path)]
+    )
     monkeypatch.setattr(layout_prober, "run_bounded", result)
     assert probe.measure([()]) == [{"Vec": {"size": 256, "align": 32, "fields": {}}}]
     assert probe.measure([("-mavx512f",)]) == [
