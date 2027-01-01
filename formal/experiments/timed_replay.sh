@@ -13,7 +13,7 @@ mkdir -- "$1"
 out=$(cd -- "$1" && pwd -P)
 cd "$(dirname "$0")/../.."
 
-(cd formal/lean && lake build AbiLean.TimedClient AbiLean.TimedTransfer AbiLean.TimedSnapshot)
+(cd formal/lean && lake build AbiLean.CoverageBinary AbiLean.TimedTransfer AbiLean.TimedSnapshot)
 if [[ $2 != --replay ]]; then
   "$python" -B -m formal.experiments.timed_native "$2" "$input" --out "$out/native"
   input=$out/native

@@ -34,7 +34,7 @@ IMAGES = {
 
 HEADER = """\
 /- SPDX-License-Identifier: Apache-2.0 -/
-import AbiLean.TimedClient
+import AbiLean.CoverageBinary
 import AbiLean.TimedSnapshot
 import AbiLean.TimedTransfer
 
@@ -201,6 +201,41 @@ theorem all_clients {gs : TimedSession.Images} {b : TimedSession.Catalog}
     TimedClient.Includes left right images gs ↔ TimedBasis.Replays left right gs logs :=
   TimedClient.replay_iff all new checked seven.2
 
+open CoverageTimed (raw model domain extract demand)
+open CoverageTransfer (Compatible Side LocalWitness)
+
+def providers : CoverageTimed.Families
+  | .old => images
+  | .replacement => TimedContract.replace images .fresh
+
+def tables : CoverageTimed.Tables
+  | .old => catalog
+  | .replacement => TimedContract.replace catalog .fresh
+
+theorem extracted : extract left right providers tables := by
+  intro d
+  cases d
+  · exact all
+  · exact TimedContract.replace_ok all .fresh
+
+theorem admitted : domain left right providers :=
+  CoverageTimed.input_iff.mpr ⟨tables,extracted⟩
+
+/-- All previously possible opens remain available. However, the
+unmodified client's exact-value contract has a local counterexample. -/
+theorem separates :
+    Compatible (raw left right) (demand .binary) providers ∧
+    ¬ Compatible (raw left right) (demand .frozenBehavior) providers ∧
+    ∃ t n k, LocalWitness model (demand .frozenBehavior) providers tables
+      .frozenBehavior .preserve t n k := by
+  have opened := (CoverageTimed.binary extracted).mpr (by decide +kernel)
+  have changed : ¬ Compatible (raw left right) (demand .frozenBehavior) providers := by
+    rw [CoverageTimed.suite extracted]
+    decide +kernel
+  exact ⟨opened,changed,(CoverageTimed.complete admitted extracted _).mp changed⟩
+
+#print axioms admitted
+#print axioms separates
 #print axioms all_clients
 #print axioms cold_insufficient
 #print axioms contrast
