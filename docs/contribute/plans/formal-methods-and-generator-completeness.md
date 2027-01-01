@@ -215,7 +215,7 @@ the cross-component cases have been checked.
 | --- | --- | --- |
 | 1. Discovery and scope | A frozen mapping from directories and names to object IDs and bytes. The first hit wins. Reversing directories with the same SONAME can change both results and admission. | Model object reuse, aliases, namespace and path expansion, cache decisions and search errors. Compare two paths to one loaded image with two distinct images and test missing transitive dependencies. |
 | 2. Symbol and version resolution | Strong versioned imports and a first eligible definition per symbol. An earlier leaf can supply missing names. A missing required version still stops the load. | Extend to multiple earlier objects, GNU hash traversal, default versions, weak and hidden definitions. Prove agreement with independent lookup rules and check a transcript where the winning object changes on just one request. |
-| 3. Relocations and data | Checked startup adjustments to PT_DYNAMIC, cached lookups and eager binding with six or eight relocation writes. Exact checks of scheduled reads and raw snapshots of file-backed bytes. | Collect ordered read, write and permission events during glibc startup and partial failure. Derive the permitted schedules from the loader. Split page policies by owner and between calls. Extend separately to overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO. |
+| 3. Relocations and data | Adjustments to PT_DYNAMIC, cache choices, eager binding, snapshots and ordered RELRO events. All ten address-free startup sequences are realized. | Derive store intervals and cache visits from an independent loader semantics. Verify search and mapping prefixes. Cover multiple RELRO pages and independent changes to page access. Extend separately to overlapping stores, COPY, TLS, IFUNC, lazy binding and constructors. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -310,25 +310,36 @@ universal obligation over an infinite choice set. Extend this distinction
 to execution sets with divergence, then state which membership and
 fairness conditions can be verified independently.
 
-**Next loader milestone.** Prove which order and cache policy a specified
-loader actually implements. `PhaseLimits.orders_iff` shows why even a
-complete file-backed snapshot cannot choose between the successful
-permutations in this model. Record ordered events during startup, with
-the exact loader version and initial scope. Use an ordinary run, a
-split provider, the adjacent control and a partial refusal. Include
-the debugger update, version checks, slot writes, last table use
-and the transition to read-only pages. Align loads with the bytes
-available at that step. Prove preservation of each visible event and
-progress through internal steps, or identify a first divergent load
-and whether it reaches the client. Check unsupported cases explicitly.
-Then add more providers and independent page policies.
+**Ordered startup checked in Lean.** The profile in
+`formal/STARTUP_EVENTS.md` checks version diagnostics, binding winners,
+the read-only range from the actual program headers and its position
+in the diagnostic stream. It includes the 40 early refusals for which
+no constructor produced a snapshot. The 100 traces cover the same
+configurations as the previous series. The ten possible sequences of
+marks have an independent proof of coverage and attainment on raw ELF
+files. The seven labels for the first difference apply only if the
+ordered marks are part of the contract. Equal marks allow all 2⁶⁴
+return pairs, and different marks can leave the report unchanged.
+
+**Next loader milestone.** Connect directory search and creation of
+the link map to the prefix that precedes the verified stderr suffix.
+Use the same basename in two directories, a missing transitive file,
+a previously loaded object and a failed first candidate. Compare
+chosen file identity and mapped ranges independently. Then model
+internal loader steps using a fixed implementation and build. Check
+the order of the debugger update, actual cache reads and individual
+RELATIVE, GLOB_DAT and JUMP_SLOT stores around protection operations.
+The present protocol assumes when hidden stores can occur. Derive
+those intervals or produce a counterexample. Prove progress through
+silent steps as well as preservation of the visible events. Retain
+the ordinary, split-provider, adjacent and partial-refusal cases.
 
 **Order and lifetime.** `PageOrder.stable_iff` already checks whether a
 backed read is invariant under all permutations of eight-byte writes.
 The loader profile still requires disjoint writes. Specify which
 overlapping writes are legal and which orders Linux permits before
-using the general swap witness. Model relocation, permission changes
-and constructor writes as distinct stages. Then compose a read with
+using the general swap witness. Extend the single-page transition to
+multiple regions and constructor writes. Then compose a read with
 a forwarding cycle and compare a refusal, a fault, a return and an
 infinite path in one execution relation. Reprove input coverage,
 observation equivalence and irredundancy at each extension.

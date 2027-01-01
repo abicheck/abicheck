@@ -263,8 +263,9 @@ The complete CLI comparison is a separate replay.
   to instrumentation, actual RELRO transitions and post-entry mutation
   require separate evidence.
 * Equivalence to glibc's actual lookup code, per-read timing and internal
-  writes remains open. The next comparison needs ordered evidence from
-  startup through failure or first entry, including dynamic pointer
-  changes, cached lookups and permission changes. Generic GNU hash,
+  writes remains open. A separate [ordered replay](STARTUP_EVENTS.md)
+  captures version checks, binding diagnostics and protection operations
+  through a refusal or the end of initialization. It leaves the internal
+  store and cache schedule open. Generic GNU hash,
   default versions, IFUNC, TLS, lazy binding and concurrency are outside
   this contract.

@@ -12,6 +12,7 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
 | Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
 | Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
+| Which pages have already become read-only at a failed lookup? | [Ordered diagnostics, page protection and ten possible startup sequences](STARTUP_EVENTS.md) |
 | What does a snapshot of a loaded process establish? | [Dynamic pointer adjustment, all file-backed bytes and the limits of reconstruction](LOADER_PHASES.md) |
 | Can a prior relocation change the tables used by a later lookup? | [Live metadata reads, partial writes and a check for changed bytes](LIVE_RELOCATION.md) |
 | Can the loader choose another file or resolve the two pointers in different libraries? | [Directory search and competing providers](OWNER_SELECTION.md) |
@@ -83,6 +84,15 @@ permutation of successful relocation stores explains the same snapshot
 under this contract. Establishing glibc's actual order requires other
 measurements.
 
+**Checking early refusals.** [Startup events](STARTUP_EVENTS.md)
+add the actual GNU_RELRO ranges and a model of successful protection
+calls. [SealNames](lean/AbiLean/SealNames.lean) checks the fixed import
+spellings, diagnostic suffix and every protection offset against the
+numerical syscall stream. [SealClosed](lean/SealClosed.lean) identifies
+exactly ten sequences after erasing addresses and the client report.
+[SealSharp](lean/SealSharp.lean) proves that adding an unused earlier
+provider changes the sequence while preserving the report.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -94,6 +104,7 @@ bash ../experiments/alias_kernel.sh
 bash ../experiments/owner_kernel.sh --reuse-alias
 bash ../experiments/live_kernel.sh --reuse-owner
 bash ../experiments/phase_kernel.sh --reuse-live
+bash ../experiments/seal_kernel.sh --reuse-phase
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -103,8 +114,9 @@ the earlier data certificates. See the native replay commands for
 [page faults](PAGE_ACCESS.md#reproduce),
 [shared reads](SHARED_READS.md#reproduce),
 [provider selection](OWNER_SELECTION.md#reproduce),
-[live relocation](LIVE_RELOCATION.md#reproduce) and
-[post-binding snapshots](LOADER_PHASES.md#reproduce). When checking a profile
+[live relocation](LIVE_RELOCATION.md#reproduce),
+[post-binding snapshots](LOADER_PHASES.md#reproduce) and
+[ordered startup events](STARTUP_EVENTS.md#reproduce). When checking a profile
 on its own, omit the reuse flag to build its dependencies first.
 The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
@@ -115,6 +127,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`STARTUP_EVENTS.md`](STARTUP_EVENTS.md) | Ten address-free startup histories, seven first differences, RELRO and evidence at a partial refusal |
 | [`LOADER_PHASES.md`](LOADER_PHASES.md) | Startup changes in PT_DYNAMIC, scheduled reads, final memory and a proof of what order information is lost |
 | [`LIVE_RELOCATION.md`](LIVE_RELOCATION.md) | Fetches from current memory, exact byte checks, partial relocation traces and a linked boundary case |
 | [`OWNER_SELECTION.md`](OWNER_SELECTION.md) | Directory permutations, version admission, competing providers, first changed bytes and limits of observation |

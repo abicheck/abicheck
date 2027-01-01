@@ -436,6 +436,14 @@ every captured file-backed byte with the model at the observed addresses.
 The same final bytes can result from different relocation orders. Lean
 proves exactly which orders the snapshot leaves possible in this profile.
 
+[Ordered startup events](formal/STARTUP_EVENTS.md) also cover failures
+before the client runs. Lean checks which pages have already become
+read-only when a symbol is missing. The two-reader profile has exactly
+ten sequences of version checks, binding results and protection events
+when addresses are omitted. The same sequence can precede every pair
+of 32-bit results. A client that depends on those values needs a
+separate check.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
