@@ -18,7 +18,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 - Total kinds: **512**
 - Kinds with at least one real source: **512**
 - Kinds backed by a compiled fixture (catalog `expected_kinds` or an edit-corpus `verified_floor`; ledger `scripts/changekind_fixture_ledger.json`): **361**
-- Kinds per source: catalog 162, field_shapes 11, integration 442
+- Kinds per source: catalog 162, field_shapes 11, integration 443
 
 | Tier | Kinds | Zero-source |
 |---|---:|---:|
@@ -59,7 +59,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_soname_skew` | BREAKING | 1 | 0 | 3 |
 | `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 1 |
 | `cet_protection_improved` | COMPATIBLE | 0 | 0 | 2 |
-| `cet_protection_weakened` | RISK | 1 | 0 | 0 |
+| `cet_protection_weakened` | RISK | 1 | 0 | 1 |
 | `common_symbol_risk` | COMPATIBLE | 0 | 0 | 1 |
 | `compat_version_changed` | BREAKING | 0 | 0 | 1 |
 | `consumer_required_symbol_removed` | BREAKING | 0 | 0 | 1 |
@@ -280,7 +280,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 38 |
+| `func_params_changed` | BREAKING | 5 | 1 | 39 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
 | `func_return_changed` | BREAKING | 5 | 0 | 31 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |
