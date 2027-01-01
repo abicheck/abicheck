@@ -371,6 +371,9 @@ import AbiLean.TimedBreak
 import AbiLean.CoverageMaximum
 import AbiLean.CoverageEvidence
 import AbiLean.CoverageLimit
+import AbiLean.HeaderSuite
+import AbiLean.HeaderUnseen
+import AbiLean.HeaderScalar
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap
