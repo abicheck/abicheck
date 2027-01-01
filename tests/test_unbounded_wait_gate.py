@@ -64,6 +64,10 @@ ALLOWED_UNBOUNDED: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "reaps a forked child whose only work is one atomic cache-entry write, which ends or dies; a bound would leave a zombie and a half-written temp",
     ),
+    ("abicheck/extract/headers/early_layouts.py", "self._job.result()"): (
+        1,
+        "the job is one Prober.measure pass, whose compiler runs each end at PROBE_HANG_TIMEOUT_S and with the caller's cancel token",
+    ),
     ("abicheck/extract/headers/layout_prober.py", "as_completed()"): (
         1,
         "each job is one run_bounded compiler run with PROBE_HANG_TIMEOUT_S",
