@@ -347,20 +347,31 @@ close and reuse of the descriptor number. Both the old and the new
 image can pass the same trace check with different answers. The Linux
 mapping experiment reproduces the file lifetime in isolation.
 
-**Next loader milestone.** Obtain evidence from the actual loader.
-Give each successful open an identity that survives descriptor reuse.
-Relate both mapping calls to the same live description and its measured
-contents. Preserve the link through close, page replacement and unmap.
-Require a witness that the measured ranges remain unchanged until use.
-Distinguish two paths to the same inode from a fresh inode containing
-the same bytes.
-A path, SONAME or inode number alone cannot establish immutable contents.
-Test the collector on both sides of an atomic replacement, a repeated
-descriptor number, hard links and an in-place change. Reject incomplete
-evidence. The milestone is complete when the captured events imply
-the handle premises for each modeled file read and a stale snapshot
-cannot pass as the original. Keep the executable's kernel mapping and
-zero-filled load tails as separate proof obligations.
+**Measured DSOs in a controlled launch.** The stage in
+`formal/ORIGIN.md` retains sealed memfds across execution. Lean checks
+the same key across open, both mappings and close despite descriptor
+reuse. Of the 26 discovery views, the two complete misses have no
+provider to retain. All 24 others are realizable in the model and
+appear in each of four Linux builds. Holding the host and preload
+fixed, the annotated log determines the winning key and one trusted
+measurement at that key determines the report. If an observer can
+change both the claimed bytes and the candidate, a fixed accepted
+example still admits 2³² different pairs. This result separates
+consistency of a record from authentication of its source.
+
+**Next loader milestone.** Extend the acquisition contract to ordinary
+files and shared opens. Model separate file descriptions for the same
+object, duplicated descriptors, page replacement, partial unmap and
+mapping address reuse. Distinguish hard links from distinct objects
+with identical bytes. Specify the time interval for each trusted
+measurement and the semantics of an intervening in-place change.
+A write outside all still-needed offsets should leave a witnessed read
+unchanged. A write that may affect that read needs a new measurement
+or an explicit inconclusive result. Test both sides of atomic publication
+and descriptor reuse. The proof must account for every observed read
+in every admitted history. A later path snapshot alone cannot discharge
+this obligation. Handle the kernel's mapping of the executable, BSS and
+failed searches through the cache as separate contracts.
 
 **Loader progress.** Model internal steps using a fixed loader build. Check
 the order of the debugger update, actual cache reads and individual

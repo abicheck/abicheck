@@ -176,6 +176,12 @@ at file offset 8188 does so. There is no claim that this byte identifies
 an arbitrary library. In the native series the other changed byte is
 at offset 8192. The corresponding virtual offsets are 12284 and 12288.
 
+[Retaining the opened object](ORIGIN.md) narrows the remaining trust
+requirement for a controlled experiment. The trace with descriptor
+annotations determines the provider key. The acquisition process
+must still associate that key with an independent immutable sample.
+The 24 views where a provider was found form a subset of the 26 above.
+
 ### Atomic replacement and descriptor reuse
 
 [DiscoverHandles.opened_image](lean/AbiLean/DiscoverHandles.lean)

@@ -454,6 +454,13 @@ client. For the supported two-word edits, four bytes measured from
 the mapped file suffice to recover the pair. Lean proves that fewer
 bits cannot always do so.
 
+[Retaining the opened library](formal/ORIGIN.md) connects each successful
+open and both mappings to independently measured bytes. With a fixed
+host and preload, the annotated trace and the selected provider's
+trusted bytes determine the report. If the claimed bytes can be changed
+alongside the input, all 2³² pairs remain possible in the example.
+Each of four Linux builds exercised all 24 modeled views with a provider.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. It also reports how many classes passed every
