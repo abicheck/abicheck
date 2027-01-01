@@ -13,6 +13,7 @@ from abicheck.extract import cache_dep_manifest
 from abicheck.extract.cache_dep_manifest import DepManifest
 from abicheck.extract.headers.castxml.shared_clang_tree import SharedClangTree
 from abicheck.storage import header_ast_cache
+from abicheck.storage.ast_handoff import AstHandoff, ast_handoff_scope
 
 _H = [Path("a.hpp")]
 
@@ -62,6 +63,26 @@ def test_other_inputs_are_another_parse(
     first = tree.acquire(clang, _H, "c++", lang="c++")[0]
     assert tree.acquire(clang, headers, *args, **kwargs)[0] is not first
     assert tree.stored_as == ["key2"]
+
+
+def test_the_first_reader_waits_for_the_graphs_document() -> None:
+    """Whichever join is first: the vector join did not wait, and a ``dump`` of
+    SVS ran the same clang command twice, 18 s each."""
+    done: list[str] = []
+
+    class Handoff(AstHandoff):
+        def wait_stored(self) -> None:
+            done.append("stored")
+
+    def clang(*args: Any, **kwargs: Any) -> Any:
+        done.append("read")
+        return _Clang()(*args, **kwargs)
+
+    tree = SharedClangTree()
+    with ast_handoff_scope(Handoff()):
+        tree.acquire(clang, _H)
+        tree.acquire(clang, _H)
+    assert done == ["stored", "read"]
 
 
 def test_a_failure_is_not_kept() -> None:

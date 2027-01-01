@@ -58,6 +58,7 @@ from typing import TYPE_CHECKING
 
 from ...errors import ValidationError
 from ...extract.compiler_driver import is_adaptivecpp_driver
+from ...extract.headers.early_layouts import EarlyLayouts, early_layouts_scope
 from ...extract.headers.guarded_layouts import (
     attach_guarded_layouts,
     attach_unit_layouts,
@@ -348,62 +349,69 @@ def _resolve_side_snapshot_impl(
         # idempotent (drains only what's new since the last drain), so this
         # early call and the outer `finally`'s backstop call below never
         # double-run the same cleanup.
+        # With build data the options are known, and nothing is measured.
+        early = (
+            EarlyLayouts(evidence.headers, includes, compile_ctx)
+            if fmt == "elf" and evidence.headers and side.build_info is None
+            else None
+        )
         try:
-            snap = resolve_input(
-                side_path,
-                evidence.headers,
-                includes,
-                side.version,
-                lang,
-                exclude_headers=side.exclude_headers,
-                ownership=side.ownership,
-                lang_explicit=lang_explicit,
-                is_elf=True if fmt == "elf" else None,
-                pdb_path=side.pdb,
-                debug_roots=list(side.debug_roots) or None,
-                enable_debuginfod=enable_debuginfod,
-                debuginfod_url=debuginfod_url,
-                header_backend=header_backend,
-                compile=compile_ctx,
-                public_headers=public_headers,
-                public_header_dirs=public_header_dirs,
-                include_dependencies=side.include_system_declarations,
-                dump_manifest=evidence.dump_manifest,
-                follow_linker_scripts=side.follow_linker_scripts,
-                dwarf_only=dwarf_only,
-                debug_format=debug_format,
-                include_labels=include_labels,
-                notify=notify,
-                # Provenance widening gets ONLY this side's own explicit -I
-                # list (`side.includes`, pre-seeding), never the fold's
-                # already-widened `includes` local -- same regression class
-                # the ELF/PE/Mach-O CLI resolvers already avoid (Codex
-                # review, round 13): an auto-derived seed directory can hold
-                # a genuinely private sibling header. A `--compiler-option`/
-                # `InputSpec.compile.gcc_option_tokens` include-search
-                # operand is exactly as explicit as `side.includes` (Codex
-                # review, fresh evidence) -- sourced from `side.compile`,
-                # this side's pre-fold caller-supplied CompileContext (never
-                # `compile_ctx`, the L3-folded result, same distinction the
-                # ADR-039 collector call below already draws). Suppressed
-                # entirely for a manifest dump: `side.compile`'s tokens are
-                # global, applied to every TU regardless of the manifest,
-                # and `dump()`'s own manifest mutual-exclusivity check
-                # rejects any non-empty `public_include_search_dirs` -- see
-                # the identical fix/reasoning in `cli_dump_helpers.
-                # perform_elf_dump`.
-                public_include_search_dirs=(
-                    None
-                    if evidence.dump_manifest is not None
-                    else list(side.includes)
-                    + list(
-                        include_operand_dirs(
-                            side.compile.gcc_option_tokens if side.compile else ()
+            with early_layouts_scope(early):
+                snap = resolve_input(
+                    side_path,
+                    evidence.headers,
+                    includes,
+                    side.version,
+                    lang,
+                    exclude_headers=side.exclude_headers,
+                    ownership=side.ownership,
+                    lang_explicit=lang_explicit,
+                    is_elf=True if fmt == "elf" else None,
+                    pdb_path=side.pdb,
+                    debug_roots=list(side.debug_roots) or None,
+                    enable_debuginfod=enable_debuginfod,
+                    debuginfod_url=debuginfod_url,
+                    header_backend=header_backend,
+                    compile=compile_ctx,
+                    public_headers=public_headers,
+                    public_header_dirs=public_header_dirs,
+                    include_dependencies=side.include_system_declarations,
+                    dump_manifest=evidence.dump_manifest,
+                    follow_linker_scripts=side.follow_linker_scripts,
+                    dwarf_only=dwarf_only,
+                    debug_format=debug_format,
+                    include_labels=include_labels,
+                    notify=notify,
+                    # Provenance widening gets ONLY this side's own explicit -I
+                    # list (`side.includes`, pre-seeding), never the fold's
+                    # already-widened `includes` local -- same regression class
+                    # the ELF/PE/Mach-O CLI resolvers already avoid (Codex
+                    # review, round 13): an auto-derived seed directory can hold
+                    # a genuinely private sibling header. A `--compiler-option`/
+                    # `InputSpec.compile.gcc_option_tokens` include-search
+                    # operand is exactly as explicit as `side.includes` (Codex
+                    # review, fresh evidence) -- sourced from `side.compile`,
+                    # this side's pre-fold caller-supplied CompileContext (never
+                    # `compile_ctx`, the L3-folded result, same distinction the
+                    # ADR-039 collector call below already draws). Suppressed
+                    # entirely for a manifest dump: `side.compile`'s tokens are
+                    # global, applied to every TU regardless of the manifest,
+                    # and `dump()`'s own manifest mutual-exclusivity check
+                    # rejects any non-empty `public_include_search_dirs` -- see
+                    # the identical fix/reasoning in `cli_dump_helpers.
+                    # perform_elf_dump`.
+                    public_include_search_dirs=(
+                        None
+                        if evidence.dump_manifest is not None
+                        else list(side.includes)
+                        + list(
+                            include_operand_dirs(
+                                side.compile.gcc_option_tokens if side.compile else ()
+                            )
                         )
-                    )
-                ),
-                static_archive=static_archive,
-            )
+                    ),
+                    static_archive=static_archive,
+                )
             # P0.3: a genuine L3 CompileUnit context was resolved and folded into
             # this side's L2 header-AST invocation above -- record that so the
             # existing header_parse_context_drift/header_build_context_mismatch
@@ -500,7 +508,10 @@ def _resolve_side_snapshot_impl(
             # folders must still be there.
             if live_elf_parse and not collected:
                 attach_guarded_layouts(
-                    snap, evidence.headers, includes=includes, compile_ctx=compile_ctx
+                    *(snap, evidence.headers),
+                    includes=includes,
+                    compile_ctx=compile_ctx,
+                    known=early.known() if early is not None else None,
                 )
             if live_elf_parse:
                 attach_unit_layouts(
@@ -511,6 +522,8 @@ def _resolve_side_snapshot_impl(
                     folded=build_info_applied,
                 )
         finally:
+            if early is not None:
+                early.close()
             _artifact_plan.run_cleanups()
         if side.sources or side.build_info:
             # Known, accepted limitation (Codex review, fresh evidence, not
