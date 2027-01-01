@@ -129,19 +129,19 @@ class CancelToken:
 
     :meth:`cancel` may be called from any thread. Every :func:`run_bounded`
     call made under :func:`cancel_scope` with this token then kills its
-    child's whole process group and raises :class:`ProcessCancelled`. Not
-    reset: a token is spent once cancelled.
+    child's process group and raises :class:`ProcessCancelled`. A cancelled
+    token, or one whose *parent* is, stays so.
     """
 
-    def __init__(self) -> None:
-        self._event = threading.Event()
+    def __init__(self, parent: CancelToken | None = None) -> None:
+        self._event, self._parent = threading.Event(), parent
 
     def cancel(self) -> None:
         self._event.set()
 
     @property
     def cancelled(self) -> bool:
-        return self._event.is_set()
+        return self._event.is_set() or bool(self._parent and self._parent.cancelled)
 
 
 _cancel_token: contextvars.ContextVar[CancelToken | None] = contextvars.ContextVar(
@@ -159,12 +159,14 @@ def cancel_scope(token: CancelToken | None) -> Iterator[None]:
         _cancel_token.reset(reset)
 
 
+current_cancel_token = _cancel_token.get
+
+
 def carry_cancel_token(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Bind *fn* to the cancel token active now, for a worker pool.
 
-    ``contextvars`` do not cross a ``ThreadPoolExecutor``, so a pool's workers
-    would spawn children no token can reach. Call this in the submitting
-    thread and submit the returned callable instead of *fn*.
+    ``contextvars`` do not cross a ``ThreadPoolExecutor``. Call this in the
+    submitting thread and submit the returned callable instead of *fn*.
     """
     token = _cancel_token.get()
     if token is None:
@@ -541,9 +543,8 @@ def _communicate_cancellable(
 ) -> tuple[Any, Any]:
     """``proc.communicate`` that also gives up as soon as *token* is cancelled.
 
-    Re-polls in short slices. ``communicate`` keeps the output it has read
-    across a ``TimeoutExpired``, so retrying loses nothing. *input* goes on
-    the first call only: a later call with it raises ``ValueError``.
+    ``communicate`` keeps what it has read across a ``TimeoutExpired``, so
+    retrying loses nothing. A later call with *input* raises ``ValueError``.
     """
     end = time.monotonic() + timeout
     pending_input = input

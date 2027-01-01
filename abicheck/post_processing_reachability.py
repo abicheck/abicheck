@@ -454,7 +454,7 @@ class MarkReachability:
             # Both passes completed is not enough on its own: the walk only
             # ever seeds from is_consumer_compiled_public_entry() nodes, not
             # merely "declared by some header" (source_graph_findings'
-            # _public_decls() doesn't filter by visibility, so a
+            # public_decls() doesn't filter by visibility, so a
             # private-header decl would still count there) -- require the
             # walk's own actual seed predicate to find a match (Codex
             # review, two passes).

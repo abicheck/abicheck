@@ -130,6 +130,7 @@ from .header_graph_ast_projection import (
     HeaderGraphAstProjection,
     seed_ast_graph,
 )
+from .header_graph_skipped import seed_skipped_functions
 from .type_graph import (
     EDGE_DECL_HAS_TYPE,
     EDGE_TYPE_HAS_FIELD_TYPE,
@@ -597,6 +598,7 @@ def build_header_only_graph(
     for var, ident in zip(snapshot.declarations.variables, ids.variables):
         seed_decl(var, ident)
 
+    seed_skipped_functions(graph, snapshot, ast_projection, header_node, classify)
     if ast_projection is not None:
         seed_ast_graph(graph, ast_projection, header_node, classify)
     else:

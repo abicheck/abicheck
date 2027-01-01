@@ -57,6 +57,8 @@ class _TuSemanticSidecars:
     public_macro_constants: dict[str, str] | None = None
     #: Declaration slot -> its type with every alias resolved.
     resolved_slot_types: dict[str, str] | None = None
+    #: header -> {linker name: name} of dependency functions the parse left out.
+    skipped_dependency_functions: dict[str, dict[str, str]] | None = None
     extraction_provenance: dict[str, Any] | None = None
 
 
@@ -262,13 +264,32 @@ def carried_tables(source: object) -> dict[str, Any]:
     """The tables a header result takes from *source* unchanged."""
     return {
         name: getattr(source, name)
-        for name in ("lambda_call_static", "lambda_call_kinds", "resolved_slot_types")
+        for name in (
+            "lambda_call_static",
+            "lambda_call_kinds",
+            "resolved_slot_types",
+            "skipped_dependency_functions",
+        )
     }
+
+
+def merged_skipped_functions(
+    tables: Iterable[dict[str, dict[str, str]] | None],
+) -> dict[str, dict[str, str]] | None:
+    """Every function some TU left out, by header; ``None`` when none did."""
+    merged: dict[str, dict[str, str]] = {}
+    for table in tables:
+        for header, names in (table or {}).items():
+            merged.setdefault(header, {}).update(names)
+    return merged or None
 
 
 def merged_header_tables(fragments: Sequence[TuFragment]) -> dict[str, Any]:
     """Merge per-TU public header evidence with each table's completeness rule."""
     return {
+        "skipped_dependency_functions": merged_skipped_functions(
+            t.skipped_dependency_functions for t in fragments
+        ),
         "resolved_slot_types": merge_agreeing_rows(
             t.resolved_slot_types for t in fragments
         )

@@ -468,6 +468,10 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
         enum_using_bindings=_enum_using_bindings(parser, producer),
         public_record_reexports=_record_reexports(parser, producer),
         resolved_slot_types=slots,
+        skipped_dependency_functions=getattr(
+            parser, "skipped_dependency_functions", None
+        )
+        or None,
         castxml_source_contracts=parser_castxml_source_contracts(parser),
         public_macro_constants=public_macro_constants(parser, producer),
         module_reexports=getattr(parser, "_abicheck_module_reexports", None),
@@ -513,6 +517,9 @@ def read_header_ast(parser: _HeaderAstParser, producer: str) -> HeaderAstFields:
             getattr(parser, "function_dependencies", None), functions
         ),
         cxx_file_evidence=getattr(parser, "cxx_file_evidence", None),
+        skipped_spelling_lookups=tuple(
+            getattr(parser, "skipped_spelling_lookups", None) or ()
+        ),
         constant_entity_ids=constant_entity_ids,
         # Replaced before this private intermediate leaves this module.
         semantic_ir=SemanticIR(),

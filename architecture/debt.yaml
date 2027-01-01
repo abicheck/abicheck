@@ -190,7 +190,7 @@
     },
     {
       "path": "abicheck/buildsource/source_graph_findings.py",
-      "baseline_lines": 1620,
+      "baseline_lines": 1612,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

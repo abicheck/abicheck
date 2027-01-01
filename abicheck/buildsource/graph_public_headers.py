@@ -27,6 +27,8 @@ from __future__ import annotations
 import posixpath
 from typing import TYPE_CHECKING
 
+from ..model.source_graph_query import kind_map
+from ..model.vocabulary import ScopeOrigin
 from .redaction import DEFAULT_REDACTION
 
 if TYPE_CHECKING:
@@ -38,6 +40,7 @@ __all__ = [
     "compiled_public_headers",
     "generated_public_headers",
     "project_path_attrs",
+    "public_decls",
 ]
 
 PROJECT_PATH_ATTR = "project_path"
@@ -84,3 +87,25 @@ def compiled_public_headers(graph: SourceGraphSummary) -> set[str]:
         return set()
     files = {_file_key(n.label) for n in graph.nodes if n.id in included}
     return {path for file, path in _public_headers(graph).items() if file in files}
+
+
+def public_decls(graph: SourceGraphSummary) -> set[str]:
+    """``source_decl`` ids reachable from a public header (``SOURCE_DECLARES``).
+
+    A toolchain header is no part of the library's public headers, and whether
+    its functions are recorded depends on the extractor's dependency scoping.
+    """
+    kinds = kind_map(graph)
+    toolchain = {
+        n.id
+        for n in graph.nodes
+        if n.attrs.get("visibility") == ScopeOrigin.SYSTEM_HEADER.value
+    }
+    return {
+        e.dst
+        for e in graph.edges
+        if e.kind == "SOURCE_DECLARES"
+        and e.src not in toolchain
+        and kinds.get(e.src) == "header"
+        and kinds.get(e.dst) == "source_decl"
+    }

@@ -39,7 +39,7 @@ from xml.etree.ElementTree import Element
 
 from ....model import AccessLevel, Fact, Function, Param
 from ....model.header_spelling import FunctionSpelling, SpellingChoice
-from ....model.header_surface_inputs import ExportLookup, SpellingLookup
+from ....model.header_surface_inputs import ExportLookup
 from ....model.identity import entity_id_for_function
 from ....model.name_decoration.macho_underscore import c_label_key
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
@@ -56,6 +56,12 @@ from .cxx_header_evidence import cxx_only_files
 from .declaration_links import ASM_LABEL_ATTR
 from .deduced_returns import deduced_return_id
 from .deleted_comparison_join import restore_deleted_declarations
+from .dependency_skip import (
+    is_compiler_declared,
+    retained_function_elements,
+    skipped_symbols,
+    spelling_lookup,
+)
 from .duplicate_declarations import collapse_benign_duplicates, key_sharing_indexes
 from .explicit_instantiation import castxml_explicit_instantiation_fact
 from .internal_linkage_keys import separate_shared_static_keys
@@ -65,8 +71,6 @@ from .location import (
     decl_is_system_dependency,
     deprecation_marker as _deprecation_marker,
     enclosing_class_qualified_name,
-    in_private_class,
-    is_builtin_element,
     qualified_name,
     source_line_has_explicit,
 )
@@ -418,18 +422,7 @@ def parse_function_element(
     name = function_display_name(ctx, el)
     if not name:
         return None
-    # Skip compiler built-ins and command-line synthetic declarations
-    if is_builtin_element(ctx, el):
-        return None
-    # A namespace-scope function the compiler declared itself: a library
-    # builtin (``__builtin_memcpy``) clang declares implicitly where an
-    # implicit copy of an array member uses it, located at that record in the
-    # user's header. No user wrote it and no library owes an export for it.
-    # Nor is a member the compiler made for a private nested class: no caller
-    # can name that class, and the member would read as public API.
-    if el.get("artificial") == "1" and (
-        el.tag == "Function" or in_private_class(ctx, el)
-    ):
+    if is_compiler_declared(ctx, el):
         return None
     # CastXML already reports undecorated Itanium names. Only the C
     # assembler labels joined from Clang spell actual Mach-O linker names.
@@ -495,13 +488,8 @@ def parse_function_element(
     # parser records both outcomes (``SpellingChoice``) so bind() can make it
     # for another export table without the AST.
     guessed = mangled
-    spelling_lookup = SpellingLookup(
-        guessed=guessed,
-        bare_name=name,
-        file=el.get("file", ""),
-        candidate=el.tag == "Function" and not labelled and is_global_scope(ctx, el),
-    )
-    override = bind_spelling(spelling_lookup, ctx.exports, cxx_only_files(ctx))
+    spelling = spelling_lookup(ctx, el, guessed, name)
+    override = bind_spelling(spelling, ctx.exports, cxx_only_files(ctx))
 
     is_virtual = el.get("virtual") == "1"
     noexcept_re = re.search(r"noexcept", el.get("attributes", ""))
@@ -608,9 +596,9 @@ def parse_function_element(
         )
 
     as_guessed = spelled(guessed, base_extern_c)
-    if spelling_lookup.candidate and guessed != name:
+    if spelling.candidate and guessed != name:
         as_bare = spelled(name, True)
-        ctx.last_spelling_choice = SpellingChoice(spelling_lookup, as_guessed, as_bare)
+        ctx.last_spelling_choice = SpellingChoice(spelling, as_guessed, as_bare)
     chosen = as_bare if override else as_guessed
     mangled = chosen.mangled
     if chosen.param_pack_index_types is not None:
@@ -750,7 +738,7 @@ def parse_function_element(
 def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
     parsed: list[tuple[Element, Function]] = []
     hidden_friend_owner_by_id = build_hidden_friend_ids(ctx)
-    for el in ctx.function_els:
+    for el in retained_function_elements(ctx, function_display_name):
         ctx.last_export_lookup = None
         ctx.last_spelling_choice = None
         func = parse_function_element(ctx, el, hidden_friend_owner_by_id)
@@ -760,11 +748,10 @@ def parse_functions(ctx: CastxmlParserContext) -> list[Function]:
                 ctx.export_lookups[id(func)] = ctx.last_export_lookup
             if ctx.last_spelling_choice is not None:
                 ctx.spelling_choices[id(func)] = ctx.last_spelling_choice
-    separate_shared_static_keys([func for _, func in parsed])
+    separate_shared_static_keys([func for _, func in parsed], skipped_symbols(ctx))
     _record_dependencies(ctx, parsed)
     # System headers declare some entities twice under one key (glibc's cv
-    # overloads, libstdc++'s copy ctor + same-signature converting template);
-    # keep one record instead of handing the index a duplicate.
+    # overloads, libstdc++'s copy ctor + converting template); keep one record.
     return restore_deleted_declarations(
         ctx,
         collapse_benign_duplicates(

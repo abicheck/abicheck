@@ -59,7 +59,11 @@ from ..model.source_graph_coverage import (
 from ..model.source_graph_query import format_dependency_path, kind_map, label_map
 from . import dependency_renames
 from .dependency_paths import _dependency_path, _dependency_reachability
-from .graph_public_headers import compiled_public_headers, generated_public_headers
+from .graph_public_headers import (
+    compiled_public_headers,
+    generated_public_headers,
+    public_decls,
+)
 
 if TYPE_CHECKING:
     from ..model.change import Change
@@ -74,22 +78,10 @@ def _decl_to_symbol(graph: SourceGraphSummary) -> dict[str, str]:
     return {e.src: e.dst for e in graph.edges if e.kind == "SOURCE_DECL_MAPS_TO_SYMBOL"}
 
 
-def _public_decls(graph: SourceGraphSummary) -> set[str]:
-    """``source_decl`` ids reachable from a public header (``SOURCE_DECLARES``)."""
-    kinds = kind_map(graph)
-    return {
-        e.dst
-        for e in graph.edges
-        if e.kind == "SOURCE_DECLARES"
-        and kinds.get(e.src) == "header"
-        and kinds.get(e.dst) == "source_decl"
-    }
-
-
 def _public_types(graph: SourceGraphSummary) -> set[str]:
     """Type (``record_type``/``enum_type``/``typedef``) ids that are genuinely public.
 
-    The type-level analogue of :func:`_public_decls` — but "declared by a
+    The type-level analogue of :func:`public_decls` — but "declared by a
     ``header``-kind node" alone is not enough (sixth Codex review):
     ``_augment_with_source_abi``'s ``header_declares`` creates a ``header``
     node for *every* declaring file regardless of whether it is a public or a
@@ -708,7 +700,7 @@ def _public_entry_internal_reach(
     reach = _dependency_reachability(graph, edge_kinds)
     if not reach:
         return set()
-    if not (_public_decls(graph) or _public_types(graph)):
+    if not (public_decls(graph) or _public_types(graph)):
         return set()
     node_by_id = {n.id: n for n in graph.nodes}
     exported_decls = {
@@ -862,7 +854,7 @@ def _public_reachability_findings(
     findings: list[Change] = []
     # Entering needs OLD's SOURCE_DECLARES absence proven, leaving NEW's (gap
     # A5); an unproven side (an unflagged or narrowed graph) says nothing.
-    old_pub, new_pub = _public_decls(old), _public_decls(new)
+    old_pub, new_pub = public_decls(old), public_decls(new)
     old_ok, new_ok = (
         source_graph_covers(old, _DECLARES),
         source_graph_covers(new, _DECLARES),
@@ -1175,7 +1167,7 @@ def _has_internal_reach_coverage(
     """Whether a graph carries evidence for *edge_kinds* (:func:`_dependency_kinds_covered`)
     and a public closure."""
     return _dependency_kinds_covered(g, edge_kinds) and bool(
-        _public_decls(g) or _public_types(g)
+        public_decls(g) or _public_types(g)
     )
 
 
