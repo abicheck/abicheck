@@ -233,7 +233,8 @@ jobs:
           lake env lean RelayInspect.lean
           lake env lean RelayAudit.lean
           lake env lean -j1 -s 131072 RelaySharp.lean
-          bash ../experiments/data_kernel.sh
+          # Also recheck the original data witnesses used by the page proofs.
+          bash ../experiments/page_kernel.sh
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -1016,6 +1017,8 @@ jobs:
           python -m formal.experiments.needed_windows --compiler "$CC" --out "$out/windows"
           python -m formal.experiments.relay_graph --compiler "$CC" --out "$out/relays"
           python -m formal.experiments.data_relocation --compiler "$CC" --out "$out/data"
+          python -m formal.experiments.page_access --compiler "$CC" --out "$out/pages"
+          python -m formal.experiments.page_combined --compiler "$CC" --out "$reports/combined"
           python -m formal.experiments.data_residues --compiler "$CC" --out "$reports/residues"
           python -m formal.experiments.graph_witness "$out/images/c17" "$reports/GraphWitness.lean" \
             diamond changed missingDependency wrongVersion missingSymbol
@@ -1025,11 +1028,14 @@ jobs:
             cp "$out/windows/$lang/receipt.json" "$reports/windows-$lang.json"
             cp "$out/relays/$lang/receipt.json" "$reports/relays-$lang.json"
             cp "$out/data/$lang/receipt.json" "$reports/data-$lang.json"
+            cp "$out/pages/$lang/receipt.json" "$reports/pages-$lang.json"
+            python -m formal.experiments.page_witness "$out/pages/$lang" "$reports/PageWitness-$lang.lean"
             python -m formal.experiments.data_witness "$out/data/$lang" "$reports/DataWitness-$lang.lean"
             python -m formal.experiments.relay_witness "$out/relays/$lang" "$reports/RelayWitness-$lang.lean"
             python -m formal.experiments.relay_sharp \
               "$out/windows/$lang" "$out/images/$lang" "$out/relays/$lang" "$reports/RelaySharp-$lang.lean"
           done
+          cmp "$reports/PageWitness-c17.lean" "$reports/PageWitness-c++17.lean"
           cmp "$reports/DataWitness-c17.lean" "$reports/DataWitness-c++17.lean"
       - name: Compare compiler and checker observations
         env:
