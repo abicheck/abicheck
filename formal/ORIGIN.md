@@ -206,6 +206,15 @@ TLS, dynamic loading and unbounded behavior remain outside this result.
 A rejected receipt means that the proof does not apply to that evidence.
 It does not by itself diagnose an ABI regression.
 
+## Changing files after a baseline
+
+[Ordinary files](LIFETIME.md) reuse the measured bytes of each selected
+object and the ordered stores from this proof. A separate private mapping
+model asks what a later change could still affect. The transfer holds for
+the same fixed layout, bindings and stores. No writes to sealed objects
+are required. A further contract handles a history of mutable files
+when the operations and their order are given.
+
 ## Reproduce
 
 Use Lean and Lake 4.15.0. The first command checks all dependencies.

@@ -463,6 +463,14 @@ Each of four Linux builds exercised all 24 modeled views with a provider.
 In each build 40 of 44 cases violated the two-word contract. Checking
 only for successful return with the old status detected 30 of them.
 
+[Ordinary files and private pages](formal/LIFETIME.md) add a time
+dimension. A relocation can detach an entire page from later file
+changes. Lean computes which file offsets still matter for each selected
+DSO. On four Linux builds the replay and an independent scan agreed on
+all 1,472 pairs of probes at a common address. In 272 pairs a value
+changed and came back. Even two identical snapshots allow every 32-bit
+intermediate word when the intervening write values are hidden.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. It also reports how many classes passed every

@@ -364,19 +364,28 @@ contracts. The 11 and 4 diagnoses were all observed in each build.
 When widening the mapping and fault model, rederive the reachable
 diagnoses before reusing either list.
 
-**Next loader milestone.** Extend the acquisition contract to ordinary
-files and shared opens. Model separate file descriptions for the same
-object, duplicated descriptors, page replacement, partial unmap and
-mapping address reuse. Distinguish hard links from distinct objects
-with identical bytes. Specify the time interval for each trusted
-measurement and the semantics of an intervening in-place change.
-A write outside all still-needed offsets should leave a witnessed read
-unchanged. A write that may affect that read needs a new measurement
-or an explicit inconclusive result. Test both sides of atomic publication
-and descriptor reuse. The proof must account for every observed read
-in every admitted history. A later path snapshot alone cannot discharge
-this obligation. Handle the kernel's mapping of the executable, BSS and
-failed searches through the cache as separate contracts.
+**Time of a measurement.** `formal/LIFETIME.md` now models ordinary
+files, aliases, descriptor reuse, private pages, remapping and partial
+unmap. For fixed file lengths the Lean checker proves exactly which
+input bytes determine a complete serialized observation log. All four
+builds exercised the five effective changes of one address. Immutable
+origin evidence supplies each DSO's initial bytes for a separate
+counterfactual after the established stores. Two endpoint snapshots
+leave a sharp 32-bit gap for a transient word. The next-probe theorem
+covers arbitrary families of infinite serialized schedules. Silence
+cannot in general be certified by a finite prefix of actions.
+
+**Next loader milestone.** Connect actual ordinary-file loading to
+this history. Retain the identity of each open description through
+the final access. Measure file writes, private stores and mappings
+in their real order, including those before lookup and during binding.
+Prove that the observed inputs cover each read from current memory or
+produce an explicit unsupported case. Check a fixed executable with
+both a clean alias and a detached page, including a restored mutation.
+An edit that changes the binding or relocation plan must trigger a new
+derivation. Establish progress independently of successful capture.
+Treat executable mappings, truncation, SIGBUS, partial last pages, BSS,
+protection failures and failed cache lookups as distinct obligations.
 
 **Loader progress.** Model internal steps using a fixed loader build. Check
 the order of the debugger update, actual cache reads and individual

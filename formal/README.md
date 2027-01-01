@@ -120,6 +120,15 @@ Each compiler and language combination reproduced all
 and eight byte positions for the pair, or three refusals and one
 combined change for the exit contract.
 
+**When did the read happen?** [Ordinary files](LIFETIME.md) allow
+replacement, shared descriptions, private stores, partial unmapping
+and address reuse. [LifetimeClosed](lean/LifetimeClosed.lean) reuses
+the selected ELF bytes and actual ordered stores of the origin model.
+[LifetimeInterval](lean/AbiLean/LifetimeInterval.lean) classifies
+the last effective change between any two probes at one address.
+[LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
+answer from the absence of the next probe on an infinite schedule.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -134,6 +143,7 @@ bash ../experiments/phase_kernel.sh --reuse-live
 bash ../experiments/seal_kernel.sh --reuse-phase
 bash ../experiments/discover_kernel.sh --reuse-seal
 bash ../experiments/origin_kernel.sh --reuse-discover
+bash ../experiments/lifetime_kernel.sh --reuse-origin
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -146,8 +156,9 @@ the earlier data certificates. See the native replay commands for
 [live relocation](LIVE_RELOCATION.md#reproduce),
 [post-binding snapshots](LOADER_PHASES.md#reproduce),
 [ordered startup events](STARTUP_EVENTS.md#reproduce),
-[file discovery](DISCOVERY.md#reproduce) and
-[retained objects](ORIGIN.md#reproduce). When checking a profile
+[file discovery](DISCOVERY.md#reproduce),
+[retained objects](ORIGIN.md#reproduce) and
+[private mappings](LIFETIME.md#reproduce). When checking a profile
 on its own, omit the reuse flag to build its dependencies first.
 The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
@@ -158,6 +169,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`LIFETIME.md`](LIFETIME.md) | Ordinary file histories, exact source bytes, last effective changes, restored values and silent schedules |
 | [`ORIGIN.md`](ORIGIN.md) | Retained objects, ordered descriptor use, 24 views with a provider, and exact limits of file attribution |
 | [`DISCOVERY.md`](DISCOVERY.md) | Ordered directory search, ELF link maps, two file mappings per DSO, 26 views and a limit on file identification |
 | [`STARTUP_EVENTS.md`](STARTUP_EVENTS.md) | Ten address-free startup histories, seven first differences, RELRO and evidence at a partial refusal |
