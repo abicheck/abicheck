@@ -135,6 +135,12 @@ checks of their own source and ELF artifacts. It distinguishes loading
 from value preservation and gives sharp test counts for distinguishing
 integer positions.
 
+**What if the library exports the data?** [Versioned objects](EXPORTED_OBJECT.md)
+connect a GNU executable's GLOB_DAT slot with the new provider's bytes.
+A successful binding can still leave a field outside the object. Lean
+proves six local explanations and exhibits indistinguishable files for
+observers missing the old client or the rebuilt reader.
+
 **Which clients cover an old header?** [Direct field reads](HEADER_SOURCE.md)
 start with source bytes. Lean checks grammar, binding and initialization,
 locates the first failure and constructs a complete suite per old header.
@@ -203,6 +209,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`EXPORTED_OBJECT.md`](EXPORTED_OBJECT.md) | DSO-owned data, strong versioned binding, direct GOT loads, object bounds and limits of ELF-only observation. |
 | [`RECORD_REPLACEMENT.md`](RECORD_REPLACEMENT.md) | LP64 layout, object bytes and displacements, matched and mixed builds, exact position test counts |
 | [`HEADER_SOURCE.md`](HEADER_SOURCE.md) | Source bytes, a complete per-header client suite, first failing selections and the information lost by exit status |
 | [`COVERAGE_BOUNDARY.md`](COVERAGE_BOUNDARY.md) | Greatest domain for exact translation and local explanations, finite tests and missing infinite observations |

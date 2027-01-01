@@ -7,6 +7,10 @@ their own library. What will happen when the **old executable** loads the
 builds. It takes neither a successful cross-version binding nor the
 mixed return value as an input.
 
+For the reverse direction see the [DSO-owned object proof](EXPORTED_OBJECT.md).
+There the frozen executable supplies the offset and the new library
+supplies the bytes and the size limit.
+
 ## A counterexample in both directions
 
 ```c

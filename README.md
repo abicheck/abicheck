@@ -485,6 +485,13 @@ offset decoded from each shared library. On a two-int example, a reorder
 changes the frozen return from 7 to 11 while rebuilding preserves 7.
 An initializer-only edit produces the opposite result.
 
+When the [library owns the record](formal/EXPORTED_OBJECT.md), the
+old client reads the new bytes at its original offset. Lean proves when
+that read stays inside a versioned ELF object. On Linux a reader still
+returned 0 after the object shrank past its offset. The old value was
+also 0. A second example proves why the old executable and both libraries
+alone cannot always predict the result of rebuilding.
+
 For [direct reads from C and C++ headers](formal/HEADER_SOURCE.md),
 Lean starts with the client and both header files as bytes. For each
 old header it generates a finite set of clients that decides whether

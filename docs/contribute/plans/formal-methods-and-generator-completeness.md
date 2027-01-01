@@ -208,19 +208,31 @@ Two matched releases give the outcome of running the old executable with
 the new library. A reorder can break a frozen read despite preserving the
 rebuilt result. Changing only the initializer demonstrates the converse.
 
-1. Extend admission to the adapter translation units. Pin header search,
-   predefined macros, nesting limits and build flags. Separate resource
-   failures from expression rejection. Require a source judgment covering
-   each selected byte sequence and every unsupported input.
-2. Add ordinary mixed-width scalar fields and tail padding. Prove that
-   each field load observes its own bytes, even when unused padding
-   differs. Include partial reads and misaligned, truncated or missing
-   storage as separate outcomes.
-3. Reverse object ownership. Export a versioned data symbol, decode the
-   old client's access to it and compose it with the new library layout.
-   Prove placement and relocation obligations with an unchanged caller
-   and a reordered provider. Include symbol interposition, copy relocations
-   and a failing control for each omitted fact.
+The [DSO-owned object proof](https://github.com/abicheck/abicheck/blob/main/formal/EXPORTED_OBJECT.md)
+now covers a versioned STT_OBJECT definition and a single GLOB_DAT import.
+The kernel checks the GNU files and the direct reader at its old offset.
+All six diagnoses have witnesses. A compatible bind and equal exit values
+can conceal an out-of-bounds load. Identical old executables and identical
+DSO pairs can produce different rebuilt results. An exact rebuilt verdict
+therefore needs more evidence on such inputs.
+
+1. Prove selection among multiple preemptible definitions. Carry the
+   defining object, size and version through each lookup. Compare an
+   earlier definition, a version miss and a different selected provider
+   on the same reader. Require both lookup directions and an explicit
+   unsupported case for unmodeled namespaces.
+2. Add executable copy relocations. Derive the destination, copy length
+   and redirection of provider references. Separate reads of copied
+   storage from GOT aliases. Include a smaller and a larger replacement
+   plus a write through a second reference. For mixed widths require
+   alignment, tail padding and per-field bounds without observing padding
+   as source data.
+3. Replace the current byte-template correspondence by semantics for
+   the adapter translation units. Pin header search, predefined macros,
+   nesting limits and flags. Separate resource failure, expression
+   rejection and a successful compilation with a different binding.
+   Require a checked relation from the selected source to each emitted
+   reader and initializer.
 4. Extend the grammar one construct at a time. Start with arrays and
    designated initializers in C, then C++ bases and overload selection.
    Require an independent membership judgment, a witness for each new
