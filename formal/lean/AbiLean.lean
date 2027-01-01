@@ -154,6 +154,17 @@ import AbiLean.SysvBoundary
 import AbiLean.SysvModeBytes
 import AbiLean.SysvBitSign
 import AbiLean.SysvIntegerExcess
+import AbiLean.SysvProjection
+import AbiLean.SysvAccessProjection
+import AbiLean.SourceProjection
+import AbiLean.CompatibilityProjection
+import AbiLean.ProjectionReplay
+import AbiLean.ElfLoad
+import AbiLean.ElfCall
+import AbiLean.ElfReader
+import AbiLean.ElfProjection
+import AbiLean.ElfImages
+import AbiLean.ElfWitness
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention
