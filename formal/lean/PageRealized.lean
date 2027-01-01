@@ -147,6 +147,37 @@ theorem address_matters :
     have hit := PageAlternatives.may_iff.mp (sub _ ⟨_,inspect_iff.mp b⟩)
     cases hit.unique (inspect_iff.mp a)
 
+/-- Compare the relocation, the extent of the containing PT_LOAD and
+the mapped bytes, so equal byte values alone cannot stand in for BSS. -/
+def Boundary (i : GnuImage.Image) (p stop : Nat) (x y : UInt8) :=
+  p = 12286 ∧
+  (∃ s ∈ i.loads, s.flags = 6 ∧ s.va ≤ p ∧ s.va + s.filesz = stop ∧
+    s.va + s.memsz = 16384) ∧
+  PageImage.byte i p = some 0x35 ∧ PageImage.byte i (p+1) = some 0x44 ∧
+  PageImage.byte i (p+2) = some x ∧ PageImage.byte i (p+3) = some y
+
+instance (i p stop x y) : Decidable (Boundary i p stop x y) := by
+  unfold Boundary
+  infer_instance
+
+private def boundaryCheck (c : Option File) (stop : Nat) (x y : UInt8) :=
+  c.any fun f => (PageImage.parse f.2).any fun img =>
+    (PageTables.ownerData img).any fun d => decide (Boundary img d.addend stop x y)
+
+theorem provenance {u : DataFiles.Base} {f g : File} {d t : DataFiles.Data}
+    (aa : file2 = some f) (bb : bss2 = some g)
+    (a : PageFiles.Supplied u f d) (b : PageFiles.Supplied u g t) :
+    Boundary d.img d.info.addend 16384 0x55 0x64 ∧
+    Boundary t.img t.info.addend 12288 0 0 := by
+  have proof : boundaryCheck file2 16384 0x55 0x64 = true ∧
+      boundaryCheck bss2 12288 0 0 = true := by decide +kernel
+  rw [aa,bb] at proof
+  exact ⟨of_decide_eq_true (by simpa only [boundaryCheck,Option.any,
+    (PageImage.parse_iff _ _).mpr a.1,(PageTables.owner_iff _ _).mpr a.2.1] using proof.1),
+    of_decide_eq_true (by simpa only [boundaryCheck,Option.any,
+    (PageImage.parse_iff _ _).mpr b.1,(PageTables.owner_iff _ _).mpr b.2.1] using proof.2)⟩
+
+#print axioms provenance
 #print axioms address_matters
 #print axioms exit_necessary
 #print axioms same_host

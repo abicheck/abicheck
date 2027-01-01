@@ -35,7 +35,12 @@ The last two bytes of the word start at the next page, offset 12288.
 | `file2` | `35 44 55 64` | 1,683,309,621 | 11 | 91 |
 | `bss2` | `35 44 00 00` | 17,461 | 11 | 91 |
 
-The first difference is byte 2. Both exits are 91 because the client
+[The provenance theorem](lean/PageRealized.lean) checks the RELA addend,
+the four mapped bytes and both ends of the containing PT_LOAD. For
+`bss2` the file-backed region ends at 12288 and the mapping ends at
+16384. For `file2` both end at 16384. The first difference is byte 2.
+
+Both exits are 91 because the client
 exits with `(16 * first + second) % 256`. Protect the last page after
 binding and both runs fail instead at `read_a+10`, byte 2 of the word.
 Protect the preceding page and the pointer read fails first at

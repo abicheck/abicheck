@@ -76,6 +76,7 @@ open Lean
 #print axioms AbiLean.PageWitness.necessary
 #print axioms AbiLean.PageWitness.exit_necessary
 #print axioms AbiLean.PageWitness.zero_fill_collision
+#print axioms AbiLean.PageWitness.provenance
 #print axioms AbiLean.PageWitness.address_matters
 #print axioms AbiLean.PageWitness.minimum
 #print axioms AbiLean.PageWitness.group_minimum
