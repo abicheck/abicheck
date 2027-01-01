@@ -44,7 +44,7 @@ from ..model import AbiSnapshot, Function, ScopeOrigin, Variable
 from ..model.comparison_memo import comparison_memoized
 from ..model.cxx_artifact_symbols import is_cxx_class_artifact_symbol
 from ..model.execution_cache import request_key
-from ..model.execution_cache_scoped import ScopedCache
+from ..model.execution_cache_scoped import InstanceMemo, ScopedCache
 from ..model.surface_facts import bound_export_spelling
 from .export_accounting import (
     _ALLOCATOR_INTERPOSER_MARKER,
@@ -184,8 +184,17 @@ class ExportAccountingContext:
     #: policy: an export the contract admits is never "undocumented" here.
     admitted_templates: Mapping[str, str] = field(default_factory=dict)
     #: The answers that *admitted_templates* has no part in, by export.
-    unadmitted: dict[str, ExportAccount] = field(default_factory=dict, compare=False)
+    unadmitted: _Unadmitted = field(
+        default_factory=lambda: _Unadmitted(), compare=False
+    )
 
+
+class _Unadmitted:
+    """What the contexts of one snapshot share: the object :data:`_ACCOUNTS`
+    keeps its entries on."""
+
+
+_ACCOUNTS = InstanceMemo("abicheck.buildsource.export_account", "_accounts")
 
 _CONTEXTS = ScopedCache("abicheck.buildsource.export_accounting_context")
 
@@ -269,10 +278,9 @@ def account_export(sym: str, ctx: ExportAccountingContext) -> ExportAccount:
         # the contract admits it (a public template instantiation or one of
         # its class artifacts): the two owners must not disagree
         return ExportAccount(ACCOUNT_PUBLIC_TEMPLATE, public_template=admitted)
-    known = ctx.unadmitted.get(sym)
-    if known is None:
-        known = ctx.unadmitted[sym] = _account_unadmitted(sym, ctx)
-    return known
+    return _ACCOUNTS.get_or_compute(
+        ctx.unadmitted, request_key(sym=sym), lambda: _account_unadmitted(sym, ctx)
+    )
 
 
 def _account_unadmitted(sym: str, ctx: ExportAccountingContext) -> ExportAccount:

@@ -46,6 +46,7 @@ COVERAGE: dict[str, str] = {
         }.items()
         for site in sites
     },
+    "abicheck.buildsource.export_account_decision::instance_memo::_ACCOUNTS": "UNCOVERED: one export's account, kept on the object the contexts of one snapshot share. Pinned by tests/unit/compare/test_compare_stage_shared_work.py (every order of three admission maps, and reference mode derives again)",
     "abicheck.extract.headers.clang.abi_target::memoized::_supports": "UNCOVERED: one clang binary's answer about one target, keyed by the binary's digest; H5 has no cross-compiled cell. Pinned by tests/test_clang_binary_abi_target.py",
     "abicheck.extract.headers.layout_prober::pool::Prober.measure->BudgetedExecutor": "UNCOVERED: independent compiler runs whose results are placed by index; no H5 cell has a layout behind a macro. Pinned by tests/test_measured_layouts.py (measured layouts against g++)",
     "abicheck.compare.naming_conventions::memoized::demangled_signature": "UNCOVERED: a pure function of one mangled name (demangle then split); H5 has no symbols-only SYCL overload cell. Pinned by tests/test_sycl_overload_mangled_evidence.py",

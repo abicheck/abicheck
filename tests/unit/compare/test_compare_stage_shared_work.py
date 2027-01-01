@@ -7,7 +7,9 @@ shared answer equals the one of ``ABICHECK_REFERENCE_MODE``, which shares none."
 from __future__ import annotations
 
 import dataclasses
+import gc
 import itertools
+import weakref
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +20,7 @@ import pytest
 from abicheck.buildsource import export_account_decision as decision, export_resolution
 from abicheck.compare import retargeted_template_use as use, template_instance_absence
 from abicheck.compare.detection_memo import detection_memo_scope
+from abicheck.elf_metadata import ElfMetadata, ElfSymbol
 from abicheck.model import AbiSnapshot, Function
 from abicheck.model.comparison_memo import comparison_memo_scope
 from abicheck.model.export_entity_name import entity_name_components
@@ -81,6 +84,25 @@ def test_an_account_is_shared_only_where_admission_has_no_part(tmp_path: Path) -
                 assert [decision.account_export(s, ctx) for s in symbols] == alone[i]
 
 
+@pytest.mark.parametrize(("reference", "runs"), [(False, 1), (True, 3)])
+def test_an_account_is_derived_again_only_in_reference_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reference: bool, runs: int
+) -> None:
+    old, _ = _pair(tmp_path)
+    calls: list[str] = []
+    real = decision._account_unadmitted
+    monkeypatch.setattr(
+        decision,
+        "_account_unadmitted",
+        lambda sym, ctx: calls.append(sym) or real(sym, ctx),
+    )
+    if reference:
+        monkeypatch.setenv("ABICHECK_REFERENCE_MODE", "1")
+    ctx = decision.accounting_context(old, frozenset())
+    assert len({decision.account_export("undeclared", ctx) for _ in range(3)}) == 1
+    assert calls == ["undeclared"] * runs
+
+
 def test_exported_instances_equal_a_scan_per_template() -> None:
     symbols = [
         "_ZN1a1fIiEEvT_",
@@ -141,6 +163,41 @@ def test_surfaces_of_a_pair_last_as_long_as_its_comparison() -> None:
     assert of(old, new) is not first
     with comparison_memo_scope():
         assert of(old, new) is not first
+
+
+@pytest.mark.parametrize("removed", [1, 40])
+def test_the_export_fold_leaves_nothing_of_its_views(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, removed: int
+) -> None:
+    """The views it compares go with it, whatever the comparison keeps."""
+    from abicheck import l0_export_delta
+    from abicheck.workflows import compare_policy
+
+    paths = [tmp_path / v for v in "12"]
+    sides = []
+    for path, count in zip(paths, (removed, 0), strict=True):
+        path.write_bytes(b"x")
+        snap = AbiSnapshot(library="l", version=path.name, source_path=str(path))
+        snap.source_mtime, snap.source_size = path.stat().st_mtime, 1
+        snap.elf = ElfMetadata(
+            machine="EM_X86_64",
+            symbols=[ElfSymbol(name=f"_ZN1a1fILi{i}EEEvv") for i in range(count)]
+            + [ElfSymbol(name="_ZN1a4keptEv")],
+        )
+        sides.append(snap)
+    views: list[weakref.ref[AbiSnapshot]] = []
+    real = compare_policy.compare_snapshots
+
+    def watched(old: AbiSnapshot, new: AbiSnapshot, *args: Any, **more: Any) -> Any:
+        views.extend((weakref.ref(old), weakref.ref(new)))
+        return real(old, new, *args, **more)
+
+    monkeypatch.setattr(compare_policy, "compare_snapshots", watched)
+    with comparison_memo_scope():
+        found = l0_export_delta.fold_l0_hard_removals(*sides, "c", None)
+        gc.collect()
+        assert len(found or []) == removed
+        assert len(views) == 2 and not any(view() for view in views)
 
 
 @pytest.mark.parametrize("large", [False, True])
