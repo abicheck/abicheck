@@ -35,7 +35,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from .derived_graph_id import DerivedGraphId
 from .entity_resolver import EntityResolver
@@ -220,7 +220,7 @@ class SourceGraphSummary:
     """
 
     schema_version: int = SOURCE_GRAPH_VERSION
-    graph_id: DerivedGraphId = DerivedGraphId()  # "sha256:..." of nodes+edges
+    graph_id: str = cast(str, DerivedGraphId())  # "sha256:..." of nodes+edges
     nodes: list[GraphNode] = field(default_factory=list)
     edges: list[GraphEdge] = field(default_factory=list)
     coverage: dict[str, Any] = field(default_factory=dict)
