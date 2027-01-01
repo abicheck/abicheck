@@ -11,6 +11,8 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 
 | Path | What |
 |---|---|
+| [`ELF_PROJECTION.md`](ELF_PROJECTION.md) | Complete static ELF byte lists, a checked loader and direct call through RET, and a native Linux cross-check |
+| [`SYSV_PROJECTION.md`](SYSV_PROJECTION.md) | When a projection preserves client failures, with a checked pair of MOV encodings, a direct source-read fragment and a GCC/G++ replay |
 | `CLAIM_VERIFICATION.md` | [Reports checked against independent measurements](CLAIM_VERIFICATION.md), the phase campaign and the bounded domains |
 | `VERIFICATION_COVERAGE.md` | [What the campaigns cover, before and after, and what they leave out](VERIFICATION_COVERAGE.md) |
 | `CACHE_EQUIVALENCE.md` | [One question asked cold, warm, damaged, stored and in parallel](CACHE_EQUIVALENCE.md) |

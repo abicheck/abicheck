@@ -224,6 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           lake build
+          lake env lean ElfInspect.lean
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -960,6 +961,20 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
+      - name: Replay the SysV load and source projection checked by Lean
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/language"
+          python -m formal.experiments.projection_replay \
+            --json "$RUNNER_TEMP/language/projection.json" \
+            --lean "$RUNNER_TEMP/language/ProjectionReplay.lean"
+          diff -u formal/lean/AbiLean/ProjectionReplay.lean "$RUNNER_TEMP/language/ProjectionReplay.lean"
+          python -m formal.experiments.elf_projection \
+            --out "$RUNNER_TEMP/elf-projection" --lean "$RUNNER_TEMP/language/ElfImages.lean"
+          diff -u formal/lean/AbiLean/ElfImages.lean "$RUNNER_TEMP/language/ElfImages.lean"
+          cp "$RUNNER_TEMP/elf-projection/c17/receipt.json" "$RUNNER_TEMP/language/elf-c17.json"
+          cp "$RUNNER_TEMP/elf-projection/c++17/receipt.json" "$RUNNER_TEMP/language/elf-cpp17.json"
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}
