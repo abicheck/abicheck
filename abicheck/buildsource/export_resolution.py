@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..compare.export_names import default_export_names
+from ..model.comparison_memo import comparison_memoized_pair
 from ..model.cxx_artifact_symbols import (
     KIND_CONSTRUCTOR,
     KIND_DESTRUCTOR,
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from ..model.snapshot import AbiSnapshot
+    from ..policy.public_surface_index import PublicSurface
     from ..policy.public_surface_query import ComparisonPublicSurfaces
 
 __all__ = [
@@ -298,7 +300,6 @@ def contract_export_resolution(
     exported = default_export_names(snapshot)
     if exported is None:
         return None
-    from ..policy.class_metadata_identity import class_metadata_owner_confirmed
     from ..policy.public_surface_query import (
         ComparisonPublicSurfaces,
         public_surface_of,
@@ -306,12 +307,24 @@ def contract_export_resolution(
 
     if not isinstance(surfaces, ComparisonPublicSurfaces):
         surfaces = None
+    surface = public_surface_of(snapshot, surfaces)
+    return comparison_memoized_pair(
+        "contract_export_resolution",
+        snapshot,
+        surface,
+        lambda: _resolved_against(snapshot, surface, exported),
+    )
+
+
+def _resolved_against(
+    snapshot: AbiSnapshot, surface: PublicSurface, exported: set[str] | frozenset[str]
+) -> ExportResolution | None:
+    from ..policy.class_metadata_identity import class_metadata_owner_confirmed
     from ..policy.public_template_instantiations import (
         admitted_template_exports,
         public_template_names,
     )
 
-    surface = public_surface_of(snapshot, surfaces)
     # The public contract already confirms findings on metadata whose class
     # is an exact public type. Apply the same proof in the export census.
     metadata = {

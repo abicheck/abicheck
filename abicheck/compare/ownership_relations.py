@@ -59,10 +59,11 @@ from typing import TYPE_CHECKING
 
 from ..model.edge_coverage import CoverageRecord, ProducerRun
 from ..model.extraction_scope import ownership_of
-from ..model.graph_entity_identity import SnapshotIdentities, snapshot_identities
+from ..model.graph_entity_identity import SnapshotIdentities
 from ..model.graph_evidence_class import EdgeEvidenceClass
 from ..model.graph_join import JoinSpec, binary_symbol_node_id
 from ..model.ownership_rules import CONTRACT_EXTERNAL, CONTRACT_PRIVATE
+from ..model.snapshot_identity_table import declared_identities
 
 if TYPE_CHECKING:
     from ..model.snapshot import AbiSnapshot
@@ -216,7 +217,7 @@ def ownership_relations(
     snap: AbiSnapshot, identities: SnapshotIdentities | None = None
 ) -> OwnershipRelations:
     """Project *snap*'s per-entity ownership onto its I1 node ids."""
-    ids = identities if identities is not None else snapshot_identities(snap)
+    ids = identities if identities is not None else declared_identities(snap)
     owner_of: dict[str, str] = {}
     contract_of: dict[str, str] = {}
     conflicting: set[str] = set()

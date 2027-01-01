@@ -144,8 +144,8 @@ from .public_surface_index import (
     observed_complete_destructor,
 )
 from .public_template_instantiations import (
+    admission_map,
     admit_public_template_instantiations,
-    admitted_template_exports,
 )
 from .pure_virtual_surface import pure_virtual_seeds
 from .rtti_surface_seeds import exported_typeinfo_records
@@ -794,6 +794,6 @@ def resolve_public_surface(snapshot: AbiSnapshot) -> PublicSurface:
 
 def resolve_admitted_template_exports(snapshot: AbiSnapshot) -> dict[str, str]:
     """Resolve the admission map against the surface before admission."""
-    return admitted_template_exports(
-        snapshot, _resolve_public_surface_from_snapshot(snapshot)
+    return admission_map(
+        snapshot, lambda: _resolve_public_surface_from_snapshot(snapshot)
     )

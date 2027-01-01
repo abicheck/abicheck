@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..export_surface import ExportSurface, compute_export_surface
+from ..model.comparison_memo import comparison_memoized_pair
 from .public_surface_closure import resolve_public_surface
 from .public_surface_index import PublicSurface
 
@@ -38,7 +39,7 @@ if TYPE_CHECKING:
     from ..model.identity import EntityId
     from ..model.snapshot import AbiSnapshot
 
-__all__ = ["ComparisonPublicSurfaces", "PublicSurfaceQuery"]
+__all__ = ["ComparisonPublicSurfaces", "PublicSurfaceQuery", "surfaces_of_pair"]
 
 
 class ComparisonPublicSurfaces:
@@ -70,6 +71,15 @@ class ComparisonPublicSurfaces:
         surface = resolve_public_surface(snapshot)
         self._resolved.append((snapshot, surface))
         return surface
+
+
+def surfaces_of_pair(old: AbiSnapshot, new: AbiSnapshot) -> ComparisonPublicSurfaces:
+    """The one :class:`ComparisonPublicSurfaces` of *old* and *new* in the open
+    comparison scope, so a step before the comparison can resolve them while
+    it waits. Outside a scope, a fresh one."""
+    return comparison_memoized_pair(
+        "public_surfaces", old, new, ComparisonPublicSurfaces
+    )
 
 
 def public_surface_of(

@@ -56,7 +56,7 @@ from ..errors import ValidationError
 from ..extract.header_export_binding import bind_pe_header_operand
 from ..model import AbiSnapshot
 from ..model.comparison_memo import comparison_memo_scope
-from ..policy.public_surface_query import ComparisonPublicSurfaces, PublicSurfaceQuery
+from ..policy.public_surface_query import PublicSurfaceQuery, surfaces_of_pair
 from ..policy_file import (
     dedup_validate_overrides_warnings as _dedup_validate_overrides_warnings,
     pending_validate_overrides_warnings as _pending_validate_overrides_warnings,
@@ -380,7 +380,7 @@ def compare_snapshots(
         ) | _snapshot_contract_symbols(old)
     # One resolution per side for the whole comparison: the entity-id sets
     # below and every later consumer inside ``compare()`` share it.
-    surfaces = ComparisonPublicSurfaces()
+    surfaces = surfaces_of_pair(old, new)
     # Codex review, second look (PR #1154 follow-up: "Obtain ADR approval
     # before forcing verdict modulation"): the prior version of this
     # chokepoint forced `pattern_verdicts=True` unconditionally, citing

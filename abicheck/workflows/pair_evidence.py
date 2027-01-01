@@ -115,6 +115,8 @@ def fold_pair_evidence(
     """
     from ..buildsource.evidence_report import prepare_embedded_build_source
     from ..l0_export_delta import fold_l0_hard_removals
+    from ..model.comparison_memo import comparison_memo_active
+    from ..policy.public_surface_query import surfaces_of_pair
     from . import abi3_audit
     from .side_isolation import beside
 
@@ -129,7 +131,8 @@ def fold_pair_evidence(
 
     # Neither step reads the other's findings, and each is a comparison of its
     # own (17 s and 20 s of an Intel SVS pair).
-    with beside(l0_removals, worth_it=_many_exports(old, new)) as l0_result:
+    large = _many_exports(old, new)
+    with beside(l0_removals, worth_it=large) as l0_result:
         ev_changes, layer_coverage_rows, evidence_metrics, _ = (
             prepare_embedded_build_source(
                 old,
@@ -145,6 +148,10 @@ def fold_pair_evidence(
                 compact_evidence=compact_evidence,
             )
         )
+        if large and comparison_memo_active():
+            # The comparison starts with these, and the fold is not done yet.
+            surfaces = surfaces_of_pair(old, new)
+            surfaces.of(old), surfaces.of(new)
         extra_changes = l0_result()
     if ev_changes:
         extra_changes = [*(extra_changes or []), *ev_changes]

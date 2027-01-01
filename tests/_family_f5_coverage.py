@@ -46,6 +46,7 @@ COVERAGE: dict[str, str] = {
         }.items()
         for site in sites
     },
+    "abicheck.buildsource.export_account_decision::instance_memo::_ACCOUNTS": "UNCOVERED: one export's account, kept on the object the contexts of one snapshot share. Pinned by tests/unit/compare/test_compare_stage_shared_work.py (every order of three admission maps, and reference mode derives again)",
     "abicheck.extract.headers.clang.abi_target::memoized::_supports": "UNCOVERED: one clang binary's answer about one target, keyed by the binary's digest; H5 has no cross-compiled cell. Pinned by tests/test_clang_binary_abi_target.py",
     "abicheck.extract.headers.early_layouts::pool::EarlyLayouts.start->BudgetedExecutor": "UNCOVERED: layout probes beside the dump, whose replies the final call reuses or asks again; no H5 cell has a layout behind a macro. Pinned by tests/unit/extract/test_early_layouts.py (layouts with and without the early run)",
     "abicheck.extract.headers.layout_prober::pool::Prober.measure->BudgetedExecutor": "UNCOVERED: independent compiler runs whose results are placed by index; no H5 cell has a layout behind a macro. Pinned by tests/test_measured_layouts.py (measured layouts against g++)",
@@ -53,6 +54,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.naming_conventions::memoized::_mangled_first_param_is_sycl_queue": "UNCOVERED: a pure predicate over one mangled name; H5 has no SYCL queue-parameter cell. Pinned by tests/test_sycl_overload_mangled_evidence.py",
     "abicheck.buildsource.source_selection::memoized::_pattern_regex": "UNCOVERED: a pure compile of one glob pattern; no H5 cell excludes sources. Pinned by tests/test_source_selection.py (patterns against hand-listed matches)",
     "abicheck.extract.headers.language_detection::memoized::_has_cpp_line": "UNCOVERED: one header's text matched against fixed patterns, keyed by the file's content; no H5 cell edits a header mid-run. Pinned by tests/test_inline_variable_cpp_detection.py",
+    "abicheck.model.cxx_artifact_symbols::memoized::_structor_kind": "UNCOVERED: a pure parse of one mangled symbol into a constant string. Pinned by tests/test_cxx_artifact_symbol_kind.py",
     "abicheck.model.export_entity_name::memoized::entity_name_components": "UNCOVERED: a pure parse of one mangled symbol into a frozen value. Pinned by tests/test_cov_pr1411_export_entity_name.py and tests/test_export_declaration_evidence.py",
     "abicheck.model.knowledge.rules::memoized::load_pack": "UNCOVERED: reads the packaged pack.json once per process; the file is immutable package data. Pinned by tests/test_knowledge_pack_layout.py (LAYOUT_SWITCHES equals the pre-migration set) and tests/test_knowledge_pack.py (committed pack validates)",
     "abicheck.model.knowledge.rules::memoized::parse_config": "UNCOVERED: a pure parse of one '{B,H}' string into an atom set. Pinned by tests/test_knowledge_pack.py (exhaustive 1-3 atom configurations against set arithmetic)",
