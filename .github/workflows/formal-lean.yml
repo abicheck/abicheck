@@ -249,6 +249,7 @@ jobs:
           bash ../experiments/timed_kernel.sh --reuse-lifetime
           bash ../experiments/coverage_kernel.sh
           bash ../experiments/header_kernel.sh
+          bash ../experiments/record_kernel.sh
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -976,7 +977,7 @@ jobs:
           fetch-depth: 2
       - uses: ./.github/actions/install-system-deps
         with:
-          packages: gcc g++ clang binutils
+          packages: gcc g++ clang binutils strace
       - uses: ./.github/actions/install-system-deps
         with:
           packages: clang-19 g++-14
@@ -1016,6 +1017,17 @@ jobs:
           python -m formal.experiments.header_pair --out "$out/pair"
           python -m formal.experiments.header_tables "$out/native" "$out/exit" "$out/pair" --out "$out/measured.lean"
           python -m formal.experiments.header_tables --out "$out/expected.lean"
+          diff -u "$out/expected.lean" "$out/measured.lean"
+      - name: Compare source, matched builds and frozen record calls
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/record"
+          mkdir -p "$out"
+          python -m formal.experiments.record_native --out "$out/native"
+          python -m formal.experiments.record_denials --out "$out/denials"
+          python -m formal.experiments.record_tables --archive "$out" --out "$out/measured.lean"
+          python -m formal.experiments.record_tables --out "$out/expected.lean"
           diff -u "$out/expected.lean" "$out/measured.lean"
       - name: Check the frozen client against versioned DSO replacements
         if: matrix.cc == 'gcc'
