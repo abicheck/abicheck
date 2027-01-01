@@ -93,7 +93,7 @@
     "abicheck/compare/naming_conventions.py(_strip_param_decorators)": 998,
     "abicheck/compare/nominated_names.py(nominated_names)": 231,
     "abicheck/compare/opaque_types.py(is_impl_source)": 63,
-    "abicheck/compare/overload_set_key.py(function_overload_set_key)": 1030,
+    "abicheck/compare/overload_set_key.py(function_overload_set_key)": 204,
     "abicheck/compare/ownership_relations.py(ownership_coverage_record)": 56,
     "abicheck/compare/parameter_facts.py(ParameterView.__init__.<locals>.value)": 333,
     "abicheck/compare/parameter_facts.py(_count)": 1300,
@@ -131,7 +131,7 @@
     "abicheck/compare/template_surface.py(public_functions)": 28,
     "abicheck/compare/template_surface.py(qualified_declaration_name)": 1580,
     "abicheck/compare/template_surface.py(qualified_name_lookup)": 202,
-    "abicheck/compare/template_surface.py(qualified_name_lookup.<locals>.lookup)": 3942,
+    "abicheck/compare/template_surface.py(qualified_name_lookup.<locals>.lookup)": 3116,
     "abicheck/compare/template_surface.py(qualified_name_table)": 206,
     "abicheck/compare/template_surface.py(qualified_name_table.<locals>.build)": 14,
     "abicheck/compare/template_surface.py(reconciled_abi_visible_functions)": 40,
@@ -336,9 +336,9 @@
     "abicheck/model/surface_facts.py(is_export_table_only_record)": 3116,
     "abicheck/model/surface_facts.py(is_header_declared)": 1448,
     "abicheck/model/surface_facts.py(present_identities)": 1960,
-    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 4282,
+    "abicheck/model/synthetic_key.py(is_synthetic_ctor_key)": 3556,
     "abicheck/model/synthetic_key.py(is_synthetic_dtor_key)": 1430,
-    "abicheck/model/synthetic_key.py(synthetic_ctor_owner)": 1770,
+    "abicheck/model/synthetic_key.py(synthetic_ctor_owner)": 1044,
     "abicheck/model/sysv_aggregate.py(_is_object_pointer)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.lookup)": 1,
     "abicheck/model/sysv_aggregate.py(_resolver.<locals>.resolve)": 1,
@@ -387,5 +387,5 @@
   },
   "mode": "default",
   "n": 40,
-  "total": 240996
+  "total": 237892
 }

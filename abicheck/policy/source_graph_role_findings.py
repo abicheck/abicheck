@@ -40,7 +40,7 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.source_graph import EVIDENCE_TIER_L5, SourceGraphSummary
 from ..model.source_graph_coverage import ROLE_COVERAGE_MATRIX
-from ..model.source_graph_diff import GraphRelationChange
+from ..model.source_graph_diff import GraphRelationChange, GraphSummaryDiff
 from ..model.source_graph_query import is_public_dependency_node, label_map
 
 #: How many example dependencies a coverage note names before "and N more".
@@ -51,15 +51,21 @@ def role_change_findings(
     old: SourceGraphSummary,
     new: SourceGraphSummary,
     untrusted_roles: Mapping[str, frozenset[str]],
+    diff: GraphSummaryDiff | None = None,
 ) -> list[Change]:
     """Role-change and role-coverage findings for public dependencies.
 
     *untrusted_roles* is ``{edge kind: roles}`` whose coverage the two
     sides' producers disagree on (``source_graph_findings.
     _untrusted_dependency_roles``): a role one side never examined cannot
-    have changed as far as the evidence shows.
+    have changed as far as the evidence shows. *diff* is the two graphs'
+    structural diff, when the caller has it: it holds the same relations,
+    less those of a family one side never looked for.
     """
-    changed, unknown = diff_edge_relations(old.edges, new.edges)
+    if diff is not None and not diff.coverage_gaps:
+        changed, unknown = diff.changed_edges, diff.role_unknown_edges
+    else:
+        changed, unknown = diff_edge_relations(old.edges, new.edges)
     old_public, new_public = _PublicEntries(old), _PublicEntries(new)
 
     def relevant(rel: GraphRelationChange) -> bool:

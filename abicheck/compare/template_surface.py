@@ -30,6 +30,8 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
+from ..model.qualified_name_split import ANGLE
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -66,6 +68,10 @@ _ABI_TAG_RE = re.compile(r"\[abi:[^\]]*\]")
 _OPERATOR_SYMBOL_RE = re.compile(r"\boperator\s*(?:<=>|<<=|>>=|<<|>>|<=|>=|->\*?|<|>)")
 
 
+#: What the scan below stops at outside every list; inside one, ``ANGLE``.
+_TOP_LEVEL_ANGLE = re.compile(_OPERATOR_SYMBOL_RE.pattern + r"|[<>]")
+
+
 @memoized(maxsize=1 << 16)
 def strip_template_args(name: str) -> str:
     """Drop every top-level ``<...>`` template-argument list from *name*,
@@ -73,21 +79,23 @@ def strip_template_args(name: str) -> str:
     ``C::operator<<``, never the ambiguous ``C::operator``)."""
     if "<" not in name:
         return name
-    depth, pos, out = 0, 0, []
-    while pos < len(name):
-        m = _OPERATOR_SYMBOL_RE.match(name, pos) if depth == 0 else None
-        if m is not None:
-            out.append(m.group(0))
-            pos = m.end()
-            continue
-        ch = name[pos]
-        if ch == "<":
-            depth += 1
-        elif ch == ">":
-            depth = max(0, depth - 1)
-        elif depth == 0:
-            out.append(ch)
-        pos += 1
+    pos, out = 0, []
+    while (m := _TOP_LEVEL_ANGLE.search(name, pos)) is not None:
+        out.append(name[pos : m.start()])
+        pos = m.end()
+        token = m.group()
+        if token == "<":
+            depth = 1
+            for angle in ANGLE.finditer(name, pos):
+                depth += 1 if angle.group() == "<" else -1
+                if depth == 0:
+                    pos = angle.end()
+                    break
+            else:  # never closed: the rest is template arguments
+                return "".join(out).rstrip()
+        elif token != ">":
+            out.append(token)
+    out.append(name[pos:])
     return "".join(out).rstrip()
 
 

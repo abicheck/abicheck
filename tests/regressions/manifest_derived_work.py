@@ -32,6 +32,9 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
             # Two readers of one clang document, and two probers of one header set.
             "tests/unit/extract/test_shared_clang_tree.py",
             "tests/unit/extract/test_early_layouts.py",
+            # One graph finalized per pass, and one pair's edge diff per consumer.
+            "tests/unit/model/test_derived_graph_id.py",
+            "tests/test_source_graph_role_diff.py",
             # The same class in the clang header backend: three pure,
             # AST-derived template-parameter indexes rebuilt once per
             # constructed parser rather than once per distinct AST, so a

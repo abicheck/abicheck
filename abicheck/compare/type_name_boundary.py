@@ -26,7 +26,9 @@ different scopes apart is ``compare/type_symbol_disambiguation``'s job.
 
 from __future__ import annotations
 
+import re
 import string
+import sys
 
 from ..model.execution_cache import memoized
 
@@ -52,6 +54,32 @@ def occurs_as_identifier(name: str, text: str) -> bool:
             return True
         start = text.find(name, start + 1)
     return False
+
+
+_IDENTIFIER = re.compile(r"\w+")
+
+
+#: A longer text (a class body) is scanned each time: its set of names would
+#: make the memo's entry bound no bound on memory.
+_MEMOIZED_LENGTH = 512
+
+
+def identifiers(text: str) -> frozenset[str]:
+    """The whole identifiers in *text*: for a *name* that is one,
+    ``name in identifiers(text)`` is :func:`occurs_as_identifier`."""
+    if len(text) > _MEMOIZED_LENGTH:
+        return frozenset(_IDENTIFIER.findall(text))
+    return _short_identifiers(text)
+
+
+@memoized(maxsize=1 << 15)
+def _short_identifiers(text: str) -> frozenset[str]:
+    return frozenset(map(sys.intern, _IDENTIFIER.findall(text)))
+
+
+def is_identifier(name: str) -> bool:
+    """Whether *name* is what :func:`identifiers` can contain."""
+    return _IDENTIFIER.fullmatch(name) is not None
 
 
 def bounded_hits(hits: set[str], text: str) -> set[str]:

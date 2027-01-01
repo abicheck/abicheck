@@ -36,15 +36,19 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from abicheck.buildsource import source_graph_compare
 from abicheck.buildsource.source_graph_compare import diff_source_graph
 from abicheck.buildsource.source_graph_findings import diff_source_graph_findings
 from abicheck.model.change_catalog.kinds import ChangeKind
 from abicheck.model.graph_facts import GraphEdge, GraphNode
 from abicheck.model.source_graph import SourceGraphSummary
 from abicheck.model.source_graph_coverage import ROLE_COVERAGE_MATRIX
+from abicheck.model.source_graph_diff import GraphSummaryDiff
+from abicheck.policy import source_graph_role_findings
 from abicheck.policy.classification import Verdict, compute_verdict
 from abicheck.policy.severity import PRESET_DEFAULT, compute_exit_code
 from abicheck.policy.source_graph_role_findings import role_change_findings
@@ -108,6 +112,7 @@ def test_role_transition_is_never_dropped(
     old, new = _graph(kind, old_roles), _graph(kind, new_roles)
     delta = diff_source_graph(old, new)
     findings = role_change_findings(old, new, {})
+    assert role_change_findings(old, new, {}, delta) == findings
     kinds = [f.kind for f in findings]
 
     if not old_roles or not new_roles:
@@ -181,6 +186,34 @@ def test_identical_graphs_diff_empty(kind: str, roles_index: int) -> None:
         delta = diff_source_graph(g, other)
         assert not delta.changed and not delta.role_unknown_edges
         assert diff_source_graph_findings(g, other) == []
+
+
+def test_a_graph_pair_is_diffed_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    real = source_graph_compare.diff_edge_relations
+
+    def counted(old: Any, new: Any) -> Any:
+        calls.append(1)
+        return real(old, new)
+
+    monkeypatch.setattr(source_graph_compare, "diff_edge_relations", counted)
+    monkeypatch.setattr(source_graph_role_findings, "diff_edge_relations", counted)
+    kind = sorted(ROLE_COVERAGE_MATRIX)[0]
+    roles = ROLE_COVERAGE_MATRIX[kind]
+    old, new = _graph(kind, frozenset(roles[:1])), _graph(kind, frozenset())
+    diff_source_graph_findings(old, new)
+    assert calls == [1]
+
+
+def test_roles_of_a_family_one_side_never_looked_for_are_still_read() -> None:
+    """The structural diff leaves such a family out; its role gaps are not."""
+    kind = sorted(ROLE_COVERAGE_MATRIX)[0]
+    role = ROLE_COVERAGE_MATRIX[kind][0]
+    old, new = _graph(kind, frozenset({role})), _graph(kind, frozenset({""}))
+    whole = role_change_findings(old, new, {})
+    assert whole
+    partial = GraphSummaryDiff(coverage_gaps=["override"])
+    assert role_change_findings(old, new, {}, partial) == whole
 
 
 def _strip_roles(graph: SourceGraphSummary) -> SourceGraphSummary:
