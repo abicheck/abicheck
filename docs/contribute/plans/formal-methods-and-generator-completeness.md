@@ -191,7 +191,7 @@ counting it as closed.
 | Testability | Establish an explicit distinguishing suite or a proof-based decision procedure with support and termination. `CoverageLimit.no_adaptive` rules out an unrestricted black-box strategy even for a family of total programs. |
 
 The two-reader profile now has the binary and frozen-result instances.
-The [direct-read profile](../../../formal/HEADER_SOURCE.md) now starts
+The [direct-read profile](https://github.com/abicheck/abicheck/blob/main/formal/HEADER_SOURCE.md) now starts
 with bytes for both headers and the client. Lean derives the environments
 and proves a complete finite suite per baseline for source acceptance and
 rebuilt integer results. The 26 native pairs do not change the registry
