@@ -12,6 +12,7 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
 | Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
 | Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
+| Can a prior relocation change the tables used by a later lookup? | [Live metadata reads, partial writes and a check for changed bytes](LIVE_RELOCATION.md) |
 | Can the loader choose another file or resolve the two pointers in different libraries? | [Directory search and competing providers](OWNER_SELECTION.md) |
 | Can both returns vary independently? Can equal normal returns hide a fault? | [Two versioned pointers into one owner](SHARED_READS.md) |
 | Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
@@ -60,6 +61,16 @@ event table can [hide whether the addresses coincide](lean/OwnerRealized.lean).
 The [provider experiment](OWNER_SELECTION.md) distinguishes what the
 client sees from what an instrumented observer can recover.
 
+**Reading the tables again.** The [live loader](LIVE_RELOCATION.md)
+fetches dynamic entries and all required tables before each write and
+the final refusal or success. [LiveExact](lean/AbiLean/LiveExact.lean)
+decides when every metadata fetch is invariant under arbitrary write
+prefixes. [LiveTrace](lean/AbiLean/LiveTrace.lean) checks the trace and
+the resulting client report for the admitted files. A missing first
+definition leaves two writes in place. A missing second definition
+leaves three. The [linked boundary case](lean/LiveRealized.lean) places
+the end of the relocation table at the first destination address.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -69,6 +80,7 @@ lake env lean RelayAudit.lean
 bash ../experiments/page_kernel.sh
 bash ../experiments/alias_kernel.sh
 bash ../experiments/owner_kernel.sh --reuse-alias
+bash ../experiments/live_kernel.sh --reuse-owner
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -76,9 +88,11 @@ The audits follow transitive proof dependencies. The page script includes
 the earlier data certificates. See the native replay commands for
 [relocated data](DATA_RELOCATION.md#reproduce),
 [page faults](PAGE_ACCESS.md#reproduce),
-[shared reads](SHARED_READS.md#reproduce) and
-[provider selection](OWNER_SELECTION.md#reproduce). Run `owner_kernel.sh`
-without the flag when checking that profile on its own. The certificates use kernel
+[shared reads](SHARED_READS.md#reproduce),
+[provider selection](OWNER_SELECTION.md#reproduce) and
+[live relocation](LIVE_RELOCATION.md#reproduce). When checking a profile
+on its own, omit the reuse flag to build its dependencies first.
+The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
 The original field-offset experiment and its
 own axiom report follow the module index.
@@ -87,6 +101,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`LIVE_RELOCATION.md`](LIVE_RELOCATION.md) | Fetches from current memory, exact byte checks, partial relocation traces and a linked boundary case |
 | [`OWNER_SELECTION.md`](OWNER_SELECTION.md) | Directory permutations, version admission, competing providers, first changed bytes and limits of observation |
 | [`SHARED_READS.md`](SHARED_READS.md) | Two versioned imports, six relocated slots, overlapping reads, joint returns, faults during either call and exact observation bounds |
 | [`PAGE_ACCESS.md`](PAGE_ACCESS.md) | File-backed and zero-filled reads, post-binding faults, nondeterministic page policies and exact minima for two views |

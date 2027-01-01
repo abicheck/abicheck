@@ -215,7 +215,7 @@ the cross-component cases have been checked.
 | --- | --- | --- |
 | 1. Discovery and scope | A frozen mapping from directories and names to object IDs and bytes. The first hit wins. Reversing directories with the same SONAME can change both results and admission. | Model object reuse, aliases, namespace and path expansion, cache decisions and search errors. Compare two paths to one loaded image with two distinct images and test missing transitive dependencies. |
 | 2. Symbol and version resolution | Strong versioned imports and a first eligible definition per symbol. An earlier leaf can supply missing names. A missing required version still stops the load. | Extend to multiple earlier objects, GNU hash traversal, default versions, weak and hidden definitions. Prove agreement with independent lookup rules and check a transcript where the winning object changes on just one request. |
-| 3. Relocations and data | Two eager JUMP_SLOTs, two GLOB_DATs and two RELATIVE writes per data image. Six or eight disjoint writes after lookup. Shared bytes require the same winning provider and offset. | Prove preservation of pending metadata reads under allowed schedules. Split page policies by owner and permit changes between calls. Then handle overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing separately. |
+| 3. Relocations and data | Repeated dynamic, symbol, hash, version and RELA reads from current memory. Checked eager loops with six or eight writes, zero to three on refusal. Exact preservation test for raw metadata under every write prefix. | Relate glibc's actual per-object read schedule and internal writes to the reference loop. Split page policies by owner and between calls. Extend separately to overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -274,16 +274,32 @@ The Linux replays check 96 deployments across two compilers and two
 languages. The C++ readers use C linkage. These checks give evidence
 about the binary profile only.
 
-**Next loader milestone.** The current proof resolves a plan before
-it permutes the writes. Define a second semantics that fetches each
-needed table entry from current memory. Derive the pending read ranges
-from program headers, dynamic entries, symbol and string tables, hash
-and version records and relocation entries. Prove that every permitted
-earlier write preserves these reads, or exhibit a decoded input where a
-live read changes the outcome. Replay an ordinary control and a boundary
-case. State whether the new condition follows from admission or removes
-inputs. Repeat the coverage, refusal and observation proofs for this
-semantics before extending the number of providers.
+**Repeated reads checked in Lean.** In `formal/LIVE_RELOCATION.md`
+the loader reads PT_DYNAMIC and the tables it names from current memory.
+`LiveExact` checks preservation of the full byte windows for any prefix
+of a permutation of the resolved writes at a given placement. The
+placement-independent inspector adds a conservative range check to
+the earlier domain. Its acceptance is verified for the pinned files.
+Whether the old grammar implies this extra check in general remains
+open. `LiveTrace` gives a unique write sequence and report for each
+fixed order, and `LiveMinimum` recovers all 30 and 23 witnesses.
+The native order puts both readers before the optional earlier
+provider. Missing the second import leaves three committed writes even
+when the first import was supplied by that provider. The adjacent case
+checks an ELF whose RELA table ends exactly at its first destination.
+
+**Next loader milestone.** Separate a table's last actual use from
+the lifetime of the whole table. Specify the glibc version and loader
+phases used for comparison. Distinguish the object order and binding
+winners in LD_DEBUG from the reconstructed stores. Obtain independent
+read and write evidence for the ordinary, partial-refusal and adjacent
+cases. Include the loader's own dynamic pointer adjustments, caches
+and permission transitions. Prove a simulation of the reference loop
+on each admitted trace, or identify the first different read with a
+paired control. State separately whether it can change the selected
+definition or the client observation. Then allow more providers with
+independent page states and derive the permitted schedules from their
+dependency graph.
 
 **Order and lifetime.** `PageOrder.stable_iff` already checks whether a
 backed read is invariant under all permutations of eight-byte writes.

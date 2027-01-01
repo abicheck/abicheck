@@ -422,6 +422,13 @@ faults under all nine page settings. Only one reads the same address
 twice. Recording the provider and offset of each read resolves this
 ambiguity for the supported files.
 
+[Reading loader tables during relocation](formal/LIVE_RELOCATION.md)
+checks what happens after each write. A file can supply a symbol before
+the loader relocates that file's own pointers. Lean proves when the
+loader can safely reuse its earlier answers and how many writes precede
+a failed lookup. A Linux check follows a table ending exactly where the
+first write begins.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)

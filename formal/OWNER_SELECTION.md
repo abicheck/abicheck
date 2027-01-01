@@ -239,6 +239,15 @@ comparison and generated checks use the same deployments.
 The kernel checks the byte literals and propositions directly. It does
 not certify JSON formatting, receipt collection or file provenance.
 
+## Which tables can be read again?
+
+The [live relocation extension](LIVE_RELOCATION.md) re-reads dynamic
+tags, version and symbol records, strings, hash tables and RELA from
+the current memory. It establishes the conditions under which this
+profile's report still applies. In `partialPeer`, the right reader
+binds to the earlier provider. Relocation of the left reader then fails
+before the earlier provider's own pointers have been installed.
+
 ## Trust and limits
 
 The search is a closed, flat snapshot. The native harness supplies
@@ -251,8 +260,8 @@ malformed files lie outside the model.
 
 The ELF profiles, eager lookup schedule and instruction sequences
 are fixed. Metadata is read before relocation. Independence of write
-order applies to a resolved plan. The proof does not cover a loader
-rereading overwritten metadata, weak definitions, lazy binding, IFUNC,
+order applies to a resolved plan. This snapshot proof leaves open
+interference with later metadata reads, weak definitions, lazy binding, IFUNC,
 TLS, constructors, signals with recovery or independent changes to
 the two mappings. The native observer and loader traces supply
 external evidence about glibc, CPU and kernel behavior.
