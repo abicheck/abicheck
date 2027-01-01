@@ -792,6 +792,7 @@ tests/test_workflows_history.py
 tests/unit/compare/test_alias_alignment.py
 tests/unit/compare/test_alias_meaning_own_enum.py
 tests/unit/compare/test_api_names.py
+tests/unit/compare/test_compare_stage_shared_work.py
 tests/unit/compare/test_enum_underlying_size.py
 tests/unit/compare/test_glibcxx_dual_abi_detector.py
 tests/unit/compare/test_kept_uses.py
