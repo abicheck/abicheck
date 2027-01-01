@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import re
 import string
+import sys
 
 from ..model.execution_cache import memoized
 
@@ -58,11 +59,22 @@ def occurs_as_identifier(name: str, text: str) -> bool:
 _IDENTIFIER = re.compile(r"\w+")
 
 
-@memoized(maxsize=1 << 16)
+#: A longer text (a class body) is scanned each time: its set of names would
+#: make the memo's entry bound no bound on memory.
+_MEMOIZED_LENGTH = 512
+
+
 def identifiers(text: str) -> frozenset[str]:
     """The whole identifiers in *text*: for a *name* that is one,
     ``name in identifiers(text)`` is :func:`occurs_as_identifier`."""
-    return frozenset(_IDENTIFIER.findall(text))
+    if len(text) > _MEMOIZED_LENGTH:
+        return frozenset(_IDENTIFIER.findall(text))
+    return _short_identifiers(text)
+
+
+@memoized(maxsize=1 << 15)
+def _short_identifiers(text: str) -> frozenset[str]:
+    return frozenset(map(sys.intern, _IDENTIFIER.findall(text)))
 
 
 def is_identifier(name: str) -> bool:

@@ -1,6 +1,6 @@
 # Copyright 2026 Nikolay Petrov
 # SPDX-License-Identifier: Apache-2.0
-"""A graph's id is hashed when it is read, and is the id of what was finalized."""
+"""A graph's id is hashed when it is first read, and describes the graph read."""
 
 from __future__ import annotations
 
@@ -53,6 +53,15 @@ def test_a_finalized_id_is_the_computed_one_however_it_travels() -> None:
         assert copied.graph_id == expected
         assert copied.to_dict()["graph_id"] == expected
     assert SourceGraphSummary.from_dict(graph.to_dict()).graph_id == expected
+
+
+def test_a_change_between_finalize_and_the_first_read_is_in_the_id() -> None:
+    graph = _graph("a", "b").finalize()
+    graph.add_node(GraphNode(id="decl://c", kind="source_decl", label="c"))
+    first = graph.graph_id
+    assert first == graph.compute_graph_id()
+    graph.add_node(GraphNode(id="decl://d", kind="source_decl", label="d"))
+    assert graph.graph_id == first != graph.finalize().graph_id
 
 
 def test_an_id_is_absent_before_finalize_and_kept_when_assigned() -> None:

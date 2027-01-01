@@ -21,7 +21,7 @@ from abicheck.compare.type_name_boundary import (
     is_identifier,
     occurs_as_identifier,
 )
-from abicheck.model import AbiSnapshot, Function
+from abicheck.model import AbiSnapshot, Function, Param
 from abicheck.model.export_entity_name import strip_template_args as strip_every_angle
 from abicheck.model.qualified_name_split import split_top_level_scopes
 from abicheck.model.specialization_spelling import split_top_level
@@ -110,7 +110,7 @@ def test_scanners_equal_a_walk_over_every_character(seed: int) -> None:
 def test_identifiers_answer_the_boundary_question() -> None:
     words = ["a", "B_", "1", "é", "operator", "aB_", "a1"]
     assert all(map(is_identifier, words)) and not is_identifier("a>")
-    for text in _names(7):
+    for text in [*_names(7), " ".join(_names(8, 200))]:
         for word in words:
             assert (word in identifiers(text)) == occurs_as_identifier(word, text)
 
@@ -148,7 +148,13 @@ def _overloads(*members: tuple[str, str, bool]) -> AbiSnapshot:
         library="l",
         version="1",
         functions=[
-            Function(name=name, mangled=symbol, return_type="int", is_const=const)
+            Function(
+                name=name,
+                mangled=symbol,
+                return_type="int",
+                is_const=const,
+                params=[Param(name="x", type="int")] if symbol.endswith("i") else [],
+            )
             for name, symbol, const in members
         ],
     )
@@ -169,8 +175,9 @@ def test_overload_sets_are_keyed_only_when_a_const_member_is_gone(
     other = ("C::g", "_ZNK1C1gEv", True)
     assert parity._diff_const_overloads(_overloads(*both), _overloads(*both)) == []
     assert keyed == []
-    lost = parity._diff_const_overloads(
-        _overloads(*both, other), _overloads(both[0], other)
-    )
-    assert [c.symbol for c in lost] == ["_ZNK1C1fEv"]
+    for pair in (both, [(n, s[:-1] + "i", c) for n, s, c in both]):
+        lost = parity._diff_const_overloads(
+            _overloads(*pair, other), _overloads(pair[0], other)
+        )
+        assert [c.symbol for c in lost] == [pair[1][1]]
     assert keyed

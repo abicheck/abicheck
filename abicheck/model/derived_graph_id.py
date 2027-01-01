@@ -17,7 +17,10 @@ _SLOT = "_graph_id"
 
 class DerivedGraphId:
     """A ``str`` field: a value assigned to it is kept, and ``DERIVE`` is
-    replaced by ``compute_graph_id()`` at the next read."""
+    replaced by ``compute_graph_id()`` at the next read.
+
+    The id is therefore of the graph as it is first read. A graph changed after
+    that needs ``finalize`` again, as it always did."""
 
     #: What ``finalize`` assigns.
     DERIVE = "\0derive"
