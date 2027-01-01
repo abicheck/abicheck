@@ -592,7 +592,7 @@ def _diff_macho_exports(
 
     removed_kind = (
         ChangeKind.FUNC_REMOVED_ELF_ONLY
-        if getattr(old, "elf_only_mode", False) and getattr(new, "elf_only_mode", False)
+        if old.elf_only_mode and new.elf_only_mode
         else ChangeKind.FUNC_REMOVED
     )
     for name in sorted(old_names - new_names - old_fn_names):

@@ -142,8 +142,11 @@ def test_relocatable_definitions_are_accounted_for(tmp_path, archive):
 
 @pytest.mark.integration
 def test_coff_archive_pair_preserves_decorated_link_names(tmp_path):
-    if any(shutil.which(tool) is None for tool in ("clang", "ar", "readelf")):
-        pytest.skip("requires clang and GNU ar/readelf")
+    # Apple's ar writes a Darwin ranlib index. The independent GNU
+    # readelf oracle needs a GNU index even for MSVC-targeted objects.
+    archiver = ["llvm-ar", "--format=gnu"] if shutil.which("llvm-ar") else ["ar"]
+    if any(shutil.which(tool) is None for tool in ("clang", archiver[0], "readelf")):
+        pytest.skip("requires clang, GNU or LLVM ar and GNU readelf")
     archives = []
     for side, extra in (("old", "int withdrawn() { return 1; }"), ("new", "")):
         obj = tmp_path / f"{side}.obj"
@@ -163,18 +166,20 @@ def test_coff_archive_pair_preserves_decorated_link_names(tmp_path):
             text=True,
             check=True,
         )
-        subprocess.run(["ar", "rcs", str(archive), str(obj)], check=True)
+        subprocess.run([*archiver, "rcs", str(archive), str(obj)], check=True)
         archives.append(archive)
 
     result = account(*archives, tmp_path / "report", 60)
-    assert result["status"] == "measured"
+    assert result["status"] == "measured", result
     assert result["verdict"] == "BREAKING"
     assert result["expected"] == 1
     assert result["attributed"] == {"?withdrawn@@YAHXZ": ["func_removed_elf_only"]}
     assert result["missing"] == []
 
     unindexed = tmp_path / "unindexed.lib"
-    subprocess.run(["ar", "rcS", str(unindexed), str(tmp_path / "new.obj")], check=True)
+    subprocess.run(
+        [*archiver, "rcS", str(unindexed), str(tmp_path / "new.obj")], check=True
+    )
     refusal = subprocess.run(
         abicheck_command("compare", archives[0], unindexed),
         capture_output=True,

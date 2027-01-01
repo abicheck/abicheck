@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
       - name: Install system deps and check the freestanding x86-64 ELF toolchain
         run: |
-          brew install cmake lld binutils
+          brew install cmake lld binutils llvm
           # Expose GNU readelf for the ARM oracles without replacing Apple's
           # linker, assembler or strip with the rest of GNU binutils.
           tools="$RUNNER_TEMP/elf-tools"
@@ -94,6 +94,9 @@ jobs:
           reader="$binutils/readelf"
           if [[ ! -x "$reader" ]]; then reader="$binutils/greadelf"; fi
           ln -s "$reader" "$tools/readelf"
+          # COFF export accounting reads a GNU-style symbol index. Keep
+          # Apple's ar as the default for all native Mach-O builds.
+          ln -s "$(brew --prefix llvm)/bin/llvm-ar" "$tools/llvm-ar"
           lld="$(brew --prefix lld)/bin"
           export PATH="$tools:$lld:$PATH"
           printf '%s\n' "$tools" "$lld" >> "$GITHUB_PATH"

@@ -301,3 +301,36 @@ class TestL0Confidence:
         hits = _by_kind(_diff_elf_layout(old, new), ChangeKind.RTTI_INHERITANCE_CHANGED)
         assert len(hits) == 1
         assert hits[0].confidence == Confidence.MEDIUM
+
+
+@pytest.mark.parametrize(
+    ("old_binary", "new_binary", "removed"),
+    [
+        (False, False, ChangeKind.FUNC_REMOVED),
+        (True, False, ChangeKind.FUNC_REMOVED),
+        (False, True, ChangeKind.FUNC_REMOVED),
+        (True, True, ChangeKind.FUNC_REMOVED_ELF_ONLY),
+    ],
+)
+def test_macho_export_delta_keeps_exact_names_and_mode(old_binary, new_binary, removed):
+    """Only two binary-only inputs support the binary-only removal code."""
+    from abicheck.model.macho_facts import MachoExport
+
+    def side(binary, names):
+        return AbiSnapshot(
+            library="lib.dylib",
+            version="1",
+            platform="macho",
+            elf_only_mode=binary,
+            macho=MachoMetadata(exports=[MachoExport(name) for name in names]),
+        )
+
+    old = side(old_binary, ["withdrawn", "kept", "before"])
+    new = side(new_binary, ["introduced", "after", "kept"])
+    changes = _diff_macho(old, new)
+    assert [(c.kind, c.symbol, c.description) for c in changes] == [
+        (removed, "before", "export removed from dylib: before"),
+        (removed, "withdrawn", "export removed from dylib: withdrawn"),
+        (ChangeKind.FUNC_ADDED, "after", "new export in dylib: after"),
+        (ChangeKind.FUNC_ADDED, "introduced", "new export in dylib: introduced"),
+    ]
