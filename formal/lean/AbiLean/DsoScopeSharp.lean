@@ -67,23 +67,6 @@ theorem attained : ∀ v ∈ eight, Views client (Supported client) v := by
   · exact realized interior.2.2 rfl
   · exact single replacement rfl
 
-private theorem cardinality {vs ws : List View} (distinct : vs.Nodup)
-    (included : ∀ x ∈ vs, x ∈ ws) : vs.length ≤ ws.length := by
-  induction vs generalizing ws with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨fresh,rest⟩ := List.nodup_cons.mp distinct
-    have inside := included x (by simp)
-    have tail : xs.length ≤ (ws.erase x).length := by
-      apply ih rest
-      intro y mem
-      have ne : y ≠ x := fun e => fresh (e ▸ mem)
-      exact (List.mem_erase_of_ne ne).mpr (included y (List.mem_cons_of_mem _ mem))
-    rw [List.length_erase_of_mem inside] at tail
-    have pos : 0 < ws.length := List.length_pos_of_mem inside
-    rw [List.length_cons]
-    omega
-
 /-- Even allowing repeated representatives, a full cover of the views
 of this fixed executable cannot use fewer than eight supported scopes. -/
 theorem minimal {ss : List Scope} (valid : covers client ss)
@@ -99,7 +82,7 @@ theorem minimal {ss : List Scope} (valid : covers client ss)
       obtain ⟨q,_,tail,ht,rfl⟩ := ok
       exact congrArg Nat.succ (ih tail ht)
   have enough : eight.length ≤ (es.map view).length := by
-    apply cardinality (by decide)
+    apply FiniteViews.cardinality (by decide)
     intro v mem
     obtain ⟨s,hit,e,seen,rfl⟩ := cover v (attained v mem)
     exact List.mem_map.mpr ⟨e,(evaluate_mem ok _).mpr ⟨s,hit,seen⟩,rfl⟩

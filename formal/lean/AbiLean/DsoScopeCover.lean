@@ -1,6 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 -/
 import AbiLean.DsoScopeAgreement
 import AbiLean.DsoAlternatives
+import AbiLean.FiniteViews
 
 /-!
 # Small semantic representatives for an arbitrary set of scopes
@@ -101,34 +102,11 @@ theorem view_cover (app : Bytes) :
   | absent | version | symbol => simp [view,event]
   | returned p i o => simp [view,event,cover s p i o ok]
 
-/-- Pick an existing input for each actually realized view, without
-requiring decidable membership of an arbitrary deployment set. -/
-private theorem choose_views (app : Bytes) (xs : Choices) (vs : List View) :
-    ∃ ss : List Scope, ss.length ≤ vs.length ∧ (∀ s ∈ ss, xs s) ∧
-      ∀ v ∈ vs, Views app xs v → Views app (· ∈ ss) v := by
-  induction vs with
-  | nil => exact ⟨[],by simp,by simp,by simp⟩
-  | cons v vs ih =>
-    obtain ⟨ss,len,sub,cover⟩ := ih
-    by_cases occurs : Views app xs v
-    · obtain ⟨s,mem,w⟩ := occurs
-      refine ⟨s::ss,by simpa using len,by simpa [mem] using sub,?_⟩
-      intro u hu hit
-      rcases List.mem_cons.mp hu with rfl | tail
-      · exact ⟨s,List.mem_cons_self _ _,w⟩
-      obtain ⟨t,ht,obs⟩ := cover u tail hit
-      exact ⟨t,List.mem_cons_of_mem _ ht,obs⟩
-    · refine ⟨ss,by simp; omega,sub,?_⟩
-      intro u hu hit
-      rcases List.mem_cons.mp hu with rfl | tail
-      · exact (occurs hit).elim
-      exact cover u tail hit
-
 theorem representatives (dom : ∀ s, xs s → Supported app s) :
     ∃ ss : List Scope, ss.length ≤ 8 ∧ (∀ s ∈ ss, xs s) ∧
       ∀ v, Views app xs v ↔ Views app (· ∈ ss) v := by
   obtain ⟨vs,bound,cover⟩ := view_cover app
-  obtain ⟨ss,len,sub,hits⟩ := choose_views app xs vs
+  obtain ⟨ss,len,sub,hits⟩ := FiniteViews.choose_views (Seen app) xs vs
   refine ⟨ss,Nat.le_trans len bound,sub,?_⟩
   intro v
   constructor
