@@ -48,7 +48,7 @@ structure ImportTables extends Tables where
   jmprel : Nat
   deriving Repr, DecidableEq
 
-private def entries : Nat → Bytes → List (Nat × Nat)
+def entries : Nat → Bytes → List (Nat × Nat)
   | 0, _ => []
   | n+1, bs => (word bs 0 8, word bs 8 8) :: entries n (bs.drop 16)
 
@@ -61,16 +61,33 @@ def dynamic (img : Image) (count : Nat) : Option (List (Nat × Nat)) := do
 
 /-- DT_NEEDED, HASH, STRTAB, SYMTAB, STRSZ, SYMENT, VERSYM, VERNEED,
 VERNEEDNUM, PLTGOT, JMPREL, PLTRELSZ, PLTREL (RELA), FLAGS (BIND_NOW), NULL. -/
-def clientTables (img : Image) : Option ImportTables := do
-  let [(1,1),(4,h),(5,s),(6,y),(10,n),(11,24),(0x6ffffff0,i),(0x6ffffffe,v),
-       (0x6fffffff,1),(3,g),(23,j),(2,24),(20,7),(30,8),(0,0)] ← dynamic img 15 | none
-  return ⟨⟨h,s,y,n,i,v⟩,g,j⟩
+def clientTags (t : ImportTables) : List (Nat × Nat) :=
+  [(1,1),(4,t.hash),(5,t.strings),(6,t.symbols),(10,t.strsz),(11,24),
+   (0x6ffffff0,t.indices),(0x6ffffffe,t.versions),(0x6fffffff,1),
+   (3,t.pltgot),(23,t.jmprel),(2,24),(20,7),(30,8),(0,0)]
 
 /-- One DT_SONAME followed by the common tables, VERDEF and VERDEFNUM. -/
+def exportTags (t : Tables) : List (Nat × Nat) :=
+  [(14,1),(4,t.hash),(5,t.strings),(6,t.symbols),(10,t.strsz),(11,24),
+   (0x6ffffff0,t.indices),(0x6ffffffc,t.versions),(0x6ffffffd,1),(0,0)]
+
+/-- Extract candidates positionally. Both decoders subsequently check the
+entire vector, including every tag, flag, count and terminator. -/
+def tableValues (v : List (Nat × Nat)) : Option Tables := do
+  return ⟨(← v[1]?).2,(← v[2]?).2,(← v[3]?).2,(← v[4]?).2,(← v[6]?).2,(← v[7]?).2⟩
+
+def importValues (v : List (Nat × Nat)) : Option ImportTables := do
+  return ⟨← tableValues v,(← v[9]?).2,(← v[10]?).2⟩
+
+def clientTables (img : Image) : Option ImportTables := do
+  let v ← dynamic img 15
+  let t ← importValues v
+  if v = clientTags t then some t else none
+
 def exportTables (img : Image) : Option Tables := do
-  let [(14,1),(4,h),(5,s),(6,y),(10,n),(11,24),(0x6ffffff0,i),(0x6ffffffc,v),
-       (0x6ffffffd,1),(0,0)] ← dynamic img 10 | none
-  return ⟨h,s,y,n,i,v⟩
+  let v ← dynamic img 10
+  let t ← tableValues v
+  if v = exportTags t then some t else none
 
 structure Names where
   library : Bytes
@@ -82,7 +99,7 @@ def Names.versionIndex (x : Names) : Nat := x.symbolIndex + x.name.length + 1
 def Names.encoded (x : Names) : Bytes :=
   [0] ++ x.library ++ [0] ++ x.name ++ [0] ++ x.version ++ [0]
 
-private def namesOf (s : Bytes) : Names :=
+def namesOf (s : Bytes) : Names :=
   let part := fun (off : Nat) => (s.drop off).takeWhile (· != 0)
   let lib := part 1
   let sym := part (lib.length + 2)
