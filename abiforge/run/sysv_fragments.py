@@ -208,6 +208,22 @@ def bounded_fragments(
             "remaining": "verify extraction and lowering, extend to stack slots, additional parameters and results",
         }
     )
+    result.append(
+        {
+            "rule": "I1×L1×C1 final CET masks and signed RDI width",
+            "anchors": "AMD64 §3.2.3 integer-excess-rdi and §13 GNU_PROPERTY_X86_FEATURE_1_AND",
+            "effect": "CET note loss or gain is independent of a signed argument decoding mismatch",
+            "slots": "image+representation+argument",
+            "theorem": "SysvIntegerCet.all_bits + covered + preserves_joint + breaking_iff + minimum_joint + mask_evidence + SysvIntegerExcess.evidence_iff",
+            "native": "tests/test_sysv_integer_excess.py::test_integer_excess_with_cet_delta",
+            "diagnostic": "cet_protection_weakened or cet_protection_improved + optional func_params_changed",
+            "profiles_old_new": '{"note":[["old.elf","new.elf"]],"joint":[["old.DWARF","new.DWARF"]]}',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "verify final ELF note extraction and DWARF lowering, determine actual enforcement separately",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result

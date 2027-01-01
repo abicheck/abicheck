@@ -317,6 +317,7 @@ No complete family or unrestricted interaction is certified yet.
 | [Itanium construction tables](sysv-itanium-clauses.md) | 52 | 116 | 11 | 11 | 11 | 11 |
 | [Signed int and long in RDI](sysv-integer-excess.md) | 52 | 116 | 12 | 12 | 12 | 12 |
 | [CET loss and RDI width](sysv-integer-excess.md#independent-cet-delta) | 52 | 117 | 12 | 12 | 12 | 12 |
+| [All final CET masks and RDI width](sysv-integer-excess.md#all-final-cet-masks) | 52 | 117 | 13 | 13 | 13 | 13 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.

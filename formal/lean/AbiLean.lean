@@ -154,6 +154,7 @@ import AbiLean.SysvBoundary
 import AbiLean.SysvModeBytes
 import AbiLean.SysvBitSign
 import AbiLean.SysvIntegerExcess
+import AbiLean.SysvIntegerCet
 import AbiLean.SysvProjection
 import AbiLean.SysvAccessProjection
 import AbiLean.SourceProjection

@@ -388,7 +388,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         "AMD64 §3.2.3 integer-excess-rdi and §13 GNU_PROPERTY_X86_FEATURE_1_AND"
     ]
     additional = {
-        cet: "prove joint report preservation and model the loader policy and CPU requirements for actual CET enforcement",
+        cet: "model the loader policy and CPU requirements for actual CET enforcement",
         "P3×P6": "extend the leaf proof to all instructions, including outgoing calls and exception edges",
         "L4×H2": "track empty-type conflicts at reused tail offsets",
         "R2×C1×C3": "replay changed traits and exact text for all stack phases",
@@ -396,7 +396,7 @@ def obligations(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         "S2×S4×D2×R4": "trace versioned TLS initialization through scope changes and retry",
     }
     extra_codes = {
-        cet: "cet_protection_weakened + optional func_params_changed",
+        cet: "cet_protection_weakened or cet_protection_improved + optional func_params_changed",
         "I1": "elf_class_changed",
         "B2": "exported_object_alias_changed",
         **{f"P{i}": "sysv_return_state_violated" for i in range(1, 7)},
