@@ -12,6 +12,11 @@ and gives the loader a second semantics. It fetches the metadata again
 from current memory before each write and before deciding to stop.
 It proves when both semantics give the same client report.
 
+The [startup and snapshot extension](LOADER_PHASES.md) accounts for
+changes to the dynamic entries themselves, adds a cache and checks
+captured file-backed bytes. The reference loop below starts before
+any of its own relocation writes and treats the tags as unadjusted.
+
 ## Contract and inputs
 
 The contract keeps the Linux x86-64 SysV LP64 client, its two PIC

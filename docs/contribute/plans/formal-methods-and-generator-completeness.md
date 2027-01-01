@@ -215,7 +215,7 @@ the cross-component cases have been checked.
 | --- | --- | --- |
 | 1. Discovery and scope | A frozen mapping from directories and names to object IDs and bytes. The first hit wins. Reversing directories with the same SONAME can change both results and admission. | Model object reuse, aliases, namespace and path expansion, cache decisions and search errors. Compare two paths to one loaded image with two distinct images and test missing transitive dependencies. |
 | 2. Symbol and version resolution | Strong versioned imports and a first eligible definition per symbol. An earlier leaf can supply missing names. A missing required version still stops the load. | Extend to multiple earlier objects, GNU hash traversal, default versions, weak and hidden definitions. Prove agreement with independent lookup rules and check a transcript where the winning object changes on just one request. |
-| 3. Relocations and data | Repeated dynamic, symbol, hash, version and RELA reads from current memory. Checked eager loops with six or eight writes, zero to three on refusal. Exact preservation test for raw metadata under every write prefix. | Relate glibc's actual per-object read schedule and internal writes to the reference loop. Split page policies by owner and between calls. Extend separately to overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO. |
+| 3. Relocations and data | Checked startup adjustments to PT_DYNAMIC, cached lookups and eager binding with six or eight relocation writes. Exact checks of scheduled reads and raw snapshots of file-backed bytes. | Collect ordered read, write and permission events during glibc startup and partial failure. Derive the permitted schedules from the loader. Split page policies by owner and between calls. Extend separately to overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -288,18 +288,40 @@ provider. Missing the second import leaves three committed writes even
 when the first import was supplied by that provider. The adjacent case
 checks an ELF whose RELA table ends exactly at its first destination.
 
-**Next loader milestone.** Separate a table's last actual use from
-the lifetime of the whole table. Specify the glibc version and loader
-phases used for comparison. Distinguish the object order and binding
-winners in LD_DEBUG from the reconstructed stores. Obtain independent
-read and write evidence for the ordinary, partial-refusal and adjacent
-cases. Include the loader's own dynamic pointer adjustments, caches
-and permission transitions. Prove a simulation of the reference loop
-on each admitted trace, or identify the first different read with a
-paired control. State separately whether it can change the selected
-definition or the client observation. Then allow more providers with
-independent page states and derive the permitted schedules from their
-dependency graph.
+**Initialization and capture checked in Lean.** The profile in
+`formal/LOADER_PHASES.md` accounts for the executable's debugger value
+and five kinds of dynamic pointer updates per DSO. Its last-writer
+test identifies the first differing scheduled read down to a byte.
+The inspector and the traced machine agree for every admitted order
+and cache policy. This preserves both earlier loss catalogs.
+The capture verifier checks the raw stream against all file-backed
+ranges at the measured addresses. It passed on the 60 linked cases
+with glibc 2.41. The observer cannot run before a pre-entry refusal.
+The formal profile also constructs a complete modeled stream for each
+returning execution. Erasing initialization preserves the ordered
+relocation trace and the stop, including a partial failure prefix.
+
+**Uncertainty across deployments.** `PhaseChoices` distinguishes the
+loss of a guaranteed pair from the loss of a possible pair on nonempty
+sets of admitted deployments of the same client. One failing alternative
+suffices for the first. Every new alternative must rule out the old
+return for the second. A finite catalog alone cannot discharge the
+universal obligation over an infinite choice set. Extend this distinction
+to execution sets with divergence, then state which membership and
+fairness conditions can be verified independently.
+
+**Next loader milestone.** Prove which order and cache policy a specified
+loader actually implements. `PhaseLimits.orders_iff` shows why even a
+complete file-backed snapshot cannot choose between the successful
+permutations in this model. Record ordered events during startup, with
+the exact loader version and initial scope. Use an ordinary run, a
+split provider, the adjacent control and a partial refusal. Include
+the debugger update, version checks, slot writes, last table use
+and the transition to read-only pages. Align loads with the bytes
+available at that step. Prove preservation of each visible event and
+progress through internal steps, or identify a first divergent load
+and whether it reaches the client. Check unsupported cases explicitly.
+Then add more providers and independent page policies.
 
 **Order and lifetime.** `PageOrder.stable_iff` already checks whether a
 backed read is invariant under all permutations of eight-byte writes.

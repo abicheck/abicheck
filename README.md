@@ -429,6 +429,13 @@ loader can safely reuse its earlier answers and how many writes precede
 a failed lookup. A Linux check follows a table ending exactly where the
 first write begins.
 
+[Checking a loaded process](formal/LOADER_PHASES.md) takes this a step
+further. On glibc 2.41 the loader changes pointers inside each library's
+dynamic table. A Lean checker accounts for these changes and compares
+every captured file-backed byte with the model at the observed addresses.
+The same final bytes can result from different relocation orders. Lean
+proves exactly which orders the snapshot leaves possible in this profile.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
