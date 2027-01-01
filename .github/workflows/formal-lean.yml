@@ -225,6 +225,7 @@ jobs:
           set -euo pipefail
           lake build
           lake env lean ElfInspect.lean
+          lake env lean DsoInspect.lean
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -975,6 +976,16 @@ jobs:
           diff -u formal/lean/AbiLean/ElfImages.lean "$RUNNER_TEMP/language/ElfImages.lean"
           cp "$RUNNER_TEMP/elf-projection/c17/receipt.json" "$RUNNER_TEMP/language/elf-c17.json"
           cp "$RUNNER_TEMP/elf-projection/c++17/receipt.json" "$RUNNER_TEMP/language/elf-cpp17.json"
+      - name: Check the frozen client against versioned DSO replacements
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          python -m formal.experiments.dso_replacement \
+            --out "$RUNNER_TEMP/dso" --lean "$RUNNER_TEMP/language/DsoImages.lean"
+          diff -u formal/lean/AbiLean/DsoImages.lean "$RUNNER_TEMP/language/DsoImages.lean"
+          for lang in c17 c++17; do
+            cp "$RUNNER_TEMP/dso/$lang/receipt.json" "$RUNNER_TEMP/language/dso-$lang.json"
+          done
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}
