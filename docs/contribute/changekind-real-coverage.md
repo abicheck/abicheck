@@ -58,7 +58,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_provider_changed` | RISK | 1 | 0 | 2 |
 | `bundle_soname_skew` | BREAKING | 1 | 0 | 3 |
 | `bundle_unresolved_intra_dependency` | RISK | 0 | 0 | 1 |
-| `cet_protection_improved` | COMPATIBLE | 0 | 0 | 2 |
+| `cet_protection_improved` | COMPATIBLE | 0 | 0 | 3 |
 | `cet_protection_weakened` | RISK | 1 | 0 | 1 |
 | `common_symbol_risk` | COMPATIBLE | 0 | 0 | 1 |
 | `compat_version_changed` | BREAKING | 0 | 0 | 1 |
@@ -257,7 +257,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_intra_type_changed` | BREAKING | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 8 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
-| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 1 |
+| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 2 |
 | `enum_became_scoped` | API_BREAK | 0 | 0 | 2 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |

@@ -394,7 +394,16 @@ def test_integer_excess_with_cet_delta(tmp_path: Path, reduced: bool) -> None:
             actual = _observe(clients[left, a], new, b, words)
             _, *width = reports[a, b]
             expected = ([_change(width)] if width else []) + cet
-            assert _compare(old / "lib.so", new / "lib.so", out, verdict) == expected
+            changes = _compare(old / "lib.so", new / "lib.so", out, verdict)
+            assert changes == expected
+            # Cross-check the exported oracle against the independently
+            # inspected ELF bits and DWARF widths, including both swaps.
+            kinds = {change["kind"] for change in changes}
+            assert ("func_params_changed" in kinds) == ((a == "int") != (b == "int"))
+            assert ("cet_protection_weakened" in kinds) == bool(
+                _CET[left] - _CET[right]
+            )
+            assert ("cet_protection_improved" in kinds) == (_CET[left] < _CET[right])
             for w in basis[a, b] if reduced else words:
                 scenarios += 1
                 changed = actual[words.index(w)] != _decode(a, w)
