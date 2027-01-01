@@ -250,6 +250,7 @@ jobs:
           bash ../experiments/coverage_kernel.sh
           bash ../experiments/header_kernel.sh
           bash ../experiments/record_kernel.sh
+          bash ../experiments/export_kernel.sh
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -1029,6 +1030,19 @@ jobs:
           python -m formal.experiments.record_tables --archive "$out" --out "$out/measured.lean"
           python -m formal.experiments.record_tables --out "$out/expected.lean"
           diff -u "$out/expected.lean" "$out/measured.lean"
+      - name: Compare frozen object imports with the GNU loader
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/exported-object"
+          python -m formal.experiments.export_native --out "$out"
+          python -m formal.experiments.export_tables --archive "$out" --out "$out/ExportWitness.lean"
+          # GNU ld versions can differ in offsets. Compare all source inputs,
+          # release pairings and observations after the image declarations.
+          sed -n '/^def client :/,$p' "$out/ExportWitness.lean" > "$out/observed"
+          sed -n '/^def client :/,$p' formal/lean/ExportWitness.lean > "$out/expected"
+          test -s "$out/expected"
+          diff -u "$out/expected" "$out/observed"
       - name: Check the frozen client against versioned DSO replacements
         if: matrix.cc == 'gcc'
         run: |
