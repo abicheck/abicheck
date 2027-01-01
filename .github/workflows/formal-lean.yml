@@ -171,7 +171,7 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla'))) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       # Must equal the version in formal/lean/lean-toolchain (checked below).
       LEAN_VERSION: '4.15.0'
@@ -235,6 +235,8 @@ jobs:
           lake env lean -j1 -s 131072 RelaySharp.lean
           # Also recheck the original data witnesses used by the page proofs.
           bash ../experiments/page_kernel.sh
+          # Keep the two large shared-read certificates sequential.
+          bash ../experiments/alias_kernel.sh
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -951,7 +953,7 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'language-scenarios'))) }}
     name: Language and upgrade witnesses (${{ matrix.cc }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       matrix:
         # GCC with CastXML in a pull request. Most witnesses have an integration
@@ -1037,6 +1039,27 @@ jobs:
           done
           cmp "$reports/PageWitness-c17.lean" "$reports/PageWitness-c++17.lean"
           cmp "$reports/DataWitness-c17.lean" "$reports/DataWitness-c++17.lean"
+      - name: Replay two reads of shared data and all exit codes
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/alias"
+          reports="$RUNNER_TEMP/language/alias"
+          mkdir -p "$reports"
+          python -m formal.experiments.alias_reads --compiler "$CC" --out "$out/images"
+          python -m formal.experiments.alias_reads --compiler "$CC" --edges --out "$out/edges"
+          python -m formal.experiments.alias_exits --compiler "$CC" --out "$reports/exits"
+          python -m formal.experiments.alias_combined --compiler "$CC" --out "$reports/combined"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/images-$lang.json"
+            cp "$out/edges/$lang/receipt.json" "$reports/edges-$lang.json"
+            python -m formal.experiments.alias_witness "$out/images/$lang" "$reports/AliasWitness-$lang.lean"
+            python -m formal.experiments.alias_witness --edges "$out/edges/$lang" "$reports/AliasEdges-$lang.lean"
+          done
+          # Section metadata may differ across assemblers.
+          cmp "$reports/AliasWitness-c17.lean" "$reports/AliasWitness-c++17.lean"
+          cmp "$reports/AliasEdges-c17.lean" "$reports/AliasEdges-c++17.lean"
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}
