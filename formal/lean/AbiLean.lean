@@ -359,6 +359,10 @@ import AbiLean.OriginTag
 import AbiLean.OriginTrace
 import AbiLean.OriginUnique
 import AbiLean.OriginLoss
+import AbiLean.LifetimeGap
+import AbiLean.LifetimeDiagnose
+import AbiLean.LifetimeStream
+import AbiLean.LifetimeWindows
 import AbiLean.DiscoverImages
 import AbiLean.DiscoverLimit
 import AbiLean.DiscoverMap

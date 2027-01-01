@@ -245,6 +245,7 @@ jobs:
           bash ../experiments/seal_kernel.sh --reuse-phase
           bash ../experiments/discover_kernel.sh --reuse-seal
           bash ../experiments/origin_kernel.sh --reuse-discover
+          bash ../experiments/lifetime_kernel.sh --reuse-origin
 
       - name: Compare ordered lookup and binding with the native loader
         run: |

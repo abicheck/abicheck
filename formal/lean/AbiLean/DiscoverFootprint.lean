@@ -133,7 +133,7 @@ theorem profile_fits (ok : DiscoverOverlay.Profile x exec size)
   unfold extent at bound
   omega
 
-private theorem present (span : Inside size bias (Needed ws))
+theorem present (span : Inside size bias (Needed ws))
     (fit : Fits x (footprint size bias ps ws)) (exec : Bool) :
     Mapped (final x exec size bias ps) ws := by
   intro w hit
