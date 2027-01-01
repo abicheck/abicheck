@@ -89,6 +89,7 @@ def mixed_bit_field_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
         ):
             continue
         left, right = _fields(a), _fields(b)
+        affected = sorted(exports)
         for field in sorted(left.keys() & right.keys()):
             x, y = left[field], right[field]
             if not (x.is_bitfield or y.is_bitfield) or not (_known(x) and _known(y)):
@@ -101,6 +102,6 @@ def mixed_bit_field_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
                 check_type=False,
                 entity_id=a.entity_id or b.entity_id,
             ):
-                change.affected_symbols = sorted(exports)
+                change.affected_symbols = affected.copy()
                 changes.append(change)
     return changes
