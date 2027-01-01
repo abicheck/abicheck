@@ -54,7 +54,7 @@ both CastXML and Clang, binutils 2.44 and glibc 2.41 on Linux x86-64.
 
 ## Variant checks
 
-Each compiler observed 98 old clients that kept working but failed to
+The 147 rows took 278.278 s with four jobs on a fresh run. Each compiler observed 98 old clients that kept working but failed to
 recompile, 15 that broke and rebuilt successfully, and 34 that worked
 both ways. Two different effects appeared during measurement.
 

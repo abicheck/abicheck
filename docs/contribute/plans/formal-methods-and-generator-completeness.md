@@ -241,7 +241,7 @@ therefore needs more evidence on such inputs.
 
 ### Registry work in parallel
 
-See the [record matrix](../../../research/standard-space/sysv-record-access.md) for the three newly generated classes and the distinction between source use and binary transport.
+See the [record matrix](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-record-access.md) for the three newly generated classes and the distinction between source use and binary transport.
 
 Keep the 22,437 variant denominator stable through reconciliation. The
 following are conditional upper bounds if each stage resolves every
