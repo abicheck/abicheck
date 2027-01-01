@@ -151,6 +151,9 @@ import AbiLean.SysvCxxMixedAlignment
 import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
+import AbiLean.SysvModeBytes
+import AbiLean.SysvBitSign
+import AbiLean.SysvIntegerExcess
 import AbiLean.SysvProjection
 import AbiLean.SysvAccessProjection
 import AbiLean.SourceProjection

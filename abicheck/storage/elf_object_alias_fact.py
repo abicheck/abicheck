@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Wire form of ELF export groups that share data storage."""
+"""Wire form of ELF and Mach-O export groups that share data storage."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from ..errors import SnapshotError
 from ..model.availability import FactStatus
 from ..model.elf_facts import ElfMetadata
 from ..model.fact import Fact
+from ..model.macho_facts import MachoMetadata
 from .extension_fact_types import ExtensionFact, ReaderSemantics
 
 __all__ = [
@@ -18,27 +19,28 @@ __all__ = [
     "ELF_TLS_ALIAS_GROUPS",
     "ELF_VERSIONED_OBJECT_ALIAS_GROUPS",
     "ELF_WEAK_OBJECT_ALIAS_GROUPS",
+    "MACHO_DATA_EXPORT_GROUPS",
+    "apply_macho_data_groups",
+    "sync_macho_data_groups",
     "apply_elf_storage_alias_facts",
     "sync_elf_storage_alias_facts",
 ]
 
 
-def _object_aliases(value: Any) -> tuple[tuple[str, ...], ...]:
+def _object_aliases(value: Any, minimum: int = 2) -> tuple[tuple[str, ...], ...]:
     if not isinstance(value, (tuple, list)):
-        raise TypeError("expected ELF object alias groups")
+        raise TypeError("expected object alias groups")
     seen: set[str] = set()
     groups = []
     for group in value:
         if (
             not isinstance(group, (tuple, list))
-            or len(group) < 2
+            or len(group) < minimum
             or not all(isinstance(name, str) and name for name in group)
             or len(set(group)) != len(group)
             or seen.intersection(group)
         ):
-            raise ValueError(
-                "ELF object alias groups must contain distinct symbol names"
-            )
+            raise ValueError("object alias groups must contain distinct symbol names")
         seen.update(group)
         groups.append(tuple(sorted(group)))
     return tuple(sorted(groups))
@@ -121,3 +123,36 @@ def apply_elf_storage_alias_facts(
             raise SnapshotError(
                 f"snapshot's {descriptor.name} extension fact is unreadable"
             )
+
+
+MACHO_DATA_EXPORT_GROUPS: ExtensionFact[_AliasGroups] = ExtensionFact(
+    name="abicheck.macho_data_export_groups",
+    section="binary",
+    semantics=ReaderSemantics.OPTIONAL,
+    absent_reads_as="address identity of Mach-O data exports is unknown",
+    owner="ADR-062",
+    encode=lambda groups: _object_aliases(groups, 1),
+    decode=lambda groups: _object_aliases(groups, 1),
+)
+
+
+def sync_macho_data_groups(
+    macho: MachoMetadata,
+    write: Callable[[ExtensionFact[_AliasGroups], _AliasGroups], None],
+    drop: Callable[[ExtensionFact[_AliasGroups]], None],
+) -> None:
+    if macho.data_export_groups is None:
+        drop(MACHO_DATA_EXPORT_GROUPS)
+    else:
+        write(MACHO_DATA_EXPORT_GROUPS, macho.data_export_groups)
+
+
+def apply_macho_data_groups(
+    macho: MachoMetadata,
+    read: Callable[[ExtensionFact[_AliasGroups]], Fact[_AliasGroups]],
+) -> None:
+    fact = read(MACHO_DATA_EXPORT_GROUPS)
+    if fact.status is FactStatus.PRESENT:
+        macho.data_export_groups = fact.value
+    elif fact.status is not FactStatus.NOT_COLLECTED:
+        raise SnapshotError("unreadable Mach-O data export groups")

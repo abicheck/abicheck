@@ -57,7 +57,7 @@ from .extract.debug_dump import (
 from .extract.dwarf_layout_backfill import (
     backfill_dwarf_layout,
     dwarf_layout_types_or_empty,
-    reconcile_packed_c_layout,
+    reconcile_c_bitfields,
     resolve_snapshot_layout_coherence,
 )
 from .extract.dwarf_variable_alignment import build_packing_scoped
@@ -594,7 +594,7 @@ def _dump_elf(
     _backfilled_types, _layout_coherence = backfill_dwarf_layout(
         list(ast_result.types), dwarf_layout_types, dwarf_meta.struct_odr_conflicts
     )
-    _backfilled_types, header_ir = reconcile_packed_c_layout(
+    ast_result, _backfilled_types = reconcile_c_bitfields(
         ast_result,
         _backfilled_types,
         dwarf_meta,
@@ -624,7 +624,7 @@ def _dump_elf(
         **ast_result.typedef_snapshot_fields(),
         constants=ast_result.constants,
         constant_entity_ids=ast_result.constant_entity_ids,
-        semantic_ir=header_ir,
+        semantic_ir=ast_result.semantic_ir,
         elf=elf_meta,
         dwarf=dwarf_meta,
         dwarf_advanced=dwarf_adv,

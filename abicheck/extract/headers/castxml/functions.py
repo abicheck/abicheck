@@ -41,6 +41,7 @@ from ....model import AccessLevel, Fact, Function, Param
 from ....model.header_spelling import FunctionSpelling, SpellingChoice
 from ....model.header_surface_inputs import ExportLookup
 from ....model.identity import entity_id_for_function
+from ....model.name_decoration.macho_underscore import c_label_key
 from ....model.source_contract_evidence import CASTXML_CONVERSION_SPECIFIER
 from ...header_binding import bind_export, bind_spelling
 from ..member_kind import castxml_member_kind
@@ -423,21 +424,14 @@ def parse_function_element(
         return None
     if is_compiler_declared(ctx, el):
         return None
-    # castxml's own XML `mangled` attribute is always the pure, undecorated
-    # Itanium spelling even under an explicit Darwin `--target=` (unlike
-    # clang's own `-ast-dump=json` `mangledName`, which genuinely does
-    # carry Darwin's extra linker-decoration underscore -- see
-    # `model.name_decoration.macho_underscore.strip_darwin_itanium_decoration`'s
-    # docstring) -- confirmed by direct experimentation, not assumed.
-    # Deliberately NOT run through `name_decoration.macho.decode_itanium` here
-    # the way the clang backend is: unlike clang's decoration, a castxml
-    # `"__Z..."`-shaped mangled name is never platform decoration to begin
-    # with, so stripping it unconditionally would corrupt the one real
-    # case that shape CAN mean here -- an explicit, literal
-    # ``asm("__Zfake")`` assembler-label declaration, which castxml
-    # reports verbatim regardless of target (Codex review, fresh
-    # evidence).
+    # CastXML already reports undecorated Itanium names. Only the C
+    # assembler labels joined from Clang spell actual Mach-O linker names.
+    # Convert these to the same once-decoded export keys as macho_metadata.
+    # A literal C++ label such as __Zfake keeps its own identity.
     raw_mangled = el.get("mangled", "")
+    labelled = el.get(ASM_LABEL_ATTR) == "1"
+    if labelled and el.get("language_linkage") == "C":
+        raw_mangled = c_label_key(raw_mangled, ctx.target_triple)
     ret_id = deduced_return_id(ctx, el)
     ret_type = type_name(ctx, ret_id) if ret_id else "void"
     ret_ptr_depth = pointer_depth(ctx, ret_id) if ret_id else 0
@@ -494,7 +488,6 @@ def parse_function_element(
     # parser records both outcomes (``SpellingChoice``) so bind() can make it
     # for another export table without the AST.
     guessed = mangled
-    labelled = el.get(ASM_LABEL_ATTR) == "1"
     spelling = spelling_lookup(ctx, el, guessed, name)
     override = bind_spelling(spelling, ctx.exports, cxx_only_files(ctx))
 

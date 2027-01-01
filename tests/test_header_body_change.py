@@ -312,7 +312,14 @@ def test_a_changed_return_type_does_not_change_the_body(
             f"{before}\nusing R = {type_};\ninline R f(int v) {{ {body} }}\n"
         )
         dump = subprocess.run(
-            ["clang++", "-std=c++17", "-fsyntax-only", "-xc++", "-Xclang"]
+            [
+                "clang++",
+                "--target=x86_64-linux-gnu",
+                "-std=c++17",
+                "-fsyntax-only",
+                "-xc++",
+                "-Xclang",
+            ]
             + ["-ast-dump=json", source],
             text=True,
             capture_output=True,

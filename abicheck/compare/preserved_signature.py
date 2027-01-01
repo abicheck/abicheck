@@ -19,10 +19,13 @@ from ..model.cc_attributes import GCC_C_CALL_ABI_PREFIX, header_default_callback
 from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.declarations import Function
+from ..model.pe_facts import PeSymbolType
 from ..model.snapshot import AbiSnapshot
 from ..model.surface_facts import is_binary_exported, is_header_declared
 from .call_axis_shadow import SIGNATURE_KINDS, abi_of, call_axis_shadow
 from .call_interface import AxisStatus
+from .mingw_abi import mingw_amd64_headers
+from .platform_export_delta import darwin_arm64_export
 
 
 def _linux_lp64(snapshot: AbiSnapshot) -> bool:
@@ -161,9 +164,101 @@ def _proven_by_debug_info(
     }
 
 
+def _ordinary_entry(side: AbiSnapshot, symbol: str) -> bool:
+    if side.pe is None:
+        return darwin_arm64_export(side, symbol, data=False)
+    exp = side.pe.export_map.get(symbol)
+    return bool(
+        mingw_amd64_headers(side)
+        and exp
+        and not exp.forwarder
+        and exp.sym_type == PeSymbolType.EXPORTED
+    )
+
+
+def _compiled_result_matches(
+    side: AbiSnapshot, symbol: str, result: str, fn: Function
+) -> bool:
+    layout = side.declarations.debug_layout
+    if side.macho and (
+        not layout or not (layout.has_dwarf or layout.function_signatures)
+    ):
+        return True
+    if (
+        not layout
+        or not layout.function_signatures
+        or layout.base_types.get("int") != 4
+    ):
+        return False
+    die = layout.function_signatures.get(symbol)
+    if (
+        not die
+        or die.name != symbol
+        or die.is_variadic is not False
+        or die.return_type != result
+        or die.return_pointer_depth
+        or len(fn.params) != len(die.params)
+        or any(
+            p.pointer_depth != arg.pointer_depth
+            or (arg.pointer_depth == 0 and p.type_name != arg.type)
+            for p, arg in zip(die.params, fn.params)
+        )
+    ):
+        return False
+    return True
+
+
+def _ignored_integer_result(symbol: str, old: AbiSnapshot, new: AbiSnapshot) -> bool:
+    """A C void caller ignores a new status in volatile EAX (Win64) or W0 (Darwin arm64).
+
+    The Darwin C contract fixes argument positions for int and pointer
+    slots. Check the subprogram DIEs as well when debug data was supplied.
+    The MinGW path always requires the independent compiled signatures.
+    """
+    params = []
+    for side, result in ((old, "void"), (new, "int")):
+        fn = side.function_map.get(symbol)
+        if (
+            side.language_profile != "c"
+            or not _ordinary_entry(side, symbol)
+            or not _default_convention(side, symbol)
+            or not fn
+            or not is_binary_exported(fn)
+            or not is_header_declared(fn)
+            or fn.name != symbol
+            or fn.contract_attributes != []
+            or fn.is_variadic is not False
+            or fn.return_type != result
+            or fn.return_pointer_depth
+            or fn.is_static
+        ):
+            return False
+        slots = [(p.name, p.type, p.pointer_depth) for p in fn.params]
+        if any(
+            (name, depth) != ("int", 0) and not (side.macho and depth == 1)
+            for _, name, depth in slots
+        ):
+            return False
+        params.append(slots)
+        if not _compiled_result_matches(side, symbol, result, fn):
+            return False
+    return params[0] == params[1]
+
+
 def _proven_by_headers(
     changes: list[Change], old: AbiSnapshot, new: AbiSnapshot
 ) -> dict[str, ChangeKind]:
+    if (old.pe and new.pe) or (old.macho and new.macho):
+        signature_counts = Counter(
+            c.symbol for c in changes if c.kind in SIGNATURE_KINDS
+        )
+        return {
+            c.symbol: c.kind
+            for c in changes
+            if c.kind is ChangeKind.FUNC_RETURN_CHANGED
+            and signature_counts[c.symbol] == 1
+            and _ignored_integer_result(c.symbol, old, new)
+        }
     if not all(_linux_lp64(s) for s in (old, new)):
         return {}
     records = [

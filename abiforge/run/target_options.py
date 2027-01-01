@@ -59,12 +59,28 @@ def measure(
     return {"options": [o.text for o in options], "answers": answers}
 
 
+def _registered(driver: str, target: Target, work: Path) -> bool:
+    """Some LLVM distributions only ship a subset of the code generators."""
+    if target.driver != "clang++":
+        return True
+    arch = target.base[0].removeprefix("--target=").partition("-")[0]
+    name = {"powerpc64le": "ppc64le", "armv7": "arm"}.get(arch, arch)
+    output = run([driver, "--print-targets"], work).stdout
+    registered = {line.split()[0] for line in output.splitlines() if " - " in line}
+    if not registered:
+        raise ValueError(f"{driver} reported no registered targets")
+    return name in registered
+
+
 def audit(
     work: Path, target: Target, *, backend: str, jobs: int
 ) -> dict[str, Any] | None:
     """The answers for one target, ``None`` without its compiler."""
     driver = shutil.which(target.driver)
     if driver is None or (target.driver == "clang++" and not shutil.which("ld.lld")):
+        return None
+    work.mkdir(parents=True, exist_ok=True)
+    if not _registered(driver, target, work):
         return None
     common = recipe(target)
     campaign._build(work / "released", driver, (), common)

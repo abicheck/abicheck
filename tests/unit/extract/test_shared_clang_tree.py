@@ -112,8 +112,9 @@ def test_a_dropped_tree_is_held_by_neither_the_joins_nor_the_memo(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("prefetched", [False, True])
 def test_a_dump_with_every_join_probes_the_tree_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prefetched: bool
 ) -> None:
     from abicheck.extract.headers.castxml.backend import castxml_dump
     from abicheck.extract.headers.clang import backend as clang_backend
@@ -133,5 +134,19 @@ def test_a_dump_with_every_join_probes_the_tree_once(
         "template <class T> struct Box { T t; };\n"
         "int f(const Box<int>&, vec) noexcept;\n"
     )
-    castxml_dump([header], [], compiler="c++")
+    # The vector join asks first. A wait only in the later semantic join
+    # would let it launch clang while the graph was still writing its AST.
+    handoff = AstHandoff()
+    handoff.stored()
+    before_wait: list[int] = []
+    wait = handoff.wait_stored
+
+    def record_wait() -> None:
+        before_wait.append(len(rounds))
+        wait()
+
+    monkeypatch.setattr(handoff, "wait_stored", record_wait)
+    with ast_handoff_scope(handoff if prefetched else None):
+        castxml_dump([header], [], compiler="c++")
+    assert before_wait == ([0] if prefetched else [])
     assert rounds == [1]

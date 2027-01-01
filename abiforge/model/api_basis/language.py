@@ -203,10 +203,23 @@ FIXTURES: dict[str, Fixture] = {
     ),
 }
 
+
+def _level_declaration(label: str) -> str:
+    # asm names are literal linker names. Darwin C symbols use a leading
+    # underscore, unlike the ELF labels in the original release.
+    return (
+        "#if defined(__APPLE__) && defined(__MACH__)\n"
+        f'int lc_level(int v) __asm__("_{label}");\n'
+        "#else\n"
+        f'int lc_level(int v) __asm__("{label}");\n'
+        "#endif"
+    )
+
+
 C_FIXTURES: dict[str, Fixture] = {
     "level": Fixture(
         "function",
-        'int lc_level(int v) __asm__("lc_level_v1");',
+        _level_declaration("lc_level_v1"),
         "r += lc_level(2);",
         "int lc_level(int v) { return v + 1; }",
     ),
@@ -565,7 +578,7 @@ C_EDITS: tuple[ApiEdit, ...] = (
         "breaks",
         "accepts",
         "The label is the symbol the client imports",
-        'int lc_level(int v) __asm__("lc_level_v2");',
+        _level_declaration("lc_level_v2"),
         any_of=("FUNC_REMOVED FUNC_LIKELY_RENAMED FUNC_REMOVED_ELF_ONLY",),
     ),
     _edit(

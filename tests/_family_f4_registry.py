@@ -181,6 +181,8 @@ EXEMPTION_REASONS: dict[str, str] = {
 #: exemption category (maintained by hand -- the completeness test says what
 #: to add or drop).
 HEURISTICS: dict[str, str] = {
+    # Direct Itanium method owner in a MinGW covariant override.
+    "abicheck.compare.pe_covariant::_split_slot::affix.startswith:prefix": "grammar",
     "abicheck.compare.alias_tags::alias_tag_changes::affix.startswith:prefix": "own_format",
     "abicheck.compare.constant_variables::lost_constant_expression::affix.removeprefix:'const '": "spelling",
     "abicheck.compare.debug_declarations::<module>::re:'\\\\blong long\\\\b'": "spelling",
@@ -511,15 +513,13 @@ HEURISTICS: dict[str, str] = {
     "abicheck.diff_cxx_rules::owner_of_name::affix.startswith:'operator '": "spelling",
     "abicheck.diff_cxx_rules::qualified_name_scope_components::affix.startswith:'operator '": "spelling",
     "abicheck.diff_default_value_reliability::<module>::re:'^expr:[0-9a-f]{16}$'": "own_format",
-    "abicheck.diff_elf_layout::<module>::re:'^_ZTh(?P<offset>n?\\\\d+)_(?P<base>.+)$'": "grammar",
-    "abicheck.diff_elf_layout::<module>::re:'^_ZTv(?P<offset>n?\\\\d+_n?\\\\d+)_(?P<base>.+)$'": "grammar",
-    "abicheck.diff_elf_layout::<module>::re:f'^_ZTc(?P<offset>{_THUNK_C_CALL}{_THUNK_C_CALL})(?P<base>.+)$'": "grammar",
+    "abicheck.compare.itanium_thunk::<module>::re:'^_ZTh(?P<offset>n?\\\\d+)_(?P<base>.+)$'": "grammar",
+    "abicheck.compare.itanium_thunk::<module>::re:'^_ZTv(?P<offset>n?\\\\d+_n?\\\\d+)_(?P<base>.+)$'": "grammar",
+    "abicheck.compare.itanium_thunk::<module>::re:f'^_ZTc(?P<offset>{_THUNK_C_CALL}{_THUNK_C_CALL})(?P<base>.+)$'": "grammar",
     "abicheck.diff_elf_layout::_base_is_runtime::affix.startswith:('NSt', 'NKSt', 'St', 'Ss', 'Si', 'So')": "platform",
     "abicheck.diff_elf_layout::_is_runtime::affix.startswith:_RUNTIME_RTTI_PREFIXES": "platform",
     "abicheck.diff_elf_layout::_method_name::affix.startswith:'_Z'": "grammar",
-    "abicheck.diff_elf_layout::_parse_thunk::affix.startswith:'_ZTc'": "grammar",
-    "abicheck.diff_elf_layout::_parse_thunk::affix.startswith:'_ZTh'": "grammar",
-    "abicheck.diff_elf_layout::_parse_thunk::affix.startswith:'_ZTv'": "grammar",
+    "abicheck.compare.itanium_thunk::parse_thunk::affix.startswith:'_ZT'": "grammar",
     "abicheck.diff_elf_layout::_sized_rtti::affix.startswith:prefix": "platform",
     "abicheck.diff_filtering::_embedded_stdlib_fields::affix.endswith:'&'": "spelling",
     "abicheck.diff_filtering::_embedded_stdlib_fields::affix.endswith:'*'": "spelling",

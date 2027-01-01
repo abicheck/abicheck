@@ -975,8 +975,18 @@ def _function_steps() -> list[Step]:
             edit_classes=("function/declaration_text_only",),
         ),
     ]
+
     # A calling convention written through a macro inside a pointer type.
-    cc = "#define $_CC __attribute__((ms_abi))\n"
+    def explicit_cc(macro: str) -> str:
+        return (
+            "#if defined(_WIN64) && defined(__x86_64__)\n"
+            f"#define {macro} __attribute__((sysv_abi))\n"
+            "#else\n"
+            f"#define {macro} __attribute__((ms_abi))\n"
+            "#endif\n"
+        )
+
+    cc = explicit_cc("$_CC")
 
     def callback(prefix: str, attribute: str, params: str, args: str) -> Form:
         attribute = f"{attribute} " if attribute else ""
@@ -991,16 +1001,20 @@ def _function_steps() -> list[Step]:
     for name, new, breaks, why, sibling in (
         (
             "macro_renamed",
-            callback(
-                cc + "#define $_API __attribute__((ms_abi))\n", "$_API", "int", "2"
-            ),
+            callback(cc + explicit_cc("$_API"), "$_API", "int", "2"),
             "none",
             "another macro expands to the same attribute",
             "convention_dropped",
         ),
         (
             "attribute_spelled_out",
-            callback(cc, "__attribute__((ms_abi))", "int", "2"),
+            callback(
+                cc,
+                "\n#if defined(_WIN64) && defined(__x86_64__)\n"
+                "__attribute__((sysv_abi))\n#else\n__attribute__((ms_abi))\n#endif\n",
+                "int",
+                "2",
+            ),
             "none",
             "the attribute the macro expanded to",
             "convention_dropped",

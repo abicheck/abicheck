@@ -95,6 +95,7 @@ def header_resolved_slots(parser: object, producer: str) -> dict[str, str] | Non
         return verdicts[file]
 
     walked = cast(_ClangParse, parser)
+    triple = getattr(parser, "_target_triple", None)
     return clang_slot_types(
         root,
         walked._functions,
@@ -105,5 +106,6 @@ def header_resolved_slots(parser: object, producer: str) -> dict[str, str] | Non
         ],
         walked._typedefs,
         foreign,
-        _platform_convention(getattr(parser, "_target_triple", None)),
+        _platform_convention(triple),
+        target_triple=triple,
     )

@@ -192,10 +192,11 @@ def _object(
     creation = _single_child(variable)
     if (
         record is None
+        or records.get(_type(creation)) is not record
         or tuple(_ref(arg) for arg in creation.get("inner", [])) != params
     ):
         return None
-    return _record(record, _type(variable), creation, functions, flags)
+    return _record(record, record["name"], creation, functions, flags)
 
 
 def _without_forwarding(statements: list[Node], hook: str) -> list[Node]:
@@ -266,6 +267,18 @@ def _private_record_definitions(nodes: list[Node]) -> dict[str, Node] | None:
                     if name in records:
                         return None
                     records[name] = record
+    # Clang 22 can omit desugaredQualType for an unqualified local use.
+    # A second declaration, even an alias, makes a bare name insufficient.
+    names = Counter(
+        node.get("name")
+        for node in nodes
+        if not node.get("isImplicit")
+        and node.get("kind")
+        in {"CXXRecordDecl", "RecordDecl", "TypeAliasDecl", "TypedefDecl", "EnumDecl"}
+    )
+    for record in list(records.values()):
+        if names[record["name"]] == 1:
+            records[record["name"]] = record
     return records
 
 
@@ -315,8 +328,9 @@ def collect_tls_teardown(root: Node) -> dict[str, dict[str, str]]:
     if len(owned_types) != len(objects) or any(
         node.get("kind")
         in {"CXXConstructExpr", "CXXTemporaryObjectExpr", "InitListExpr"}
-        and _type(node) in owned_types
-        and node.get("id") != owned_types[_type(node)]
+        and (record := records.get(_type(node))) is not None
+        and record["name"] in owned_types
+        and node.get("id") != owned_types[record["name"]]
         for node in nodes
     ):
         return {}

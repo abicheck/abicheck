@@ -73,12 +73,12 @@ See ADR-020b's sibling discussion of evidence tiers; these are L0 signals.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection
 
 from .compare.base_change_layout import grade_base_changes
 from .compare.covariant_vbase import check_covariant_result_words
 from .compare.final_class_vtable import grade_final_class_appends
+from .compare.itanium_thunk import parse_thunk as _parse_thunk
 from .compare.platform_export_delta import both_export_tables_read
 from .compare.secondary_destructor_slots import check_secondary_destructor_slots
 from .compare.secondary_method_vcalls import check_secondary_method_vcalls
@@ -261,53 +261,6 @@ def _inheritance_shape(size_bytes: int, pointer_size: int) -> str:
 
 
 # ── G23 Phase B1 — Itanium thunk / VTT surface (L0) ──────────────────────────
-# Virtual-override thunks encode a `this`-pointer adjustment in their mangled
-# name: `_ZThn<off>_<base>` (non-virtual), `_ZTv<o1>_<o2>_<base>` (virtual),
-# `_ZTc<call-off><call-off>_<base>` (covariant, whose two call-offsets each carry
-# their own `h`/`v` adjustment-kind letter, e.g. `_ZTch0_h8_N1D5cloneEv`). The
-# base is the target method's mangled encoding, stable across versions; the
-# offset can identify a fixed adjustment or a vtable lookup. The three kinds carry
-# a different NUMBER of `_`-separated offset components, so a single non-greedy
-# split cannot find the base boundary reliably — a virtual thunk's second offset
-# starts with a digit (`_ZTv0_12_N…`) and would be mistaken for the base. Each
-# kind is therefore parsed with its own call-offset grammar (Itanium §5.1.4.2):
-#   h  non-virtual : h <nv-offset> _                      → one component
-#   v  virtual     : v <offset> _ <virtual-offset> _      → two components
-#   c  covariant   : c <call-offset> <call-offset> _base  → two h/v call-offsets
-# `_ZTV`/`_ZTI`/`_ZTS`/`_ZTT`/`_ZTC` start with an uppercase letter, so the
-# lowercase `[hvc]` marker never collides with them.
-_THUNK_H_RE = re.compile(r"^_ZTh(?P<offset>n?\d+)_(?P<base>.+)$")
-_THUNK_V_RE = re.compile(r"^_ZTv(?P<offset>n?\d+_n?\d+)_(?P<base>.+)$")
-# One covariant call-offset: `h<nv-offset>_` or `v<offset>_<virtual-offset>_`.
-_THUNK_C_CALL = r"(?:hn?\d+_|vn?\d+_n?\d+_)"
-_THUNK_C_RE = re.compile(
-    rf"^_ZTc(?P<offset>{_THUNK_C_CALL}{_THUNK_C_CALL})(?P<base>.+)$"
-)
-
-
-def _parse_thunk(name: str) -> tuple[str, str] | None:
-    """Split a thunk symbol into ``(base_encoding, offset_signature)`` or None.
-
-    ``base_encoding`` identifies the target method (stable across versions);
-    ``offset_signature`` holds the encoded fixed adjustment or lookup offsets.
-    Each kind is matched with its own grammar so the base is extracted correctly
-    even when an offset component (or the base) starts with a digit.
-    """
-    if name.startswith("_ZTh"):
-        m = _THUNK_H_RE.match(name)
-        return (m.group("base"), f"h:{m.group('offset')}") if m else None
-    if name.startswith("_ZTv"):
-        m = _THUNK_V_RE.match(name)
-        return (m.group("base"), f"v:{m.group('offset')}") if m else None
-    if name.startswith("_ZTc"):
-        m = _THUNK_C_RE.match(name)
-        if m is None:
-            return None
-        # Drop the trailing `_` between the last call-offset and the base.
-        return m.group("base"), f"c:{m.group('offset').rstrip('_')}"
-    return None
-
-
 def _base_is_runtime(base: str) -> bool:
     """True if a thunk's target method belongs to the std:: runtime."""
     # A std:: member nests as `NSt…`/`NKSt…`, or appears via the `St`/`Ss`/`Si`/

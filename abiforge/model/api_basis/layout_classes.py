@@ -41,12 +41,12 @@ FIXTURES |= {
         "void ly_both_fill(LyBoth *d) { d->left = 1; d->right = 2; d->own = 3; }\n"
         "int ly_right_of(const LyRight *b) { return b->right; }",
     ),
-    # Four padding bytes end the base.
+    # Four padding bytes end the base even under LLP64, where long is 32 bits.
     "padded": Fixture(
         "inheritance",
-        "struct LyPad { long a; int b; };\nstruct LyPadded : LyPad { int c; };\n"
+        "struct LyPad { __INT64_TYPE__ a; int b; };\nstruct LyPadded : LyPad { int c; };\n"
         "void ly_padded_fill(LyPadded *d);",
-        "LyPadded v; ly_padded_fill(&v); r += v.b + 10 * v.c;",
+        "LyPadded v{}; ly_padded_fill(&v); r += v.b + 10 * v.c;",
         "void ly_padded_fill(LyPadded *d) { d->a = 1; d->b = 2; d->c = 3; }",
     ),
 }
@@ -735,12 +735,20 @@ _EDITS += [
         "plugin",
         "breaks/rejects",
         "The library no longer exports the vtable and functions the client needs",
-        swap(
-            FIXTURES["plugin"],
-            (
+        # GNU visibility attributes are ignored by the PE linker. Give the
+        # class internal linkage in the DLL and remove its public declaration.
+        (
+            "#ifndef _WIN32\n"
+            + FIXTURES["plugin"].header.replace(
                 "class LyPlugin {",
                 'class __attribute__((visibility("hidden"))) LyPlugin {',
-            ),
+            )
+            + "\n#endif",
+            "#ifdef _WIN32\nnamespace {\n"
+            + FIXTURES["plugin"].header
+            + "\n#endif\n"
+            + FIXTURES["plugin"].source
+            + "\n#ifdef _WIN32\n}\n#endif",
         ),
         any_of="TYPE_VISIBILITY_CHANGED|FUNC_REMOVED|FUNC_VISIBILITY_CHANGED",
     ),

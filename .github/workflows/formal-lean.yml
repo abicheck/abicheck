@@ -67,6 +67,11 @@ on:
       - 'tests/test_sysv_cxx_guard_*.py'
       - 'tests/test_sysv_contextual_*.py'
       - 'tests/test_sysv_boundary_witnesses.py'
+      - 'tests/_joint_return.py'
+      - 'tests/test_sysv_mode_bytes.py'
+      - 'tests/test_sysv_bit_sign*.py'
+      - 'tests/test_sysv_integer_excess.py'
+      - 'tests/test_sysv_vtt_virtual_thunk.py'
       - 'tests/_sysv_contextual_*.py'
       - 'tests/sysv_contextual_replay.py'
       - 'tests/data/sysv_contextual/**'
@@ -236,11 +241,23 @@ jobs:
         run: |
           python3 -m abiforge.run.sysv_boundary_audit > "$RUNNER_TEMP/sysv-boundary-evidence.csv"
           diff -u research/standard-space/sysv-boundary-evidence.csv "$RUNNER_TEMP/sysv-boundary-evidence.csv"
+          python3 -m abiforge.run.sysv_boundary_audit --obligations > "$RUNNER_TEMP/sysv-obligations.csv"
+          diff -u research/standard-space/sysv-obligations.csv "$RUNNER_TEMP/sysv-obligations.csv"
           python3 -m abiforge.run.sysv_boundary_audit --lean > "$RUNNER_TEMP/SysvBoundaryChecks.lean"
           cd formal/lean
           lake env lean --run SysvBoundaryExport.lean > "$RUNNER_TEMP/sysv_boundary_slots.csv"
           diff -u ../fixtures/sysv_boundary_slots.csv "$RUNNER_TEMP/sysv_boundary_slots.csv"
           lake env lean "$RUNNER_TEMP/SysvBoundaryChecks.lean"
+          lake env lean --run SysvJointReturnExport.lean > "$RUNNER_TEMP/sysv_joint_return.tsv"
+          diff -u ../fixtures/sysv_joint_return.tsv "$RUNNER_TEMP/sysv_joint_return.tsv"
+          lake env lean --run SysvJointReturnExport.lean partial > "$RUNNER_TEMP/sysv_joint_partial.tsv"
+          diff -u ../fixtures/sysv_joint_partial.tsv "$RUNNER_TEMP/sysv_joint_partial.tsv"
+          lake env lean --run SysvModeBytesExport.lean > "$RUNNER_TEMP/sysv_mode_bytes.tsv"
+          diff -u ../fixtures/sysv_mode_bytes.tsv "$RUNNER_TEMP/sysv_mode_bytes.tsv"
+          lake env lean --run SysvBitSignExport.lean > "$RUNNER_TEMP/sysv_bit_sign.tsv"
+          diff -u ../fixtures/sysv_bit_sign.tsv "$RUNNER_TEMP/sysv_bit_sign.tsv"
+          lake env lean --run SysvIntegerExcessExport.lean > "$RUNNER_TEMP/sysv_integer_excess.tsv"
+          diff -u ../fixtures/sysv_integer_excess.tsv "$RUNNER_TEMP/sysv_integer_excess.tsv"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean
@@ -359,6 +376,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_invisible_call.csv "$RUNNER_TEMP/sysv_cxx_invisible_call.csv"
           lake env lean --run SysvCxxInvisibleCallExport.lean basis > "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
           diff -u ../fixtures/sysv_cxx_invisible_call_basis.csv "$RUNNER_TEMP/sysv_cxx_invisible_call_basis.csv"
+          lake env lean --run SysvPrefixExport.lean > "$RUNNER_TEMP/sysv_prefix.tsv"
+          diff -u ../fixtures/sysv_prefix.tsv "$RUNNER_TEMP/sysv_prefix.tsv"
           lake env lean --run UpgradeFlagsExport.lean > "$RUNNER_TEMP/upgrade_flags.csv"
           diff -u ../fixtures/upgrade_flags.csv "$RUNNER_TEMP/upgrade_flags.csv"
           lake env lean --run ClangOptionsExport.lean > "$RUNNER_TEMP/clang_options.csv"
@@ -399,6 +418,8 @@ jobs:
           diff -u ../fixtures/sysv_cxx_empty_members.csv "$RUNNER_TEMP/sysv_cxx_empty_members.csv"
           lake env lean --run SysvCxxMixedBasesExport.lean > "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
           diff -u ../fixtures/sysv_cxx_mixed_bases.csv "$RUNNER_TEMP/sysv_cxx_mixed_bases.csv"
+          lake env lean --run SysvCxxMixedBaseReports.lean > "$RUNNER_TEMP/sysv_cxx_mixed_base_reports.tsv"
+          diff -u ../fixtures/sysv_cxx_mixed_base_reports.tsv "$RUNNER_TEMP/sysv_cxx_mixed_base_reports.tsv"
           lake env lean --run SysvCxxNestedPaddingExport.lean > "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
           diff -u ../fixtures/sysv_cxx_nested_padding.csv "$RUNNER_TEMP/sysv_cxx_nested_padding.csv"
           lake env lean --run SysvCxxNestedPaddingExport.lean chains > "$RUNNER_TEMP/sysv_cxx_nested_padding_chains.csv"
@@ -1772,7 +1793,7 @@ jobs:
           ABICHECK_MIN_EXECUTED: "139"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py tests/test_sysv_mode_bytes.py tests/test_sysv_bit_sign*.py tests/test_sysv_integer_excess.py tests/test_sysv_vtt_virtual_thunk.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

@@ -35,6 +35,7 @@ from ..dwarf_utils import (
     decode_member_location as _decode_member_location,
     resolve_die_ref as _resolve_die_ref,
     resolve_type_die as _resolve_type_die,
+    unit_producer,
 )
 from ..model import Visibility
 from ..model.fact import Fact
@@ -43,7 +44,9 @@ from .dwarf_member_pointer import qualify_member_pointer
 __all__ = [
     "backfill_variable_alignment",
     "bitfield_offset_bits",
+    "bitfield_type_name",
     "format_qualified_type_name",
+    "gcc_unsigned_bitfields",
     "local_vptr_member_offset_bits",
     "record_kind_from_tag",
     "variable_is_const",
@@ -239,6 +242,44 @@ def backfill_variable_alignment(variables: list[Any], mangled: str, die: Any) ->
                 var.alignment_bits = align * 8
                 var.alignment_bits_fact = Fact.present(align * 8)
             return
+
+
+def gcc_unsigned_bitfields(producer: str) -> bool:
+    """Recognize either GCC C spelling, respecting the last signedness option."""
+    if not producer.startswith("GNU C") or producer.startswith("GNU C++"):
+        return False
+    for option in reversed(producer.split()):
+        if option in ("-funsigned-bitfields", "-fno-signed-bitfields"):
+            return True
+        if option in ("-fsigned-bitfields", "-fno-unsigned-bitfields"):
+            return False
+    return False
+
+
+def bitfield_type_name(die: Any, cu: Any, name: str) -> str:
+    """Recover the unsigned int carrier GCC 13 calls __unknown__.
+
+    Only the direct base of a named field in this C compilation unit is
+    eligible. A typedef named __unknown__ or a base shared by other kinds
+    of slots must keep its own spelling. DW_ATE_unsigned is 0x07.
+    """
+    if name != "__unknown__" or not 1 <= _attr_int(die, "DW_AT_bit_size") <= 32:
+        return name
+    base = _resolve_type_die(die, cu)
+    if (
+        base is None
+        or base.tag != "DW_TAG_base_type"
+        or _attr_int(base, "DW_AT_encoding") != 7
+        or _attr_int(base, "DW_AT_byte_size") != 4
+        or _attr_int(base, "DW_AT_bit_size") not in (0, 32)
+    ):
+        return name
+    config = cu.dwarfinfo.config
+    if config.machine_arch != "x64" or config.default_address_size != 8:
+        return name
+    if gcc_unsigned_bitfields(unit_producer(cu.get_top_DIE())):
+        return "unsigned int"
+    return name
 
 
 def legacy_bitfield_unit_override(

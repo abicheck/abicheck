@@ -409,13 +409,13 @@ def snapshot_to_dict(snap: AbiSnapshot) -> dict[str, Any]:
 
 
 def _refuse_macho_object_sizes(snap: AbiSnapshot) -> None:
-    """Refuse a flat document of a snapshot whose Mach-O object sizes live
-    only in the MACHO_OBJECT_SIZES extension fact (ADR-062 D19). A flat
-    document has no place for the fact, so it would store the derivation as
-    "not derived". The sectioned writers keep it: `save_snapshot`,
-    `write_snapshot`, and the `abicheck dump -o` path."""
+    """Only sectioned writers can preserve Mach-O object facts (ADR-062 D19)."""
     from .extension_facts import macho_sizes_would_be_lost
 
+    if snap.macho is not None and snap.macho.data_export_groups is not None:
+        raise SnapshotError(
+            "Flat documents lose Mach-O data export groups. Use save_snapshot instead."
+        )
     if macho_sizes_would_be_lost(snap):
         raise SnapshotError(
             "Snapshot holds Mach-O object sizes (extension fact "

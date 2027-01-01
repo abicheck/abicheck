@@ -181,7 +181,7 @@ from .launcher_env import effective_directory
 #: 0.33 hashes a record as written. 0.34 keeps friends declared in non-public sections.
 #: 0.37 tracks copied lists, hidden readers, fixed indirect calls and literal formats.
 #: 0.40 records bounded C++ pointer-to-member selections. 0.43 has GCC's sized delete.
-CLANG_EXTRACTOR_VERSION = "0.43"
+CLANG_EXTRACTOR_VERSION = "0.44"  # Darwin linker names for C effects and histories.
 
 
 @memoized(maxsize=8, witness=path_witness)
@@ -274,8 +274,8 @@ def source_abi_from_clang_ast(
     _walk(ast_root, ctx, tu, scope=[], current_file="")
     if not ctx.is_cxx and not sycl_device and not diagnostics:
         tu.variadic_reads, tu.variadic_cases = collect_variadic_protocols(ast_root)
-        tu.parameter_effects = collect_parameter_effects(ast_root)
-        tu.scalar_histories = collect_scalar_histories(ast_root)
+        tu.parameter_effects = collect_parameter_effects(ast_root, ctx.target_triple)
+        tu.scalar_histories = collect_scalar_histories(ast_root, ctx.target_triple)
     if ctx.is_cxx and not sycl_device and not diagnostics:
         tu.member_pointer_targets = collect_member_pointer_targets(ast_root)
         tu.scalar_histories = collect_tls_first_returns(ast_root)

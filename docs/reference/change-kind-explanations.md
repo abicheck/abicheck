@@ -251,7 +251,7 @@ Enum underlying type changed (e.g. int→long); affects ABI of functions passing
 
 ### exported_object_alias_changed
 
-Retained ELF data exports share storage with a different set of symbols. A consumer can observe changed address identity or writes through one export no longer reaching another.
+Retained data exports share storage with a different set of symbols. A consumer can observe changed address identity or writes through one export no longer reaching another.
 
 - **Maintainer:** Restore the alias relationship between the exports, or export the new object under a new name.
 - **Consumer:** Consumers must rebuild against the new version.

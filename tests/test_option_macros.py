@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import warnings
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -65,21 +66,76 @@ _REFUSED = re.compile(
 
 
 def _predefined(cc: str, words: tuple[str, ...]) -> dict[str, str] | None:
-    command = [cc, *words, "-dM", "-E", "-xc++", "/dev/null"]
-    run = subprocess.run(command, capture_output=True, text=True)
+    command = [cc, *words, "-dM", "-E", "-xc++", "-"]
+    run = subprocess.run(command, input="", capture_output=True, text=True)
     if run.returncode:
         # Options that cannot stand together, or that this compiler does not have.
-        assert words and _REFUSED.search(run.stderr), (command, run.stderr)
+        seh = (
+            words == ("-mcall-ms2sysv-xlogues",)
+            and "sorry, unimplemented:" in run.stderr
+            and "-mcall-ms2sysv-xlogues" in run.stderr
+            and "supported with SEH" in run.stderr
+        )
+        assert words and (_REFUSED.search(run.stderr) or seh), (command, run.stderr)
         return None
     lines = (line.split(maxsplit=2) for line in run.stdout.splitlines())
     return {parts[1]: parts[2] if len(parts) > 2 else "" for parts in lines}
 
 
-def _check(cc: str, words: tuple[str, ...]) -> None:
+def _mingw_thread_profile(cc: str) -> tuple[str, str | None]:
+    # The effective driver may load additional specs after its built-ins.
+    # Probe the driver independently of the -dM oracle used for every pair.
+    source = "#ifdef _REENTRANT\nthread_mode _REENTRANT\n#else\nno_threads\n#endif\n"
+    profile = []
+    for options in ([], ["-pthread"], ["-fopenmp"]):
+        run = subprocess.run(
+            [cc, *options, "-E", "-P", "-xc++", "-"],
+            input=source,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        tokens = run.stdout.split()
+        assert tokens in (["thread_mode", "1"], ["no_threads"]), (cc, options, tokens)
+        profile.append(tokens[0] == "thread_mode")
+    return _thread_driver(cc, tuple(profile))
+
+
+def _thread_driver(cc: str, profile: tuple[bool, ...]) -> tuple[str, str | None]:
+    # Bare MinGW g++ on windows-latest defines _REENTRANT by default
+    # and drops it under -pthread and -fopenmp. Neither named driver
+    # represents that policy. The comparison still checks all option pairs.
+    return {
+        (True, False, False): (cc, None),
+        (True, True, True): (cc + "-posix", "1"),
+        (False, True, True): (cc + "-win32", "1"),
+        (False, False, False): (cc, None),
+    }[tuple(profile)]
+
+
+def test_mingw_driver_that_drops_reentrant_on_thread_flags():
+    driver, value = _thread_driver("g++", (True, False, False))
+    assert driver == "g++" and value is None
+    for flag in ("-pthread", "-fopenmp"):
+        assert "_REENTRANT" not in option_macros(
+            [driver, flag], target_triple="x86_64-w64-mingw32"
+        )
+
+
+def _check(
+    cc: str, words: tuple[str, ...], target: str, driver: str, thread_value: str | None
+) -> None:
     real = _predefined(cc, words)
     if real is None:  # options that cannot stand together
         return
-    said = option_macros([cc, *words, "-c", "a.cpp"])
+    said = option_macros([driver, *words, "-c", "a.cpp"], target_triple=target)
+    if cc == "g++" and "mingw" in target and "-D_REENTRANT=1" not in words:
+        if "-pthread" in words or "-fopenmp" in words:
+            assert real.get("_REENTRANT") == thread_value, (target, driver, words)
+            if driver == cc:
+                assert "_REENTRANT" not in said
+            else:
+                assert said["_REENTRANT"] == thread_value
     for name, value in said.items():
         assert real.get(name) == value, (cc, words, name)
 
@@ -89,9 +145,70 @@ def _check(cc: str, words: tuple[str, ...]) -> None:
 def test_one_and_two_options_agree_with_the_compiler(cc):
     if shutil.which(cc) is None:
         pytest.skip(f"{cc} not installed")
+    target = subprocess.check_output([cc, "-dumpmachine"], text=True).strip()
+    driver, thread_value = cc, None
+    # On macOS /usr/bin/g++ is Apple's Clang driver. Confirm its family
+    # independently before comparing the options with its predefined macros.
+    if (
+        cc == "g++"
+        and "clang" in subprocess.check_output([cc, "--version"], text=True).lower()
+    ):
+        driver = "clang++"
+    if cc == "g++" and "mingw" in target:
+        driver, thread_value = _mingw_thread_profile(cc)
     pairs = itertools.permutations(WORDS, 2)
     for words in [(), *((w,) for w in WORDS), *itertools.islice(pairs, 0, None, 3)]:
-        _check(cc, words)
+        _check(cc, words, target, driver, thread_value)
+
+
+@pytest.mark.parametrize(
+    ("driver", "flags", "expected"),
+    [
+        ("x86_64-w64-mingw32-g++-posix", [], "1"),
+        ("x86_64-w64-mingw32-g++-posix", ["-no-pthread", "-pthread"], None),
+        ("x86_64-w64-mingw32-g++-win32.exe", ["-pthread"], "1"),
+        ("x86_64-w64-mingw32-g++-win32", ["-fopenmp"], "1"),
+        ("clang++", ["--target=x86_64-pc-windows-msvc", "-pthread"], None),
+        ("clang++", ["-target", "x86_64-w64-mingw32", "-pthread"], None),
+        ("clang++", ["--target=x86_64-linux-gnu", "-pthread"], "1"),
+        ("x86_64-linux-gnu-g++", ["-pthread"], "1"),
+    ],
+)
+@pytest.mark.parametrize("native_windows", [False, True])
+def test_thread_macro_depends_on_target_and_specs(
+    driver, flags, expected, native_windows
+):
+    argv = [driver, *flags]
+    assert option_macros(argv, native_windows=native_windows)["_REENTRANT"] == expected
+    assert "_REENTRANT" not in option_macros(
+        [*argv, "-D_REENTRANT=7"], native_windows=native_windows
+    )
+
+
+def test_unnamed_mingw_thread_specs_are_unknown():
+    for driver in ("g++", "x86_64-w64-mingw32-g++"):
+        for flag in ("-pthread", "-fopenmp"):
+            assert "_REENTRANT" not in option_macros(
+                [driver, flag], native_windows=True
+            )
+    assert (
+        option_macros(["clang++", "-pthread"], native_windows=True)["_REENTRANT"]
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("target", "flag"),
+    [
+        ("x86_64-w64-windows-gnu", "-U_REENTRANT"),
+        ("x86_64-linux-gnu", "-D_REENTRANT=1"),
+    ],
+)
+def test_recorded_target_reaches_both_parsers(tmp_path, target, flag):
+    unit = replace(_unit(tmp_path, "clang++", "-pthread"), target_triple=target)
+    api = _header(tmp_path, "_REENTRANT")
+    assert flag in settle_per_file_options([unit], [api])[1]
+    assert flag in [c.token for c in parse_compile_invocation(unit).carried]
 
 
 def _unit(tmp_path: Path, cc: str, *flags: str, name: str = "a.cpp"):
@@ -111,8 +228,8 @@ CASES = [
     ("g++", "-Os", "__OPTIMIZE_SIZE__", "1"),
     ("g++", "-O2", "__NO_INLINE__", None),
     ("clang++", "-O1", "__OPTIMIZE__", "1"),
-    ("g++", "-pthread", "_REENTRANT", "1"),
-    ("g++", "-fopenmp", "_REENTRANT", "1"),
+    ("x86_64-linux-gnu-g++", "-pthread", "_REENTRANT", "1"),
+    ("x86_64-linux-gnu-g++", "-fopenmp", "_REENTRANT", "1"),
     ("icpx", "-ffreestanding", "__STDC_HOSTED__", "0"),
     ("g++", "-fsanitize=address", "__SANITIZE_ADDRESS__", "1"),
     ("g++", "-mavx512f", "__FMA__", None),
@@ -147,7 +264,7 @@ def test_files_that_disagree_on_a_tested_macro_are_reported(
     tmp_path, first, second, macro, agree
 ):
     api = _header(tmp_path, macro)
-    units = [_unit(tmp_path, "g++", f) for f in (first, second)]
+    units = [_unit(tmp_path, "x86_64-linux-gnu-g++", f) for f in (first, second)]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         _units, extra, _ = settle_per_file_options(units, [api])

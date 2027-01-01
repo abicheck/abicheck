@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from abicheck.buildsource.header_graph_ast_projection import HeaderGraphBisectionMemo
+from abicheck.compile_context import CompileContext
 from abicheck.deadline import (
     CancelToken,
     DeadlineExceeded,
@@ -33,9 +34,15 @@ from abicheck.deadline import (
 from abicheck.storage.ast_handoff import DEFERRED, AstHandoff, ast_handoff_scope
 from abicheck.storage.derived_ast import DerivedAstArtifact
 from tests._abicheck_subprocess import abicheck_command
+from tests._elf_capability import freestanding_dso_driver
 
 _HEADERS = {
-    "templates": "#include <vector>\nstruct P { int x; };\nstd::vector<P> f();\n",
+    # Make this specialization complete in the first document on both
+    # libc++ and libstdc++. The constexpr case exercises completion.
+    "templates": (
+        "#include <vector>\nstruct P { int x; };\n"
+        'static_assert(sizeof(std::vector<P>) > 0, "complete");\nstd::vector<P> f();\n'
+    ),
     "inline": (
         "struct B { virtual ~B(); int g() const noexcept { return h(); }"
         " int h() const noexcept; };\ninline int twice(int v) { return v * 2; }\n"
@@ -145,6 +152,22 @@ def test_dumps_of_one_header_set_never_wait_in_a_circle(dumps: int) -> None:
         assert not any(thread.is_alive() for thread in threads)
 
 
+def _parse_context(library: Path) -> tuple[str, CompileContext | None]:
+    # A Windows Clang cannot prefetch until its target is known. The
+    # handoff tests know it from the producer, before the export scan.
+    magic = library.read_bytes()[:4]
+    if magic == b"\xcf\xfa\xed\xfe":
+        return "macho", None
+    if magic[:2] == b"MZ":
+        triple = subprocess.check_output(["g++", "-dumpmachine"], text=True).strip()
+        return "pe", CompileContext(gcc_option_tokens=(f"--target={triple}",))
+    if sys.platform != "win32":
+        return "elf", None
+    driver = freestanding_dso_driver()
+    target = tuple(flag for flag in driver if flag.startswith("--target="))
+    return "elf", CompileContext(gcc_path=driver[0], gcc_option_tokens=target)
+
+
 def _dump(
     monkeypatch: pytest.MonkeyPatch, header: Path, library: Path, *, shared: bool
 ) -> tuple[dict[str, Any], int]:
@@ -168,7 +191,8 @@ def _dump(
         patch.setitem(defaults, "run_ast", counting)
         if not shared:
             patch.setattr(prefetch, "AstHandoff", lambda: None)
-        snapshot = run_dump(library, "elf", [header], [], "1.0", "c++")
+        fmt, context = _parse_context(library)
+        snapshot = run_dump(library, fmt, [header], [], "1.0", "c++", compile=context)
     # The stored document: a flat one has no place for a Mach-O image's sizes.
     out = header.parent / f"snapshot-{shared}.json"
     save_snapshot(snapshot, out)
@@ -187,8 +211,15 @@ def _library(tmp_path: Path, name: str) -> tuple[Path, Path]:
     source = tmp_path / "api.cpp"
     source.write_text('#include "api.hpp"\nint exported() { return 0; }\n')
     library = tmp_path / "libapi.so"
+    # Exercise the host parser, including Mach-O on Apple silicon. Only
+    # Windows uses freestanding ELF for headers without a standard library.
+    driver = (
+        freestanding_dso_driver()
+        if sys.platform == "win32" and name != "templates"
+        else ["g++"]
+    )
     subprocess.run(
-        ["g++", "-shared", "-fPIC", "-g", str(source), "-o", str(library)], check=True
+        [*driver, "-shared", "-fPIC", "-g", str(source), "-o", str(library)], check=True
     )
     return header, library
 
@@ -283,7 +314,20 @@ def test_the_join_builds_the_only_tree_whatever_names_the_language(
     header = tmp_path / f"entry{suffix}"
     # What only C++ can read sits in an included file, as in ``daal.h``.
     header.write_text('#include <cstddef>\n#include "api.hpp"\n')
-    snapshot = run_dump(library, "elf", [header], [], "1.0", lang)
+    fmt, context = _parse_context(library)
+    if context:
+        # Supply the freestanding ELF target's C++ include separately so
+        # that the initial C parse of entry.h still cannot resolve it.
+        cxx = tmp_path / "cxx"
+        cxx.mkdir()
+        (cxx / "cstddef").write_text(
+            "namespace std { using size_t = __SIZE_TYPE__; }\n"
+        )
+        context = CompileContext(
+            gcc_path=context.gcc_path,
+            gcc_option_tokens=(*context.gcc_option_tokens, "-cxx-isystem", str(cxx)),
+        )
+    snapshot = run_dump(library, fmt, [header], [], "1.0", lang, compile=context)
     assert snapshot.declarations.functions
     assert offered == [True]
 
@@ -378,10 +422,11 @@ def test_every_dump_takes_the_cache_locks_in_one_order(
     monkeypatch.setenv("ABICHECK_AST_FRONTEND", "castxml")
     monkeypatch.setenv("ABICHECK_HEADER_GRAPH_STREAM_MIN_MIB", stream_mib)
     header, library = _library(tmp_path, name)
+    fmt, context = _parse_context(library)
     for _request in range(2):
         with ast_acquisition_scope():
             for version in ("1.0", "2.0"):
-                run_dump(library, "elf", [header], [], version, "c++")
+                run_dump(library, fmt, [header], [], version, "c++", compile=context)
     kinds = {tuple(lock.split(":")[0] for lock in pair) for pair in waits}
     assert {lock.split(":")[0] for lock in held} >= {"ast", "projection"}
     # A streamed document's projection is locked under the AST's lock.

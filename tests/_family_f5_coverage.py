@@ -10,6 +10,7 @@ from __future__ import annotations
 # A cell name is *checked*: its reference run called the site's bypass. ``UNCOVERED: ...`` says why no cell does.
 
 R, B, H = "release.memo", "binary.memo", "headers.memo"
+M = "macho_storage.memo"
 D = "same_content.memo"  # Stored copies that require snapshot_content_digest.
 L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 F = "field_transitions.memo"  # tests/test_struct_field_type_cross_tier_fold.py
@@ -191,6 +192,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.compare.edge_query::memoized_property::EdgeEvidence.exports": R,
     "abicheck.model.elf_facts::memoized_property::ElfMetadata.symbol_map": "UNCOVERED: no in-tree reader remains (the alias fix moved every reader to symbol_aliases); kept for external callers and guarded by test_no_new_code_reader_of_the_collapsed_symbol_map",
     "abicheck.model.elf_facts::memoized_property::ElfMetadata.symbol_aliases": B,
+    "abicheck.model.macho_facts::memoized_property::MachoMetadata.measured_data_exports": M,
     "abicheck.model.macho_facts::memoized_property::MachoMetadata.export_map": "UNCOVERED: Mach-O only; no Mach-O toolchain on the Linux lanes",
     "abicheck.model.pe_facts::memoized_property::PeMetadata.export_map": "UNCOVERED: PE only; no PE toolchain on the Linux lanes",
     # ---- explicitly keyed memory caches ----

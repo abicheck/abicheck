@@ -9,6 +9,7 @@ evidence lane.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,17 @@ from abicheck.model import AbiSnapshot, Fact, Function, Param
 from tests import _lane_compare as lanes
 
 CLIENT = '#include "lib.h"\n#include <stdio.h>\nint main(void){printf("%d\\n",f(3));}'
+
+
+def _linker_labels(header: str) -> str:
+    # asm names are literal. The implementation defines ordinary C names,
+    # which Darwin decorates with one underscore.
+    return (
+        header.replace('__asm__("', '__asm__("_')
+        if sys.platform == "darwin"
+        else header
+    )
+
 
 #: name: (old header, new header, old source, new source, client agrees, verdict)
 CALLS = {
@@ -81,8 +93,8 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Path, Pat
         # The unit does not see the header: a label would rename its definition.
         # DWARF then names the symbol; the header lanes read the label.
         sides[name] = (
-            lanes.build_side(root / name / "old", old_h, old_c),
-            lanes.build_side(root / name / "new", new_h, new_c),
+            lanes.build_side(root / name / "old", _linker_labels(old_h), old_c),
+            lanes.build_side(root / name / "new", _linker_labels(new_h), new_c),
         )
     return sides
 
@@ -118,15 +130,15 @@ def test_verdict_follows_the_client(built, name: str, lane: str) -> None:
 LABELLED = {
     "signature_behind_a_label": (
         'int f(int) __asm__("f_impl");',
-        'int f(long) __asm__("f_impl");',
-        ("int f(int a){return a;}", "int f(long a){return a;}"),
+        'int f(long long) __asm__("f_impl");',
+        ("int f(int a){return a;}", "int f(long long a){return a;}"),
         "BREAKING",
         "func_params_changed",
     ),
     "return_behind_a_label": (
         'int f(int) __asm__("f_impl");',
-        'long f(int) __asm__("f_impl");',
-        ("int f(int a){return a;}", "long f(int a){return a;}"),
+        'long long f(int) __asm__("f_impl");',
+        ("int f(int a){return a;}", "long long f(int a){return a;}"),
         "BREAKING",
         "func_return_changed",
     ),
@@ -164,6 +176,7 @@ def test_labelled_definition_in_every_lane(
     old_h, new_h, bodies, verdict, kind = LABELLED[name]
     sides = []
     for side, header, body in zip(("old", "new"), (old_h, new_h), bodies, strict=True):
+        header = _linker_labels(header)
         if cxx:
             header = f'extern "C" {{ {header} }}'
         source = f'#include "lib.h"\n{body}'
@@ -179,8 +192,12 @@ def test_c_name_removed_from_a_kept_symbol_is_a_source_break(
     lane: str, tmp_path: Path
 ) -> None:
     body = "int impl1(int a){return a;}"
-    old = lanes.build_side(tmp_path / "o", 'int get(int) __asm__("impl1");', body)
-    new = lanes.build_side(tmp_path / "n", 'int fetch(int) __asm__("impl1");', body)
+    old = lanes.build_side(
+        tmp_path / "o", _linker_labels('int get(int) __asm__("impl1");'), body
+    )
+    new = lanes.build_side(
+        tmp_path / "n", _linker_labels('int fetch(int) __asm__("impl1");'), body
+    )
     result = lanes.compare_sides(old, new, lane)
     assert result.verdict == "API_BREAK", result
     assert ("func_removed", "impl1", "api_break") in result.changes

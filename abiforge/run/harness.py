@@ -38,13 +38,19 @@ from abiforge.model.expect import ExecTruth
 from abiforge.model.seeds import BuildArgs, RoleText, Seed
 from abiforge.operators import EditOp
 from abiforge.run.judge import judge_cell
-from abiforge.run.toolchains import std_flag
+from abiforge.run.toolchains import mingw_header_target, std_flag
 
 # compiler label -> (C driver, C++ driver): the base PR's two fixed lanes.
 COMPILERS: dict[str, tuple[str, str]] = {
     "gcc": ("gcc", "g++"),
     "clang": ("clang", "clang++"),
 }
+
+# The corpus counts a class with only deleted copy/move constructors as
+# non-trivial for calls (Itanium §1.1). Darwin Clang compatibility modes
+# predating that rule pass it directly. Choose the current ABI for all
+# Clang participants, including the header reader of a GCC-produced image.
+_DARWIN_CXX_ABI = "-fclang-abi-compat=latest"
 
 LIB_NAME = "libedit.so"
 #: A ``build_data`` config's L3 record of the library build.
@@ -120,6 +126,12 @@ def compile_cmd(
     """Driver + standard + ABI flags shared by library, consumer and probe builds."""
     spelling = std_flag(tc, std) or std.name
     cmd = [tc.driver(std.lang), f"-std={spelling}", *flags.render(tc, std.lang)]
+    if (
+        sys.platform == "darwin"
+        and std.lang == "c++"
+        and tc.family in ("clang", "apple-clang")
+    ):
+        cmd.append(_DARWIN_CXX_ABI)
     if debug:
         cmd.append("-g")
     return cmd
@@ -190,8 +202,14 @@ def debug_sections(so: Path) -> list[str]:
     """
     if object_format() == "macho":
         sections = _listing(["otool", "-l", str(so)], "section table")
-        stabs = _listing(["nm", "-a", "-p", str(so)], "symbol table")
         names = re.findall(r"sectname\s+(__debug_\S+)", sections)
+        # A negative control may remove the only exported definition.
+        # An explicit empty LC_SYMTAB proves no N_OSO entries can exist.
+        # Otherwise an empty or failed nm is still a verification failure.
+        counts = re.findall(r"^\s*nsyms\s+(\d+)\s*$", sections, re.M)
+        if counts == ["0"] and re.search(r"^\s*cmd\s+LC_SYMTAB\s*$", sections, re.M):
+            return names
+        stabs = _listing(["nm", "-a", "-p", str(so)], "symbol table")
         names += [f"OSO {o}" for o in re.findall(r"\bOSO\b\s+(\S.*)$", stabs, re.M)]
         return names
     listing, pattern = _SECTION_LISTING[object_format()]
@@ -199,7 +217,7 @@ def debug_sections(so: Path) -> list[str]:
 
 
 def strip_debug(so: Path) -> None:
-    """Strip DWARF from a built ELF library, then prove none is left.
+    """Strip DWARF from a built library, then prove none is left.
 
     A ``{B}`` or ``{B,H}`` side must be a stripped binary: a leftover
     ``.debug_*`` section would hand the checker DWARF the cell does not claim.
@@ -208,16 +226,21 @@ def strip_debug(so: Path) -> None:
     objects). Every format is checked afterwards; a section that survives
     the strip fails the build.
     """
-    if object_format() in ("elf", "pe"):
-        cmd = ["strip", "--strip-debug", str(so)]
-        _check(
-            cmd,
-            subprocess.run(cmd, capture_output=True, text=True, check=False),
-            "strip",
-        )
+    # Darwin can pull N_OSO entries from archive members (e.g. libemutls)
+    # even when the library itself was compiled without -g.
+    macho = object_format() == "macho"
+    if macho and not debug_sections(so):
+        return
+    flag = "-S" if macho else "--strip-debug"
+    cmd = ["strip", flag, str(so)]
+    _check(
+        cmd,
+        subprocess.run(cmd, capture_output=True, text=True, check=False),
+        "strip",
+    )
     left = debug_sections(so)
     if left:
-        raise CompileError(f"{so} still has DWARF after strip --strip-debug: {left}")
+        raise CompileError(f"{so} still has DWARF after strip {flag}: {left}")
 
 
 def _compile_library(
@@ -448,6 +471,24 @@ def build_library(
         f for f in seed.build_args(overrides).cflags if f.startswith(("-D", "-U"))
     ]
     options = [f"-std={std}", f"-I{out_dir}", *defines]
+    if (
+        headers
+        and seed.lang == "c++"
+        and config.objfmt == "macho"
+        and config.header_backend in ("castxml", "clang")
+    ):
+        options.append(_DARWIN_CXX_ABI)
+    # A plain C export cannot tell Clang to switch its Windows default
+    # from MSVC to MinGW. Use the PE lane's toolchain for the header too,
+    # including CastXML's Clang passes that read attributes and alignment.
+    if (
+        headers
+        and config.platform[1] == "pe"
+        and config.producer.family == "gcc"
+        and config.header_backend in ("clang", "castxml")
+    ):
+        if target := mingw_header_target(config.producer.driver(seed.lang)):
+            options.append(f"--target={target}")
     if {"D", "BD"} & config.evidence_set.atoms:
         options += fl.layout_flags(config.producer, seed.lang)
     return Library(

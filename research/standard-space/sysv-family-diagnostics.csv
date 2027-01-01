@@ -1,0 +1,16 @@
+rule,diagnostic,evidence
+V2,vtable_thunk_set_changed,tests/test_sysv_cxx_secondary_destructors.py::test_secondary_destructor_native_replay[fixed]
+M1,abi_tag_changed,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[abi-tag]
+M2,func_likely_renamed,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[inline-namespace]
+R1,contextual:hidden-placement-cleanup,tests/test_sysv_contextual_source.py::test_source_contracts[hidden-placement-cleanup-before6-after6-control6]
+R4,contextual:hidden-static-guard-exception-retry,tests/test_sysv_contextual_source.py::test_static_guard_conditions[retry-checks0]
+E1,var_removed_elf_only,tests/test_sysv_boundary_witnesses.py::test_rtti_identity_is_shared_only_for_the_exported_type
+E2,contextual:hidden-dynamic-cast,tests/test_sysv_contextual_source.py::test_source_contracts[hidden-dynamic-cast-before0-after0-control0]
+E4,contextual:hidden-unwind-cleanup,tests/test_sysv_contextual_source.py::test_source_contracts[hidden-unwind-cleanup-before2-after2-control2]
+S1,func_removed_elf_only,tests/test_sysv_boundary_witnesses.py::test_required_export_disappears
+S2,symbol_moved_version_node,tests/test_sysv_cxx_elf_versions.py::test_cxx_frozen_elf_version_bindings[full]
+S4,contextual:mixed-static-guard-load-scope,tests/test_sysv_contextual_elf.py::test_guard_coalescing[weak-unique-mixed-static-guard-load-scope]
+D2,symbol_type_changed,tests/test_sysv_elf_storage.py::test_sysv_elf_storage_frozen_clients[g++]
+D3,symbol_version_node_removed,tests/test_sysv_cxx_guard_needed_version.py::test_sysv_cxx_guard_needed_version_frozen_client[g++]
+B1,symbol_type_changed,tests/test_sysv_elf_storage.py::test_sysv_elf_storage_frozen_clients[g++]
+K1,enum_member_value_changed,tests/test_sysv_boundary_witnesses.py::test_compiled_enum_value[.c]

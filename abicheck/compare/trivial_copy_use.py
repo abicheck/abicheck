@@ -39,6 +39,7 @@ from ..model.vocabulary import ScopeOrigin
 from .aggregate_initialization import stands_alone
 from .constructor_replacement import constructed_class, copies_or_moves
 from .hidden_definition import hidden_definition_compared
+from .mingw_abi import itanium_pair
 from .special_member_owner import owner_names
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ def grade_trivially_copyable_lost(
     """*change* graded ``COMPATIBLE_WITH_RISK`` when no value or array of the
     record crosses a library call under another convention."""
     # The Microsoft x64 ABI lets a user-provided assignment move a result.
-    if any(side.platform == "pe" or not side.from_headers for side in sides):
+    if not itanium_pair(*sides) or any(not side.from_headers for side in sides):
         return change
     now = _passed_in_registers(records[1], sides[1])
     if now is None:

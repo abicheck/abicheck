@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
+from ....model.name_decoration.macho_underscore import is_darwin_target
 from ....model.resolved_type import (
     ALIGNMENT_SLOT,
     FIELD_SLOT,
@@ -37,6 +38,7 @@ from ....model.resolved_type import (
 )
 from ..convention_macros import stored_convention_macros
 from .ast_inner import ast_inner, stated_flag
+from .context import undecorated_symbol
 from .member_layout import INERT_ATTRIBUTES, layout_attributes
 from .type_scopes import END, Entity, Scope, TypeScopes
 from .type_text import NameLookup, parse_type, split_return
@@ -688,6 +690,8 @@ def resolved_slot_types(
     aliases: Iterable[Any],
     foreign: Callable[[str], bool],
     default_convention: str = "",
+    *,
+    target_triple: str | None = None,
 ) -> dict[str, str]:
     """The table ``AbiSnapshot.resolved_slot_types`` stores. The entries are the
     parser's walked declarations, with the parser's own spelling of each
@@ -719,9 +723,15 @@ def resolved_slot_types(
         if table.setdefault(key, text) != text:
             conflicts.add(key)
 
+    darwin = is_darwin_target(target_triple)
+
+    def linker_name(node: dict[str, Any]) -> str:
+        symbol = undecorated_symbol(node) if darwin else node.get("mangledName")
+        return str(symbol or node.get("name") or "")
+
     for entry in functions:
         node = entry.node
-        symbol = node.get("mangledName") or node.get("name")
+        symbol = linker_name(node)
         scope = scopes.member_scopes.get(id(node))
         if not symbol or scope is None or entry.in_template or foreign(entry.file):
             continue
@@ -738,7 +748,7 @@ def resolved_slot_types(
             record(key, node, child.get("type"), scope, adjust=True)
     for entry in variables:
         node = entry.node
-        symbol = node.get("mangledName") or node.get("name")
+        symbol = linker_name(node)
         scope = scopes.member_scopes.get(id(node))
         if (
             symbol

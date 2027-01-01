@@ -7,6 +7,7 @@ tests/parity/test_pattern_facts_behavior.py
 tests/parity/test_preprocessor_facts_behavior.py
 tests/parity/test_source_depth_parity.py
 tests/test_abi_surface_direction.py
+tests/test_abi_tag_of_a_changed_type.py
 tests/test_abicc_full_parity.py
 tests/test_abicc_scenario_parity.py
 tests/test_abiforge_dwarf_recorded.py
@@ -58,6 +59,7 @@ tests/test_appcompat_examples.py
 tests/test_append_only_dispatch_tables_policy.py
 tests/test_architecture_refactor.py
 tests/test_atomic_to_int_regression.py
+tests/test_atomic_typedefs.py
 tests/test_audit_gate_exit_properties.py
 tests/test_audit_report_schema_shape.py
 tests/test_bare_key_identity_collision.py
@@ -165,6 +167,7 @@ tests/test_cli_compare_stored_versioned_member_pairing.py
 tests/test_cli_compare_summary.py
 tests/test_cli_compare_variant_selection.py
 tests/test_cli_contract.py
+tests/test_cli_corrections.py
 tests/test_cli_coverage.py
 tests/test_cli_coverage_extra.py
 tests/test_cli_export_grammar.py
@@ -278,11 +281,13 @@ tests/test_delta_operand_identity.py
 tests/test_demangle_batching_consumers.py
 tests/test_demangle_warm.py
 tests/test_demangled_symbol_field.py
+tests/test_dependency_presence.py
 tests/test_dependency_types_report.py
 tests/test_depth_detector_input_contract.py
 tests/test_depth_projection.py
 tests/test_depth_projection_binary_parity.py
 tests/test_depth_vocabulary.py
+tests/test_destructor_noexcept_migration.py
 tests/test_detector_audit.py
 tests/test_detector_contracts.py
 tests/test_detector_frontend_spelling.py
@@ -334,6 +339,7 @@ tests/test_duplicate_mangled.py
 tests/test_dwarf_erased_extent_generation_drift.py
 tests/test_dwarf_lane_extractor_parity.py
 tests/test_dwarf_snapshot.py
+tests/test_dwarf_union_without_members.py
 tests/test_edge_cases.py
 tests/test_edge_coverage_readers.py
 tests/test_effective_config_digest.py
@@ -405,6 +411,7 @@ tests/test_func_lost_inline_static.py
 tests/test_function_constexpr.py
 tests/test_function_cutover.py
 tests/test_function_final_specifier.py
+tests/test_function_lifecycle_cutover.py
 tests/test_function_presence_differential.py
 tests/test_function_signature_cutover.py
 tests/test_g23_elf_facts.py
@@ -436,6 +443,7 @@ tests/test_identity_taint_end_to_end.py
 tests/test_idioms_performance.py
 tests/test_impact_group_id_correlator.py
 tests/test_impact_model.py
+tests/test_implicit_member_offers.py
 tests/test_implicit_member_surface.py
 tests/test_informational_never_gates.py
 tests/test_inline_body_internal_namespaces.py
@@ -443,6 +451,7 @@ tests/test_inline_fact_reliability.py
 tests/test_inline_fold_generation_drift.py
 tests/test_inline_reach.py
 tests/test_inline_removal_dedup.py
+tests/test_installed_beside_public.py
 tests/test_integer_abi_equivalence.py
 tests/test_internal_churn_demotion.py
 tests/test_internal_leak.py
@@ -473,8 +482,13 @@ tests/test_lean_field_offset_rule.py
 tests/test_libabigail_parity_extended.py
 tests/test_libuv_private_type_churn.py
 tests/test_live_stored_operand_property.py
+tests/test_macho_cxx_call_traits.py
+tests/test_macho_data_exports_are_variables.py
+tests/test_macho_dependency_copies.py
 tests/test_macho_export_linkage_binding.py
+tests/test_macho_itanium_contracts.py
 tests/test_macho_metadata_unit.py
+tests/test_macho_storage_groups.py
 tests/test_macos_arm64_abi.py
 tests/test_markdown_rollup_conservation.py
 tests/test_markdown_trailing_newline.py
@@ -525,6 +539,7 @@ tests/test_pattern_audit_scenarios.py
 tests/test_pattern_modulation_disclosure.py
 tests/test_pattern_verdicts.py
 tests/test_pattern_verdicts_entity_ids.py
+tests/test_pe_covariant.py
 tests/test_pe_header_export_join.py
 tests/test_pe_metadata_unit.py
 tests/test_pe_pdb_section_failure.py
@@ -560,6 +575,7 @@ tests/test_public_not_exported_linkage.py
 tests/test_public_rendering_boundary.py
 tests/test_public_surface_qualified_typedefs.py
 tests/test_pure_virtual_peers.py
+tests/test_pure_virtual_surface.py
 tests/test_python_api.py
 tests/test_python_api_examples.py
 tests/test_python_ext.py
@@ -641,6 +657,7 @@ tests/test_rule_identity_report_fields.py
 tests/test_rule_status_per_kind.py
 tests/test_run_outcome.py
 tests/test_runtime_requirements.py
+tests/test_same_type_evidence.py
 tests/test_sarif.py
 tests/test_sarif_property_projections.py
 tests/test_sarif_suppression_disposition_sources.py
@@ -656,6 +673,8 @@ tests/test_semver_recommendation.py
 tests/test_serialization_roundtrip.py
 tests/test_service_compare_evidence_adr055.py
 tests/test_severity.py
+tests/test_signature_evolution.py
+tests/test_slot_reading.py
 tests/test_snapshot_digest_recomputation.py
 tests/test_snapshot_generation_migration.py
 tests/test_snapshot_roundtrip.py
@@ -712,6 +731,7 @@ tests/test_symbol_renamed_batch_evidence.py
 tests/test_symbol_version_binding.py
 tests/test_symbol_versioning_coexistence.py
 tests/test_symbols_list_file.py
+tests/test_sysv_cxx_secondary_destructors.py
 tests/test_template_export_loss_declaration_presence_unit.py
 tests/test_template_instance_absence_shapes.py
 tests/test_tier_accuracy_gate.py
@@ -769,18 +789,32 @@ tests/test_workflow_kernel_accel.py
 tests/test_workflow_scenarios.py
 tests/test_workflows_compare_execute.py
 tests/test_workflows_history.py
+tests/unit/compare/test_alias_alignment.py
+tests/unit/compare/test_alias_meaning_own_enum.py
 tests/unit/compare/test_api_names.py
+tests/unit/compare/test_compare_stage_shared_work.py
 tests/unit/compare/test_enum_underlying_size.py
 tests/unit/compare/test_glibcxx_dual_abi_detector.py
+tests/unit/compare/test_kept_uses.py
+tests/unit/compare/test_language_linkage.py
+tests/unit/compare/test_nameless_typedef_target.py
 tests/unit/compare/test_namespace_move.py
+tests/unit/compare/test_reserved_space.py
+tests/unit/compare/test_retained_concepts.py
+tests/unit/compare/test_same_representation_retype.py
 tests/unit/compare/test_short_names.py
+tests/unit/compare/test_source_scopes.py
 tests/unit/compare/test_target_isa_detector.py
 tests/unit/compare/test_template_declarations.py
 tests/unit/compare/test_type_visibility_detector.py
+tests/unit/compare/test_unlisted_enumerators.py
+tests/unit/compare/test_unnamed_layout.py
 tests/unit/extract/test_library_export_read_failures.py
 tests/unit/policy/test_consumer_requirements.py
 tests/unit/policy/test_consumer_requirements_examples.py
 tests/unit/policy/test_explanation.py
+tests/unit/policy/test_specialization_chain_drift.py
+tests/unit/policy/test_virtual_layout_assurance.py
 tests/unit/report/test_accepted_break_gating_surfaces.py
 tests/unit/report/test_build_report_document.py
 tests/unit/report/test_cross_format_parity.py
@@ -817,6 +851,7 @@ tests/unit/report/test_review_groups.py
 tests/unit/report/test_review_sections_html.py
 tests/unit/report/test_scoped_gate_facts.py
 tests/unit/storage/test_bundle_facts_generation_drift.py
+tests/unit/storage/test_dwarf_vector_places_fact.py
 tests/unit/storage/test_evidence_digest.py
 tests/unit/storage/test_export_read_persisted.py
 tests/unit/storage/test_extension_facts.py

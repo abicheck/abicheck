@@ -77,6 +77,7 @@ from .formats import (
     emit_notice,
 )
 from .header_graph_prefetch import (
+    HeaderGraphPrefetch,
     prefetch_graph_if_useful,
     prefetch_settled_on_failure,
 )
@@ -99,7 +100,7 @@ def _run_dump_uncached(
     headers: list[Path] | None = None,
     includes: list[Path] | None = None,
     version: str = "",
-    lang: str = "c++",
+    lang: str | None = "c++",
     *,
     lang_explicit: bool = False,
     pdb_path: Path | None = None,
@@ -164,6 +165,9 @@ def _run_dump_uncached(
             "binaries; use a single-header dump for this format."
         )
 
+    # None requests the same language autodetection as an omitted argument.
+    if lang is None:
+        lang = "c++"
     _headers = headers or []
     _includes = includes or []
     # See this function's own docstring: falls back to `_includes` when the
@@ -347,9 +351,11 @@ def _extract_and_finish(
     symbols_only = request.symbols_only
     eff_backend = request.header_backend
     _header_graph_lang = header_graph_lang
-    _skip_header_graph_attach = skip_header_graph_attach
-    if binary_fmt == "elf":
-        _graph_wanted = not (_skip_header_graph_attach or dwarf_only or symbols_only)
+    _graph_wanted = not (
+        skip_header_graph_attach or symbols_only or (binary_fmt == "elf" and dwarf_only)
+    )
+    _prefetched_graph = None
+    if binary_fmt in ("elf", "macho"):
         _prefetched_graph = prefetch_graph_if_useful(
             _HEADER_GRAPH_ENABLED and _graph_wanted,
             _resolve_header_backend(eff_backend),
@@ -358,9 +364,10 @@ def _extract_and_finish(
             _header_graph_lang,
             compile,
         )
+    if binary_fmt == "elf":
         # See the hybrid-path scope above -- but only worth opening when
         # _attach_header_graph below will actually run: it no-ops on
-        # `_skip_header_graph_attach`/`dwarf_only`/`symbols_only` and on
+        # `skip_header_graph_attach`/`dwarf_only`/`symbols_only` and on
         # empty `_headers`, which `dump_manifest` guarantees (mutually
         # exclusive with `headers`, api_types.py). Opening it unconditionally
         # would veto the opt-in streaming pruner for a manifest dump's own
@@ -419,6 +426,7 @@ def _extract_and_finish(
     # renumber too early.
     with (
         ast_memoize_scope(),
+        prefetch_settled_on_failure(_prefetched_graph),
         closure_identity.defer_closure_identity_renumbering(),
         header_graph_suppressed(),  # the native tail below owns the graph attach
     ):
@@ -432,7 +440,8 @@ def _extract_and_finish(
         compile=compile,
         public_headers=public_headers,
         public_header_dirs=public_header_dirs,
-        skip_header_graph=_skip_header_graph_attach or symbols_only,
+        skip_header_graph=not _graph_wanted,
+        prefetch=_prefetched_graph,
         public_include_search_dirs=_public_include_search_dirs,
     )
 
@@ -448,6 +457,7 @@ def _finish_native_snapshot(
     public_headers: list[Path] | None,
     public_header_dirs: list[Path] | None,
     skip_header_graph: bool,
+    prefetch: HeaderGraphPrefetch | None = None,
     public_include_search_dirs: list[Path] | None = None,
 ) -> AbiSnapshot:
     """Shared post-dump tail for the PE and Mach-O branches of ``run_dump``.
@@ -498,6 +508,7 @@ def _finish_native_snapshot(
         public_header_dirs=public_header_dirs,
         include_search_dirs=_public_dirs,
         enabled=not skip_header_graph,
+        prefetched=prefetch.future if prefetch is not None else None,
     )
     snap = attach_clang_layout(
         snap, headers, includes, lang=header_graph_lang, compile=compile

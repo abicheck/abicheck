@@ -52,6 +52,7 @@ from .slot_types import SlotTypes
 
 __all__ = [
     "narrowed_to_offset_zero_base",
+    "plain_class_pointer",
     "refine_covariant_returns",
     "refine_same_address_returns",
 ]
@@ -101,6 +102,17 @@ def _split(spelling: str | None) -> tuple[str, str, str, str] | None:
     pre = " ".join(sorted(t for t in words if t in _CV))
     name = "::".join(part for part in names[0].split("::") if part)
     return pre, name, toks[at], " ".join(tail)
+
+
+def plain_class_pointer(spelling: str) -> str | None:
+    """The bare class in an unqualified, single-level pointer result."""
+    parsed = _split(spelling)
+    if parsed is None:
+        return None
+    pre, name, sigil, post = parsed
+    if pre or post or sigil != "*" or not name.isidentifier():
+        return None
+    return name
 
 
 def _records_named(snap: AbiSnapshot, name: str) -> dict[str, RecordType]:

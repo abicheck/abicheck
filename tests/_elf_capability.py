@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -27,6 +28,45 @@ _KIND_FLAGS: dict[str, list[str]] = {
     "shared": ["-shared", "-fPIC"],
     "executable": [],
 }
+
+
+def freestanding_dso_driver(native: str = "g++") -> list[str]:
+    """Build freestanding ELF fixture DSOs even on Mach-O and Windows hosts.
+
+    These inputs have no CRT or standard library dependencies. Never load
+    a cross-built ELF in a host process.
+    """
+    if sys.platform in ("win32", "darwin"):
+        return [
+            "clang++" if native.endswith("++") else "clang",
+            *_CLANG_ELF_TARGET,
+            "-nostdlib",
+        ]
+    return [native]
+
+
+def macos_openmp_compiler() -> str:
+    """The native GNU driver whose omp.h belongs to the tested library."""
+    for version in range(20, 11, -1):
+        if path := shutil.which(f"g++-{version}"):
+            return path
+    raise RuntimeError("the OpenMP fixture needs a versioned Homebrew g++")
+
+
+def freestanding_header_options() -> list[str]:
+    """Match the ELF driver in both the header frontend and CastXML's probe.
+
+    Apple's g++ identifies as a GNU driver to CastXML, so it would receive
+    x86 ISA options without the cross target needed on Apple silicon.
+    """
+    if sys.platform == "darwin":
+        return [
+            "--set",
+            "compile.compiler=clang++",
+            "--set",
+            "compile.options=[--target=x86_64-linux-gnu]",
+        ]
+    return []
 
 
 def _prefix(family: str) -> list[str] | None:

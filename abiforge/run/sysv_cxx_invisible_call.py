@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+from itertools import product
 from pathlib import Path
 
 from abiforge.checkers.abicheck import CHECKER, snapshot
@@ -24,6 +25,7 @@ from abiforge.run.linux_calibration import _scan
 from abiforge.run.mixed_transport import _double, _entry
 from abiforge.run.sysv_aggregate_return import _GNU_STACK
 from abiforge.run.sysv_call_allocation import _coordinates
+from abiforge.run.two_build_profiles import classify_profiles
 
 _TYPES = """\
 #include <stdint.h>
@@ -259,6 +261,118 @@ def replay(
     }
 
 
+def paired_profiles(root: Path, frontend: str) -> dict[str, object]:
+    """Classify exact diagnostic minima separately for each producer route."""
+    axes = ("old.DWARF", "old.headers", "new.DWARF", "new.headers")
+    builds = {}
+    for name in ("released", "replacement", "control"):
+        directory = root / name
+        for debug, header in product((False, True), repeat=2):
+            builds[name, debug, header] = snapshot(
+                directory / ("debug.so" if debug else "libpilot.so"),
+                [directory / "api.h"] if header else [],
+                version=name,
+                is_cxx=True,
+                compiler="g++",
+                backend=frontend,
+                gcc_options=None,
+                public_dump=True,
+            )
+
+    def reports(name):
+        rows = []
+        for flags in product((False, True), repeat=4):
+            result = CHECKER.judge(
+                builds["released", *flags[:2]], builds[name, *flags[2:]]
+            )
+            rows.append(
+                {
+                    "flags": flags,
+                    "status": "compared",
+                    "verdict": result.verdict,
+                    "findings": [
+                        {
+                            "kind": f.kind,
+                            "symbol": f.symbol,
+                            "old_value": f.old_value,
+                            "new_value": f.new_value,
+                            "description": f.text,
+                            "field_name": f.field_name,
+                        }
+                        for f in result.findings
+                    ],
+                }
+            )
+        return rows
+
+    controls, breaks = reports("control"), reports("replacement")
+    kind = "VALUE_ABI_TRAIT_CHANGED"
+
+    def slot(row):
+        return [
+            f for f in row["findings"] if f["kind"] == kind and f["symbol"] == "receive"
+        ]
+
+    # Check the complete table, including unsupported and asymmetric cells.
+    for before, after in zip(controls, breaks, strict=True):
+        if slot(before) or before["verdict"] not in {
+            "NO_CHANGE",
+            "COMPATIBLE",
+            "COMPATIBLE_WITH_RISK",
+        }:
+            raise ValueError(f"Unexpected control: {before}")
+        if (after["verdict"] == "BREAKING") != bool(slot(after)):
+            raise ValueError(f"Trait finding and verdict disagree: {after}")
+    return {
+        "prefixes": [
+            [
+                f
+                for f in row["findings"]
+                if f["kind"] == kind and f["symbol"].startswith("prefix_")
+            ]
+            for row in breaks
+        ],
+        "observations": [slot(row) for row in breaks],
+        "profiles": {
+            axis: classify_profiles(
+                axes,
+                controls,
+                breaks,
+                frozenset((f"old.{axis}", f"new.{axis}")),
+                "VALUE_ABI_TRAIT_CHANGED",
+                "BREAKING",
+                symbol="receive",
+            )
+            for axis in ("DWARF", "headers")
+        },
+    }
+
+
+def _prefixed(storage: str) -> tuple[str, str, str]:
+    """A long double follows the scalar pressure, before the changed argument."""
+    declarations, definitions, checks = [], [], []
+    for g, f in product((*range(7), 9, 10), range(9)):
+        name = f"prefix_{g}_{f}"
+        types = (
+            ["long"] * g
+            + ["double"] * f
+            + ["long double", "Input value", "unsigned long", "double"]
+        )
+        signature = f"int {name}({', '.join(types)})"
+        declarations.append(f'extern "C" {signature};\n')
+        definitions.append(
+            f"{signature} {{ {storage} result = (int)value.weight; return result; }}\n"
+        )
+        # With exhausted SSE registers the old mixed record spills as a
+        # whole. Its trailing integer then occupies the new invisible pointer
+        # register. Both possible pointer locations must hold a live object.
+        args = (
+            ["3"] * g + ["4.5"] * f + ["7.5L", "Input{Leaf{addr}, 11.5}", "addr", "8.5"]
+        )
+        checks.append(f"if ({name}({', '.join(args)}) != expected) return 99;\n")
+    return "".join(declarations), "".join(definitions), "".join(checks)
+
+
 def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object]:
     """Freeze the released direct caller, then make a contained copy nontrivial."""
     root.mkdir()
@@ -277,12 +391,15 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
             'extern "C" int receive(Input value);\n'
         )
         storage = "volatile int" if provider == control else "int"
+        declarations, definitions, checks = _prefixed(storage)
+        header += declarations
         provider.mkdir()
         (provider / "api.h").write_text(header, encoding="utf-8")
         (provider / "pilot.cpp").write_text(
             '#include "api.h"\n'
             "static_assert(sizeof(Input) == 16 && alignof(Input) == 8);\n"
-            f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n",
+            f"int receive(Input value) {{ {storage} result = (int)value.weight; return result; }}\n"
+            + definitions,
             encoding="utf-8",
         )
         subprocess.run(
@@ -312,7 +429,9 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
     (old / "client.cpp").write_text(
         '#include "api.h"\n#include <stdint.h>\n'
         "int main(void) { Input guard{Leaf{17}, 23.5}; "
-        "return receive(Input{Leaf{(uintptr_t)&guard}, 11.5}); }\n",
+        "auto addr = (uintptr_t)&guard; int expected = receive(Input{Leaf{addr}, 11.5});\n"
+        + checks
+        + "return expected; }\n",
         encoding="utf-8",
     )
     executable = (old / "client").resolve()
@@ -395,6 +514,7 @@ def compare_nested(root: Path, compiler: str, frontend: str) -> dict[str, object
             f"unexpected invisible-reference DWARF evidence: {dwarf_trait}, {reference}, {one_sided}"
         )
     return {
+        "minimal_profiles": paired_profiles(root, frontend),
         "L0": l0.verdict,
         "L1": l1.verdict,
         "L1_control": l1_control.verdict,

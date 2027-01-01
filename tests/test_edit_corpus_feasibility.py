@@ -28,7 +28,7 @@ from abiforge.model.config import (
 from abiforge.model.seeds import SEED_BY_NAME
 from abiforge.model.space import consumer_conflict
 from abiforge.operators import OP_BY_NAME
-from abiforge.run.exec import CompileError, build_consumers
+from abiforge.run.exec import CompileError, build_consumers, run_probe
 from abiforge.run.harness import build_library
 from abiforge.run.toolchains import (
     build_toolchains,
@@ -222,13 +222,37 @@ def test_a_client_newer_than_its_library_uses_what_the_library_has(
 
 
 @pytest.mark.integration
-def test_the_excluded_pairs_really_fail_against_their_own_library(
-    tmp_path: Path,
-) -> None:
+def test_excluded_enum_consumer_has_too_little_storage(tmp_path: Path) -> None:
+    # A four-byte write at offset 4 into a five-byte client object can
+    # silently corrupt its surroundings and still exit zero. Measure both
+    # layouts without relying on that out-of-bounds write to crash.
     gcc = _installed("gcc")
-    enums = _pair("c_common", Flags(pack=1), Flags(pack=1, short_enums=True), gcc, gcc)
-    assert consumer_conflict(SEED_BY_NAME["c_common"], *enums)
-    assert not _runs(tmp_path / "enums", "c_common", *enums)
+    seed = SEED_BY_NAME["c_common"]
+    config, consumer = _pair(
+        "c_common", Flags(pack=1), Flags(pack=1, short_enums=True), gcc, gcc
+    )
+    assert consumer_conflict(seed, config, consumer)
+    if (
+        why := unavailable(config)
+        or elf_link_unavailable(seed, config)
+        or execution_unavailable(config)
+    ):
+        pytest.skip(why)
+    lib = build_library(seed, config, tmp_path / "lib")
+    provider, caller = (
+        run_probe(seed, config, flags, lib.dir, dict(seed.roles), tmp_path / name)
+        for flags, name in ((config.flags, "provider"), (consumer.flags, "caller"))
+    )
+    record = "cm_c_field_enum_to_unsigned"
+    offset = f"offsetof({record},last)"
+    size = f"sizeof({record})"
+    assert (provider[offset], provider[size]) == ("4", "8")
+    assert (caller[offset], caller[size]) == ("1", "5")
+
+
+@pytest.mark.integration
+def test_excluded_packed_nodes_fail_against_their_own_library(tmp_path: Path) -> None:
+    gcc = _installed("gcc")
     packed = _pair("cxx_common_body", Flags(pack=1), Flags(pack=1), gcc, gcc, "c++17")
     assert not _runs(tmp_path / "nodes", "cxx_common_body", *packed)
 
@@ -275,7 +299,9 @@ def test_an_edit_of_a_construct_needs_the_standard_that_has_it(year: str) -> Non
 def test_clang_debug_info_of_a_packed_union_may_read_as_unpacked(
     evidence, tc, pack
 ) -> None:
-    config = default_config("c", tc).with_(flags=Flags(pack=pack), evidence=evidence)
+    config = default_config("c", tc).with_(
+        platform=("linux", "elf"), flags=Flags(pack=pack), evidence=evidence
+    )
     exp = OP_BY_NAME["union_member_raises_alignment"].expect(config)
     if evidence == "binary":
         assert exp.verdict_min != "BREAKING"
@@ -294,7 +320,10 @@ def test_only_a_stripped_32_bit_header_may_misname_an_added_function(
     bits, stripped
 ) -> None:
     config = default_config("c++", GCC).with_(
-        flags=Flags(bits=bits), evidence="headers", stripped=stripped
+        platform=("linux", "elf"),
+        flags=Flags(bits=bits),
+        evidence="headers",
+        stripped=stripped,
     )
     exp = OP_BY_NAME["class_allocator_added"].expect(config)
     misread = bits == 32 and stripped

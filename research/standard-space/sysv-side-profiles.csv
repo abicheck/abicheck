@@ -1,0 +1,321 @@
+witness,scope,external_fact,subcase,route,old,new,old_level,new_level
+c-declaration,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+c-declaration,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+c-declaration,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+c-declaration,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-declaration,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+cxx-declaration,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-named-call-allocation-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-named-call-allocation-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-named-call-allocation-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-named-call-allocation-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-recursive-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-recursive-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-recursive-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-recursive-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-packed-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-packed-aggregate-classification,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-aggregate-return-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-aggregate-return-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-union-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-union-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-union-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-union-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-bit-field-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-bit-field-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-bit-field-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-bit-field-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-nested-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-nested-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-nested-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-nested-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-packed-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-packed-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-packed-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-packed-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-unnamed-bit-field-compiler-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-named-bit-field-signedness,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-named-bit-field-signedness,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-named-bit-field-signedness,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-named-bit-field-signedness,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-union-named-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-union-named-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-union-named-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-union-named-bit-field-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-union-zero-width-bit-field-compiler-transport,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-x87-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-x87-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-x87-transport-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-x87-transport-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-variadic-cursor-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-variadic-cursor-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-variadic-cursor-composition,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-variadic-cursor-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-full-width-vector-stack-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,direct,side_specific_profiles_by_subcase,DWARF+elf,DWARF+elf,L1,L1
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,direct,side_specific_profiles_by_subcase,elf+headers,DWARF+elf,L2,L1
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,direct,side_specific_profiles_by_subcase,DWARF+elf,elf+headers,L1,L2
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,direct,side_specific_profiles_by_subcase,elf+headers,elf+headers,L2,L2
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,sret,side_specific_profiles_by_subcase,DWARF+elf,DWARF+elf,L1,L1
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,sret,side_specific_profiles_by_subcase,elf+headers,DWARF+elf,L2,L1
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,sret,side_specific_profiles_by_subcase,DWARF+elf,elf+headers,L1,L2
+sysv-overaligned-record-stack-composition,artifact-diagnostic,,sret,side_specific_profiles_by_subcase,elf+headers,elf+headers,L2,L2
+sysv-aligned-hidden-result-storage,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-flexible-array-row-stride,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+sysv-flexible-array-row-stride,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+sysv-flexible-array-row-stride,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+sysv-flexible-array-row-stride,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+sysv-flexible-array-callback-transport,artifact-diagnostic,,argument,side_specific_profiles_by_subcase,elf+headers,elf+headers,L2,L2
+sysv-flexible-array-callback-transport,artifact-diagnostic,,both,side_specific_profiles_by_subcase,elf+headers,elf+headers,L2,L2
+sysv-flexible-array-callback-transport,artifact-diagnostic,,result,side_specific_profiles_by_subcase,elf+headers,elf+headers,L2,L2
+cxx-sysv-invisible-call-composition,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+virtual-slots,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-virtual-diamond-dispatch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-named-vtt-construction-dispatch,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+cxx-stripped-vtt-construction-dispatch,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf,elf,L0,L0
+cxx-named-vtt-lifetime-dispatch,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+cxx-stripped-vtt-lifetime-dispatch,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf,elf,L0,L0
+cxx-exported-nested-vtt-routes,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+cxx-local-nested-vtt-routes,conditional,Whether the caller exercises M as a standalone class or as the base of D during construction.,,unmeasured,unknown,unknown,unknown,unknown
+base-offsets,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+base-offsets,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+base-offsets,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+base-offsets,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+virtual-base-offsets,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+virtual-diamond-offsets,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+virtual-diamond-offsets,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+empty-base-addresses,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+empty-base-addresses,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+empty-base-addresses,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+empty-base-addresses,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+base-tail-padding-address,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+base-tail-padding-address,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+base-tail-padding-address,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+base-tail-padding-address,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+overlapping-member-padding-address,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+overlapping-member-padding-address,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+overlapping-member-padding-address,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+overlapping-member-padding-address,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+overlapping-empty-member-identity,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+overlapping-empty-member-identity,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+overlapping-empty-member-identity,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+overlapping-empty-member-identity,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+overlapping-empty-member-designator-order,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+mixed-empty-base-address-conflict,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+mixed-empty-base-address-conflict,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+mixed-empty-base-address-conflict,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+mixed-empty-base-address-conflict,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+nested-base-tail-padding,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+nested-base-tail-padding,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+nested-base-tail-padding,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+nested-base-tail-padding,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+nested-overlapping-member-tail-padding,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+nested-overlapping-member-tail-padding,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+nested-overlapping-member-tail-padding,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+nested-overlapping-member-tail-padding,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+template-static-gnu-unique-binding,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+template-static-namespace-sharing,conditional,Whether the host loads the two providers into a shared glibc link namespace.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-static-guard-exception-retry,conditional,Whether the caller's initializer throws on its first invocation and another call retries the same guarded initialization.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-static-guard-concurrent-publication,conditional,Whether a second caller reaches the guarded static while the first caller's initialization is still in progress.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-static-guard-abort-with-waiter,conditional,Whether the first initializer aborts with an exception while a second caller is waiting on the same guard.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-static-guard-repeated-abort-with-waiters,conditional,Whether the caller-supplied initializer fails twice while two callers wait to acquire the same guard.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-static-guard-cross-slot-reentry,conditional,Whether a callback running during initialization re-enters the currently active guard or enters an independent slot.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-gnu-unique-to-weak,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+weak-static-guard-load-scope,conditional,visibility of the initially loaded ELF symbol scope,,unmeasured,unknown,unknown,unknown,unknown
+mixed-static-guard-load-scope,conditional,visibility of the initially loaded ELF symbol scope,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-third-provider-preemption,conditional,visibility of the third provider loaded before the two consumers,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-late-third-provider-preemption,conditional,whether the third provider is loaded between the two consumers or after both,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-late-plt-initializer-preemption,conditional,whether lazy PLT binding has already been warmed before loading the provider,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-versioned-late-plt-preemption,conditional,Whether the first guarded call resolves its versioned lazy PLT binding before the replacement DSO enters global scope.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-concurrent-versioned-plt-retry,conditional,"Whether the imported SEED_1 symbol is resolved eagerly before the replacement DSO enters global scope, or on the retrying call after it.",,unmeasured,unknown,unknown,unknown,unknown
+static-guard-needed-version-node-gate,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+static-guard-needed-version-symbol-resolution,conditional,Whether a rescue DSO exporting guard_seed@SEED_1 enters global scope after dlopen and before the first lazy call.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-unversioned-needed-fallback,conditional,Whether the loaded consumer actually has a strong SEED_1 version need on libfallback.so.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-transitive-version-needs-only-provider,conditional,Whether a candidate satisfying aux_seed@AUX_1 is already global when the lazy transitive relocation resolves.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-weak-version-need-gate,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+static-guard-weak-import-with-version-need,conditional,Whether the loader adds the rescue provider to global scope before the weak SEED_1 reference resolves.,,unmeasured,unknown,unknown,unknown,unknown
+static-guard-export-removal,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+static-guard-namespace-sharing,conditional,Whether the loader places both providers in the same glibc link namespace.,,unmeasured,unknown,unknown,unknown,unknown
+template-static-gnu-unique-lookup-retention,conditional,Whether symbol resolution touches the GNU_UNIQUE object before the provider is closed.,,unmeasured,unknown,unknown,unknown,unknown
+virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+indirect-virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+indirect-virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+indirect-virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+indirect-virtual-base-insertion,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+indirect-virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+indirect-virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+indirect-virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+indirect-virtual-base-removal,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+indirect-virtual-base-relocation,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+indirect-virtual-base-relocation,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+indirect-virtual-base-relocation,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+indirect-virtual-base-relocation,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-dynamic-cast,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+declared-dynamic-cast,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+declared-dynamic-cast,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+hidden-dynamic-cast,conditional,Which target type the application requests when it cross-casts the Root pointer returned by the same exported factory.,,unmeasured,unknown,unknown,unknown,unknown
+exported-rtti-dynamic-cast,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+hidden-exception-selection,conditional,Whether the application's exception contract accepts Alternative as well as Failure from the unchanged public entry point.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-unwind-cleanup,conditional,Whether the callback contract includes the active unwinding phase or merely one delivery of the cleanup token.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-nested-rethrow,artifact-diagnostic,,original-before,side_specific_profiles_by_subcase,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-nested-rethrow,artifact-diagnostic,,replacement-before,side_specific_profiles_by_subcase,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-nested-rethrow,artifact-diagnostic,,replacement-during,side_specific_profiles_by_subcase,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-exception-retention,conditional,Which selector the host supplies to the same exception-producing entry point when it observes destruction after the last external reference.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-exception-destruction-thread,conditional,Which thread executes the drain operations that release the retained exception after the caller transfers it.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-exception-provider-unload,conditional,Whether the host pins the provider with RTLD_NODELETE before closing its handle while an exception object remains live.,,unmeasured,unknown,unknown,unknown,unknown
+exported-rtti-base-catch,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+declared-base-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+declared-base-catch,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+declared-base-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-base-catch,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+declared-diamond-base-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-public-path-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-joint-catch,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+declared-diamond-joint-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-private-path-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-ranked-joint-catch,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+declared-diamond-ranked-joint-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-outer-access-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-diamond-full-runtime-catch,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+declared-diamond-full-runtime-catch,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+declared-member-pointer-base-adjustment,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+hidden-data-member-pointer,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-function-member-pointer,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+member-pointer-parameter-width,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+stored-member-pointer-offsets,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+stored-member-pointer-offsets,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+nested-eightbyte-order,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+nested-eightbyte-order,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+nested-eightbyte-order,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+nested-eightbyte-order,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+nested-eightbyte-register-class,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+nested-eightbyte-register-class,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-wide-vector-target-argument,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-target-return,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-sse-pressure,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-mixed-bank-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-prefix-reclassification,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-prefix-invisible-reference,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-wide-vector-sret-mixed-bank-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-argument,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-last-xmm-pair,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-mixed-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-partial-stack,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-return,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-sret-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-wide-vector-local-target-two-arguments,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-argument,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-mixed-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-return,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-sret-rollback,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-two-arguments,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-mixed-width-arguments,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-tu-argument,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-tu-return,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-xmm-pressure,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+cxx-vector512-local-target-ymm-pressure,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers,build_info+elf+headers,L3,L3
+nontrivial-copy-parameter,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+nontrivial-destructor-return,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+move-constructor-call-transport,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+gcc-inherited-immovable-argument,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+deleting-destructor-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+complete-destructor-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+base-destructor-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+hidden-placement-cleanup,conditional,Whether the application acquires the object on the placement route or the separate owning route prior to destruction.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-virtual-deallocation,conditional,Whether the host uses virtual deletion for an owned heap object or explicit destruction for an object in placement storage.,,unmeasured,unknown,unknown,unknown,unknown
+secondary-complete-destructor-thunk-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+secondary-deleting-destructor-thunk-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+hidden-secondary-complete-destructor-slot,artifact-diagnostic,,,side_specific_profiles,elf,elf,L0,L0
+hidden-secondary-deleting-destructor-slot,artifact-diagnostic,,,side_specific_profiles,elf,elf,L0,L0
+virtual-base-complete-destructor-thunk-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+virtual-base-deleting-destructor-thunk-export,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+hidden-virtual-base-complete-destructor-slot,artifact-diagnostic,,,side_specific_profiles,elf,elf,L0,L0
+hidden-virtual-base-deleting-destructor-slot,artifact-diagnostic,,,side_specific_profiles,elf,elf,L0,L0
+virtual-base-destructor-vcall-word,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+virtual-base-method-vcall-word,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+covariant-virtual-result-vbase-word,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+covariant-virtual-receiver-vcall-word,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+local-covariant-virtual-receiver-vcall-word,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf,debug_companion+elf,L0,L0
+local-covariant-virtual-result-vbase-word,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-rtti-vbase-word,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-base-rtti-vbase-word,artifact-diagnostic,,local-covariant-base-rtti,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-base-rtti-vbase-word,artifact-diagnostic,,local-covariant-both-rtti,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-leaf-rtti-vbase-word,artifact-diagnostic,,local-covariant-leaf-rtti,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-leaf-rtti-vbase-word,artifact-diagnostic,,local-covariant-local-leaf-name,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-nonleaf-rtti-vbase-word,artifact-diagnostic,,local-covariant-si-rtti,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-nonleaf-rtti-vbase-word,artifact-diagnostic,,local-covariant-vmi-rtti,side_specific_profiles_by_subcase,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-local-primary-vtable-word,artifact-diagnostic,,,side_specific_profiles,debug_companion+elf+headers,debug_companion+elf+headers,L2,L2
+covariant-virtual-result-without-anchors,artifact-diagnostic,,,side_specific_profiles,elf+full_debug_companion+headers,elf+full_debug_companion+headers,L2,L2
+covariant-virtual-result-with-unnamed-thunk,artifact-diagnostic,,,side_specific_profiles,elf+full_debug_companion+headers,elf+full_debug_companion+headers,L2,L2
+offset-zero-covariant-narrowing,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+offset-zero-covariant-narrowing,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+adjusted-covariant-return,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+virtual-base-covariant-return,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+cxx-elf-default-version-switch,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+cxx-elf-alias-retirement,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+cxx-elf-node-retirement,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-storage-kind,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-symbol-size,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-object-alignment,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,DWARF+elf,L1,L1
+elf-tls-object-alignment,artifact-diagnostic,,,side_specific_profiles,elf+headers,DWARF+elf,L2,L1
+elf-tls-object-alignment,artifact-diagnostic,,,side_specific_profiles,DWARF+elf,elf+headers,L1,L2
+elf-tls-object-alignment,artifact-diagnostic,,,side_specific_profiles,elf+headers,elf+headers,L2,L2
+hidden-tls-initial-value,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-tls-thread-exit-callback,conditional,Whether the worker registers a non-null thread-exit callback before exiting.,,unmeasured,unknown,unknown,unknown,unknown
+elf-tls-initializer-required-binding,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+tls-initializer-weak-first-access,conditional,Whether the same thread reaches the provider's TLS initialization through own_tls before the first consumer read of cpp_tls.,,unmeasured,unknown,unknown,unknown,unknown
+elf-tls-hook-version-binding,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-hook-version-node,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-weak-version-need-gate,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-weak-version-need-lifecycle,conditional,"Whether the worker first runs the TLS_INIT_2 initializer, which still registers teardown, before the weak TLS_INIT_1 read.",,unmeasured,unknown,unknown,unknown,unknown
+elf-tls-symbolic-interposition,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+elf-tls-dlopen-scope-and-promotion,conditional,load scope promotion timing,,unmeasured,unknown,unknown,unknown,unknown
+elf-tls-dlmopen-namespace-isolation,conditional,whether both providers share a namespace or occupy isolated namespaces,,unmeasured,unknown,unknown,unknown,unknown
+hidden-tls-pending-dlclose,conditional,Whether a second loader reference holds the provider until the worker exits when the arm call has no callback.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-tls-dlmopen-close-and-reload,conditional,Whether the actual dlmopen uses RTLD_NODELETE in a new namespace.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-tls-two-worker-close-and-reload,conditional,Which worker exits first at the loader probes and whether the later registration was armed with a callback.,,unmeasured,unknown,unknown,unknown,unknown
+elf-tls-nodelete-retention,artifact-diagnostic,,,symmetric_profiles,elf,elf,L0,L0
+hidden-cross-dso-tls-destructor-membership,conditional,Whether the application supplies a left DSO destructor notification while retaining the independent right DSO notification.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-cross-dso-tls-destructor-order,conditional,Whether the host has already initialized the right provider's TLS on the worker before invoking the joint initializer.,,unmeasured,unknown,unknown,unknown,unknown
+hidden-reentrant-tls-destructor-registration,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+hidden-reentrant-tls-destructor-order,artifact-diagnostic,,,side_specific_profiles,build_info+elf+headers+sources,build_info+elf+headers+sources,L4,L4
+copy,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+cross-tu,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+indirect,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+format-selector,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+format-string,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+ownership,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+capacity,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+callback,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+lifecycle,artifact-diagnostic,,,symmetric_profiles,build+elf+headers+sources,build+elf+headers+sources,L4,L4
+elf-image-target-mismatch,binary,,,native,elf,elf,L0,L0
+dependency-dso-unavailable,conditional,Whether the required DSO is available in the deployed loader closure.,,native,elf,elf,L0,L0
+elf-required-export-removed,binary,,,native,elf,elf,L0,L0
+exported-object-alias-split,binary,,,native,elf,elf,L0,L0
+compiled-enum-value,conditional,Whether the consumer embeds and sends the old enumerator value to the provider.,,native,DWARF+elf,DWARF+elf,L1,L1
+compiled-enum-value,conditional,Whether the consumer embeds and sends the old enumerator value to the provider.,,native,elf+headers,elf+headers,L2,L2
+array-cookie-user-pointer,header,,,native,elf+headers,elf+headers,L2,L2
+callee-saved-rbx,binary,,,native,elf,elf,L0,L0
+stack-restoration,binary,,,native,elf,elf,L0,L0
+mxcsr-control-state,binary,,,native,elf,elf,L0,L0
+x87-control-state,binary,,,native,elf,elf,L0,L0
+direction-flag-on-return,binary,,,native,elf,elf,L0,L0
+cxx-abi-tag-linkage-name,binary,,,native,elf,elf,L0,L0
+cxx-inline-namespace-linkage-name,binary,,,native,elf,elf,L0,L0
+elf-exported-object-extent,binary,,,native,elf,elf,L0,L0
+scalar-storage-representation,artifact-diagnostic,,,native,DWARF+elf,DWARF+elf,L1,L1
+scalar-storage-representation,artifact-diagnostic,,,native,elf+headers,elf+headers,L2,L2
+enclosing-tail-rounding-stride,artifact-diagnostic,,,native,DWARF+elf,DWARF+elf,L1,L1
+cross-dso-rtti-identity,conditional,Whether the consumer uses the coalesced typeinfo address under its lookup scope.,,native,elf,elf,L0,L0
+glibcxx-string-capacity,conditional,Whether the consumer allocates using the old string representation in the probed dual-ABI configuration.,,native,elf,elf,L0,L0
+callee-saved-gpr-combinations,binary,,,native,elf,elf,L0,L0
+versioned-tls-alias-first-use,binary,,,native,elf,elf,L0,L0
+partial-return-regression,binary,,,native,elf,elf,L0,L0
+mode-byte-transitions,binary,,,native,elf,elf,L0,L0

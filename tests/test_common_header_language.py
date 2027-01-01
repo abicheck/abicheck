@@ -157,7 +157,7 @@ def test_headers_that_are_not_cxx_keep_their_declarations(
     verdict, findings = _compare(
         tmp_path,
         "struct o { int new; };\nint keep(struct o *);\n",
-        "struct o { long value; };\nint keep(struct o *) noexcept;\n",
+        "struct o { long long value; };\nint keep(struct o *) noexcept;\n",
         None,
         "castxml",
         unrelated,

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from abicheck.errors import SnapshotError, ValidationError
+from abicheck.model.dwarf_facts import AdvancedDwarfMetadata, DwarfMetadata
 from abicheck.model.macho_facts import MachoExport, MachoMetadata
 from abicheck.model.pe_facts import PeExport, PeMetadata
 from abicheck.workflows.dump import macho as macho_mod, pe as pe_mod
@@ -124,8 +125,9 @@ def test_pe_without_exports_is_a_validation_error(monkeypatch, tmp_path):
 
 
 def test_pe_header_scoped_result_wins_and_keeps_pdb_debug(monkeypatch, tmp_path):
-    _use_pe(monkeypatch, _pe_meta(PeExport(name="f")))
-    dwarf, adv = object(), object()
+    metadata = _pe_meta(PeExport(name="f"))
+    _use_pe(monkeypatch, metadata)
+    dwarf, adv = DwarfMetadata(), AdvancedDwarfMetadata()
     monkeypatch.setattr(
         pe_mod, "extract_pdb_debug_outcome", lambda path, pdb: (dwarf, adv, None)
     )
@@ -136,6 +138,8 @@ def test_pe_header_scoped_result_wins_and_keeps_pdb_debug(monkeypatch, tmp_path)
         debug_advanced = None
 
     class _Scoped:
+        pe = metadata
+        language_profile = "c"
         from_headers = True
         declarations = _Decls()
 
@@ -291,7 +295,7 @@ def test_macho_any_one_metadata_source_suffices(monkeypatch, tmp_path, meta):
 
 def test_macho_header_scoped_result_wins(monkeypatch, tmp_path):
     _use_macho(monkeypatch, MachoMetadata(exports=[MachoExport(name="_f")]))
-    sentinel = SimpleNamespace(from_headers=True)
+    sentinel = SimpleNamespace(from_headers=True, pe=None, language_profile="c++")
     seen = {}
 
     def fake_scoped(fmt, path, headers, includes, version, lang, **kw):

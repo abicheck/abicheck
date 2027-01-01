@@ -104,7 +104,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v119"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v120"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -386,6 +386,7 @@ _CPP_JOIN_TEXT = re.compile(
     rb"\b(?:template|auto|delete|using|typedef|thread_local)\b|=\s*default\b"
     rb"|\bnamespace\s+\w+\s*=|~\s*\w+\s*\(|\binline\s+namespace\b|\bfriend\b"
     rb"|\boperator\s*\"\""
+    rb"|\(\s*\.\.\.\s*\)"
     # Scope facts: nested access, and C linkage in a namespace.
     rb"|\b(?:private|protected|class)\b|\bextern\s*\"C"
 )
@@ -575,7 +576,9 @@ def join_clang_semantics(
         cache_dep_manifest.note(cache_dep_manifest.recall(str(entry), entry))
         assert isinstance(payload, dict)
         root = restore_deferred_type_spellings(root, payload.get("deferred_types"))
-        root = with_declaration_rows(root, payload.get("declaration_rows"))
+        root = with_declaration_rows(
+            root, payload.get("declaration_rows"), local_ids=local_ids
+        )
         return _with_semantics(root, mention_files, *cached)
     handoff = current_ast_handoff()
     tree = clang_tree or SharedClangTree()
@@ -696,7 +699,7 @@ def join_clang_semantics(
         tree.drop()
         del clang_root
     root = restore_deferred_type_spellings(root, deferred_types)
-    root = with_declaration_rows(root, links)
+    root = with_declaration_rows(root, links, local_ids=local_ids)
     deps = clang_parse.manifest()
     if deps is not None and cache_dep_manifest.write_sidecar(entry, deps):
         store.publish(

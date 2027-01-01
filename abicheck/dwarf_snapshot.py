@@ -44,7 +44,6 @@ from .dwarf_utils import (
     attr_int as _attr_int,
     attr_str as _attr_str,
     base_type_name as _base_type_name,
-    decode_member_location as _decode_member_location,
     dwarf_low_memory_mode,
     free_cu_die_cache,
     has_real_dwarf_info,
@@ -79,9 +78,11 @@ from .extract.dwarf_records import (
     admit_subprogram as _admit_subprogram,
     backfill_variable_alignment as _backfill_variable_alignment,
     bitfield_offset_bits,
+    bitfield_type_name,
     format_qualified_type_name as _format_qualified_type_name,
     is_static_data_member,
     local_vptr_member_offset_bits as _local_vptr_member_offset_bits,
+    member_byte_offset,
     record_kind_from_tag as _record_kind_from_tag,
     value_cv,
     variable_is_const as _variable_is_const,
@@ -170,16 +171,14 @@ def extract_dwarf_declarations(
     elf_meta: ElfMetadata,
     *,
     session: DwarfSession | None = None,
+    defined_variables_only: bool = False,
 ) -> DwarfDeclarations:
     """Walk *elf_path*'s DWARF and return the extracted declarations.
-
-    Snapshot assembly belongs to workflows.dwarf_snapshot_assembly. Header
-    layout backfill reads the declarations directly. When supplied, the
-    caller-owned session shares the DWARFInfo and avoids reopening the ELF.
-    The caller retains ownership of the session and can reuse it for
-    subsequent debug analyses of this artifact.
+    The caller retains ownership of a supplied session. For storage proofs,
+    require definitions so a preceding incomplete extern cannot win.
     """
     builder = _DwarfSnapshotBuilder(elf_path, elf_meta)
+    builder.defined_variables_only = defined_variables_only
     builder.extract(session=session)
     return DwarfDeclarations(
         extraction_limitations=missing_record_definitions(
@@ -310,6 +309,7 @@ class _DwarfSnapshotBuilder:
         self._seen_enum_names: set[str] = set()
         self._seen_func_mangles: set[str] = set()
         self._seen_var_mangles: set[str] = set()
+        self.defined_variables_only = False
 
         self._logged_type_dups: set[str] = set()
         self._logged_enum_dups: set[str] = set()
@@ -766,7 +766,8 @@ class _DwarfSnapshotBuilder:
     def _process_variable(
         self, die: Any, CU: Any, scope: str, scope_path: ScopePath = ()
     ) -> None:
-        """Extract a variable from DW_TAG_variable."""
+        if self.defined_variables_only and "DW_AT_location" not in die.attributes:
+            return
         die, scope, scope_path = definition_view(die, CU, scope, scope_path)
         if not _attr_bool(die, "DW_AT_external"):
             return
@@ -1172,13 +1173,7 @@ class _DwarfSnapshotBuilder:
         if "DW_AT_type" in die.attributes:
             type_name, type_bytes = self._resolve_type(die, CU)
 
-        # Byte offset
-        byte_offset: int | None = 0
-        if "DW_AT_data_member_location" in die.attributes:
-            byte_offset = _decode_member_location(
-                die.attributes["DW_AT_data_member_location"].value
-            )
-
+        byte_offset = member_byte_offset(die)
         offset_bits: int | None = None if byte_offset is None else byte_offset * 8
 
         # Bitfield
@@ -1201,7 +1196,7 @@ class _DwarfSnapshotBuilder:
         field = [
             TypeField(
                 name=name,
-                type=type_name,
+                type=bitfield_type_name(die, CU, type_name),
                 offset_bits=offset_bits,
                 is_bitfield=is_bitfield,
                 bitfield_bits=bitfield_bits,

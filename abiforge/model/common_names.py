@@ -24,8 +24,9 @@ _C_TARGETS: dict[str, tuple[str, dict[str, str]]] = {
     "integer": (
         "",
         {
-            "old": "typedef unsigned long {A};",
-            "intermediate": "typedef unsigned long {B};\ntypedef {B} {A};",
+            # MinGW64 uses unsigned long long for size_t (LLP64).
+            "old": "typedef __SIZE_TYPE__ {A};",
+            "intermediate": "typedef __SIZE_TYPE__ {B};\ntypedef {B} {A};",
             "standard_name": "typedef size_t {A};",
             "retargeted": "typedef unsigned char {A};",
         },

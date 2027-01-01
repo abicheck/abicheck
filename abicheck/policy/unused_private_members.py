@@ -13,9 +13,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..compare.declared_scopes import function_name
+from ..compare.mingw_abi import mingw_cxx
 from ..model.export_index import (
     all_export_names,
     build_raw_export_index_from_elf,
+    build_raw_export_index_from_macho,
+    build_raw_export_index_from_pe,
     platform_export_read,
 )
 from ..model.export_read import ExportReadState
@@ -85,10 +88,19 @@ class UnusedPrivateMembers:
 
 def _unlinkable(snap: AbiSnapshot, symbols: set[str]) -> frozenset[str]:
     """*symbols* that the binary provably lacks and no vtable slot holds."""
-    if snap.elf is None or not symbols:
+    if not symbols:
         return frozenset()
-    index = build_raw_export_index_from_elf(snap.elf)
-    if platform_export_read(snap.elf, index) is not ExportReadState.COMPLETE:
+    if snap.elf is not None:
+        index = build_raw_export_index_from_elf(snap.elf)
+        if platform_export_read(snap.elf, index) is not ExportReadState.COMPLETE:
+            return frozenset()
+    elif snap.macho is not None:
+        index = build_raw_export_index_from_macho(snap.macho)
+        if platform_export_read(snap.macho, index) is not ExportReadState.COMPLETE:
+            return frozenset()
+    elif snap.pe is not None and mingw_cxx(snap):
+        index = build_raw_export_index_from_pe(snap.pe)
+    else:
         return frozenset()
     virtual = {
         function.mangled

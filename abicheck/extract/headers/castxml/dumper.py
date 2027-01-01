@@ -94,6 +94,7 @@ from ....model.identity import (
     entity_id_for_typedef,
     entity_id_for_variable,
 )
+from ....model.name_decoration.macho_underscore import c_label_key
 from ...declaration_provenance import header_from_location
 from ...header_binding import bind_export, bind_spelling
 from ..scope_segments import (
@@ -362,8 +363,10 @@ class _CastxmlParser:
             mangled = el.get("mangled", "") or name
             if not mangled:
                 continue
-            guessed = mangled
             labelled = el.get(ASM_LABEL_ATTR) == "1"
+            if labelled and el.get("language_linkage") == "C":
+                mangled = c_label_key(mangled, self._ctx.target_triple)
+            guessed = mangled
             # Real ELF export evidence overrides castxml's language-mode guess
             # — the same "case141" fallback already applied to functions
             # above (parse_function_element): castxml ALWAYS emits a

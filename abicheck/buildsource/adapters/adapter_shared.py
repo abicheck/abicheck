@@ -42,8 +42,8 @@ from ..abi_flags import (
 from ..build_evidence import BuildEvidence, BuildOption, CompileUnit
 from ..effective_flags import (
     clang_major,
-    effective_sanitizers,
     language_standard,
+    unit_sanitizers,
     without_overridden,
 )
 from ..msvc_flags import canonical_msvc_flag, msvc_mode_option
@@ -1024,7 +1024,7 @@ def derive_build_options(compile_units: list[CompileUnit]) -> list[BuildOption]:
         # survives cancellation of the independent bare packing switch.
         mode_values: dict[str, tuple[str, str]] = {}  # key -> (value, raw)
         cap = None
-        sanitizers = effective_sanitizers(cu.abi_relevant_flags)
+        sanitizers = unit_sanitizers(cu)
         if sanitizers is not None:
             mode_values["sanitizer"] = sanitizers
         for flag in without_overridden(cu.abi_relevant_flags):

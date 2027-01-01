@@ -30,6 +30,7 @@ from ..model.pointer_declarator import is_pointer_spelling
 from ..model.qualified_name_split import split_top_level_scopes
 from ..model.source_name_table import SPECIAL_MEMBERS
 from ..model.synthetic_key import synthetic_ctor_owner
+from .mingw_abi import itanium_pair
 from .record_lookup import RecordLookup, records_by_qualified_name
 
 __all__ = ["grade_final_class_appends"]
@@ -191,7 +192,7 @@ def grade_final_class_appends(
     """*changes*, with a vtable growth no old client can see graded as a risk."""
     out = list(changes)
     grown = [c for c in out if c.kind in _KINDS and c.effective_verdict is None]
-    if not grown or old.pe is not None or new.pe is not None:
+    if not grown or not itanium_pair(old, new):
         return out
     lookups = [RecordLookup(s.declarations.types) for s in (old, new)]
     records = [records_by_qualified_name(s) for s in (old, new)]

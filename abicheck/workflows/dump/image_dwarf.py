@@ -45,7 +45,10 @@ def with_image_dwarf(builder: Callable[..., AbiSnapshot]) -> Callable[..., AbiSn
     @functools.wraps(builder)
     def build(path: Path, *args: Any, **kwargs: Any) -> AbiSnapshot:
         snap = builder(path, *args, **kwargs)
-        if not snap.from_headers and advanced_facts_collected(
+        # Neither PE nor Mach-O exports carry C object sizes. Keep the
+        # independent definition inventory, including extern array bounds.
+        need_definitions = snap.language_profile == "c"
+        if (not snap.from_headers or need_definitions) and advanced_facts_collected(
             snap.declarations.debug_advanced
         ):
             _describe(snap, path, kwargs.get("debug_info_path"))
@@ -112,7 +115,9 @@ def _adopt(
     )
     try:
         with debug_info_read_required(path):
-            found = extract_dwarf_declarations(path, seen, session=session)
+            found = extract_dwarf_declarations(
+                path, seen, session=session, defined_variables_only=snap.from_headers
+            )
     finally:
         session.close()
     store = snap.declarations
@@ -127,6 +132,15 @@ def _adopt(
                 decl.visibility = Visibility.HIDDEN
         elif name in exports:
             decl.mangled = exports[name][0]
+    if snap.from_headers:
+        if store.debug_layout is not None:
+            store.debug_layout.variable_signatures = capture_dwarf_variable_signatures(
+                found.variables
+            )
+            store.debug_layout.function_signatures = capture_dwarf_function_signatures(
+                found.functions
+            )
+        return
     described = {decl.mangled for decl in decls}
     unsaid, _ = undescribed_export_records(
         found.functions, [], [fn.mangled for fn in store.functions], []

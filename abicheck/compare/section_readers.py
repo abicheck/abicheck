@@ -179,11 +179,13 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
     "inline_namespace": frozenset(["debug", "declarations"]),
     "integer_model": frozenset(["binary", "declarations"]),
     "kabi": frozenset(["binary"]),
-    "layout_descriptor": frozenset(["debug", "declarations", "graph", "types"]),
+    "layout_descriptor": frozenset(
+        ["binary", "debug", "declarations", "graph", "types"]
+    ),
     "long_double": frozenset(
         ["binary", "debug", "declarations", "layout", "provenance", "types"]
     ),
-    "macho": frozenset(["binary", "layout"]),
+    "macho": frozenset(["binary", "declarations", "layout", "types"]),
     "method_qualifiers": frozenset(
         ["binary", "debug", "declarations", "graph", "layout", "provenance", "types"]
     ),
@@ -253,7 +255,7 @@ DETECTOR_SECTIONS: Mapping[str, frozenset[str]] = {
             "types",
         ]
     ),
-    "pe": frozenset(["binary", "layout"]),
+    "pe": frozenset(["binary", "declarations", "layout", "types"]),
     "pointer_levels": frozenset(
         [
             "binary",

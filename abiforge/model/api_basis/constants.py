@@ -102,7 +102,13 @@ C_FIXTURES: dict[str, Fixture] = {
         "extern int cn_level_now;\nextern int cn_level_default;\nint cn_reported(void);",
         "cn_level_now = 5; r += cn_reported();",
         "int cn_level_default = 3;\n"
+        # Darwin Clang does not support the GNU alias attribute. Its assembler
+        # can give the same section address two exported C names.
+        "#if defined(__APPLE__) && defined(__MACH__)\n"
+        '__asm__(".globl _cn_level_now\\n.set _cn_level_now, _cn_level_default");\n'
+        "#else\n"
         'extern int cn_level_now __attribute__((weak, alias("cn_level_default")));\n'
+        "#endif\n"
         "int cn_reported(void) { return cn_level_default; }",
     ),
     # A library may use an instruction that faults on a less aligned address.

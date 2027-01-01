@@ -3,17 +3,12 @@
 
 """The depth-projectable snapshot facts each detector and rule reads.
 
-Bug class ``evidence.depth_projection_drops_lower_layer_detector_input``
-(H2a): ``--depth headers`` cleared ``surface_graph``, the input of
-``TemplateInstanceAbsence`` (consulted by the ``functions``/``variables``/
-``types`` detectors), so the rule silently stopped applying and the removal
-path reported false ``*_removed`` findings. Nothing stated which facts a
-detector reads, so nothing could notice that a projection emptied them.
+H2a guards against losing detector inputs during depth projection. For
+example, dropping surface_graph at header depth suppressed the
+TemplateInstanceAbsence rule and caused spurious removal reports.
 
-Each entry below declares, for one registered detector (keyed by its
-registry name) or one non-detector rule, every *depth-projectable* fact it
-reads -- a fact some rung of ``policy/depth_fact_availability.
-DEPTH_CLEARABLE_FACTS`` may clear -- split into:
+Each detector or rule declares the facts that DEPTH_CLEARABLE_FACTS
+allows a projection to clear.
 
 * ``requires`` -- the fact is the detector's subject. When a projection
   cleared it (``AbiSnapshot.projection_unavailable``), the registry records
@@ -149,6 +144,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "integer_model": _NONE,
     "elf_layout": DetectorInputs(
         tolerates={
+            "from_headers": _FROM_HEADERS,
             "cxx_source_names": _OFFERED,
             "declarations.types": "only lowers the grade of a virtual table growth of a class that is final; without the records the growth keeps its break",
         }
@@ -362,6 +358,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     "layout_descriptor": DetectorInputs(
         requires=frozenset(["declarations.types"]),
         tolerates={
+            "from_headers": _FROM_HEADERS,
             "declarations.enums": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
             "surface_graph": _TEMPLATE_GRAPH,
@@ -391,8 +388,9 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
             "from_headers": _FROM_HEADERS,
         },
     ),
-    "pe": _NONE,
-    "macho": _NONE,
+    # Class facts enable covariant slot checks. Exports and imports stand alone.
+    "pe": DetectorInputs(tolerates={"declarations.types": _LOOKUP}),
+    "macho": DetectorInputs(tolerates={"declarations.types": _LOOKUP}),
     "tls_checks": _NONE,
     "protected_visibility": _NONE,
     "symbol_version_alias": _NONE,

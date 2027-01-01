@@ -21,11 +21,11 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from .compare.debug_type_scope import debug_layout_scope
 from .compare.edge_query import export_table_covered
 from .compare.elf_alias_pairs import pair_elf_aliases
-from .compare.exported_by_mangled import (
-    dual_abi_function_churn,
-)
+from .compare.elf_storage_aliases import macho_storage_alias_changes
+from .compare.exported_by_mangled import dual_abi_function_churn
 from .compare.inline_namespace_move import inline_namespace_moves
 from .compare.named_inline_members import respelled_members
+from .compare.pe_covariant import macho_covariant_slots, pe_covariant_slots
 from .compare.platform_export_delta import (
     both_export_tables_read as _both_export_tables_read,
     declared_export_names as _declared_export_names,
@@ -339,6 +339,7 @@ def _diff_pe(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     changes.extend(_diff_pe_import_functions(o, n))
     changes.extend(_diff_pe_hardening(o, n))
     changes.extend(_diff_pe_versions(o, n))
+    changes.extend(pe_covariant_slots(old, new))
 
     return changes
 
@@ -578,7 +579,9 @@ def _diff_macho_exports(
     n: Any,
 ) -> list[Change]:
     """Compute export-level delta between old and new Mach-O metadata."""
-    changes: list[Change] = []
+    if not _both_export_tables_read(old, new, "macho"):
+        return []  # see _diff_pe: an unread table proves nothing absent
+    changes = macho_storage_alias_changes(o, n)
     old_names = {e.name for e in o.exports if e.name}
     new_names = {e.name for e in n.exports if e.name}
     # See the matching comment in _diff_pe(): union both the demangled display
@@ -586,17 +589,13 @@ def _diff_macho_exports(
     # Mach-O export string for either a plain-C or a name-mangled C++ symbol.
     old_fn_names = _declared_export_names(old)
     new_fn_names = _declared_export_names(new)
-    if not _both_export_tables_read(old, new, "macho"):
-        return changes  # see _diff_pe: an unread table proves nothing absent
 
     removed_kind = (
         ChangeKind.FUNC_REMOVED_ELF_ONLY
-        if getattr(old, "elf_only_mode", False) and getattr(new, "elf_only_mode", False)
+        if old.elf_only_mode and new.elf_only_mode
         else ChangeKind.FUNC_REMOVED
     )
-    for name in sorted(old_names - new_names):
-        if name in old_fn_names:
-            continue
+    for name in sorted(old_names - new_names - old_fn_names):
         changes.append(
             make_change(
                 removed_kind,
@@ -605,9 +604,7 @@ def _diff_macho_exports(
             )
         )
 
-    for name in sorted(new_names - old_names):
-        if name in new_fn_names:
-            continue
+    for name in sorted(new_names - old_names - new_fn_names):
         changes.append(
             make_change(
                 ChangeKind.FUNC_ADDED,
@@ -802,6 +799,7 @@ def _diff_macho(old: AbiSnapshot, new: AbiSnapshot) -> list[Change]:
     # changes that function model may miss.
     if o.exports or n.exports:
         changes.extend(_diff_macho_exports(old, new, o, n))
+        changes.extend(macho_covariant_slots(old, new))
 
     changes.extend(_diff_macho_install_name(o, n))
     changes.extend(_diff_macho_arch_drift(o, n))

@@ -47,7 +47,7 @@ def test_sysv_cxx_mixed_bases_matches_lean() -> None:
 )
 @pytest.mark.skipif(
     not native_glibc_version()
-    or not all(which(t) for t in ("g++", "clang", "readelf")),
+    or not all(which(t) for t in ("g++", "clang", "readelf", "strip")),
     reason="requires glibc SysV AMD64, GCC, Clang and GNU readelf",
 )
 def test_sysv_cxx_mixed_bases_native(
@@ -56,6 +56,7 @@ def test_sysv_cxx_mixed_bases_native(
     if not which(compiler):
         pytest.skip(f"requires {compiler}")
     report = replay(tmp_path / "mixed-bases", compiler=compiler, frontend=frontend)
+    _verify_reports(tmp_path / "mixed-bases", compiler, frontend, report)
     (tmp_path / f"layout-mixed-bases-{compiler}-{frontend}.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
@@ -70,3 +71,107 @@ def test_sysv_cxx_mixed_bases_native(
     [finding] = control["diagnostics"]
     assert finding["kind"] == "base_class_position_changed"
     assert finding["compatibility_decision"] == "COMPATIBLE"
+
+
+def _expected_layout_reports():
+    path = Path(__file__).parents[1] / "formal/fixtures/sysv_cxx_mixed_base_reports.tsv"
+    expected = {}
+    for row in path.read_text(encoding="utf-8").splitlines():
+        name, level, verdict, *finding = row.split("\t")
+        known, changes = expected.setdefault((name, level), (verdict, []))
+        assert known == verdict
+        if finding:
+            changes.append(finding)
+    assert set(expected) == {
+        (p.name, level) for p in PROFILES for level in ("L1", "L2")
+    }
+    return expected
+
+
+def _verify_reports(root: Path, compiler: str, frontend: str, report: dict) -> None:
+    """Compare Lean's eight diagnostic rows with the binary and header routes."""
+    from subprocess import run
+
+    from abiforge.checkers.abicheck import CHECKER, snapshot
+
+    def operands(directory):
+        run(
+            [
+                compiler,
+                "-std=c++17",
+                "-g",
+                "-shared",
+                "-fPIC",
+                "-O2",
+                "pilot.cpp",
+                "-o",
+                "debug.so",
+            ],
+            cwd=directory,
+            check=True,
+            timeout=30,
+        )
+        run(
+            ["strip", "--strip-all", "-o", "stripped.so", "debug.so"],
+            cwd=directory,
+            check=True,
+            timeout=30,
+        )
+        return [
+            snapshot(
+                directory / library,
+                (),
+                version=directory.name,
+                is_cxx=True,
+                compiler=compiler,
+                backend=frontend,
+                gcc_options=None,
+                public_dump=True,
+            )
+            for library in ("stripped.so", "debug.so")
+        ]
+
+    expected = _expected_layout_reports()
+    baseline = {}
+    for p in PROFILES:
+        if p.family not in baseline:
+            baseline[p.family] = operands(root / f"{p.family}-release")
+        old = baseline[p.family]
+        new = operands(root / p.name)
+        for i, j in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            result = CHECKER.judge(old[i], new[j])
+            findings = [
+                [
+                    f.kind.lower(),
+                    f.symbol,
+                    f.field_name or "",
+                    f.old_value,
+                    f.new_value,
+                    f.text,
+                ]
+                for f in result.findings
+                if f.symbol == "Layout"
+            ]
+            if i and j:
+                verdict, rows = expected[p.name, "L1"]
+                assert result.verdict == verdict
+                assert sorted(findings) == sorted(rows)
+            else:
+                assert not findings and result.verdict != "BREAKING"
+        verdict, rows = expected[p.name, "L2"]
+        observed = report["rows"][p.name]["L2"]
+        assert observed["verdict"] == verdict
+        assert sorted(
+            [
+                [
+                    f["kind"],
+                    f["symbol"],
+                    f.get("field_name") or "",
+                    f["old_value"],
+                    f["new_value"],
+                    f["description"],
+                ]
+                for f in observed["diagnostics"]
+                if f["symbol"] == "Layout"
+            ]
+        ) == sorted(rows)

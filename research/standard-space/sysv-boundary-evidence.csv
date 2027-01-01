@@ -191,11 +191,11 @@ elf-required-export-removed,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[
 exported-object-alias-split,access-storage,aliasIdentity,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_exported_object_alias_splits
 compiled-enum-value,use-compiled-value,compiledValue,conditional,L1 | L2,L1 or L2 + known usage,fresh-native-probe,"[[""old.DWARF"",""new.DWARF""],[""old.headers"",""new.headers""]]",Whether the consumer embeds and sends the old enumerator value to the provider.,tests/test_sysv_boundary_witnesses.py::test_compiled_enum_value
 array-cookie-user-pointer,run-protocol,arrayCookie,header,L2,L2,fresh-native-probe,"[[""old.headers"",""new.headers""]]",,tests/test_sysv_boundary_witnesses.py::test_array_cookie_changes_user_pointer
-callee-saved-rbx,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[callee-saved-rbx]
-stack-restoration,transfer-call,stack,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[stack-restoration]
-mxcsr-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[mxcsr-control-state]
-x87-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[x87-control-state]
-direction-flag-on-return,transfer-call,controlState,binary,L0,L0,fresh-native-probe,,"[[""elf""]]",tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[direction-flag-on-return]
+callee-saved-rbx,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[callee-saved-rbx]
+stack-restoration,transfer-call,stack,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[stack-restoration]
+mxcsr-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[mxcsr-control-state]
+x87-control-state,transfer-call,controlState,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[x87-control-state]
+direction-flag-on-return,transfer-call,controlState,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_sysv_machine_state_on_return[direction-flag-on-return]
 cxx-abi-tag-linkage-name,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[abi-tag]
 cxx-inline-namespace-linkage-name,bind-symbol,name,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_cxx_linkage_name_contract[inline-namespace]
 elf-exported-object-extent,access-storage,extent,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_exported_object_extent_changes
@@ -203,3 +203,7 @@ scalar-storage-representation,access-storage,representation,artifact-diagnostic,
 enclosing-tail-rounding-stride,access-storage,extent,artifact-diagnostic,L1,L1,fresh-native-probe,"[[""old.DWARF"",""new.DWARF""]]",,tests/test_sysv_boundary_witnesses.py::test_enclosing_tail_rounding_changes_stride
 cross-dso-rtti-identity,run-protocol,rtti,conditional,L0,L0+lookup-scope+identity-use,fresh-native-probe,"[[""elf""]]",Whether the consumer uses the coalesced typeinfo address under its lookup scope.,tests/test_sysv_boundary_witnesses.py::test_rtti_identity_is_shared_only_for_the_exported_type
 glibcxx-string-capacity,access-storage,representation,conditional,L0,L0+old-allocation-contract,fresh-native-probe,"[[""elf""]]",Whether the consumer allocates using the old string representation in the probed dual-ABI configuration.,tests/test_sysv_boundary_witnesses.py::test_glibcxx_string_capacity_across_the_boundary
+callee-saved-gpr-combinations,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_saved_register_matrix
+versioned-tls-alias-first-use,access-storage,tlsAddress,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_versioned_tls_alias_initialization
+partial-return-regression,transfer-call,savedRegisters,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_boundary_witnesses.py::test_new_sysv_loss_despite_existing_violation
+mode-byte-transitions,transfer-call,controlState,binary,L0,L0,fresh-native-probe,"[[""elf""]]",,tests/test_sysv_mode_bytes.py::test_mode_bytes_and_cli_reports

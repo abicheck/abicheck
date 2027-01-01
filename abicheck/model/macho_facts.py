@@ -135,6 +135,12 @@ class MachoMetadata:
         default=ExportReadState.UNRECORDED, compare=False, kw_only=True
     )
 
+    # Public data names by equal section address. Singleton groups record
+    # known addresses too. A name absent from every group is unobserved.
+    data_export_groups: tuple[tuple[str, ...], ...] | None = field(
+        default=None, kw_only=True, metadata={"wire": False}
+    )
+
     def __post_init__(self) -> None:
         self.rpaths, self.rpaths_fact = bridge_legacy_and_fact(
             self.rpaths, self.rpaths_fact, None, None
@@ -146,6 +152,13 @@ class MachoMetadata:
                 None,
                 None,
             )
+        )
+
+    @memoized_property
+    def measured_data_exports(self) -> frozenset[str]:
+        """Names with a known address in regular storage."""
+        return frozenset(
+            name for group in self.data_export_groups or () for name in group
         )
 
     @memoized_property

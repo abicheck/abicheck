@@ -33,6 +33,7 @@ def _ast(root: Path, header: str, source: str) -> dict[str, Any]:
     output = subprocess.check_output(
         [
             "clang++",
+            "--target=x86_64-linux-gnu",
             "-std=c++17",
             "-Xclang",
             "-ast-dump=json",
@@ -202,3 +203,33 @@ def test_member_pointer_selection_refuses_an_untracked_control(
     assert not collect_member_pointer_targets(
         _ast(tmp_path / "mutation", "", mutate(source))
     )
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not which("clang++"), reason="requires a Clang C++ AST")
+def test_tls_private_type_spelling_requires_unique_identity(tmp_path: Path) -> None:
+    """Clang 22 may omit the anonymous namespace on both the object and its initializer."""
+    from abicheck.buildsource.source_extractors.clang_member_pointer import _nodes
+
+    source = (
+        TLS_PROVIDER.replace("WARM_CHILD", "true")
+        .replace("SPAWN_CHILD", "true")
+        .replace("CONTROL", "")
+    )
+    tree = _ast(tmp_path / "unique", TLS_HEADER, source)
+    names = {"Child", "Base", "Parent"}
+    for node, _ in _nodes(tree):
+        ty = node.get("type", {})
+        if ty.get("qualType") in names:
+            ty["desugaredQualType"] = "(anonymous namespace)::" + ty["qualType"]
+    expected = collect_tls_teardown(tree)
+    assert expected
+    for node, _ in _nodes(tree):
+        ty = node.get("type", {})
+        if ty.get("qualType") in names:
+            ty.pop("desugaredQualType", None)
+    assert collect_tls_teardown(tree) == expected
+    tree["inner"].append(
+        {"kind": "CXXRecordDecl", "name": "Parent", "completeDefinition": True}
+    )
+    assert not collect_tls_teardown(tree)

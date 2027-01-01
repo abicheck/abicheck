@@ -14,7 +14,7 @@ from ....model.source_contract_evidence import (
     CLANG_DELETED_DEFAULTED_HIDDEN_ORDERING,
 )
 from .ast_inner import ast_inner
-from .context import has_explicit_asm_label
+from .context import has_explicit_asm_label, undecorated_symbol
 
 DeletedDeclarationRows = list[tuple[list[str], str, dict[str, Any]]]
 _COMPARISONS = {"operator<=>", "operator=="}
@@ -57,7 +57,7 @@ def record_defaulted_deletion(
 
 def _has_itanium_symbol(node: dict[str, Any]) -> bool:
     symbol = node.get("mangledName")
-    return isinstance(symbol, str) and symbol.startswith("_Z")
+    return isinstance(symbol, str) and undecorated_symbol(node).startswith("_Z")
 
 
 def generated_equality(node: dict[str, Any], *, in_friend: bool = False) -> bool:

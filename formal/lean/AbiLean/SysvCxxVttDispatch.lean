@@ -227,3 +227,51 @@ theorem witness_complete_dispatch (v : Variant) :
     dispatch (witnessTables v) .complete 0 0 none = some (30, 0, none) := rfl
 
 end AbiLean.SysvCxxVttDispatch
+
+namespace AbiLean.SysvCxxVttDispatch
+
+/- V lies at D+16 in the measured diamond. Its L-in-D construction slot
+   uses a virtual thunk reading -16. V's own slot has no adjustment.
+   After construction, both builds use the same complete-object thunk. -/
+def receiverCall (v : Variant) (during : Bool) (base : Int) :=
+  let raw : RawEntry := if during && v.retargetedEntry then
+    ⟨0, .fixed 0, .fixed 0⟩ else ⟨0, .tableWord 0 0, .fixed 0⟩
+  raw.invoke [-16] [] (base + 16) none
+
+theorem receiver_exact (v : Variant) (during : Bool) (base : Int) :
+    receiverCall v during base =
+      some (0, if during && v.retargetedEntry then base + 16 else base, none) := by
+  unfold receiverCall
+  split <;> simp [RawEntry.invoke, Adjustment.resolve] <;> omega
+
+theorem receiver_break (e : Edit) (base : Int) :
+    (receiverCall e.1 true base ≠ receiverCall e.2 true base ↔ broken e = true) ∧
+    receiverCall e.1 false base = receiverCall e.2 false base := by
+  simp only [receiver_exact, broken, kind]
+  cases e.1.retargetedEntry <;> cases e.2.retargetedEntry <;> simp <;> omega
+
+def targetName (v : Variant) :=
+  if v.retargetedEntry then "_ZTV1V+16" else "_ZTC1D0_1L+56"
+
+def targetText (v : Variant) :=
+  if v.retargetedEntry then "vtable for V (_ZTV1V) + 16"
+  else "construction vtable for L-in-D (_ZTC1D0_1L) + 56"
+
+def entryReport (e : Edit) : Option (String × String × String × String × String) :=
+  if targetName e.1 = targetName e.2 then none
+  else some ("vtt_entry_target_changed", "_ZTT1D", targetName e.1, targetName e.2,
+    "VTT entry changed for 'D': entry 2 (byte offset 16) now points to " ++
+    targetText e.2 ++ " instead of " ++ targetText e.1 ++
+    ". The VTT size is unchanged. This entry supplies a vtable address point during construction or destruction")
+
+theorem entryReport_exact (e : Edit) :
+    ∃ repr ∈ basis, broken e = broken repr ∧ entryReport e = entryReport repr := by
+  obtain ⟨repr, mem, eq⟩ := List.mem_map.mp (basis_covers e)
+  refine ⟨repr, mem, by rw [broken, broken, eq], ?_⟩
+  simp only [kind] at eq
+  simp only [entryReport, targetName, targetText]
+  cases h : e.1.retargetedEntry <;> cases i : e.2.retargetedEntry <;>
+    cases j : repr.1.retargetedEntry <;> cases k : repr.2.retargetedEntry <;>
+    simp [h, i, j, k] at eq ⊢
+
+end AbiLean.SysvCxxVttDispatch

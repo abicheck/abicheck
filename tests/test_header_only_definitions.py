@@ -11,6 +11,7 @@ definition of the same shape is a symbol the client binds to.
 from __future__ import annotations
 
 import shutil
+import sys
 
 import pytest
 
@@ -27,17 +28,35 @@ BACKENDS = pytest.mark.parametrize("backend", ["clang", "castxml"])
 def _build(tmp_path, backend, name, header, impl, *, std="c++17"):
     if not all(shutil.which(tool) for tool in ("clang++", "g++", backend)):
         pytest.skip("requires the selected C++ header toolchain")
+    from tests._elf_capability import freestanding_dso_driver
+
+    # The register and symbol oracles below use the Linux calling convention.
+    # The template-default control needs the host standard library.
+    driver = (
+        ["g++"] if "#include <type_traits>" in header else freestanding_dso_driver()
+    )
+    if sys.platform == "darwin" and driver == ["g++"]:
+        driver.append("-Wl,-install_name,@rpath/libprobe.so")
     path = tmp_path / name
     path.mkdir()
     (path / "api.hpp").write_text(f'extern "C" int anchor();\n{header}')
     library = path / "libprobe.so"
     source = f'#include "api.hpp"\n{impl}\nint anchor() {{ return 0; }}\n'
     run(
-        ["g++", f"-std={std}", "-shared", "-fPIC", "-x", "c++", "-", "-o", library],
+        [*driver, f"-std={std}", "-shared", "-fPIC", "-x", "c++", "-", "-o", library],
         path,
         source,
     )
-    return inspect(library, path / "api.hpp", backend, [f"-std={std}"])
+    # Match the header data model and calling convention to the DSO. On
+    # Windows the default drivers use LLP64 and Win64 even for an ELF input.
+    target = [flag for flag in driver if flag.startswith("--target=")]
+    return inspect(
+        library,
+        path / "api.hpp",
+        backend,
+        [f"-std={std}", *target],
+        castxml_compiler=driver[0] if target else None,
+    )
 
 
 def _compare(tmp_path, backend, old, new, *, impl=("", ""), std="c++17"):

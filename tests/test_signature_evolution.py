@@ -133,12 +133,16 @@ def test_a_default_collision_is_what_the_compiler_rejects(tmp_path: Path) -> Non
             owners.append(index)
     text = tmp_path / "calls.cpp"
     text.write_text("\n".join(lines) + "\n")
+    # Apple's g++ runs Clang, which ignores GCC's error limit.
+    version = subprocess.check_output(["g++", "--version"], text=True)
+    unlimited = "-ferror-limit=0" if "clang" in version.lower() else "-fmax-errors=0"
     done = subprocess.run(
-        ["g++", "-std=c++17", "-fsyntax-only", "-fmax-errors=0", str(text)],
+        ["g++", "-std=c++17", "-fsyntax-only", unlimited, str(text)],
         capture_output=True,
         text=True,
         check=False,
     )
+    assert "fatal error:" not in done.stderr, done.stderr
     rejected = {
         owners[int(line) - 1]
         for line in re.findall(r"calls\.cpp:(\d+):\d+: error", done.stderr)
@@ -395,11 +399,11 @@ def test_a_reordering_keeps_a_built_call_that_keeps_its_registers(
     for index, order in enumerate(orders):
         parameters = ", ".join(f"{t} {n}" for n, t in order)
         lines.append(
-            f'extern "C" __attribute__((noinline)) int f{index}({parameters}) '
+            f'extern "C" __attribute__((noinline,sysv_abi)) int f{index}({parameters}) '
             "{ return a == 1 && b == 2 && c == 3 && d == 4; }"
         )
     calls = " ".join(
-        f'std::printf("%d", ((int (*)(long, float, long, double))(void *)f{i})'
+        f'std::printf("%d", ((int (__attribute__((sysv_abi)) *)(long, float, long, double))(void *)f{i})'
         "(1, 2, 3, 4));"
         for i in range(len(orders))
     )

@@ -15,6 +15,7 @@ import pytest
 from abiforge.model.sysv_contextual_scenarios import Reachability, existential_verdict
 from abiforge.run.c_abi_l2 import native_glibc_version
 from tests._abicheck_subprocess import abicheck_command
+from tests._joint_return import assembly as _assembly
 
 pytestmark = [
     pytest.mark.integration,
@@ -374,10 +375,6 @@ _RESTORATIONS = {
     "x87-control-state": "sub $8, %rsp; fnstcw (%rsp); fnstcw 2(%rsp); xorw $0x400, (%rsp); fldcw (%rsp); fldcw 2(%rsp); add $8, %rsp",
     "direction-flag-on-return": "std; cld",
 }
-
-
-def _assembly(name: str, body: str) -> str:
-    return f'.text\n.globl {name}\n.type {name},@function\n{name}:\n{body}\n.size {name},.-{name}\n.section .note.GNU-stack,"",@progbits\n'
 
 
 @pytest.mark.parametrize("case", _STATE_CASES)
@@ -955,3 +952,238 @@ int main() {
     assert _native_reachability(probe, old, new) == "BREAKING"
     report = _compare(tmp_path, old, new, "--depth", "binary")
     assert any(c["kind"] == "glibcxx_dual_abi_changed" for c in report["changes"])
+
+
+@pytest.mark.parametrize("compiler", ["gcc", "clang"])
+def test_saved_register_matrix(tmp_path: Path, compiler: str) -> None:
+    """Each export tests a different combination, with one shared frozen probe."""
+    if not which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    from tests._joint_return import build_matrix, expected_reports
+
+    libraries, main, masks = build_matrix(tmp_path, compiler)
+    old = libraries["old"]
+    probe = _build(
+        tmp_path / "probe",
+        _assembly("main", "\n".join(main)) + '.section .rodata\nfmt: .asciz "%d\\n"\n',
+        "-L",
+        str(old.parent),
+        "-lpilot",
+        "-Wl,-z,now",
+        suffix=".S",
+    )
+    assert len({lib.read_bytes() for lib in libraries.values()}) == len(libraries)
+    for name, library in libraries.items():
+        result = _run(probe, library)
+        assert result.returncode == 0, result.stderr
+        assert list(map(int, result.stdout.split())) == masks[name]
+    # A missing control observation would also suppress the finding.
+    # Demand a measured preserving control by using it as the baseline too.
+    for before, name, breaks in (
+        ("old", "new", True),
+        ("old", "control", False),
+        ("control", "new", True),
+        ("partial", "new", True),  # simultaneous repair and regression
+        ("partial", "all", True),  # earlier failures persist
+        ("partial", "control", False),
+        ("all", "new", False),
+    ):
+        report = _compare(
+            tmp_path, libraries[before], libraries[name], "--depth", "binary"
+        )
+        assert (report["verdict"] == "BREAKING") == breaks
+        actual = [
+            (c["kind"], c["symbol"], c["old_value"], c["new_value"], c["description"])
+            for c in report["changes"]
+            if c["kind"] == "sysv_return_state_violated"
+        ]
+        expected = expected_reports(partial=before == "partial") if breaks else []
+        assert sorted(actual) == sorted(expected)
+
+
+@pytest.mark.parametrize("compiler", ["g++", "clang++"])
+def test_versioned_tls_alias_initialization(tmp_path: Path, compiler: str) -> None:
+    """A write at first use must reach both public names in each TLS block."""
+    if not which(compiler):
+        pytest.skip(f"{compiler} unavailable")
+    version = tmp_path / "exports.map"
+    version.write_text(
+        "V1 { global: counter; mirror; touch; local: *; };\n", encoding="utf-8"
+    )
+    providers = []
+    for name, declaration, seed in (
+        ("old", 'extern __thread int mirror __attribute__((alias("counter")));', 7),
+        (
+            "control",
+            'extern __thread int mirror __attribute__((alias("counter")));',
+            19,
+        ),
+        ("new", "__thread int mirror;", 7),
+    ):
+        directory = tmp_path / name
+        directory.mkdir()
+        unit = directory / "pilot.cpp"
+        unit.write_text(
+            'extern "C" {\n__thread int counter;\n'
+            + declaration
+            + "\nint touch() { static thread_local int once = (counter = "
+            + str(seed)
+            + "); return once; }\n}\n",
+            encoding="utf-8",
+        )
+        provider = directory / "libpilot.so"
+        run(
+            [
+                compiler,
+                "-std=c++17",
+                "-O1",
+                "-fPIC",
+                "-shared",
+                "-s",
+                str(unit),
+                f"-Wl,--version-script={version}",
+                "-Wl,-soname,libpilot.so",
+                "-o",
+                str(provider),
+            ],
+            check=True,
+            timeout=30,
+        )
+        providers.append(provider)
+    old, control, new = providers
+    assert old.read_bytes() != control.read_bytes()
+    probe = _build(
+        tmp_path / "probe",
+        r"""
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <link.h>
+#include <pthread.h>
+static void *handles[2];
+static int check(void) {
+    int fail = 0;
+    for (int i=0; i<2; ++i) {
+        int *a = dlvsym(handles[i], "counter", "V1");
+        int *b = dlvsym(handles[i], "mirror", "V1");
+        int (*touch)(void) = dlvsym(handles[i], "touch", "V1");
+        if (!a || !b || !touch || *a || *b) return 2;
+        int seed = touch();
+        if (!seed || *a != seed) return 3;
+        if (a != b || *b != seed) fail = 1;
+        *a = 42;
+        if (touch() != seed || *a != 42) return 4;
+        if (*b != 42) fail = 1;
+    }
+    return fail;
+}
+static void *worker(void *p) { *(int *)p = check(); return 0; }
+int main(void) {
+    handles[0] = dlopen("libpilot.so", RTLD_NOW|RTLD_LOCAL);
+    handles[1] = dlmopen(LM_ID_NEWLM,"libpilot.so", RTLD_NOW|RTLD_LOCAL);
+    if (!handles[0] || !handles[1]) return 5;
+    int main_result = check(), other = -1;
+    pthread_t t;
+    if (pthread_create(&t,0,worker,&other) || pthread_join(t,0)) return 6;
+    return main_result == other ? other : 7;
+}
+""",
+        "-ldl",
+        "-pthread",
+    )
+    assert [_run(probe, p).returncode for p in providers] == [0, 0, 1]
+    broken = _compare(tmp_path, old, new, "--depth", "binary")
+    preserved = _compare(tmp_path, old, control, "--depth", "binary")
+    assert broken["verdict"] == "BREAKING"
+    assert preserved["verdict"] != "BREAKING"
+    assert not any(
+        c["kind"] == "exported_object_alias_changed" for c in preserved["changes"]
+    )
+    changes = [
+        (c["symbol"], c["old_value"], c["new_value"], c["description"])
+        for c in broken["changes"]
+        if c["kind"] == "exported_object_alias_changed"
+    ]
+    assert sorted(changes) == [
+        (
+            name,
+            "counter@V1, mirror@V1",
+            name,
+            f"Exported object storage aliases changed for {name} (counter@V1, mirror@V1 → {name})",
+        )
+        for name in ("counter@V1", "mirror@V1")
+    ]
+
+
+def test_new_sysv_loss_despite_existing_violation(tmp_path: Path) -> None:
+    # This caller can tolerate loss of RBX and relies only on R12.
+    libraries = [
+        _dso(tmp_path / name, _assembly("entry", text), "-s", suffix=".S")
+        for name, text in (
+            ("old", "xor %ebx,%ebx; nop; nop; nop; ret"),
+            ("new", "xor %ebx,%ebx; xor %r12d,%r12d; ret"),
+            ("control", "mov $1,%ebx; ret"),
+        )
+    ]
+    old, new, control = libraries
+    probe = _build(
+        tmp_path / "probe",
+        _assembly(
+            "main",
+            """
+        push %rbx
+        push %r12
+        sub $8,%rsp
+        mov $17,%r12d
+        call entry@PLT
+        xor %eax,%eax
+        cmp $17,%r12
+        setne %al
+        add $8,%rsp
+        pop %r12
+        pop %rbx
+        ret
+        """,
+        ),
+        "-L",
+        str(old.parent),
+        "-lpilot",
+        "-Wl,-z,now",
+        suffix=".S",
+    )
+    assert [_run(probe, library).returncode for library in libraries] == [0, 1, 0]
+    assert len({library.read_bytes() for library in libraries}) == 3
+    for before, after in ((old, control), (new, control)):
+        assert (
+            _compare(tmp_path, before, after, "--depth", "binary")["verdict"]
+            != "BREAKING"
+        )
+    report = _compare(tmp_path, old, new, "--depth", "binary")
+    assert report["verdict"] == "BREAKING"
+    assert [
+        (c["old_value"], c["new_value"], c["description"])
+        for c in report["changes"]
+        if c["kind"] == "sysv_return_state_violated"
+    ] == [
+        ("preserved: R12", "R12", "SysV return state no longer preserved by entry: R12")
+    ]
+
+
+def test_sysv_return_all_pairs_match_lean() -> None:
+    from abicheck.compare.sysv_return import return_operands
+    from tests._joint_return import expected_reports
+
+    tables = [
+        [None, *((old, new) for _, _, old, new, _ in expected_reports(partial=partial))]
+        for partial in (False, True)
+    ]
+    seen = set()
+    for old in range(2048):
+        assert return_operands(old, None) is None
+        assert return_operands(None, old) is None
+        table = tables[bool(old)]
+        for new in range(2048):
+            # Subtract the losses already present in the baseline.
+            want = table[new - (old & new)]
+            assert return_operands(old, new) == want, (old, new)
+            seen.add(want)
+    assert len(seen) == 4094

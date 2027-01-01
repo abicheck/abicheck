@@ -83,8 +83,31 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10  # v6
         with:
           persist-credentials: false
-      - name: Install system deps
-        run: brew install cmake
+      - name: Install system deps and check the freestanding x86-64 ELF toolchain
+        run: |
+          brew install cmake lld binutils llvm
+          # Expose GNU readelf for the ARM oracles without replacing Apple's
+          # linker, assembler or strip with the rest of GNU binutils.
+          tools="$RUNNER_TEMP/elf-tools"
+          mkdir -p "$tools"
+          binutils="$(brew --prefix binutils)/bin"
+          reader="$binutils/readelf"
+          if [[ ! -x "$reader" ]]; then reader="$binutils/greadelf"; fi
+          ln -s "$reader" "$tools/readelf"
+          # COFF export accounting reads a GNU-style symbol index. Keep
+          # Apple's ar as the default for all native Mach-O builds.
+          ln -s "$(brew --prefix llvm)/bin/llvm-ar" "$tools/llvm-ar"
+          lld="$(brew --prefix lld)/bin"
+          export PATH="$tools:$lld:$PATH"
+          printf '%s\n' "$tools" "$lld" >> "$GITHUB_PATH"
+          for lang in c cpp; do
+            driver=clang
+            if [[ "$lang" == cpp ]]; then driver=clang++; fi
+            echo 'int answer(void) { return 42; }' > "$RUNNER_TEMP/probe.$lang"
+            "$driver" --target=x86_64-linux-gnu -fuse-ld=lld -nostdlib -shared -fPIC "$RUNNER_TEMP/probe.$lang" -o "$RUNNER_TEMP/probe.so"
+            readelf -hW "$RUNNER_TEMP/probe.so" | grep 'Machine:.*X86-64'
+            file "$RUNNER_TEMP/probe.so" | grep -E 'ELF 64-bit LSB shared object, x86-64'
+          done
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.14'

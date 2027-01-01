@@ -18,10 +18,10 @@ _FIELD_RETYPED = "type_field_type_changed"
 
 
 def _record(tmp_path: Path, lane: str, before: str, after: str) -> set[str]:
-    header = "enum e {{ A, B }}; struct s {{ {} }}; int f(struct s *p);\n"
+    header = "enum e {{ A, B = 0xffffffffU }}; struct s {{ {} }}; int f(struct s *p);\n"
     source = '#include "lib.h"\nint f(struct s *p) { return p != 0; }\n'
     headers = (header.format(before), header.format(after))
-    _build(tmp_path, headers, (source, source), language="c")
+    _build(tmp_path, headers, (source, source), language="c", debug=lane == "dwarf")
     return {str(c["kind"]) for c in _compare(tmp_path, lane, language="c")}
 
 
@@ -125,7 +125,7 @@ def test_a_trailing_result_keeps_its_overrides(
 ) -> None:
     headers = (_CLASSES.format("int f() const;"), _CLASSES.format(spelling))
     source = _CLASS_SOURCE.format()
-    _build(tmp_path, headers, (source, source))
+    _build(tmp_path, headers, (source, source), debug=lane == "dwarf")
     assert _compare(tmp_path, lane) == []
 
 
@@ -142,7 +142,7 @@ def test_decltype_names_the_type_not_its_operand(
         header.format(after, "decltype(h())" if changed else after),
     )
     source = '#include "lib.h"\ndecltype(h()) f() { return 1; }\n'
-    _build(tmp_path, headers, (source, source))
+    _build(tmp_path, headers, (source, source), debug=lane == "dwarf")
     kinds = {
         str(c["kind"]) for c in _compare(tmp_path, lane) if "1f" in str(c["symbol"])
     }

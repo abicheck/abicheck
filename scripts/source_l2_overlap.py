@@ -330,6 +330,9 @@ _JUDGED: dict[str, Row] = {
     "STRUCT_PACKING_CHANGED": Row(
         L2_ONLY, note="header-visible packing; the source tier keeps no packing fact"
     ),
+    "RTTI_INHERITANCE_CHANGED": Row(
+        L2_ONLY, note="MinGW direct-base access with matching exported RTTI and vtables"
+    ),
     "VALUE_ABI_TRAIT_CHANGED": Row(
         L2_ONLY, note="header-derived C++ record parameter passing"
     ),

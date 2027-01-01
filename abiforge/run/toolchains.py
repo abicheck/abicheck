@@ -108,6 +108,15 @@ def arch_of_triple(triple: str) -> str:
     return _ARCH_ALIASES.get(cpu, cpu)
 
 
+@functools.cache
+def mingw_header_target(driver: str) -> str | None:
+    """The producer's MinGW triple for a Clang-based PE header frontend."""
+    probe = _run([driver, "-dumpmachine"])
+    probe.check_returncode()
+    triple = probe.stdout.strip()
+    return triple if "-mingw" in triple or "-windows-gnu" in triple else None
+
+
 def _machine_arch(cc: str) -> str | None:
     """Target CPU the C driver emits code for, read from ``cc -dumpmachine``."""
     try:

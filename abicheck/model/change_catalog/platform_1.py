@@ -133,14 +133,20 @@ PLATFORM_ENTRIES_1: list[ChangeKindMeta] = [
     _E(
         "exported_object_alias_changed",
         _B,
-        impact="Retained ELF data exports share storage with a different set of "
+        impact="Retained data exports share storage with a different set of "
         "symbols. A consumer can observe changed address identity or writes "
         "through one export no longer reaching another.",
         description_template="Exported object storage aliases changed for {symbol} ({old} → {new})",
         entity=_ENT.VARIABLE,
         contract_subject=_CS.DECLARATION,
         operation=_OP.MODIFIED,
-        observable_at=(_OBS_B_ELF_X86_64,),
+        observable_at=(
+            _OBS_B_ELF_X86_64,
+            observable(
+                ("B",),
+                condition=ObservabilityCondition(platform=frozenset({Platform.MACHO})),
+            ),
+        ),
     ),
     _E(
         "func_deleted_elf_fallback",

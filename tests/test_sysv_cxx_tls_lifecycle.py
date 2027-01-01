@@ -95,6 +95,7 @@ extern "C" int user_constructed() { return constructed.count++; }
     ast = subprocess.run(
         [
             "clang++",
+            "--target=x86_64-linux-gnu",
             "-std=c++17",
             "-x",
             "c++",

@@ -66,7 +66,11 @@ _ANSWER = re.compile(
 )
 #: The compiler indents the source it quotes.
 _DIAGNOSTIC = re.compile(r"\S.*?:\d+:\d+: (error|warning|note): ")
-_IN_THE_PROBE = re.compile(r"(?:.*/)?probe\.\w+:(\d+):")
+_IN_THE_PROBE = re.compile(r"(?:.*[/\\])?probe\.\w+:(\d+):")
+# Clang can print MSVC locations even when driven by another frontend.
+_MSVC_LOCATION = re.compile(
+    r"\((\d+),(\d+)\): (?=(?:fatal error|error|warning|note): )"
+)
 #: The driver refused an option, or a header is not there. ``unknown type name`` in
 #: a line of the probe is about one record.
 _STOPPED = re.compile(r"fatal error: |^(?!.*:\d+:\d+: ).*\berror: ", re.MULTILINE)
@@ -305,7 +309,7 @@ class Prober:
                 errors="replace",
                 timeout=PROBE_HANG_TIMEOUT_S,
             )
-        text = done.stderr or ""
+        text = _MSVC_LOCATION.sub(r":\1:\2: ", done.stderr or "")
         errors, caused = _header_errors(text, self._first)
         stopped = _STOPPED.search(text) is not None
         if stopped:

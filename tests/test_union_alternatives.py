@@ -235,7 +235,7 @@ def test_a_client_initializes_another_member(
         )
         lib = root / "libv.so"
         for args in (
-            ["-shared", "-fPIC", "-o", str(lib), "v.c"],
+            ["-shared", "-fPIC", "-o", lib.name, "v.c"],
             ["-o", "client", "c.c"],
         ):
             subprocess.run(["gcc", *args], cwd=root, check=True)

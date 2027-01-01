@@ -89,9 +89,25 @@ def test_a_reply_stands_for_fewer_questions_unless_one_caused_an_error() -> None
         ),
     ],
 )
+@pytest.mark.parametrize("msvc_diagnostics", [False, True])
 def test_an_error_of_the_headers_alone_does_not_repeat_the_runs(
-    wrong: str, reused: bool, tmp_path: Path, runs: list[str]
+    wrong: str,
+    reused: bool,
+    tmp_path: Path,
+    runs: list[str],
+    msvc_diagnostics: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if msvc_diagnostics:
+        # Clang also prints the instantiation note in file(line,column) form.
+        counted = layout_prober.run_bounded
+
+        def msvc(command: Any, **kwargs: Any) -> Any:
+            return counted(
+                [command[0], "-fdiagnostics-format=msvc", *command[1:]], **kwargs
+            )
+
+        monkeypatch.setattr(layout_prober, "run_bounded", msvc)
     header = tmp_path / "api.h"
     guard = "template <class T> struct Bad {\n#ifdef WIDE\n  int w;\n#endif\n"
     header.write_text(HEADER + wrong.replace("template <class T> struct Bad {", guard))

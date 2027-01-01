@@ -20,6 +20,7 @@ import itertools
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -47,6 +48,11 @@ from abicheck.model.guarded_layout import (
     unit_layouts,
 )
 from tests._abicheck_subprocess import abicheck_command
+from tests._elf_capability import (
+    freestanding_dso_driver,
+    freestanding_header_options,
+    macos_openmp_compiler,
+)
 
 needs_castxml = pytest.mark.skipif(
     shutil.which("castxml") is None, reason="needs castxml"
@@ -204,6 +210,18 @@ struct Plain { int i; };
 """
 
 
+# A synthetic snapshot has no ELF target for the AVX layout probe to infer.
+def _probe_context(**kwargs) -> CompileContext:
+    if sys.platform == "darwin":
+        tokens = kwargs.pop("gcc_option_tokens", ())
+        return CompileContext(
+            gcc_path="clang++",
+            gcc_option_tokens=("--target=x86_64-linux-gnu", *tokens),
+            **kwargs,
+        )
+    return CompileContext(**kwargs)
+
+
 def _parsed_sizes(sizes: dict[str, int]) -> AbiSnapshot:
     snap = _snapshot(
         _record("Vec", sizes["Vec"], ("d", "float[8]", 0)),
@@ -219,7 +237,7 @@ def test_the_compiler_measures_the_other_setting(tmp_path):
     header = tmp_path / "api.h"
     header.write_text(HEADER)
     snap = _parsed_sizes({"Vec": 256})
-    attach_guarded_layouts(snap, [header])
+    attach_guarded_layouts(snap, [header], compile_ctx=_probe_context())
     layouts = measured_layouts(snap, "Vec")
     assert {m: (v["size"], v["fields"]) for m, v in layouts.items()} == {
         "__AVX512F__": (512, {"d": [0, 512]})
@@ -234,7 +252,7 @@ def test_the_layouts_of_the_sources_are_compared(tmp_path, option):
     header = tmp_path / "api.h"
     header.write_text(HEADER)
     snap = _parsed_sizes({"Vec": 256})
-    context = CompileContext(unit_options=((), ((), (option,))))
+    context = _probe_context(unit_options=((), ((), (option,))))
     attach_unit_layouts(snap, [header], compile_ctx=context)
     snap.parsed_with_build_context = True
     layouts = unit_layouts(snap, "Vec")
@@ -330,7 +348,15 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
                 f'#include "api.h"\nfloat {name}(Vec* v) {{ return v->d[0]; }}\n'
             )
             isa = ["-mavx512f"] if (side, name) == ("new", "b") else []
-            command = ["g++", *isa, "-fPIC", "-c", str(source), "-o", f"{source}.o"]
+            command = [
+                *freestanding_dso_driver(),
+                *isa,
+                "-fPIC",
+                "-c",
+                str(source),
+                "-o",
+                f"{source}.o",
+            ]
             subprocess.run(command, check=True)
             objects.append(f"{source}.o")
             entries.append(
@@ -338,7 +364,8 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
             )
         library = root / "liba.so"
         subprocess.run(
-            ["g++", "-shared", "-s", *objects, "-o", str(library)], check=True
+            [*freestanding_dso_driver(), "-shared", "-s", *objects, "-o", str(library)],
+            check=True,
         )
         database = root / "compile_commands.json"
         database.write_text(json.dumps(entries))
@@ -346,7 +373,14 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
         if stored:
             snapshot = tmp_path / f"{side}.json"
             command = abicheck_command(
-                "dump", library, "-H", root / "api.h", *info, "-o", snapshot
+                "dump",
+                library,
+                "-H",
+                root / "api.h",
+                *info,
+                *freestanding_header_options(),
+                "-o",
+                snapshot,
             )
             subprocess.run(command, check=True, capture_output=True)
             operands.append(snapshot)
@@ -355,6 +389,8 @@ def test_a_library_with_one_source_for_another_processor(tmp_path, told, stored)
             options += ["-H", f"{side}={root / 'api.h'}"]
             options += ["--build-info", f"{side}={database}"] if told else []
     report = tmp_path / "report.json"
+    if not stored:
+        options += freestanding_header_options()
     command = abicheck_command("compare", *operands, *options, "-o", f"json={report}")
     run = subprocess.run(command, capture_output=True, text=True)
     text = run.stdout + run.stderr
@@ -479,7 +515,15 @@ def test_a_finding_needs_a_changed_layout(tmp_path, case, live):
         source = root / "lib.cpp"
         source.write_text('extern "C" int f() { return 1; }\n')
         library = root / "lib.so"
-        command = ["g++", "-shared", "-fPIC", "-s", str(source), "-o", str(library)]
+        command = [
+            *freestanding_dso_driver(),
+            "-shared",
+            "-fPIC",
+            "-s",
+            str(source),
+            "-o",
+            str(library),
+        ]
         subprocess.run(command, check=True)
         if live:
             operands.append(library)
@@ -543,18 +587,19 @@ def test_what_two_sources_make_of_one_header(tmp_path, case, program):
         ),
     ):
         (tmp_path / f"{name}.cpp").write_text(f'#include "api.h"\n{body}\n')
-        command = ["g++", option, "-fPIC", "-c", f"{name}.cpp"]
+        command = [*freestanding_dso_driver(), option, "-fPIC", "-c", f"{name}.cpp"]
         entries.append(
             {"directory": str(tmp_path), "file": f"{name}.cpp", "arguments": command}
         )
     database = tmp_path / "compile_commands.json"
     database.write_text(json.dumps(entries))
-    command = ["g++", "-shared", "-fPIC", "a.cpp", "-o", "lib.so"]
+    command = [*freestanding_dso_driver(), "-shared", "-fPIC", "a.cpp", "-o", "lib.so"]
     subprocess.run(command, check=True, cwd=tmp_path)
     dump = tmp_path / "dump.json"
     command = abicheck_command(
         *("dump", tmp_path / "lib.so", "-H", tmp_path / "api.h"),
         *("--build-info", database, "-o", dump),
+        *freestanding_header_options(),
     )
     subprocess.run(command, check=True, capture_output=True)
     report = tmp_path / "report.json"
@@ -591,7 +636,9 @@ def test_a_macro_of_the_parse_does_not_reach_every_source(tmp_path):
     for tokens in ((on,), ("-D", split[-1]), (f"-Wp,{on}",), split[:1] + (on,), split):
         snap = _parsed_sizes({"Vec": 512})
         context = CompileContext(
-            gcc_option_tokens=tokens, unit_options=((), ((), (on,)))
+            gcc_path=macos_openmp_compiler() if sys.platform == "darwin" else None,
+            gcc_option_tokens=tokens,
+            unit_options=((), ((), (on,))),
         )
         attach_unit_layouts(snap, [header], compile_ctx=context)
         layouts = unit_layouts(snap, "Vec").values()
@@ -617,7 +664,14 @@ def test_the_probes_run_before_the_generated_headers_go(tmp_path, monkeypatch):
     (tmp_path / "api.h").write_text('extern "C" int f();\n')
     source, library = tmp_path / "a.cpp", tmp_path / "a.so"
     source.write_text('extern "C" int f() { return 1; }\n')
-    command = ["g++", "-shared", "-fPIC", str(source), "-o", str(library)]
+    command = [
+        *freestanding_dso_driver(),
+        "-shared",
+        "-fPIC",
+        str(source),
+        "-o",
+        str(library),
+    ]
     subprocess.run(command, check=True)
     header = str(tmp_path / "api.h")
     result = CliRunner().invoke(
@@ -626,3 +680,36 @@ def test_the_probes_run_before_the_generated_headers_go(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     side = ["attach_guarded_layouts", "attach_unit_layouts", "cleanups"]
     assert order[:3] == side
+
+
+@pytest.mark.parametrize("position", [":2:5:", "(2,5):"])
+def test_windows_layout_diagnostics_respect_header_rejections(
+    tmp_path, monkeypatch, position
+):
+    from abicheck.extract.headers import layout_prober
+
+    def result(*args, **kwargs):
+        nonlocal iteration
+        iteration += 1
+        size = 32 if iteration == 1 else 64
+        message = (
+            rf"C:\some path\{iteration}\probe.cpp{position} error: cannot initialize "
+            f"a variable of type 'int' with an rvalue of type 'char (*)[{size}][4]'\n"
+        )
+        if iteration == 3:
+            message += rf"C:\api\myprobe.cpp{position} error: invalid setting"
+        return subprocess.CompletedProcess([], 1, stderr=message)
+
+    iteration = 0
+    probe = layout_prober.Prober(
+        _parsed_sizes({"Vec": 256}), [tmp_path / "api.h"], [], None, {"Vec"}
+    )
+    monkeypatch.setattr(
+        probe, "_command", lambda path, options, without: ["clang", *options, str(path)]
+    )
+    monkeypatch.setattr(layout_prober, "run_bounded", result)
+    assert probe.measure([()]) == [{"Vec": {"size": 256, "align": 32, "fields": {}}}]
+    assert probe.measure([("-mavx512f",)]) == [
+        {"Vec": {"size": 512, "align": 32, "fields": {}}}
+    ]
+    assert probe.measure([("-mavx2",)]) == [{}]

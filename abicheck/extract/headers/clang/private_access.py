@@ -22,6 +22,7 @@ from typing import Any
 from ....model.inline_reach import FRIEND_CLASS
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
+from .context import undecorated_symbol
 
 __all__ = ["collect_private_access"]
 
@@ -103,7 +104,7 @@ class _Declarations:
         for child in _children(node):
             mangled = child.get("mangledName")
             if child.get("kind") in _FUNCTIONS and isinstance(mangled, str):
-                owner.functions.add(mangled)
+                owner.functions.add(undecorated_symbol(child))
             else:
                 owner.any_friend = True
 
@@ -121,6 +122,7 @@ class _Declarations:
             if isinstance(ident, str):
                 self.private_ids.add(ident)
             if isinstance(mangled, str) and not node.get("isImplicit"):
+                mangled = undecorated_symbol(node)
                 self.private[mangled] = name, str(leaf)
                 if template:
                     self.in_template.add(mangled)
@@ -133,13 +135,9 @@ class _Declarations:
             self.previous[ident] = previous
             if previous in self.private_ids:
                 self.private_ids.add(ident)
-        mangled = node.get("mangledName")
-        self.keys[ident] = (
-            mangled if isinstance(mangled, str) else "::".join((*scope, str(leaf)))
-        )
-        if isinstance(mangled, str) and any(
-            child.get("kind") in _BODIES for child in _children(node)
-        ):
+        mangled = undecorated_symbol(node)
+        self.keys[ident] = mangled or "::".join((*scope, str(leaf)))
+        if mangled and any(child.get("kind") in _BODIES for child in _children(node)):
             self.defined.add(mangled)
 
     def read(self, root: _Node) -> None:

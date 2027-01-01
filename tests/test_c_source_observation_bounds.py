@@ -32,12 +32,22 @@ def test_incomplete_translation_unit_does_not_supply_a_function_observation() ->
 
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("clang") is None, reason="requires Clang AST JSON")
-def test_c_source_body_shape_withholds_unmodeled_observations(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", [None, "arm64-apple-macos13"])
+def test_c_source_body_shape_withholds_unmodeled_observations(
+    tmp_path: Path, target: str | None
+) -> None:
+    driver = ["clang", "--target=" + target] if target else ["clang"]
+    # The Darwin cross-target needs no SDK. Test direct calls on the host too,
+    # where the platform headers may replace memset with a fortified macro.
+    declarations = (
+        "extern void free(void *);\nextern void *memset(void *, int, __SIZE_TYPE__);\n"
+        if target
+        else "#include <stdlib.h>\n#include <string.h>\n#undef memset\n"
+    )
     source = tmp_path / "fixture.c"
     source.write_text(
-        """\
-#include <stdlib.h>
-#include <string.h>
+        declarations
+        + """\
 extern int opaque(int);
 void one_guard(unsigned key, int *item) {
     if (key == 1) free(item);
@@ -79,12 +89,13 @@ int external_state(unsigned key, int value) {
     )
     ast = json.loads(
         subprocess.check_output(
-            ["clang", "-std=c17", "-Xclang", "-ast-dump=json", "-fsyntax-only", source],
+            [*driver, "-std=c17", "-Xclang", "-ast-dump=json", "-fsyntax-only", source],
             text=True,
             timeout=20,
         )
     )
-    effects = collect_parameter_effects(ast)
+    triple = subprocess.check_output([*driver, "-dumpmachine"], text=True).strip()
+    effects = collect_parameter_effects(ast, triple)
     assert effects["one_guard"] == {
         "": "no modeled direct calls",
         "0:1": "call free on parameter[1]",
@@ -95,7 +106,7 @@ int external_state(unsigned key, int value) {
         "": "call memset on parameter[2] with length parameter[1] + 2",
         "0:1": "no modeled direct calls",
     }
-    histories = collect_scalar_histories(ast)
+    histories = collect_scalar_histories(ast, triple)
     assert histories["external_state"] == {}
     assert len(histories["supported"]) == 120
     assert histories["supported"]["0"] == "argument[1]"

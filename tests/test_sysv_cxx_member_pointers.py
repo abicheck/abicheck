@@ -141,6 +141,7 @@ extern "C" volatile unsigned* change_selector() { return &exposed_selector; }
     ast = subprocess.run(
         [
             "clang++",
+            "--target=x86_64-linux-gnu",
             "-std=c++17",
             "-x",
             "c++",

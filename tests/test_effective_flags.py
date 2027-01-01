@@ -79,16 +79,42 @@ def test_sanitizers_add_up(old, new):
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("clang++") is None, reason="needs clang++")
 def test_clang_adds_them_up_the_same_way():
+    # The frontend's group definition changed. Measure it independently
+    # before checking cancellation and option order against the driver.
+    base = subprocess.run(
+        [
+            "clang++",
+            "--target=x86_64-linux-gnu",
+            "-fsanitize=undefined",
+            "-###",
+            "-c",
+            "-xc++",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    group = set(re.search(r'"-fsanitize=([^"]*)"', base.stderr)[1].split(","))
+    assert "null" in group
     parts = ("address", "undefined", "leak", "vptr", "all")
     words = [f"-fsanitize={p}" for p in parts[:3]]
     words += [f"-fno-sanitize={p}" for p in parts]
     for flags in itertools.chain(
         *(itertools.product(words, repeat=n) for n in (1, 2, 3))
     ):
-        command = ["clang++", *flags, "-###", "-c", "-xc++", "/dev/null"]
+        command = [
+            "clang++",
+            "--target=x86_64-linux-gnu",
+            *flags,
+            "-###",
+            "-c",
+            "-xc++",
+            "-",
+        ]
         text = subprocess.run(command, capture_output=True, text=True).stderr
         real = set(",".join(re.findall(r'"-fsanitize=([^"]*)"', text)).split(","))
-        found = effective_sanitizers(flags)
+        found = effective_sanitizers(flags, separate_vptr="vptr" not in group)
         assert found is not None
         said = set(found[0].split(","))
         # Clang spells the group out; ``null`` is in it and ``vptr`` may be off.
@@ -170,7 +196,9 @@ def test_the_cross_compiler_of_the_build(
     )
     found = header_compiler.installed_cross_driver(_unit(driver))
     name = driver.split()[-1].rpartition("/")[2]
-    assert found == (f"/bin/{name}" if cross and installed else None)
+    assert found == (
+        str(Path("/bin", name).absolute()) if cross and installed else None
+    )
     assert ("not installed" in caplog.text) is (cross and not installed)
 
 
@@ -406,3 +434,14 @@ def test_an_older_value_of_one_source_that_is_right_for_another():
     old, new = _sources(*commands), _sources(*commands)
     old.build_options = [BuildOption("sanitizer", "address", abi_relevant=True)]
     assert _changes(old, new) == {}
+
+
+def test_clang22_vptr_is_separate_from_undefined():
+    before = _build("clang++-19 -fsanitize=undefined")
+    after = _build("clang++-22 -fsanitize=undefined")
+    assert _changes(before, after)["sanitizer"] == ("undefined", "undefined,-vptr")
+    for flags in ("-fsanitize=undefined,vptr", "-fsanitize=vptr -fsanitize=undefined"):
+        assert "sanitizer" not in _changes(before, _build(f"clang++-22 {flags}"))
+    assert "sanitizer" not in _changes(
+        after, _build("clang++-22 -fsanitize=undefined -fno-sanitize=vptr")
+    )

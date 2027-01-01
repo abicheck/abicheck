@@ -55,7 +55,9 @@ __all__ = [
 # ``_ZNKSt4hashI6MyTypeEclERKS0_``, with no ``ZZ`` local-name opener).
 _USER_SPECIALIZABLE_STD_MEMBER_RE = re.compile(
     r"^_Z(?:GV)?N[rVK]{0,3}[RO]?(?:St|3std)"
-    r"(?:\d+__[A-Za-z0-9_]+?)?"
+    # Like _USER_SPECIALIZABLE_STD_TEMPLATE_RE, consume just the version
+    # namespace. A nested char_traits argument does not own std::__1::__tree.
+    "(?:" + "|".join(f"{n}__[A-Za-z0-9_]{{{n - 2}}}" for n in range(3, 32)) + ")?"
     r"(?:4hash|4less|7greater|8equal_to|12not_equal_to|10less_equal|"
     r"13greater_equal|11char_traits|14numeric_limits|15iterator_traits|"
     r"14default_delete|9formatter|4swap|10tuple_size|11common_type)I"

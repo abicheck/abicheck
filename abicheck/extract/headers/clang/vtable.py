@@ -200,6 +200,7 @@ from typing import Any
 from ....model.signature_normalization import canonicalize_function_signature_param_type
 from .ast_inner import ast_inner
 from .base_resolution import BaseResolver, resolver_for
+from .symbol_spelling import undecorated_symbol
 from .trailing_return import trailing_return_arrow_end
 
 
@@ -533,7 +534,7 @@ def _collect_virtual_slots(
         if not isinstance(child, dict):
             continue
         kind = child.get("kind")
-        mangled = str(child.get("mangledName", "")) or str(child.get("name", ""))
+        mangled = undecorated_symbol(child) or str(child.get("name", ""))
         if not mangled:
             continue
         sig_or_none: _Signature | None

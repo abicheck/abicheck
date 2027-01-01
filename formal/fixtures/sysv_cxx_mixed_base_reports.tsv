@@ -1,0 +1,15 @@
+shared-ordered	L1	NO_CHANGE
+shared-ordered	L2	NO_CHANGE
+shared-swapped	L1	BREAKING	type_field_offset_changed	Layout	tail	32	64	Field offset changed: Layout::tail (32 → 64 bits)
+shared-swapped	L1	BREAKING	base_class_offset_changed	Layout		32	0	Base class 'Empty' moved within 'Layout' (32 → 0 bits). Existing binaries can use the old `this`-pointer adjustment and address the wrong base subobject.
+shared-swapped	L1	BREAKING	base_class_offset_changed	Layout		0	32	Base class 'Carrier' moved within 'Layout' (0 → 32 bits). Existing binaries can use the old `this`-pointer adjustment and address the wrong base subobject.
+shared-swapped	L1	BREAKING	base_class_position_changed	Layout		['Carrier', 'Empty']	['Empty', 'Carrier']	Base class order changed: Layout.
+shared-swapped	L2	BREAKING	type_field_offset_changed	Layout	tail	32	64	Field offset changed: Layout::tail (32 → 64 bits)
+shared-swapped	L2	BREAKING	base_class_offset_changed	Layout		32	0	Base class 'Empty' moved within 'Layout' (32 → 0 bits). Existing binaries can use the old `this`-pointer adjustment and address the wrong base subobject.
+shared-swapped	L2	BREAKING	base_class_offset_changed	Layout		0	32	Base class 'Carrier' moved within 'Layout' (0 → 32 bits). Existing binaries can use the old `this`-pointer adjustment and address the wrong base subobject.
+shared-swapped	L2	BREAKING	tail_padding_reuse_changed	Layout		64	96	'Layout' data size changed (64 → 96 bits) while sizeof stayed 128 bits. A derived class may reuse this type's tail padding, so a derived layout can shift even though sizeof is unchanged.
+shared-swapped	L2	BREAKING	base_class_position_changed	Layout		['Carrier', 'Empty']	['Empty', 'Carrier']	Base class order changed: Layout.
+distinct-ordered	L1	NO_CHANGE
+distinct-ordered	L2	NO_CHANGE
+distinct-swapped	L1	COMPATIBLE	base_class_position_changed	Layout		['Carrier', 'Empty']	['Empty', 'Carrier']	Base class order changed: Layout. Every member and every base a client can use keeps its offset, so existing binaries are unaffected.
+distinct-swapped	L2	COMPATIBLE	base_class_position_changed	Layout		['Carrier', 'Empty']	['Empty', 'Carrier']	Base class order changed: Layout. Every member and every base a client can use keeps its offset, so existing binaries are unaffected.

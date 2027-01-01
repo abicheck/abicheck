@@ -82,6 +82,7 @@ from .elf_object_alias_fact import (
     ELF_TLS_ALIAS_GROUPS,
     ELF_VERSIONED_OBJECT_ALIAS_GROUPS,
     ELF_WEAK_OBJECT_ALIAS_GROUPS,
+    MACHO_DATA_EXPORT_GROUPS,
 )
 from .extension_fact_types import ExtensionFact, ExtensionFactRegistry, ReaderSemantics
 from .fact_payload_validation import validated_str_map
@@ -120,6 +121,7 @@ __all__ = [
     "CLASS_TEMPLATE_MIN_ARGS",
     "CXX_CONCEPT_HEADER_SCAN",
     "EXPORT_READ",
+    "MACHO_DATA_EXPORT_GROUPS",
     "MACHO_OBJECT_SIZES",
     "ELF_RDI_LOAD32_OFFSETS",
     "ELF_SYSV_RETURN_STATES",
@@ -760,6 +762,7 @@ EXTENSION_FACTS = ExtensionFactRegistry(
         DWARF_QUALIFIED_MEMBER_TYPES,
         DWARF_VECTOR_PLACES,
         DWARF_SYSV_ENTRY_CARRIERS,
+        MACHO_DATA_EXPORT_GROUPS,
         MACHO_OBJECT_SIZES,
         NOEXCEPT_UNOBSERVED,
         CALLBACK_NOEXCEPT_SPECS,

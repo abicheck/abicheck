@@ -345,3 +345,126 @@ def row (f : Fixture) : String :=
     locations.map (fun words => String.intercalate "+" (words.map slotLabel)))
 
 end AbiLean.SysvCxxInvisibleCall
+
+namespace AbiLean.SysvCxxInvisibleCall
+open SysvCallAllocation
+
+/- A matched SysV by-value slot with the same record identity, under
+   consistent header and complete DWARF facts. Trivial means the two
+   eightbytes of mixed. Nontrivial means one invisible address. -/
+namespace TraitPair
+
+structure Side where
+  dwarf : Bool
+  header : Bool
+  deriving DecidableEq
+
+def observed (e : Side) := e.dwarf || e.header
+
+def width (s : State) (indirect : Bool) :=
+  (step s (parameter indirect mixed)).1.length
+
+theorem width_exact (s : State) (indirect : Bool) :
+    width s indirect = if indirect then 1 else 2 := by
+  cases indirect <;> simp [width, parameter, mixed_classification, step] <;>
+    split <;> simp [registers, words, stackSlots]
+
+theorem visible (s t : State) (a b : Bool) :
+    width s a ≠ width t b ↔ a ≠ b := by
+  rw [width_exact, width_exact]
+  cases a <;> cases b <;> decide
+
+inductive Route
+  | missing | debug | declaration
+  deriving DecidableEq
+
+def route (l r : Side) : Route :=
+  if l.dwarf && r.dwarf then .debug
+  else if observed l && observed r then .declaration
+  else .missing
+
+def sample : Route → Side × Side
+  | .missing => (⟨false, false⟩, ⟨false, false⟩)
+  | .debug => (⟨true, false⟩, ⟨true, false⟩)
+  | .declaration => (⟨false, true⟩, ⟨false, true⟩)
+
+theorem covers (l r : Side) :
+    let pair := sample (route l r)
+    route pair.1 pair.2 = route l r := by
+  generalize route l r = k
+  cases k <;> rfl
+
+def operand (i : Nat) (indirect : Bool) :=
+  s!"p{i}:" ++ if indirect then "nontrivial" else "trivial"
+
+abbrev Finding := String × String × String × String × String
+
+/-- The verdict contributed by this slot. Other changes in the same
+    report (including missing DWARF) are outside this projection. -/
+def report (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) : Bool × Option Finding :=
+  let x := operand i a
+  let y := operand i b
+  if width s a = width t b then (false, none)
+  else match route l r with
+    | .missing => (false, none)
+    | .debug => (true, some ("value_abi_trait_changed", sym, x, y,
+        s!"DWARF value-ABI trait changed: {sym} ({x} → {y})"))
+    | .declaration => (true, some ("value_abi_trait_changed", sym, x, y,
+        s!"C++ by-value parameter passing changed for {name}: {x} → {y}"))
+
+theorem reduction (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) :
+    let pair := sample (route l r)
+    report sym name i s t a b l r =
+      report sym name i (entry false false) (entry false false) a b pair.1 pair.2 := by
+  simp only [report, width_exact, covers]
+
+theorem requires_both (sym name : String) (i : Nat) (s t : State) (a b : Bool)
+    (l r : Side) :
+    (report sym name i s t a b l r).1 = true ↔
+      a ≠ b ∧ observed l = true ∧ observed r = true := by
+  simp only [report, width_exact]
+  rcases l with ⟨ld, lh⟩
+  rcases r with ⟨rd, rh⟩
+  cases a <;> cases b <;> cases ld <;> cases lh <;> cases rd <;> cases rh <;>
+    simp [route, observed]
+
+end TraitPair
+end AbiLean.SysvCxxInvisibleCall
+
+namespace AbiLean.SysvCxxInvisibleCall.TraitPair
+
+/-- Keep the original symbol and explicit parameter index. A hidden result
+    pointer is not an explicit argument. Only the relative transport trace
+    can be reused when the number of prefix arguments changes. -/
+theorem prefixed_report (sym : String) (args : List SysvVectorStack.MixedInput)
+    (l r : Side) :
+    let s := (SysvVectorStack.allocateMixed ⟨entry false false, 2⟩ args).2.args
+    let sides := sample (route l r)
+    pressureKey false false false s ∈ basis.map key ∧
+    pressureKey false true false s ∈ basis.map key ∧
+    report sym sym args.length s s false true l r =
+      report sym sym args.length (entry false false) (entry false false)
+        false true sides.1 sides.2 := by
+  exact ⟨mixed_prefix_basis false false false args,
+    mixed_prefix_basis false true false args, reduction ..⟩
+
+def scalarPrefix (g f : Nat) : List SysvVectorStack.MixedInput :=
+  List.replicate g (.packed (.scalar .int)) ++
+  List.replicate f (.packed (.scalar .fp)) ++ [.extended .scalar]
+
+theorem parameter_index (g f : Nat) : (scalarPrefix g f).length = g + f + 1 := by
+  simp [scalarPrefix, Nat.add_assoc]
+
+def pressures := (List.range 7 ++ [9, 10]).flatMap fun g =>
+  (List.range 9).map fun f => (g, f)
+
+theorem pressure_count : pressures.length = 81 := by decide
+
+theorem pressure_coverage (g f : Nat) (hg : g ≤ 6 ∨ g = 9 ∨ g = 10) (hf : f ≤ 8) :
+    (g, f) ∈ pressures := by
+  simp only [pressures, List.mem_flatMap]
+  exact ⟨g, by simp; omega, List.mem_map.mpr ⟨f, List.mem_range.mpr (by omega), rfl⟩⟩
+
+end AbiLean.SysvCxxInvisibleCall.TraitPair

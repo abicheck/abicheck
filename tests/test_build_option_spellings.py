@@ -27,6 +27,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import warnings
 from pathlib import Path
 
@@ -571,7 +572,8 @@ def test_a_parse_without_omp_h_drops_the_macro_and_says_so(monkeypatch):
 
 def _macros(cc: str, *flags: str) -> set[str]:
     run = subprocess.run(
-        [cc, *flags, "-dM", "-E", "-xc++", "/dev/null"],
+        [cc, *flags, "-dM", "-E", "-xc++", "-"],
+        input="",
         capture_output=True,
         text=True,
         check=True,
@@ -621,15 +623,25 @@ def test_openmp_state_matches_icpx():
 )
 def test_a_cpu_newer_than_the_header_compiler_keeps_its_vector_width(cpu):
     """The stand-in is accepted, and defines nothing the real processor lacks."""
+    target = ["--target=x86_64-linux-gnu"] if sys.platform == "darwin" else []
+    original = [f"-march={cpu}", *target, "-mno-avx512vnni", "-mno-aes"]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        command = known_target_cpu([f"-march={cpu}", "-mno-avx512vnni"], "g++")
+        command = known_target_cpu(original.copy(), "g++")
     macros = _macros("g++", *command)
     if command[0] != f"-march={cpu}":
         assert [f"-march={cpu}" in str(w.message) for w in caught] == [True]
     has = {m.split()[1] for m in macros}
     assert ("__AVX512F__" in has) is (cpu != "arrowlake")
-    assert "__AVX2__" in has and "__AVX512VNNI__" not in has
+    assert "__AVX2__" in has and "__AES__" not in has
+    assert command[-2:] == original[-2:]
+    if command[0] == original[0]:
+        # A compiler accepting Diamond Rapids can enable VNNI through AVX10.
+        # Preserve its exact driver semantics for a natively known CPU.
+        assert command == original
+        assert macros == _macros("g++", *original)
+    else:
+        assert "__AVX512VNNI__" not in has
 
 
 def test_a_known_cpu_is_never_replaced():
@@ -671,6 +683,23 @@ extern "C" unsigned long packet_size(const Packet *);
 )
 def test_layout_behind_a_build_option_is_compared(tmp_path, flags, verdict, option):
     """The public workflow: two real builds of one source, compared with build data."""
+    driver = ["g++"]
+    header_options = []
+    if sys.platform == "darwin":
+        from tests._elf_capability import (
+            freestanding_dso_driver,
+            freestanding_header_options,
+            macos_openmp_compiler,
+        )
+
+        if "-fopenmp" in flags:
+            # Apple's g++ lacks OpenMP. Use the GNU driver on both sides,
+            # including its real omp.h in the CastXML compiler probe.
+            driver = [macos_openmp_compiler()]
+            header_options = ["--set", f"compile.compiler={driver[0]}"]
+        elif flags[0].startswith("-m"):
+            driver = freestanding_dso_driver()
+            header_options = freestanding_header_options()
     for side, extra in (("old", []), ("new", flags)):
         root = tmp_path / side
         root.mkdir()
@@ -679,13 +708,16 @@ def test_layout_behind_a_build_option_is_compared(tmp_path, flags, verdict, opti
             '#include "p.h"\n'
             "unsigned long packet_size(const Packet *p) { return sizeof *p; }\n"
         )
-        command = ["g++", "-shared", "-fPIC", *extra, "p.cpp", "-o", "libp.so"]
+        command = [*driver, "-shared", "-fPIC", *extra, "p.cpp", "-o", "libp.so"]
         subprocess.run(command, cwd=root, check=True)
         entry = {"directory": str(root), "file": "p.cpp", "arguments": command}
         (root / "compile_commands.json").write_text(json.dumps([entry]))
         dump = "dump libp.so -H p.h --build-info . --depth build -o s.json"
         subprocess.run(
-            abicheck_command(*dump.split()), cwd=root, check=True, capture_output=True
+            abicheck_command(*dump.split(), *header_options),
+            cwd=root,
+            check=True,
+            capture_output=True,
         )
     snapshots = [tmp_path / "old" / "s.json", tmp_path / "new" / "s.json"]
     run = subprocess.run(

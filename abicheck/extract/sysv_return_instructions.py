@@ -14,12 +14,12 @@ _ENDBR64 = b"\xf3\x0f\x1e\xfa"
 @dataclass
 class _Machine:
     rsp: int = 0
-    rbx_changed: bool = False
+    changed: ReturnState = ReturnState(0)
     df: bool = False
     mxcsr: int = 0
     x87: int = 0
     # Each cell represents the entry value of its named register XOR a mask,
-    # except RBX, where zero/nonzero tracks whether its entry value was lost.
+    # except for GPRs, where zero/nonzero tracks whether its entry value was lost.
     saved: dict[int, tuple[int, str, int]] = field(default_factory=dict)
 
     def store(self, offset: int, width: int, register: str, value: int) -> None:
@@ -33,9 +33,7 @@ class _Machine:
         return cell[2] if cell is not None and cell[:2] == (width, register) else None
 
     def observe(self, pop_bytes: int) -> ReturnState:
-        out = ReturnState(0)
-        if self.rbx_changed:
-            out |= ReturnState.RBX
+        out = self.changed
         if pop_bytes:
             out |= ReturnState.RSP
         if self.mxcsr & 0xFFC0:
@@ -104,36 +102,82 @@ def _xor_control_word(code: bytes, state: _Machine) -> int | None:
     return end
 
 
+# Register numbers are the three encoding bits plus the REX extension.
+_GPRS = {
+    3: ReturnState.RBX,
+    5: ReturnState.RBP,
+    12: ReturnState.R12,
+    13: ReturnState.R13,
+    14: ReturnState.R14,
+    15: ReturnState.R15,
+}
+_GPR_START = {0x31, 0x33, 0x41, 0x45, 0x48, 0x4D, 0x53, 0x55, 0x5B, 0x5D, 0xBB, 0xBD}
+
+
+def _gpr_instruction(code: bytes, state: _Machine) -> int | None:
+    rex = code[0] if 0x40 <= code[0] <= 0x4F else 0
+    pos = int(bool(rex))
+    if len(code) <= pos:
+        return None
+    op = code[pos]
+    high = (rex & 1) << 3
+    if op in (0x31, 0x33):
+        # XOR r,r only. Both ModRM fields must extend to the same register.
+        if len(code) <= pos + 1 or rex not in (0, 0x48, 0x45, 0x4D):
+            return None
+        modrm = code[pos + 1]
+        low = modrm & 7
+        bit = _GPRS.get(high + low)
+        if bit is None or modrm != 0xC0 + 9 * low:
+            return None
+        state.changed |= bit
+        return pos + 2
+    bit = _GPRS.get(high + (op & 7))
+    if bit is None or rex not in (0, 0x41):
+        return None
+    if 0xB8 <= op <= 0xBF and len(code) >= pos + 5:
+        state.changed |= bit
+        return pos + 5
+    if 0x50 <= op <= 0x57:
+        state.rsp -= 8
+        state.store(state.rsp, 8, bit.name or "", int(state.changed & bit))
+    elif 0x58 <= op <= 0x5F and state.rsp <= -8:
+        saved = state.load(state.rsp, 8, bit.name or "")
+        if saved is None:
+            return None
+        state.changed = (state.changed & ~bit) | ReturnState(saved)
+        state.rsp += 8
+    else:
+        return None
+    return pos + 1
+
+
 def _instruction(code: bytes, state: _Machine) -> int | None:
+    # Legacy register PXOR and either direction of MOVQ enter MMX mode
+    # even for identical operands. No mandatory XMM prefix or memory operand.
+    if (
+        len(code) >= 3
+        and code[0] == 0x0F
+        and code[1] in (0x6F, 0x7F, 0xEF)
+        and code[2] >= 0xC0
+    ):
+        state.changed |= ReturnState.MMX
+        return 3
+    if code.startswith(b"\x0f\x77"):
+        state.changed &= ~ReturnState.MMX
+        return 2
     if code.startswith(_ENDBR64):
         return len(_ENDBR64)
     if code[0] in (0x90, 0xFC, 0xFD):
         if code[0] != 0x90:
             state.df = code[0] == 0xFD
         return 1
-    if code[:2] in (b"\x31\xdb", b"\x33\xdb") or code[:3] in (
-        b"\x48\x31\xdb",
-        b"\x48\x33\xdb",
-    ):
-        state.rbx_changed = True
-        return 3 if code[0] == 0x48 else 2
     if code[:2] in (b"\x31\xc0", b"\x33\xc0"):
         return 2
-    if len(code) >= 5 and code[0] in (0xB8, 0xBB):
-        if code[0] == 0xBB:
-            state.rbx_changed = True
+    if len(code) >= 5 and code[0] == 0xB8:
         return 5
-    if code[0] == 0x53:
-        state.rsp -= 8
-        state.store(state.rsp, 8, "rbx", int(state.rbx_changed))
-        return 1
-    if code[0] == 0x5B and state.rsp <= -8:
-        value = state.load(state.rsp, 8, "rbx")
-        if value is None:
-            return None
-        state.rbx_changed = bool(value)
-        state.rsp += 8
-        return 1
+    if code[0] in _GPR_START and code[:2] not in (b"\x48\x83", b"\x48\x81"):
+        return _gpr_instruction(code, state)
     if (
         len(code) >= 4
         and code[:2] in (b"\x48\x83", b"\x48\x81")

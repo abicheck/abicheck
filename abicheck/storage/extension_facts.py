@@ -35,7 +35,9 @@ from .dwarf_layout_facts import MEMBER_FACTS
 from .elf_access_facts import apply_elf_access_facts, sync_elf_access_facts
 from .elf_object_alias_fact import (
     apply_elf_storage_alias_facts,
+    apply_macho_data_groups,
     sync_elf_storage_alias_facts,
+    sync_macho_data_groups,
 )
 from .extension_fact_catalog import (
     BINARY_PURITY,
@@ -43,7 +45,6 @@ from .extension_fact_catalog import (
     CU_STACK_PROTECTOR,
     CXX_CONCEPT_HEADER_SCAN,
     CXX_TEMPLATE_DEFAULTS,
-    ELF_RTTI_ACCESS,
     ELF_VTT_ENTRIES,
     EXPORT_READ,
     EXTENSION_FACTS,
@@ -370,11 +371,13 @@ def sync_model_extension_facts(snap: Any) -> None:
     sync_standalone_modules(snap, write_extension_fact)
     write = partial(write_extension_fact, snap)
     drop = partial(_drop_extension_fact, snap)
-    elf = _platform_blocks(snap).get("elf")
-    if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
+    blocks = _platform_blocks(snap) if _blocked_reason(snap, "binary") is None else {}
+    if (elf := blocks.get("elf")) is not None:
         sync_elf_access_facts(elf, write, drop)
         sync_elf_storage_alias_facts(elf, write, drop)
         sync_sycl_elf_facts(elf, write, drop)
+    if (macho := blocks.get("macho")) is not None:
+        sync_macho_data_groups(macho, write, drop)
     sync_vtt_entries_fact(snap)
     _sync_binary_sha256(snap)
     _sync_typedef_origins(snap)
@@ -678,11 +681,13 @@ def apply_model_extension_facts(snap: Any) -> None:
         read_extension_fact,
         binary_blocked=_blocked_reason(snap, "binary") is not None,
     )
-    elf = _platform_blocks(snap).get("elf")
-    if elf is not None and _blocked_reason(snap, ELF_RTTI_ACCESS.section) is None:
+    blocks = _platform_blocks(snap) if _blocked_reason(snap, "binary") is None else {}
+    if (elf := blocks.get("elf")) is not None:
         apply_elf_access_facts(elf, lambda f: read_extension_fact(snap, f))
         apply_elf_storage_alias_facts(elf, lambda f: read_extension_fact(snap, f))
         apply_sycl_elf_facts(elf, lambda f: read_extension_fact(snap, f))
+    if (macho := blocks.get("macho")) is not None:
+        apply_macho_data_groups(macho, lambda f: read_extension_fact(snap, f))
     apply_vtt_entries_fact(snap)
     _apply_binary_sha256(snap)
     _apply_header_tables(snap)

@@ -54,6 +54,9 @@ from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.dotted_version import parse_dotted_numeric_version
 from ..model.elf_facts import ElfMetadata, SymbolBinding
+from ..model.export_index import build_raw_export_index_from_macho, platform_export_read
+from ..model.export_read import ExportReadState
+from ..model.macho_facts import MachoMetadata, macho_export_linkage
 
 __all__ = [
     "COALESCED_COPY_REASON",
@@ -98,6 +101,15 @@ def _bindings(elf: ElfMetadata | None) -> dict[str, set[SymbolBinding]]:
     for sym in elf.symbols if elf is not None else ():
         out.setdefault(sym.name, set()).add(sym.binding)
     return out
+
+
+def _apple_bindings(meta: MachoMetadata) -> dict[str, set[SymbolBinding]]:
+    # A conflicting definition must veto coalescing even if the other
+    # library has only a weak definition under the same name.
+    return {
+        name: {binding if binding is not None else SymbolBinding.GLOBAL}
+        for name, binding in macho_export_linkage(meta.exports).items()
+    }
 
 
 def _is_coalesced_copy(
@@ -152,20 +164,33 @@ def demote_toolchain_rebuild_drift(
     old_elf: ElfMetadata | None,
     new_elf: ElfMetadata | None,
     is_dependency_owned: Callable[[str], bool],
+    *,
+    old_macho: MachoMetadata | None = None,
+    new_macho: MachoMetadata | None = None,
 ) -> list[Change]:
     """Apply both rules to *changes*; mutates and returns it. A finding a
     prior rule already modulated is left alone."""
-    if old_elf is None or new_elf is None:
+    if old_elf is not None and new_elf is not None:
+        sides = (_bindings(old_elf), _bindings(new_elf))
+    elif old_macho is not None and new_macho is not None:
+        for meta in (old_macho, new_macho):
+            index = build_raw_export_index_from_macho(meta)
+            if platform_export_read(meta, index) != ExportReadState.COMPLETE:
+                return changes
+        sides = (_apple_bindings(old_macho), _apple_bindings(new_macho))
+    else:
         return changes
-    sides = (_bindings(old_elf), _bindings(new_elf))
     for change in changes:
         if change.effective_verdict is not None or not change.symbol:
             continue
         if change.kind in _EXPORT_PRESENCE_KINDS:
             if _is_coalesced_copy(change.symbol, sides, is_dependency_owned):
                 _demote(change, COALESCED_COPY_RULE, COALESCED_COPY_REASON)
-        elif change.kind is ChangeKind.IMPORTED_SYMBOL_ADDED and _import_covered(
-            change.symbol, old_elf, new_elf
+        elif (
+            change.kind is ChangeKind.IMPORTED_SYMBOL_ADDED
+            and old_elf is not None
+            and new_elf is not None
+            and _import_covered(change.symbol, old_elf, new_elf)
         ):
             _demote(change, COVERED_IMPORT_RULE, COVERED_IMPORT_REASON)
     return changes
