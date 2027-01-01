@@ -73,7 +73,8 @@ private theorem last {s t : Cpu} (atS : run app words cpu n start = some s)
   contradiction
 
 theorem Trap.unique (a : Trap app left bl words cpu policy start pc addr k why)
-    (b : Trap app left bl words cpu policy start pc' addr' l why') :
+    {image : Image} {bias : Nat}
+    (b : Trap app image bias words cpu policy start pc' addr' l why') :
     pc = pc' ∧ addr = addr' ∧ k = l ∧ why = why' := by
   obtain ⟨n,r,_,seen,stop,_,⟨_,before,hit⟩,rfl,rfl⟩ := a
   obtain ⟨m,s,_,other,halt,_,⟨_,earlier,miss⟩,rfl,rfl⟩ := b
