@@ -1,3 +1,4 @@
+import AbiLean.ApiVariants.BitUnits
 import AbiLean.ApiBasis
 import AbiLean.ApiVariants.Objects
 import AbiLean.ApiVariants.Scope
@@ -34,7 +35,10 @@ def Case.outcome (c : Case) : Option Outcome := do
   else
     let bare ← namedIn c.cxx c.type
     let other ← if c.newType = "-" then some bare else namedIn c.cxx c.newType
-    if c.construct = "struct" || c.construct = "union" then c.record bare other
+    if c.construct = "struct" || c.construct = "union" then
+      match BitUnits.edit c.edit with
+      | some (x,y) => some (BitUnits.outcome x y)
+      | none => c.record bare other
     else
       let a ← place c.position bare
       let b ← place c.position other

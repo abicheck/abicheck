@@ -17,6 +17,7 @@ from .call_axis_shadow import abi_of, passes_nontrivial_by_reference
 from .callback_value_convention import callback_value_changes
 from .deleted_argument import deleted_argument_change
 from .export_names import default_export_names
+from .mixed_bit_fields import mixed_bit_field_changes
 
 
 def _debug_parameter(snap: AbiSnapshot, symbol: str, index: int) -> bool | None:
@@ -63,7 +64,7 @@ def asymmetric_parameter_changes(old: AbiSnapshot, new: AbiSnapshot) -> list[Cha
         or new.unreadable_sections
     ):
         return []
-    return value_parameter_changes(
+    return mixed_bit_field_changes(old, new) + value_parameter_changes(
         old, new, old.function_map, new.function_map, mixed_only=True
     )
 

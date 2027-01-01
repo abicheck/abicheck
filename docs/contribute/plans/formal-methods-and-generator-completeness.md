@@ -247,9 +247,9 @@ listed row and all earlier results still hold.
 
 | Stage | Additional rows | Cumulative recorded passes | Classes with all variants passing |
 | --- | ---: | ---: | ---: |
-| Current receipts | 0 | 18,651 | 297 |
-| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 18,692 | 308 |
-| Verify structure layouts, widths and access rules | 405 | 19,097 | 317 |
+| Current receipts | 0 | 18,927 | 303 |
+| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 18,968 | 314 |
+| Verify structure layouts, widths and access rules | 129 | 19,097 | 317 |
 | Cover C++ special member selection and deletion | 350 | 19,447 | 326 |
 | Cover template selection and integration | 336 | 19,783 | 326 |
 | Finish other unmodeled rows with no detected conflict | 2,089 | 21,872 | 367 |

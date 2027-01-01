@@ -19,14 +19,29 @@
   "instances": 46,
   "open": {}
  },
+ "struct/bitfield_barrier_absorbed": {
+  "digest": "31c0d77e17f78ba6",
+  "instances": 49,
+  "open": {}
+ },
+ "struct/bitfield_barrier_shifts": {
+  "digest": "6fe941997ccaa6ee",
+  "instances": 49,
+  "open": {}
+ },
  "struct/bitfield_to_field": {
-  "digest": "a56065f1e1b52a42",
-  "instances": 6,
+  "digest": "1e8cde8735b9120a",
+  "instances": 49,
   "open": {}
  },
  "struct/bitfield_width_absorbed": {
-  "digest": "e1567f0961a938ed",
-  "instances": 6,
+  "digest": "dac467a5c530db9c",
+  "instances": 49,
+  "open": {}
+ },
+ "struct/bitfield_width_shifts": {
+  "digest": "0c7cba1a9f15dac6",
+  "instances": 49,
   "open": {}
  },
  "struct/declaration_text_only": {
@@ -35,8 +50,8 @@
   "open": {}
  },
  "struct/field_to_bitfield": {
-  "digest": "799b043ddf1e9a46",
-  "instances": 6,
+  "digest": "e51a8550c002db12",
+  "instances": 49,
   "open": {}
  },
  "struct/flexible_array_change": {

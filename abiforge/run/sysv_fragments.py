@@ -224,6 +224,22 @@ def bounded_fragments(
             "remaining": "verify final ELF note extraction and DWARF lowering, determine actual enforcement separately",
         }
     )
+    result.append(
+        {
+            "rule": "L3×C1 unsigned allocation units after a byte array",
+            "anchors": "AMD64 §3.1.2 bit-unit and §3.2.3 merge-fields",
+            "effect": "a moved bit-field changes the word decoded from a by-value record",
+            "slots": "representation+argument",
+            "theorem": "ApiVariants.BitUnits.access_exact + SysvBitUnits.breaking_iff + preserves + covered + minimum + evidence",
+            "native": "tests/test_sysv_bit_units.py::test_bit_unit_reports + test_mixed_unit_reports + test_erasing_either_unit_layout",
+            "diagnostic": "field_bitfield_changed + type_field_offset_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"],["old.headers","new.DWARF"],["old.DWARF","new.headers"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove extraction and calling sequence refinement, extend mixed evidence beyond direct named parameters",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result

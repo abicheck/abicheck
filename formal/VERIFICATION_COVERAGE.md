@@ -195,8 +195,8 @@ exhibits a missing infinite behavior with no finite separating prefix.
 [The general contract](COVERAGE_BOUNDARY.md) distinguishes this boundary
 from the information needed for one verdict and from finite testability.
 
-For the current registry the 3,786 rows without a recorded pass split
-into 41 open comparisons, 3,180 unmodeled rows without a detected
+For the current registry the 3,510 rows without a recorded pass split
+into 41 open comparisons, 2,904 unmodeled rows without a detected
 schedule conflict, and 565 conflicts. If all nonconflicting rows pass
 with the denominator fixed, the ceiling **without resolving conflicts**
 is 21,872 of 22,437 variants and 367 of 405 classes. This conditional
@@ -254,18 +254,18 @@ certifies a whole source class.
 
 | Language | Basis classes | Basis edits | Scheduled variants | Generated | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C | 98 | 113 | 4,457 | 3,467 | 3,467 (77.8%) | 3,464 | 3 | 565 |
-| C++ | 313 | 367 | 17,980 | 15,225 | 15,225 (84.7%) | 15,187 | 38 | 0 |
-| Union | 405 | 480 | 22,437 | 18,692 | 18,692 (83.3%) | 18,651 | 41 | 565 |
+| C | 98 | 113 | 4,457 | 3,557 | 3,557 (79.8%) | 3,554 | 3 | 565 |
+| C++ | 313 | 367 | 17,980 | 15,411 | 15,411 (85.7%) | 15,373 | 38 | 0 |
+| Union | 405 | 480 | 22,437 | 18,968 | 18,968 (84.5%) | 18,927 | 41 | 565 |
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
-* **All scheduled variants of a class.** 308 of 405 classes
+* **All scheduled variants of a class.** 314 of 405 classes
   have a model outcome for every scheduled variant.
-  In 297 classes every variant also has a recorded pass.
-* **Generator backlog.** Of 3,745 variants without a generator,
+  In 303 classes every variant also has a recorded pass.
+* **Generator backlog.** Of 3,469 variants without a generator,
   565 conflict with the baseline schedule and
-  3,180 have no recorded schedule conflict.
+  2,904 have no recorded schedule conflict.
   0 generated variants lack a Lean outcome and
   0 lack a recorded comparison.
 * **Interacting pairs.** Of 36,075 registered class pairs,

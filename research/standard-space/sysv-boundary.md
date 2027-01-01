@@ -330,6 +330,7 @@ No complete family or unrestricted interaction is certified yet.
 | [CET loss and RDI width](sysv-integer-excess.md#independent-cet-delta) | 52 | 117 | 12 | 12 | 12 | 12 |
 | [All final CET masks and RDI width](sysv-integer-excess.md#all-final-cet-masks) | 52 | 117 | 13 | 13 | 13 | 13 |
 | [Contextual return summaries](sysv-return-bound.md#combining-return-components) | 52 | 169 | 13 | 13 | 13 | 13 |
+| [Unsigned bit-field allocation units](sysv-bit-units.md) | 52 | 169 | 14 | 14 | 14 | 14 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.

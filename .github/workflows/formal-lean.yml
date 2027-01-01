@@ -70,6 +70,7 @@ on:
       - 'tests/_joint_return.py'
       - 'tests/test_sysv_mode_bytes.py'
       - 'tests/test_sysv_bit_sign*.py'
+      - 'tests/test_sysv_bit_units.py'
       - 'tests/test_sysv_integer_excess.py'
       - 'tests/test_sysv_vtt_virtual_thunk.py'
       - 'tests/_sysv_contextual_*.py'
@@ -282,6 +283,8 @@ jobs:
           diff -u ../fixtures/sysv_mode_bytes.tsv "$RUNNER_TEMP/sysv_mode_bytes.tsv"
           lake env lean --run SysvBitSignExport.lean > "$RUNNER_TEMP/sysv_bit_sign.tsv"
           diff -u ../fixtures/sysv_bit_sign.tsv "$RUNNER_TEMP/sysv_bit_sign.tsv"
+          lake env lean --run SysvBitUnitsExport.lean > "$RUNNER_TEMP/sysv_bit_units.tsv"
+          diff -u ../fixtures/sysv_bit_units.tsv "$RUNNER_TEMP/sysv_bit_units.tsv"
           lake env lean --run SysvIntegerExcessExport.lean > "$RUNNER_TEMP/sysv_integer_excess.tsv"
           diff -u ../fixtures/sysv_integer_excess.tsv "$RUNNER_TEMP/sysv_integer_excess.tsv"
           lake env lean --run SysvIntegerCetExport.lean > "$RUNNER_TEMP/sysv_integer_cet.tsv"
@@ -1949,7 +1952,7 @@ jobs:
           ABICHECK_MIN_EXECUTED: "139"
         run: |
           export PATH="/usr/lib/llvm-19/bin:$PATH"
-          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py tests/test_sysv_mode_bytes.py tests/test_sysv_bit_sign*.py tests/test_sysv_integer_excess.py tests/test_sysv_vtt_virtual_thunk.py
+          python -m pytest -n 3 -q tests/test_sysv_contextual_elf.py tests/test_sysv_contextual_source.py tests/test_sysv_contextual_verdicts.py tests/test_sysv_boundary_witnesses.py tests/test_sysv_mode_bytes.py tests/test_sysv_bit_sign*.py tests/test_sysv_bit_units.py tests/test_sysv_integer_excess.py tests/test_sysv_vtt_virtual_thunk.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: ${{ !cancelled() && matrix.backend == 'clang' }}
         with:

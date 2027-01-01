@@ -63,12 +63,6 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
         "member_access_change",
         "pointee_rename",
         "record_triviality_change",
-        "field_to_bitfield",
-        "bitfield_to_field",
-        "bitfield_width_absorbed",
-        "bitfield_width_shifts",
-        "bitfield_barrier_absorbed",
-        "bitfield_barrier_shifts",
     ),
     "function": ("calling_convention_change",),
     "method": (
