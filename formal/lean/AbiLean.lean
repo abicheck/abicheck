@@ -162,6 +162,14 @@ import AbiLean.ElfReader
 import AbiLean.ElfProjection
 import AbiLean.ElfImages
 import AbiLean.ElfWitness
+import AbiLean.DsoLoad
+import AbiLean.DsoTables
+import AbiLean.DsoCall
+import AbiLean.DsoProjection
+import AbiLean.DsoCertificate
+import AbiLean.DsoImages
+import AbiLean.DsoWitness
+import AbiLean.DsoCompleteness
 import AbiLean.SysvCxxGuardAbortWaiter
 import AbiLean.SysvCxxGuardConcurrentPlt
 import AbiLean.SysvCxxGuardContention
