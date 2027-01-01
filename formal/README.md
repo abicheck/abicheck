@@ -129,6 +129,12 @@ the last effective change between any two probes at one address.
 [LifetimeStream](lean/AbiLean/LifetimeStream.lean) separates a changed
 answer from the absence of the next probe on an infinite schedule.
 
+**Can two working builds fail when mixed?** [Record replacement](RECORD_REPLACEMENT.md)
+proves the outcome for an old executable and a new library from separate
+checks of their own source and ELF artifacts. It distinguishes loading
+from value preservation and gives sharp test counts for distinguishing
+integer positions.
+
 **Which clients cover an old header?** [Direct field reads](HEADER_SOURCE.md)
 start with source bytes. Lean checks grammar, binding and initialization,
 locates the first failure and constructs a complete suite per old header.
@@ -170,6 +176,7 @@ bash ../experiments/lifetime_kernel.sh --reuse-origin
 bash ../experiments/timed_kernel.sh --reuse-lifetime
 bash ../experiments/coverage_kernel.sh
 bash ../experiments/header_kernel.sh
+bash ../experiments/record_kernel.sh
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
@@ -196,6 +203,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`RECORD_REPLACEMENT.md`](RECORD_REPLACEMENT.md) | LP64 layout, object bytes and displacements, matched and mixed builds, exact position test counts |
 | [`HEADER_SOURCE.md`](HEADER_SOURCE.md) | Source bytes, a complete per-header client suite, first failing selections and the information lost by exit status |
 | [`COVERAGE_BOUNDARY.md`](COVERAGE_BOUNDARY.md) | Greatest domain for exact translation and local explanations, finite tests and missing infinite observations |
 | [`TIMED.md`](TIMED.md) | Complete suite for two repeated readers, Linux counterexample to cold tests and changed relocation decisions |

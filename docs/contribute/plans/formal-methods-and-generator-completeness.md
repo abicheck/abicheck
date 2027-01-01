@@ -200,19 +200,27 @@ denominator. The whole-library audit includes `Lean.ofReduceBool`. The
 
 ### Joining source and frozen binary observations
 
-1. Specify representable object sizes, nesting limits, build flags and
-   header search. Prove that every admitted input has an expansion and
-   binding matching the selected language rules. Exercise resource-limit
-   rejections separately from expression failures.
-2. Compute LP64 layouts for admitted records. Prove by field path that
-   offsets and loads select the initialized value. Include alternative
-   field orders, padding and a changed offset that preserves the source
-   result. Reject unrepresentable layouts explicitly.
-3. Export the record through a versioned library and decode a single
-   old executable. Relate the old access instructions to the old layout
-   and the replacement bytes to the new layout. Prove both observation
-   inclusions under the documented loader conditions. Keep a frozen
-   client failure with a successful rebuild as a negative control.
+The [caller-owned record proof](https://github.com/abicheck/abicheck/blob/main/formal/RECORD_REPLACEMENT.md)
+now derives all four observations for a particular source and ELF profile.
+It checks every declared type against the LP64 object-size bound and
+proves that layout agrees with initialized bytes and the selected field.
+Two matched releases give the outcome of running the old executable with
+the new library. A reorder can break a frozen read despite preserving the
+rebuilt result. Changing only the initializer demonstrates the converse.
+
+1. Extend admission to the adapter translation units. Pin header search,
+   predefined macros, nesting limits and build flags. Separate resource
+   failures from expression rejection. Require a source judgment covering
+   each selected byte sequence and every unsupported input.
+2. Add ordinary mixed-width scalar fields and tail padding. Prove that
+   each field load observes its own bytes, even when unused padding
+   differs. Include partial reads and misaligned, truncated or missing
+   storage as separate outcomes.
+3. Reverse object ownership. Export a versioned data symbol, decode the
+   old client's access to it and compose it with the new library layout.
+   Prove placement and relocation obligations with an unchanged caller
+   and a reordered provider. Include symbol interposition, copy relocations
+   and a failing control for each omitted fact.
 4. Extend the grammar one construct at a time. Start with arrays and
    designated initializers in C, then C++ bases and overload selection.
    Require an independent membership judgment, a witness for each new

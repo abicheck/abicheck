@@ -127,6 +127,8 @@ can reject a grammatical input. The model imposes no such resource bounds.
 The evidence assumes 32-bit `int`, normal execution and the stated build
 environment. No standard-wide C17 or C++17 front-end theorem follows.
 
-The next bridge must relate these declarations to concrete record layout,
-emitted accesses and an independently decoded frozen client. See the
-[acceptance criteria](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64).
+[Record replacement](RECORD_REPLACEMENT.md) adds a size guard for all
+declared types and relates sequential LP64 layout to stored bytes and
+decoded library loads for the caller-owned record case. The
+[plan](../docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+retains the separate compiler and loader obligations.

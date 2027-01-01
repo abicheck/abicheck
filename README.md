@@ -479,6 +479,12 @@ contain those seven prefixes. In a separate counterexample the ten
 cold checks pass, yet the same write before opening makes B return 6
 with one provider and 27 with the other.
 
+[From record declarations to a frozen call](formal/RECORD_REPLACEMENT.md)
+connects both headers to the initialized executable bytes and the field
+offset decoded from each shared library. On a two-int example, a reorder
+changes the frozen return from 7 to 11 while rebuilding preserves 7.
+An initializer-only edit produces the opposite result.
+
 For [direct reads from C and C++ headers](formal/HEADER_SOURCE.md),
 Lean starts with the client and both header files as bytes. For each
 old header it generates a finite set of clients that decides whether
