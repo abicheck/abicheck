@@ -213,9 +213,9 @@ the cross-component cases have been checked.
 
 | Order and scope | Existing evidence | Next proof and discriminating replay |
 | --- | --- | --- |
-| 1. Discovery and scope | Closed inventory, transitive dependency paths, distinct lookup and relocation orders | Specify filesystem and namespace choices, search paths and aliases. Derive the selected file or refusal from that environment. Replay two directories containing the same SONAME in reversed order and a missing transitive dependency. |
-| 2. Symbol and version resolution | Strong versioned imports, SysV hash and a first eligible provider | Relate GNU hash traversal, version admission, exact and default versions, weak and hidden definitions to a reference lookup relation. Show how failed admission differs from a missing definition. Include interposition by another owner. |
-| 3. Relocations and data | Two eager JUMP_SLOTs, two versioned GLOB_DATs and two RELATIVE addends. Six disjoint writes, overlapping or separate words, file and zero-filled bytes and first denial in either reader. | Derive data ownership in the presence of competing definitions. Derive permitted schedules and check the first visible write conflict. Follow with COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing as separate obligations. |
+| 1. Discovery and scope | A frozen mapping from directories and names to object IDs and bytes. The first hit wins. Reversing directories with the same SONAME can change both results and admission. | Model object reuse, aliases, namespace and path expansion, cache decisions and search errors. Compare two paths to one loaded image with two distinct images and test missing transitive dependencies. |
+| 2. Symbol and version resolution | Strong versioned imports and a first eligible definition per symbol. An earlier leaf can supply missing names. A missing required version still stops the load. | Extend to multiple earlier objects, GNU hash traversal, default versions, weak and hidden definitions. Prove agreement with independent lookup rules and check a transcript where the winning object changes on just one request. |
+| 3. Relocations and data | Two eager JUMP_SLOTs, two GLOB_DATs and two RELATIVE writes per data image. Six or eight disjoint writes after lookup. Shared bytes require the same winning provider and offset. | Prove preservation of pending metadata reads under allowed schedules. Split page policies by owner and permit changes between calls. Then handle overlapping writes, COPY, TLS, IFUNC, lazy binding, constructors and RELRO timing separately. |
 | 4. Calls and storage | Pointer argument, word reads and tail transfers. Separate SysV classifiers model registers, stack and aggregate results. | Connect actual call and return instructions to argument allocation, spills, hidden result buffers, callee saves, nested stack frames and lifetime. Compare register exhaustion with a successful control. Separate an invalid access from a changed value. |
 | 5. Itanium C++ ABI | Bounded models of virtual dispatch, member pointers, construction and exception handling | Recover the relevant object, table, adjustment and lifetime events from emitted artifacts. Compose a secondary-base thunk with a changed layout and an exception crossing a DSO. Observe handler, cleanup and return independently. |
 | 6. C and C++ source | Direct field paths in an elaborated environment and separate edit models | Prove translation from a preprocessed C fragment with bindings and compatible types first. Then cover C++ lookup, ADL, ranking, templates and implicit conversions. Keep preprocessing, dialect and flags explicit. Check rejection, a successful rebuild with changed selection, and a preserving sibling. |
@@ -261,18 +261,29 @@ can miss a change even for a known reference. The tests exercise a
 single changed byte seen twice, independent words, an earlier fault
 hiding a later difference, and exit-preserving changes to both returns.
 
-**Next loader milestone.** Introduce a second owner able to satisfy
-one or both data imports. Keep the executable and reader bytes fixed.
-Specify the filesystem, object identity, lookup scope and version rules
-independently of the parser. Compare two orders with the same SONAME
-and a control where a version mismatch stops the load before lookup.
-Derive whether the two selected addresses refer to the same mapped
-bytes from the winning definitions and placements. Reprove the joint
-return criterion and the boundary fault at both call sites. Include
-two runs with equal scalar results but different address sharing.
-Check the lookup transcript against Linux. Prove that pending
-metadata reads are unaffected by earlier writes or admit an explicit
-counterexample to snapshot lookup.
+**Competing definitions checked in Lean.** In `formal/OWNER_SELECTION.md`
+the fixed client and both readers use one required library and at most
+one earlier data provider. `OwnerCertificate` checks input coverage and
+unique observations for the admitted files. `OwnerJoint` characterizes
+attainable pairs given editable operands. `OwnerLoss` and `OwnerMinimum`
+prove that the same 30 pair and 23 exit diagnoses suffice and remain
+necessary. `OwnerRealized.no_detector` shows that identical events under
+all nine policies can hide a change in address sharing. Record both
+providers and offsets when the contract requires this distinction.
+The Linux replays check 96 deployments across two compilers and two
+languages. The C++ readers use C linkage. These checks give evidence
+about the binary profile only.
+
+**Next loader milestone.** The current proof resolves a plan before
+it permutes the writes. Define a second semantics that fetches each
+needed table entry from current memory. Derive the pending read ranges
+from program headers, dynamic entries, symbol and string tables, hash
+and version records and relocation entries. Prove that every permitted
+earlier write preserves these reads, or exhibit a decoded input where a
+live read changes the outcome. Replay an ordinary control and a boundary
+case. State whether the new condition follows from admission or removes
+inputs. Repeat the coverage, refusal and observation proofs for this
+semantics before extending the number of providers.
 
 **Order and lifetime.** `PageOrder.stable_iff` already checks whether a
 backed read is invariant under all permutations of eight-byte writes.

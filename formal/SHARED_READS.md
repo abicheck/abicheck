@@ -12,6 +12,10 @@ library. The client calls `read_a` then `read_b` and exits with
 extends the [page access model](PAGE_ACCESS.md) to a second read whose
 result can vary and whose failure can expose the first result.
 
+For two possible data providers, see [which library supplies each read](OWNER_SELECTION.md).
+There the loader chooses each definition separately. Offsets alone
+no longer tell us how many bytes the two operands share.
+
 The counts depend on what the client or tester observes.
 
 | Question | Result | Scope |

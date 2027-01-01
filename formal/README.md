@@ -12,6 +12,7 @@ measure the fraction of every possible C or C++ program covered by Lean.
 | Can the old executable still load and call a replacement library? | [Static ELF mapping](ELF_PROJECTION.md), [one versioned DSO](DSO_REPLACEMENT.md), [search and interposition](DSO_SCOPE.md), [transitive dependencies](NEEDED_GRAPH.md), [imports inside DSOs](RELAY_GRAPH.md) |
 | Can changing only a data DSO change a return even if binding and exit status agree? | [GLOB_DAT, RELATIVE and the four selected bytes](DATA_RELOCATION.md) |
 | Can a call fail after binding, and which read fails first? | [Zero-filled bytes, page permissions and precise faults](PAGE_ACCESS.md) |
+| Can the loader choose another file or resolve the two pointers in different libraries? | [Directory search and competing providers](OWNER_SELECTION.md) |
 | Can both returns vary independently? Can equal normal returns hide a fault? | [Two versioned pointers into one owner](SHARED_READS.md) |
 | Will unchanged source still compile? | [Source projection](SYSV_PROJECTION.md) and [language scenarios](../docs/contribute/plans/abiforge-formal-language-scenarios.md) |
 | Can the result change, or the second call loop after a first return? | [Placed execution and local witnesses](lean/AbiLean/RelayLocal.lean), [whole deployments](lean/AbiLean/RelayAlternatives.lean) and [limits of finite evidence](DSO_SCOPE.md#limits-of-finite-evidence) |
@@ -49,6 +50,16 @@ return. [AliasProbes](lean/AbiLean/AliasProbes.lean) recovers every mode
 from the ordinary observation and one data-page denial.
 [One observation can miss a change](lean/AliasRealized.lean).
 
+**Choosing the provider of each read.** [OwnerCertificate](lean/AbiLean/OwnerCertificate.lean)
+covers ordered directory search, version admission, first matching
+definitions and execution with one or two data images. After lookup,
+all permutations of the six or eight disjoint writes give the same
+report. [OwnerLocal](lean/AbiLean/OwnerLocal.lean) ties a changed word
+to its first differing byte in the winning images. Even a complete
+event table can [hide whether the addresses coincide](lean/OwnerRealized.lean).
+The [provider experiment](OWNER_SELECTION.md) distinguishes what the
+client sees from what an instrumented observer can recover.
+
 To check these profiles with Lean 4.15.0, start at the repository root
 
 ```sh
@@ -57,14 +68,17 @@ lake build AbiLean.RelayLocal
 lake env lean RelayAudit.lean
 bash ../experiments/page_kernel.sh
 bash ../experiments/alias_kernel.sh
+bash ../experiments/owner_kernel.sh --reuse-alias
 lake env lean -j1 -s 131072 RelaySharp.lean
 ```
 
 The audits follow transitive proof dependencies. The page script includes
 the earlier data certificates. See the native replay commands for
 [relocated data](DATA_RELOCATION.md#reproduce),
-[page faults](PAGE_ACCESS.md#reproduce) and
-[shared reads](SHARED_READS.md#reproduce). The certificates use kernel
+[page faults](PAGE_ACCESS.md#reproduce),
+[shared reads](SHARED_READS.md#reproduce) and
+[provider selection](OWNER_SELECTION.md#reproduce). Run `owner_kernel.sh`
+without the flag when checking that profile on its own. The certificates use kernel
 reduction. Older parts of the full library also use `Lean.ofReduceBool`.
 The original field-offset experiment and its
 own axiom report follow the module index.
@@ -73,6 +87,7 @@ own axiom report follow the module index.
 
 | Path | What |
 |---|---|
+| [`OWNER_SELECTION.md`](OWNER_SELECTION.md) | Directory permutations, version admission, competing providers, first changed bytes and limits of observation |
 | [`SHARED_READS.md`](SHARED_READS.md) | Two versioned imports, six relocated slots, overlapping reads, joint returns, faults during either call and exact observation bounds |
 | [`PAGE_ACCESS.md`](PAGE_ACCESS.md) | File-backed and zero-filled reads, post-binding faults, nondeterministic page policies and exact minima for two views |
 | [`DATA_RELOCATION.md`](DATA_RELOCATION.md) | Two fixed providers, a replaceable data dependency, three binding failures and exact coverage of all first words and process exits |

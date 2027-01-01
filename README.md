@@ -414,6 +414,14 @@ by a byte permits 256 times as many result pairs. For this fixed client,
 Lean also proves which two page settings suffice to compare all possible
 outcomes, including a fault after the first return.
 
+[Choosing a data provider](formal/OWNER_SELECTION.md) adds directory
+search and a competing versioned definition. Two readers can use the
+same offset and return 7 and 13 if they bind to different libraries.
+Conversely, Lean exhibits two deployments with identical returns and
+faults under all nine page settings. Only one reads the same address
+twice. Recording the provider and offset of each read resolves this
+ambiguity for the supported files.
+
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
 with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
