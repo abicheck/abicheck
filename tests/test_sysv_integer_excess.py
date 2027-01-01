@@ -18,6 +18,7 @@ from abicheck.cli import main
 from abiforge.run.c_abi_l2 import native_glibc_version
 
 _TYPES = ("int", "long", "long int")
+_CET = {"none": set(), "branch": {"IBT"}, "return": {"SHSTK"}, "full": {"IBT", "SHSTK"}}
 _MASK = (1 << 32) - 1
 _WORDS = tuple(
     lo + (hi << 32)
@@ -78,7 +79,7 @@ def _reports() -> tuple[_Reports, _Basis]:
     return reports, basis
 
 
-def _assert_decl(path: Path, spelling: str, result: str, cet: bool) -> None:
+def _assert_decl(path: Path, spelling: str, result: str, cet: str) -> None:
     from elftools.elf.elffile import ELFFile
 
     from abicheck.extract.elf_notes import (
@@ -95,7 +96,7 @@ def _assert_decl(path: Path, spelling: str, result: str, cet: bool) -> None:
             for desc in iter_gnu_property_descs(elf)
             for feature in decode_gnu_property_desc(desc, elf.little_endian)
         }
-        assert properties & {"IBT", "SHSTK"} == ({"IBT", "SHSTK"} if cet else set())
+        assert properties & {"IBT", "SHSTK"} == _CET[cet]
         symbols = elf.get_section_by_name(".dynsym")
         (export,) = symbols.get_symbol_by_name("receive")
         assert export["st_info"]["type"] == "STT_FUNC"
@@ -119,7 +120,7 @@ def _assert_decl(path: Path, spelling: str, result: str, cet: bool) -> None:
             )
 
 
-def _build(root: Path, cc: str, spelling: str, body: str, *, cet: bool = False) -> Path:
+def _build(root: Path, cc: str, spelling: str, body: str, *, cet: str = "none") -> Path:
     root.mkdir()
     param = "int" if spelling == "int" else "long"
     (root / "api.h").write_text(f"long receive({param});\n", encoding="ascii")
@@ -139,7 +140,7 @@ def _build(root: Path, cc: str, spelling: str, body: str, *, cet: bool = False) 
             "-nostdlib",
             "-fno-stack-protector",
             # GCC and Clang may inherit different distribution defaults.
-            "-fcf-protection=full" if cet else "-fcf-protection=none",
+            f"-fcf-protection={cet}",
             "-Wl,--build-id=none,--hash-style=gnu",
             "api.c",
             "-o",
@@ -226,9 +227,13 @@ def _compare(old: Path, new: Path, out: Path, verdict: str) -> list[dict[str, An
     assert actual["verdict"] == verdict, (old, new, actual["changes"])
     assert (
         result.exit_code
-        == {"BREAKING": 4, "NO_CHANGE": 0, "UNCONFIRMED": 1, "COMPATIBLE_WITH_RISK": 0}[
-            verdict
-        ]
+        == {
+            "COMPATIBLE": 0,
+            "BREAKING": 4,
+            "NO_CHANGE": 0,
+            "UNCONFIRMED": 1,
+            "COMPATIBLE_WITH_RISK": 0,
+        }[verdict]
     )
     return actual["changes"]
 
@@ -239,11 +244,18 @@ def _check(old: Path, new: Path, out: Path, expected: tuple[str, ...]) -> None:
     if not values:
         assert changes == []
         return
+    assert changes == [_change(values)]
+
+
+def _change(values: list[str]) -> dict[str, Any]:
     change: dict[str, Any] = dict(zip(_KEYS, values, strict=True))
     change["gate_contribution"] = int(change["gate_contribution"])
     change["review_evidence"] = json.loads(change["review_evidence"])
-    change["contract_evidence_refs"] = [change["contract_evidence_refs"]]
-    assert changes == [change]
+    refs = change["contract_evidence_refs"]
+    change["contract_evidence_refs"] = [] if refs == "[]" else [refs]
+    if not change["evidence_status"]:
+        del change["evidence_status"]
+    return change
 
 
 def _hidden(root: Path, cc: str, long_name: str, reports: _Reports) -> None:
@@ -334,23 +346,79 @@ def test_integer_excess(tmp_path: Path, matrix: str) -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(not native_glibc_version(), reason="needs glibc SysV AMD64")
-def test_integer_excess_with_cet_delta(tmp_path: Path) -> None:
-    """CET loss adds a finding even when the decoded parameter is unchanged."""
+@pytest.mark.parametrize("reduced", [True, False])
+def test_integer_excess_with_cet_delta(tmp_path: Path, reduced: bool) -> None:
+    """Replay all CET transitions crossed with the signed RDI reports."""
     if not all(which(tool) for tool in ("gcc", "clang", "strip")):
         pytest.skip("requires GCC, Clang and strip")
-    old = _build(tmp_path / "old", "gcc", "int", "return x;", cet=True)
-    same = _build(tmp_path / "same", "clang", "int", "return x;")
-    wide = _build(tmp_path / "wide", "clang", "long", "return x;")
+    table = Path(__file__).resolve().parents[1] / "formal/fixtures/sysv_integer_cet.tsv"
+    reports, basis = _reports()
+    producers = {"int": "gcc", "long": "clang", "long int": "gcc"}
+    releases = {}
+    clients = {}
+    controls = {}
+    words = (_MASK, (1 << 64) - 1)
+    for mask, (t, cc) in product(_CET, producers.items()):
+        old = _build(tmp_path / f"{mask}-{t}", cc, t, "return x;", cet=mask)
+        releases[mask, t] = old
+        clients[mask, t] = _client(old, cc, words)
+        assert _observe(clients[mask, t], old, t, words) == [
+            _decode(t, w) for w in words
+        ]
+        control = _build(
+            tmp_path / f"{mask}-{t}-ctrl",
+            cc,
+            t,
+            "volatile long keep = x; return keep;",
+            cet=mask,
+        )
+        assert (control / "bare.so").read_bytes() != (old / "bare.so").read_bytes()
+        controls[mask, t] = control
+
     out = tmp_path / "report.json"
-    risk = _compare(old / "lib.so", same / "lib.so", out, "COMPATIBLE_WITH_RISK")
-    assert [c["kind"] for c in risk] == ["cet_protection_weakened"]
-    assert risk[0]["symbol"] == ".note.gnu.property"
-    both = _compare(old / "lib.so", wide / "lib.so", out, "BREAKING")
-    assert [c["kind"] for c in both] == [
-        "func_params_changed",
-        "cet_protection_weakened",
-    ]
-    assert both[1] == risk[0]
-    # Without the declarations, L0 still exposes the hardening delta.
-    stripped = _compare(old / "bare.so", wide / "bare.so", out, "UNCONFIRMED")
-    assert [c["kind"] for c in stripped] == ["cet_protection_weakened"]
+    seen = set()
+    scenarios = 0
+    distinct = set()
+    for line in table.read_text(encoding="utf-8").splitlines():
+        left, right, role, *fields = line.split("\t")
+        assert (left, right) not in seen
+        seen.add((left, right))
+        if reduced and role != "basis":
+            continue
+        cet = [_change(fields[9:])] if fields[9:] else []
+        for (a, b), verdict in zip(product(_TYPES, repeat=2), fields[:9], strict=True):
+            if reduced and (a, b) not in basis:
+                continue
+            old = releases[left, a]
+            new = (controls if a == b else releases)[right, b]
+            actual = _observe(clients[left, a], new, b, words)
+            _, *width = reports[a, b]
+            expected = ([_change(width)] if width else []) + cet
+            changes = _compare(old / "lib.so", new / "lib.so", out, verdict)
+            assert changes == expected
+            # Cross-check the exported oracle against the independently
+            # inspected ELF bits and DWARF widths, including both swaps.
+            kinds = {change["kind"] for change in changes}
+            assert ("func_params_changed" in kinds) == ((a == "int") != (b == "int"))
+            assert ("cet_protection_weakened" in kinds) == bool(
+                _CET[left] - _CET[right]
+            )
+            assert ("cet_protection_improved" in kinds) == (_CET[left] < _CET[right])
+            for w in basis[a, b] if reduced else words:
+                scenarios += 1
+                changed = actual[words.index(w)] != _decode(a, w)
+                distinct.add((verdict, json.dumps(expected, sort_keys=True), changed))
+            if not reduced and (a, b) == ("int", "long"):
+                assert (
+                    _compare(old / "bare.so", new / "lib.so", out, "UNCONFIRMED") == cet
+                )
+                partial = _compare(old / "lib.so", new / "bare.so", out, "UNCONFIRMED")
+                assert [c for c in partial if c["kind"] != "dwarf_info_missing"] == cet
+                assert len(partial) == 1 + len(cet)
+                assert (
+                    _compare(old / "bare.so", new / "bare.so", out, "UNCONFIRMED")
+                    == cet
+                )
+    assert seen == set(product(_CET, repeat=2))
+    assert scenarios == (117 if reduced else 288)
+    assert len(distinct) == 117

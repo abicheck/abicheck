@@ -120,16 +120,28 @@ def assembly(name: str, body: str) -> str:
     return f'.text\n.globl {name}\n.type {name},@function\n{name}:\n{body}\n.size {name},.-{name}\n.section .note.GNU-stack,"",@progbits\n'
 
 
+def outside_loss(mask: int) -> int:
+    """Prefer a different family, then use a free GPR if all six occur."""
+    gprs = sum(1 << bit for bit in BITS)
+    occupied = mask | gprs if mask & gprs else mask
+    if occupied == 2047:
+        occupied = mask
+    return next((1 << i for i in range(11) if not occupied & (1 << i)), 0)
+
+
 def build_matrix(
     tmp_path: Path, compiler: str
 ) -> tuple[dict[str, Path], list[str], dict[str, list[int]]]:
-    """Build five same-sized providers and the probe body for their 2048 exports."""
+    """Build six same-sized providers and the probe body for their 2048 exports."""
     main = [*(f"push %{r}" for r in REGISTERS), "sub $536,%rsp"]
     masks = {
         "old": [0] * 2048,
         "control": [0] * 2048,
         "new": list(range(2048)),
         "partial": list(reversed(range(2048))),
+        # A single old loss outside the new set changes only the old
+        # operand. The full mask has no spare bit, hence a clean baseline.
+        "single": [outside_loss(k) for k in range(2048)],
         "all": [2047] * 2048,
     }
     sources: dict[str, list[str]] = {key: [] for key in masks}
@@ -140,6 +152,7 @@ def build_matrix(
             ("control", body(mask, restore=True)),
             ("new", body(mask, restore=False)),
             ("partial", body(2047 ^ mask, restore=False)),
+            ("single", body(masks["single"][mask], restore=False)),
             ("all", body(2047, restore=False)),
         ):
             padded = "\n".join([*instructions, f".space 96-(.-{symbol}),0x90"])

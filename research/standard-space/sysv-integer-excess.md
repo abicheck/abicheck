@@ -163,7 +163,7 @@ The note alone cannot establish a failing call. For example, rejection
 would require an active loader policy refusing a DSO without the required
 properties. Establish the policy for this process and the active hardware
 features before inferring that scenario. The int-to-long argument witness
-needs neither. The mixed observation remains open in the ledger. The five
+needs neither. The loader question remains open in the ledger. The five
 reports proved above have a fixed CET profile.
 
 With GCC 14.2 configured through a wrapper to default to full protection
@@ -171,3 +171,55 @@ and Clang 19.1.7, the corrected reduced, expanded, erasure and CET tests
 took 2.44, 2.30, 1.73 and 0.51 seconds respectively (7.68 s total).
 The earlier timings above measure the width-only experiment on hosts
 where the two unmodified defaults agreed.
+
+## All final CET masks
+
+The thirteenth fragment crosses the fixed receive signature family above
+with both bits of GNU_PROPERTY_X86_FEATURE_1_AND (AMD64 §13). It considers
+the final ELF DSO after linking. Mask zero includes an absent property.
+The four compiler options for -fcf-protection are none, branch, return
+and full. The test checks the resulting IBT and SHSTK bits on each DSO.
+The recording of final bits does not establish that all input relocatable
+objects were compiled consistently or that CET is active.
+
+For a fixed width pair, equal masks yield the same report. A proper
+superset gives cet_protection_improved. Loss of either bit gives
+cet_protection_weakened, including IBT to SHSTK and the reverse.
+In either swap the operands retain the gained bit. The risk text in
+the fixture records checker output. Its description of enforcement
+is conditional on runtime policy. For an actual load failure establish
+that this process enforces the dropped feature, supports it on this CPU
+and kernel, and rejects legacy DSOs rather than allowing a fallback.
+No rejection was inferred or tested here.
+
+SysvIntegerCet.breaking_iff proves that BREAKING in this fragment
+requires and suffices for a width mismatch observable by some old caller.
+SysvIntegerCet.preserves_joint preserves the verdict, ordered finding
+fields and the bit saying whether the decoded values differ. The proof
+uses the previous width projection for every input word. The declared
+domain has 16 × 9 × 2^64 cases. Two probe words give 288 scenarios
+over 144 release pairs. Removing redundant equal masks and applying
+the width basis gives 13 × 9 = 117 observations over 65 release pairs.
+SysvIntegerCet.minimum_joint proves the lower bound by the product of
+distinct width observations and distinct note findings. It counts
+scenarios, not invocations of the checker. The native harness batches
+both probe words in one executable per old release, so the reduced run
+also executes 13 redundant words as controls.
+
+The exporter writes the 16 mask pairs with the nine verdicts in
+SysvIntegerExcess.pairs order and the optional full CET finding to
+formal/fixtures/sysv_integer_cet.tsv. The test joins these with the
+width findings, compares the entire changes array and checks exit status.
+The full run includes the three weaker projections L0/L0, L0/L1 and
+L1/L0 on each int to long transition. Both final ELF masks suffice
+for the note finding and mask_evidence proves that losing either
+mask can hide its presence. Both declared types are needed for the
+joint report by SysvIntegerExcess.evidence_iff with fixed masks.
+The masked bodies in the width experiment demonstrate type erasure.
+This lower bound concerns the projected facts. It does not exclude
+other channels such as headers.
+
+GCC 14.2 and Clang 19.1.7 on glibc 2.41 took 31.89 seconds for the full
+native run (including 48 weaker comparisons) and 10.60 seconds for
+the representatives. Both timings include compilation. The earlier
+full run without the 32 asymmetric comparisons took 22.92 seconds.

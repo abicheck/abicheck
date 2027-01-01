@@ -284,6 +284,8 @@ jobs:
           diff -u ../fixtures/sysv_bit_sign.tsv "$RUNNER_TEMP/sysv_bit_sign.tsv"
           lake env lean --run SysvIntegerExcessExport.lean > "$RUNNER_TEMP/sysv_integer_excess.tsv"
           diff -u ../fixtures/sysv_integer_excess.tsv "$RUNNER_TEMP/sysv_integer_excess.tsv"
+          lake env lean --run SysvIntegerCetExport.lean > "$RUNNER_TEMP/sysv_integer_cet.tsv"
+          diff -u ../fixtures/sysv_integer_cet.tsv "$RUNNER_TEMP/sysv_integer_cet.tsv"
 
       - name: Regenerate language scenario observations
         working-directory: formal/lean

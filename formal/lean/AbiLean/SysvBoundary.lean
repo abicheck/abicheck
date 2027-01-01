@@ -1011,4 +1011,67 @@ theorem evidence_injective {α β : Type} (old : Bits → α) (new : Bits → β
   · intro a b eq
     exact separate a b (by rw [← eq]; exact self a) (by rw [eq]; exact self b)
 
+/-- State needed when a subset of the return components will be combined
+    with an independently varied complement. Local silence alone cannot
+    distinguish preservation from a repaired or persistent old loss. -/
+def slice (m a b : Bits) := (losses a b &&& m, decide (a &&& m = 0))
+
+def plug (m a x : Bits) := (a &&& m) ||| (x &&& ~~~m)
+
+private theorem plug_losses (m a b x y : Bits) :
+    losses (plug m a x) (plug m b y) = plug m (losses a b) (losses x y) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i
+  cases h : m.getLsbD i.val <;> simp [losses, plug, h, i.isLt]
+
+private theorem plug_project (m a x : Bits) :
+    plug m a x &&& m = a &&& m ∧ plug m a x &&& ~~~m = x &&& ~~~m := by
+  constructor <;> apply BitVec.eq_of_getLsbD_eq <;> intro i <;>
+    cases h : m.getLsbD i.val <;> simp [plug, h, i.isLt]
+
+private theorem plug_zero (m a x : Bits) :
+    plug m a x = 0 ↔ a &&& m = 0 ∧ x &&& ~~~m = 0 := by
+  constructor
+  · intro h
+    have projections := plug_project m a x
+    simp [h] at projections
+    exact ⟨projections.1.symm, projections.2.symm⟩
+  · rintro ⟨ha,hx⟩
+    rw [plug, ha, hx]
+    decide
+
+theorem replace_slice (sym : String) (m a b c d x y : Bits)
+    (h : slice m a b = slice m c d) :
+    finding sym (plug m a x) (plug m b y) = finding sym (plug m c x) (plug m d y) := by
+  have hl : losses a b &&& m = losses c d &&& m := congrArg Prod.fst h
+  have ho : a &&& m = 0 ↔ c &&& m = 0 := by
+    simpa [slice] using congrArg Prod.snd h
+  have eq : plug m (losses a b) (losses x y) = plug m (losses c d) (losses x y) := by
+    simp only [plug, hl]
+  simp only [finding, plug_losses, eq, plug_zero m a, plug_zero m c, ho]
+
+/-- A single new loss anywhere outside the slice separates all distinct
+    summaries. This gives a contextual lower bound for every proper slice. -/
+theorem distinguishing_context (sym : String) (m a b c d spare : Bits)
+    (outside : spare &&& ~~~m ≠ 0)
+    (h : finding sym (plug m a 0) (plug m b spare) =
+         finding sym (plug m c 0) (plug m d spare)) :
+    slice m a b = slice m c d := by
+  have extract (u v : Bits) :
+      losses (plug m u 0) (plug m v spare) &&& m = losses u v &&& m := by
+    rw [plug_losses]
+    exact (plug_project ..).1
+  have nonempty (u v : Bits) : losses (plug m u 0) (plug m v spare) ≠ 0 := by
+    rw [plug_losses, losses_zero]
+    exact fun h => outside ((plug_zero ..).mp h).2
+  have eq := congrArg after h
+  rw [after_eq, after_eq] at eq
+  have old := before_eq sym (plug m a 0) (plug m b spare)
+  rw [h, before_eq, eq_false (nonempty c d), eq_false (nonempty a b)] at old
+  apply Prod.ext
+  · exact (extract a b).symm.trans ((congrArg (fun z : Bits => z &&& m)
+      (labels_injective eq)).trans (extract c d))
+  · simp only [or_false, plug_zero, BitVec.zero_and, and_true] at old
+    simpa [slice] using not_congr old.symm
+
 end AbiLean.SysvBoundary.JointReturn

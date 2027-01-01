@@ -984,6 +984,7 @@ def test_saved_register_matrix(tmp_path: Path, compiler: str) -> None:
         ("old", "control", False),
         ("control", "new", True),
         ("partial", "new", True),  # simultaneous repair and regression
+        ("single", "new", True),  # only one unrelated old loss
         ("partial", "all", True),  # earlier failures persist
         ("partial", "control", False),
         ("all", "new", False),
@@ -997,7 +998,9 @@ def test_saved_register_matrix(tmp_path: Path, compiler: str) -> None:
             for c in report["changes"]
             if c["kind"] == "sysv_return_state_violated"
         ]
-        expected = expected_reports(partial=before == "partial") if breaks else []
+        expected = (
+            expected_reports(partial=before in {"partial", "single"}) if breaks else []
+        )
         assert sorted(actual) == sorted(expected)
 
 

@@ -271,7 +271,7 @@ python -m pytest -q tests/test_sysv_boundary_witnesses.py
 
 The [rule crosswalk](sysv-boundary-rules.csv) extends the initial 40 P0
 rules to 52. Lean checks that each has a named witness, every slot has
-at least one rule, all 117 interaction rows reference distinct valid rules,
+at least one rule, all 169 interaction rows reference distinct valid rules,
 and the 21 named campaign combinations reference
 distinct rules and nonempty campaigns. The 12 original inventory pairs
 are checked against the registry before export. Formalizing the rule
@@ -328,6 +328,8 @@ No complete family or unrestricted interaction is certified yet.
 | [Itanium construction tables](sysv-itanium-clauses.md) | 52 | 116 | 11 | 11 | 11 | 11 |
 | [Signed int and long in RDI](sysv-integer-excess.md) | 52 | 116 | 12 | 12 | 12 | 12 |
 | [CET loss and RDI width](sysv-integer-excess.md#independent-cet-delta) | 52 | 117 | 12 | 12 | 12 | 12 |
+| [All final CET masks and RDI width](sysv-integer-excess.md#all-final-cet-masks) | 52 | 117 | 13 | 13 | 13 | 13 |
+| [Contextual return summaries](sysv-return-bound.md#combining-return-components) | 52 | 169 | 13 | 13 | 13 | 13 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.
@@ -341,7 +343,7 @@ catalogue is joined.
 
 Each of the 52 rules names one directed dependency. Some coincide with
 existing campaigns. `--pairs` enumerates every unordered pair of distinct
-families. Of 1,326 pairs, 90 have an explicit two-rule obligation and 1,236
+families. Of 1,326 pairs, 100 have an explicit two-rule obligation and 1,226
 are unclassified. A triple is not counted as a proof for any of its pairs.
 The screen does not assert that every pair is feasible or that interactions
 are limited to pairs. Repeated occurrences, order, hidden state and

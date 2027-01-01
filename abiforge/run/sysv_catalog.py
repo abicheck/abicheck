@@ -122,13 +122,17 @@ def return_combinations() -> list[dict[str, str]]:
             pairs = sum(3 ** (11 - k.bit_count()) for k in keys)
             # Partial and clean outcomes coincide at the two endpoints.
             reports = sum(1 if k in (0, 2047) else 2 for k in keys)
+            support = sum(groups[name] for name in selected)
+            spare = (support + 1) & ~support & 2047
             rows.append(
                 {
+                    "support": str(support),
+                    "outside_bit": str(spare),
                     "new_losses": "×".join(selected) or "none",
                     "mask_pairs": str(pairs),
                     "reports": str(reports),
                     "example_mask": str(keys[0]),
-                    "lean": "JointReturn.table_covers + minimum_reports + evidence_injective",
+                    "lean": "JointReturn.table_covers + minimum_reports + evidence_injective + replace_slice + distinguishing_context",
                     "native": "tests/test_sysv_boundary_witnesses.py::test_saved_register_matrix",
                     "diagnostic": "sysv_return_state_violated" if selected else "none",
                     "old": "L0",
