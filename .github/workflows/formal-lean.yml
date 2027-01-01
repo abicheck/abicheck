@@ -227,6 +227,9 @@ jobs:
           lake env lean ElfInspect.lean
           lake env lean DsoInspect.lean
           lake env lean DsoScopeAudit.lean
+          lake env lean NeededInspect.lean
+          lake env lean NeededAudit.lean
+          lake env lean -j1 -s 131072 WindowWitness.lean
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -993,6 +996,23 @@ jobs:
           for lang in c17 c++17; do
             cp "$RUNNER_TEMP/dso-windows/$lang/windows.json" "$RUNNER_TEMP/language/windows-$lang.json"
             cp "$RUNNER_TEMP/dso/$lang/receipt.json" "$RUNNER_TEMP/language/dso-$lang.json"
+          done
+      - name: Replay transitive dependencies and both return sites
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/needed"
+          reports="$RUNNER_TEMP/language/needed"
+          mkdir -p "$reports"
+          python -m formal.experiments.needed_graph --compiler "$CC" --out "$out/images"
+          python -m formal.experiments.needed_windows --compiler "$CC" --out "$out/windows"
+          python -m formal.experiments.graph_witness "$out/images/c17" "$reports/GraphWitness.lean" \
+            diamond changed missingDependency wrongVersion missingSymbol
+          python -m formal.experiments.needed_sharp "$out/windows/c17" "$reports/WindowWitness.lean"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/graphs-$lang.json"
+            cp "$out/windows/$lang/receipt.json" "$reports/windows-$lang.json"
           done
       - name: Compare compiler and checker observations
         env:
