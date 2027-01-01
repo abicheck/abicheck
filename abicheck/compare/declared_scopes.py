@@ -15,6 +15,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING
 
 from ..model import source_name_table as keys
+from ..model.comparison_memo import comparison_memoized
 from ..model.concept_constraint import split_table_key
 from ..model.identity import InlineNamespace, Namespace, Record
 from ..model.inline_reach import OPERATOR_SPELLINGS
@@ -400,7 +401,9 @@ def scope_lookup(snapshot: AbiSnapshot) -> ScopeLookup | None:
     table = snapshot.cxx_source_names
     if table is None or keys.SCOPE_NAMES_MODELLED not in table:
         return None
-    return _lookup(snapshot, table)
+    return comparison_memoized(
+        "scope_lookup", snapshot, lambda: _lookup(snapshot, table)
+    )
 
 
 def debug_scope_lookups(

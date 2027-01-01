@@ -183,6 +183,8 @@ class ExportAccountingContext:
     #: admitted_template_exports``), passed in by a caller that may import
     #: policy: an export the contract admits is never "undocumented" here.
     admitted_templates: Mapping[str, str] = field(default_factory=dict)
+    #: The answers that *admitted_templates* has no part in, by export.
+    unadmitted: dict[str, ExportAccount] = field(default_factory=dict, compare=False)
 
 
 _CONTEXTS = ScopedCache("abicheck.buildsource.export_accounting_context")
@@ -267,6 +269,15 @@ def account_export(sym: str, ctx: ExportAccountingContext) -> ExportAccount:
         # the contract admits it (a public template instantiation or one of
         # its class artifacts): the two owners must not disagree
         return ExportAccount(ACCOUNT_PUBLIC_TEMPLATE, public_template=admitted)
+    known = ctx.unadmitted.get(sym)
+    if known is None:
+        known = ctx.unadmitted[sym] = _account_unadmitted(sym, ctx)
+    return known
+
+
+def _account_unadmitted(sym: str, ctx: ExportAccountingContext) -> ExportAccount:
+    """:func:`account_export` of an export that is neither public nor admitted.
+    Four consumers of one comparison ask about the same exports."""
     # A malloc-proxy library deliberately exports allocator replacements
     # (``malloc``/``operator new``/…); they are native + intentional, so they
     # are legitimate and never advised hidden (Codex).

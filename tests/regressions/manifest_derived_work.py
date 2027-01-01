@@ -44,6 +44,7 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
             # libraries: name tables, macro environments, demangled names and
             # node equality recomputed per finding, function or node pair.
             "tests/unit/compare/test_comparison_shared_work.py",
+            "tests/unit/compare/test_compare_stage_shared_work.py",
             "tests/unit/buildsource/test_graph_reconcile_cost.py",
             "tests/unit/extract/test_dwarf_die_decoder.py",
             "tests/unit/model/test_call_binding.py",

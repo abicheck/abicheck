@@ -205,24 +205,25 @@ def classify_resolved_pair(
     scope_public = request.scope_public and not header_scope_excluded_by_depth(
         (pair.old, pair.new), (old, new), depth
     )
-    folded = fold_pair_evidence(
-        old,
-        new,
-        collect_mode=pair.old_evidence.collect_mode,
-        extra_changes=load_probe_matrix_changes(
-            request.old_probe_matrix, request.new_probe_matrix
-        ),
-        policy_file=policy.policy_file,
-        lang=request.lang,
-        contract=request.contract,
-        abi3_floor=request.abi3_floor,
-        candidate_name=operands.candidate_name,
-        on_output=on_output,
-        compact_evidence=compact_evidence,
-    )
-    extra_changes = folded.extra_changes
-    # The report fields read the same per-snapshot facts the comparison derived.
+    # The fold, the comparison and the report fields read the same per-snapshot
+    # facts, each derived once.
     with comparison_memo_scope():
+        folded = fold_pair_evidence(
+            old,
+            new,
+            collect_mode=pair.old_evidence.collect_mode,
+            extra_changes=load_probe_matrix_changes(
+                request.old_probe_matrix, request.new_probe_matrix
+            ),
+            policy_file=policy.policy_file,
+            lang=request.lang,
+            contract=request.contract,
+            abi3_floor=request.abi3_floor,
+            candidate_name=operands.candidate_name,
+            on_output=on_output,
+            compact_evidence=compact_evidence,
+        )
+        extra_changes = folded.extra_changes
         result = compare_snapshots(
             old,
             new,

@@ -108,7 +108,8 @@ from .diff_cxx_rules import owner_class_of
 from .export_surface import ExportSurface, observed_exports_by_platform
 from .model import AbiSnapshot, EnumType, Function, RecordType
 from .model.aggregate_spelling import record_type_spellings
-from .model.graph_entity_identity import SnapshotIdentities, snapshot_identities
+from .model.graph_entity_identity import SnapshotIdentities
+from .model.snapshot_identity_table import declared_identities
 from .model.surface_facts import in_public_surface
 from .model.type_identifiers import type_identifiers as _type_identifiers
 from .policy.contract_graph_encoding import (
@@ -440,9 +441,7 @@ class _TypeIndex:
         return out
 
 
-def build_type_graph(
-    snap: AbiSnapshot, ids: SnapshotIdentities | None = None
-) -> TypeGraphSnapshot:
+def build_type_graph(snap: AbiSnapshot) -> TypeGraphSnapshot:
     """The raw record/enum/typedef/declaration graph of *snap*.
 
     Policy-independent by construction: every declaration is walked, whatever
@@ -450,11 +449,8 @@ def build_type_graph(
     a *domain* then treats as roots is the per-provider ``declarations`` list,
     not this graph -- which is why one graph serves both domains and a later
     re-evaluation under a third.
-
-    *ids* is ``snapshot_identities(snap)``, taken from the caller when it has
-    already computed it for the same snapshot.
     """
-    ids = ids if ids is not None else snapshot_identities(snap)
+    ids = declared_identities(snap)
     index = _TypeIndex(snap, ids)
     nodes: set[str] = set()
     edges: set[tuple[str, str]] = set()
@@ -647,9 +643,7 @@ def _domain_identity(snap: AbiSnapshot) -> str:
     return f"{snap.library}@{snap.version}"
 
 
-def _public_header_declarations(
-    snap: AbiSnapshot, ids: SnapshotIdentities | None = None
-) -> list[str]:
+def _public_header_declarations(snap: AbiSnapshot) -> list[str]:
     """Canonical node ids of the header provider's observed roots.
 
     Roots are the public-surface declarations
@@ -659,7 +653,7 @@ def _public_header_declarations(
     the closure's *result*, not its roots, and Section 5.1 keeps the
     mode-dependent closure in the decision receipt.
     """
-    ids = ids if ids is not None else snapshot_identities(snap)
+    ids = declared_identities(snap)
     out: list[str] = []
     for fn, ident in zip(snap.declarations.functions, ids.functions, strict=True):
         if in_public_surface(fn):
@@ -687,7 +681,7 @@ def _export_table_declarations(snap: AbiSnapshot, exports: ExportSurface) -> lis
     provably out of (Codex review, fresh evidence -- the identical trap
     ``export_surface._unresolved_type_edges`` already documents avoiding).
     """
-    ids = snapshot_identities(snap)
+    ids = declared_identities(snap)
     out: list[str] = []
     for fn, ident in zip(snap.declarations.functions, ids.functions, strict=True):
         # Rootness is decided by *linker* identity (what the export table
@@ -800,10 +794,9 @@ def public_header_evidence(
     reads it from here for every domain, which is correct precisely because
     the graph is policy-independent.
     """
-    ids = snapshot_identities(snap)
-    declarations = _public_header_declarations(snap, ids)
+    declarations = _public_header_declarations(snap)
     status, completeness, reason = _public_header_status(surf)
-    graph = build_type_graph(snap, ids)
+    graph = build_type_graph(snap)
     record = EvidenceSearchRecord(
         id=evidence_record_id(PROVIDER_PUBLIC_HEADER, side),
         provider=PROVIDER_PUBLIC_HEADER,

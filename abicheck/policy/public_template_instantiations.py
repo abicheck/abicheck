@@ -52,10 +52,12 @@ the same way.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ..compare.export_names import default_export_names
 from ..compare.internal_namespaces import is_internal_type
+from ..model.comparison_memo import comparison_memoized
 from ..model.cxx_artifact_symbols import cxx_class_artifact_kind
 from ..model.export_entity_name import (
     EntityName,
@@ -73,6 +75,7 @@ if TYPE_CHECKING:
     from .public_surface_index import PublicSurface
 
 __all__ = [
+    "admission_map",
     "admit_public_template_instantiations",
     "admitted_template_exports",
     "public_template_names",
@@ -91,6 +94,12 @@ def _without_signature(name: str) -> str:
 def public_template_names(snap: AbiSnapshot) -> frozenset[tuple[str, ...]]:
     """Qualified names (as scope tuples) of the templates the public headers
     declare, from the stored template table and the public declarations."""
+    return comparison_memoized(
+        "public_template_names", snap, lambda: _public_template_names(snap)
+    )
+
+
+def _public_template_names(snap: AbiSnapshot) -> frozenset[tuple[str, ...]]:
     names: set[tuple[str, ...]] = set()
     for key in getattr(snap, "cxx_template_defaults", None) or {}:
         family, name = split_template_default_key(key)
@@ -355,6 +364,19 @@ def admit_public_template_instantiations(
     snap: AbiSnapshot, surface: PublicSurface
 ) -> PublicSurface:
     """Add each export the amendment admits (:func:`admitted_template_exports`)
-    to ``surface.public_symbols``; return *surface*."""
-    surface.public_symbols |= admitted_template_exports(snap, surface).keys()
+    to ``surface.public_symbols``; return *surface*, not admitted to yet."""
+    surface.public_symbols |= admission_map(snap, lambda: surface).keys()
     return surface
+
+
+def admission_map(
+    snap: AbiSnapshot, unadmitted: Callable[[], PublicSurface]
+) -> dict[str, str]:
+    """:func:`admitted_template_exports` against *snap*'s surface as it is
+    before admission, which *unadmitted* returns: once per comparison, because
+    resolving that surface again costs as much as the first time."""
+    return comparison_memoized(
+        "admitted_template_exports",
+        snap,
+        lambda: admitted_template_exports(snap, unadmitted()),
+    )

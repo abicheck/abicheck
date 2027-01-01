@@ -121,6 +121,7 @@ from ..model.surface_facts import (
     visibility_label,
 )
 from .deduced_returns import deduced_return_may_differ
+from .detection_memo import memoized
 from .edge_query import ObservedExportTable
 from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
@@ -255,6 +256,18 @@ def _graph_origins(snapshot: AbiSnapshot) -> dict[str, _GraphOrigin]:
         if len(dsts) == 1:
             found.setdefault(spelling, set()).add((origin, next(iter(dsts))))
     return {k: next(iter(v)) for k, v in found.items() if len(v) == 1}
+
+
+def _origins(
+    snapshot: AbiSnapshot,
+) -> tuple[dict[str, _GraphOrigin], dict[str, _GraphOrigin]]:
+    """:func:`_graph_origins` and what they give the shortened spellings."""
+
+    def both() -> tuple[dict[str, _GraphOrigin], dict[str, _GraphOrigin]]:
+        origins = _graph_origins(snapshot)
+        return origins, shortened_origins(snapshot, origins)
+
+    return memoized("template_origins", snapshot, None, both)
 
 
 def _proven_origin(
@@ -419,8 +432,7 @@ class TemplateInstanceAbsence:
                     for t in self._new.declarations.types
                     if not uninstantiated(self._new, t, self._old)
                 }
-                origins = _graph_origins(self._old)
-                shortened = shortened_origins(self._old, origins)
+                origins, shortened = _origins(self._old)
                 for record in self._old.declarations.types:
                     spelling = specialization_spelling(record)
                     template = template_of(spelling)
