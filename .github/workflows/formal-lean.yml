@@ -248,11 +248,7 @@ jobs:
           bash ../experiments/lifetime_kernel.sh --reuse-origin
           bash ../experiments/timed_kernel.sh --reuse-lifetime
           bash ../experiments/coverage_kernel.sh
-
-      - name: Compare ordered lookup and binding with the native loader
-        run: |
-          set -euo pipefail
-          python3 -m formal.experiments.dso_scope --out "$RUNNER_TEMP/loader-scope" --check-lean
+          bash ../experiments/header_kernel.sh
 
       - name: Prove the 38 contextual verdict rules
         run: |
@@ -1006,6 +1002,21 @@ jobs:
           diff -u formal/lean/AbiLean/ElfImages.lean "$RUNNER_TEMP/language/ElfImages.lean"
           cp "$RUNNER_TEMP/elf-projection/c17/receipt.json" "$RUNNER_TEMP/language/elf-c17.json"
           cp "$RUNNER_TEMP/elf-projection/c++17/receipt.json" "$RUNNER_TEMP/language/elf-cpp17.json"
+      - name: Compare ordered lookup and binding with the native loader
+        if: matrix.cc == 'gcc'
+        run: python -m formal.experiments.dso_scope --out "$RUNNER_TEMP/loader-scope"
+      - name: Rebuild direct field reads in C17 and C++17
+        if: matrix.cc == 'gcc'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/header"
+          mkdir -p "$out"
+          python -m formal.experiments.header_native --out "$out/native"
+          python -m formal.experiments.header_exit --out "$out/exit"
+          python -m formal.experiments.header_pair --out "$out/pair"
+          python -m formal.experiments.header_tables "$out/native" "$out/exit" "$out/pair" --out "$out/measured.lean"
+          python -m formal.experiments.header_tables --out "$out/expected.lean"
+          diff -u "$out/expected.lean" "$out/measured.lean"
       - name: Check the frozen client against versioned DSO replacements
         if: matrix.cc == 'gcc'
         run: |
