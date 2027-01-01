@@ -202,5 +202,6 @@ outside the intended correspondence. Platform defaults, path search,
 aliases, preload and audit hooks, multiple namespaces, GNU hash, weak and
 hidden symbols, lazy binding, IFUNC, TLS, constructors, internal DSO
 relocations, C++ object semantics, exceptions, concurrency and arbitrary
-programs are open. The next extension should model relocation requests from
-reachable DSOs and distinguish object initialization order from lookup order.
+programs are outside this profile. The [relay extension](RELAY_GRAPH.md)
+covers eager function imports from reachable DSOs and distinguishes
+relocation order from lookup order. Object initialization remains open.

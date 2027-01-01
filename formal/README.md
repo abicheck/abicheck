@@ -12,6 +12,7 @@ tested, and what is assumed are kept separate in [§ Boundaries](#boundaries).
 | Path | What |
 |---|---|
 | [`NEEDED_GRAPH.md`](NEEDED_GRAPH.md) | Transitive dependencies, two eager PLT relocations, partial binding and an exact 28-observation bound for a fixed caller |
+| [`RELAY_GRAPH.md`](RELAY_GRAPH.md) | Eager PLT imports inside DSOs, absolute machine steps, infinite tail calls and a sharp 34-observation bound for a fixed caller |
 | [`DSO_SCOPE.md`](DSO_SCOPE.md) | Ordered ELF lookup, interposition, nondeterministic scopes and the limits of finite evidence for divergence |
 | [`DSO_REPLACEMENT.md`](DSO_REPLACEMENT.md) | A frozen client, one versioned shared library and an eager relocation through PLT, GOT and RET |
 | [`ELF_PROJECTION.md`](ELF_PROJECTION.md) | Complete static ELF byte lists, a checked loader and direct call through RET, and a native Linux cross-check |

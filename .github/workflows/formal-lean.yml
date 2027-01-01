@@ -230,6 +230,9 @@ jobs:
           lake env lean NeededInspect.lean
           lake env lean NeededAudit.lean
           lake env lean -j1 -s 131072 WindowWitness.lean
+          lake env lean RelayInspect.lean
+          lake env lean RelayAudit.lean
+          lake env lean -j1 -s 131072 RelaySharp.lean
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -1007,12 +1010,17 @@ jobs:
           mkdir -p "$reports"
           python -m formal.experiments.needed_graph --compiler "$CC" --out "$out/images"
           python -m formal.experiments.needed_windows --compiler "$CC" --out "$out/windows"
+          python -m formal.experiments.relay_graph --compiler "$CC" --out "$out/relays"
           python -m formal.experiments.graph_witness "$out/images/c17" "$reports/GraphWitness.lean" \
             diamond changed missingDependency wrongVersion missingSymbol
           python -m formal.experiments.needed_sharp "$out/windows/c17" "$reports/WindowWitness.lean"
           for lang in c17 c++17; do
             cp "$out/images/$lang/receipt.json" "$reports/graphs-$lang.json"
             cp "$out/windows/$lang/receipt.json" "$reports/windows-$lang.json"
+            cp "$out/relays/$lang/receipt.json" "$reports/relays-$lang.json"
+            python -m formal.experiments.relay_witness "$out/relays/$lang" "$reports/RelayWitness-$lang.lean"
+            python -m formal.experiments.relay_sharp \
+              "$out/windows/$lang" "$out/images/$lang" "$out/relays/$lang" "$reports/RelaySharp-$lang.lean"
           done
       - name: Compare compiler and checker observations
         env:
