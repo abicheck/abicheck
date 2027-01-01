@@ -26,7 +26,7 @@ def _side(header, offset):
             params=[Param("x", "Data", type_identities_fact=Fact.present(("Data",)))],
             visibility=Visibility.PUBLIC,
         )
-        for s in ("first", "next")
+        for s in ("first", "_Z5other4Data", "next")
     ]
     record = RecordType(
         "Data",

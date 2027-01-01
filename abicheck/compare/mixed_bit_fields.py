@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from ..demangle import _is_itanium_mangled
 from ..model import AbiSnapshot, ParamKind, RecordType
 from ..model.call_interface import SYSV_AMD64
 from ..model.change import Change
@@ -32,7 +33,7 @@ def _uses(old: AbiSnapshot, new: AbiSnapshot) -> dict[str, set[str]]:
     for symbol in (default_export_names(old) or set()) & (
         default_export_names(new) or set()
     ):
-        if symbol.startswith("_Z"):
+        if _is_itanium_mangled(symbol):
             continue
         a, b = old.function_map.get(symbol), new.function_map.get(symbol)
         if a is None or b is None or len(a.params) != len(b.params):
