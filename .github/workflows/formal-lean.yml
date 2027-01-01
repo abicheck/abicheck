@@ -171,7 +171,7 @@ jobs:
     if: ${{ github.event.action != 'closed' && (!cancelled() && needs.plan.result != 'failure' && (needs.plan.result == 'skipped' || contains(fromJSON(needs.plan.outputs.jobs), 'lean-and-tla'))) }}
     name: lean build, table drift, TLA+ disposition
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       # Must equal the version in formal/lean/lean-toolchain (checked below).
       LEAN_VERSION: '4.15.0'
@@ -237,6 +237,8 @@ jobs:
           bash ../experiments/page_kernel.sh
           # Keep the two large shared-read certificates sequential.
           bash ../experiments/alias_kernel.sh
+          # Import the AliasWitness just checked in this job.
+          bash ../experiments/owner_kernel.sh --reuse-alias
 
       - name: Compare ordered lookup and binding with the native loader
         run: |
@@ -1060,6 +1062,21 @@ jobs:
           # Section metadata may differ across assemblers.
           cmp "$reports/AliasWitness-c17.lean" "$reports/AliasWitness-c++17.lean"
           cmp "$reports/AliasEdges-c17.lean" "$reports/AliasEdges-c++17.lean"
+      - name: Check ordered owner search and symbol interposition
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/owners"
+          reports="$RUNNER_TEMP/language/owners"
+          mkdir -p "$reports"
+          python -m formal.experiments.owner_reads --compiler "$CC" --out "$out/images"
+          for lang in c17 c++17; do
+            cp "$out/images/$lang/receipt.json" "$reports/owners-$lang.json"
+            python -m formal.experiments.owner_witness "$out/images/$lang" "$reports/OwnerWitness-$lang.lean" \
+              --alias-witness "$RUNNER_TEMP/language/alias/AliasWitness-$lang.lean"
+          done
+          cmp "$reports/OwnerWitness-c17.lean" "$reports/OwnerWitness-c++17.lean"
       - name: Compare compiler and checker observations
         env:
           CC: ${{ matrix.cc }}

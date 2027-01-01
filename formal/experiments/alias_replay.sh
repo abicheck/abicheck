@@ -10,7 +10,7 @@ mkdir -p -- "$out"
 out=$(cd -- "$out" && pwd)
 cd "$(dirname "$0")/../.."
 
-(cd formal/lean && lake build AbiLean.AliasProbes)
+(cd formal/lean && lake build AbiLean.AliasProbes AbiLean.AliasJson)
 "$python" -B -m formal.experiments.alias_reads --out "$out/images" --compiler "$compiler" --check-lean
 "$python" -B -m formal.experiments.alias_reads --edges --out "$out/edges" --compiler "$compiler" --check-lean
 "$python" -B -m formal.experiments.alias_exits --out "$out/exits" --compiler "$compiler"
