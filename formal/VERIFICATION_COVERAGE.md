@@ -143,6 +143,45 @@ values, refusals or nonterminating executions are permitted.
   and `SourceProjection.no_uniform_suite`. [The projection criterion](SYSV_PROJECTION.md)
   explains how to disprove a proposed summary with a collision.
 
+## What would establish full coverage
+
+Choose a domain independently of the checker. For example, include an old
+consumer's permitted deployments and replacements, even those for which
+extraction returns no result. Specify how to compare the outcomes for that
+consumer. Cover every input by a family with an explicit membership rule.
+Families can overlap. Account for changes that interact across families.
+
+[CoverageCheck](lean/CoverageCheck.lean) proves the following facts.
+
+* `global_iff` gives a necessary and sufficient condition for a single
+  exact predicate of the available evidence. Whenever two cases give
+  the same evidence they must have the same verdict. This must hold
+  **across** families too. `diagonal_is_insufficient` gives a counterexample
+  to checking each family in isolation with its own predicate.
+* `checked_iff` transfers correctness for the **same** extractor and
+  finite list of reasons to the whole domain if the families cover it.
+  Every input must yield evidence, with a reason present exactly when
+  the contract fails. `blind_spot` rules out this claim for a single
+  unsupported in-scope input. Existence of a logical predicate alone
+  does not give an algorithm.
+* `Sample.interval` and `Sample.endpoints` give tight bounds for recall
+  on an independently selected finite corpus with at least one known
+  regression. Let H be known regressions flagged and M known regressions
+  missed. Among the cases with unknown ground truth, let A be flagged
+  and B unflagged. Recall lies between `H/(H+M+B)` and
+  `(H+A)/(H+M+A)`. Both endpoints are possible if the unknown labels
+  can vary independently. An unsupported input without a positive
+  finding counts as unflagged. This measures missed breaks. False
+  positives and unsupported cases need their own counts.
+
+These theorems leave the external domain and its cover as obligations.
+The [P0 draft](../docs/contribute/plans/abiforge-abi-inventory.md) starts
+with 40 ABI families and 12 interactions. No family has a certificate
+for its full P0 scope. The source API needs a separate inventory per
+language edition and compilation context. A registry row is a scheduled
+example. The 41 open comparisons in the current registry cannot be
+used as M without independent ground truth.
+
 ## Registry coverage
 
 The following unweighted counts use the tracked plan and saved receipts.
@@ -162,6 +201,9 @@ certifies a whole source class.
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
+* **All scheduled variants of a class.** 308 of 405 classes
+  have a model outcome for every scheduled variant.
+  In 297 classes every variant also has a recorded pass.
 * **Interacting pairs.** Of 36,075 registered class pairs,
   13,601 have model outcomes and
   4,663 meet the paired checker criterion.

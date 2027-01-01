@@ -50,6 +50,12 @@ def summary() -> str:
     opened = {k for cls in plan for k in variant_goal.open_cells(cls)}
     if len(keys) != len(rows) or not (computed <= keys and opened <= measured <= keys):
         raise ValueError("duplicate or unplanned API variant keys")
+    by_class = [{i.key for i in group} for group in plan.values()]
+    if not all(by_class):
+        raise ValueError("a class with no variants cannot count as complete")
+    modeled_classes = sum(group <= computed for group in by_class)
+    passed = measured - opened
+    checked_classes = sum(group <= computed and group <= passed for group in by_class)
     basis = [
         (r.cls, goal.seed_of(goal.operator(r.edit)).lang) for r in goal.lean_rows()
     ]
@@ -94,6 +100,9 @@ def summary() -> str:
         "",
         f"* **Single edits.** The registry has {len(goal.classes()):,} classes.",
         f"  {len(goal.receipt()):,} recorded edit/backend comparisons accompany the basis.",
+        f"* **All scheduled variants of a class.** {modeled_classes:,} of {len(plan):,} classes",
+        "  have a model outcome for every scheduled variant.",
+        f"  In {checked_classes:,} classes every variant also has a recorded pass.",
         f"* **Interacting pairs.** Of {len(pairs.weights()):,} registered class pairs,",
         f"  {len(pairs.covered('lean')):,} have model outcomes and",
         f"  {len(pairs.covered('checker')):,} meet the paired checker criterion.",

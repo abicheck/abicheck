@@ -224,6 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           lake build
+          lake env lean CoverageCheck.lean
           lake env lean ElfInspect.lean
           lake env lean DsoInspect.lean
           lake env lean DsoScopeAudit.lean

@@ -456,7 +456,9 @@ bits cannot always do so.
 
 The [proof coverage map](formal/VERIFICATION_COVERAGE.md) distinguishes
 theorems from compiler replays and counts the scheduled C and C++ edits
-with model outcomes. The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
+with model outcomes. It also reports how many classes passed every
+scheduled variant and [what a proof for all inputs requires](formal/VERIFICATION_COVERAGE.md#what-would-establish-full-coverage).
+The [expansion plan](docs/contribute/plans/formal-methods-and-generator-completeness.md#proof-expansion-for-linux-x86-64)
 lists what is needed to cover wider loader, data and language semantics.
 These research results give no global correctness guarantee for abicheck.
 

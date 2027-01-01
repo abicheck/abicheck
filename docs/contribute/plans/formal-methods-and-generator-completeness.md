@@ -382,6 +382,17 @@ observation equivalence and irredundancy at each extension.
 
 ### Coverage and limits
 
+Use `formal/lean/CoverageCheck.lean` to separate the goal for an
+independently defined domain from the recall of a finite corpus.
+For each profile, give the membership rule and cite the theorem
+covering it. The union must include every in-scope deployment,
+including combinations that change more than one mechanism. Try to
+construct two deployments in different classes with the same evidence
+and opposite verdicts. Such a pair rules out a common exact verdict
+from that evidence. For an independent test corpus, keep unknown
+reference results and report the resulting interval alongside false
+positives and the unsupported fraction.
+
 Track the following backlogs independently.
 
 * Reconcile the C variant schedule with the language applicability rules
