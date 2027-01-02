@@ -31,6 +31,7 @@ from ..model.identity import scope_names
 from ..model.snapshot import AbiSnapshot
 from ..model.synthetic_key import synthetic_ctor_owner
 from .call_axis_shadow import abi_of
+from .cxx_scalar_storage import storage_matches
 from .cxx_type_identity import (
     C_LINKAGE,
     FILE_SCOPE,
@@ -265,6 +266,15 @@ class SlotTypes:
         if self._char_signs is None:
             self._char_signs = plain_char_sign(self._old), plain_char_sign(self._new)
         if not reads_alike(*pair, *self._char_signs):
+            return False
+        agree = self._facts_agree(slot)
+        return self._no_fact_stated(slot) if agree is None else agree
+
+    def storage_alike(self, slot: SlotPair | None) -> bool:
+        if slot is None or not self.sysv_amd64:
+            return False
+        pair = self.types[slot]
+        if pair is None or not storage_matches(self._old, self._new, *pair):
             return False
         agree = self._facts_agree(slot)
         return self._no_fact_stated(slot) if agree is None else agree

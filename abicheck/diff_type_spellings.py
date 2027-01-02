@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from .compare.header_overloads import header_spelling_pairs, is_header_pattern
 from .compare.template_surface import reconciled_public_function_maps
 from .diff_helpers import build_type_map, lookup_matched_type
 from .model import (
@@ -143,9 +144,16 @@ def _match_functions_by_mangled(
     # `in_public_surface` pair -- see compare/template_surface.py.
     old_fns, new_fns = reconciled_public_function_maps(old, new)
     matched_new: set[str] = set()
+    placeholders: set[str] = set()
     for key in set(old_fns) & set(new_fns):
         matched_new.add(key)
-        yield from _emit_function_slot_changes(old_fns[key], new_fns[key])
+        if is_header_pattern(old_fns[key]) and is_header_pattern(new_fns[key]):
+            placeholders.add(key)
+        else:
+            yield from _emit_function_slot_changes(old_fns[key], new_fns[key])
+    if placeholders:
+        for before, after in header_spelling_pairs(old, new, placeholders):
+            yield from _emit_function_slot_changes(before, after)
 
     # Fallback: pair functions whose mangled name changed (char8_t/_BitInt/_Atomic).
     # Precompute the new-key set once — rebuilding it inside the comprehension

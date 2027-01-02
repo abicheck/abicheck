@@ -10,23 +10,23 @@
   "open": {}
  },
  "special_member/conversion_added": {
-  "digest": "24fe16d57863098c",
-  "instances": 6,
+  "digest": "775960670a412d75",
+  "instances": 49,
   "open": {}
  },
  "special_member/conversion_explicit_added": {
-  "digest": "c227d6161333c3d3",
-  "instances": 6,
+  "digest": "9905062444b29f4d",
+  "instances": 49,
   "open": {}
  },
  "special_member/conversion_removed": {
-  "digest": "8a26bb54a0ef2dd4",
-  "instances": 6,
+  "digest": "02cd76135cbc7da6",
+  "instances": 49,
   "open": {}
  },
  "special_member/conversion_retyped": {
-  "digest": "1e9be76208a57706",
-  "instances": 6,
+  "digest": "b514607ebb5c44b4",
+  "instances": 49,
   "open": {}
  },
  "special_member/copy_deleted": {
@@ -45,8 +45,8 @@
   "open": {}
  },
  "special_member/ctor_access_narrowed": {
-  "digest": "0abf15b6b11be824",
-  "instances": 6,
+  "digest": "cfa5cc6ed55da96b",
+  "instances": 49,
   "open": {}
  },
  "special_member/ctor_became_inline": {
@@ -57,20 +57,11 @@
  "special_member/ctor_became_out_of_line": {
   "digest": "e5281e67261c115d",
   "instances": 49,
-  "open": {
-   "special_member/ctor_became_out_of_line,big,-,callback_parameter,class_template,elaborated,c++20": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,char16,-,callback_parameter,class_template,using,c++11": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,enum_class,-,callback_parameter,class_template,elaborated,c++17": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,int128,-,plain,class_template,macro,c++11": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,llong,-,callback_parameter,class_template,typedef,c++20": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,memfn,-,referent,class_template,using,c++23": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,ref,-,callback_parameter,class_template,typedef,c++26": "clang: NO_CHANGE without a finding",
-   "special_member/ctor_became_out_of_line,ushort,-,callback_parameter,class_template,direct,c++23": "clang: NO_CHANGE without a finding"
-  }
+  "open": {}
  },
  "special_member/ctor_defaulted": {
-  "digest": "bc708ba8546d8380",
-  "instances": 6,
+  "digest": "81d09119268cebc7",
+  "instances": 49,
   "open": {}
  },
  "special_member/ctor_first_added": {
@@ -79,16 +70,14 @@
   "open": {}
  },
  "special_member/ctor_noexcept_change": {
-  "digest": "9e503a8b6efc9a36",
-  "instances": 6,
+  "digest": "1b69bde996712a23",
+  "instances": 49,
   "open": {}
  },
  "special_member/ctor_overload_added": {
   "digest": "b2b56048eede5576",
   "instances": 282,
-  "open": {
-   "special_member/ctor_overload_added,char8,-,template_argument,class_template,macro,c++23": "clang: NO_CHANGE..COMPATIBLE_WITH_RISK, said BREAKING [CHAR8T_MIGRATION FUNC_ADDED FUNC_ADDED_ELF_ONLY PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPE_ADDED]"
-  }
+  "open": {}
  },
  "special_member/ctor_param_added": {
   "digest": "89805cbc3c2c758d",
@@ -130,6 +119,11 @@
   "instances": 6,
   "open": {}
  },
+ "special_member/dtor_exception_spec_change": {
+  "digest": "7c7b8c263b4444f5",
+  "instances": 6,
+  "open": {}
+ },
  "special_member/dtor_removed": {
   "digest": "8f78a3eb21bd1aa9",
   "instances": 6,
@@ -151,8 +145,8 @@
   "open": {}
  },
  "special_member/initializer_list_ctor_added": {
-  "digest": "8b6588ce194d41d5",
-  "instances": 6,
+  "digest": "b8c487786168117c",
+  "instances": 49,
   "open": {}
  },
  "special_member/move_added": {

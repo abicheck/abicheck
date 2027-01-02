@@ -243,20 +243,24 @@ therefore needs more evidence on such inputs.
 
 See the [record matrix](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-record-access.md) for the three newly generated classes and the distinction between source use and binary transport.
 
+The [special member and instantiation study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-special-members.md)
+adds 396 generated variants and distinguishes last-copy loss from a
+source query. The audit also finds 60 template declarations with C
+linkage and four C++11 variable templates. These 64 entries join the
+565 C dialect conflicts in the same 38 classes.
+
 Keep the 22,437 variant denominator stable through reconciliation. The
 following are conditional upper bounds if each stage resolves every
 listed row and all earlier results still hold.
 
 | Stage | Additional rows | Cumulative recorded passes | Classes with all variants passing |
 | --- | ---: | ---: | ---: |
-| Current receipts | 0 | 19,056 | 306 |
-| Reproduce 1 GCC, 20 CastXML and 20 Clang comparisons | 41 | 19,097 | 317 |
-| Cover C++ special member selection and deletion | 350 | 19,447 | 326 |
-| Cover template selection and integration | 336 | 19,783 | 326 |
-| Finish other unmodeled rows with no detected conflict | 2,089 | 21,872 | 367 |
-| Resolve 565 C schedule conflicts across 38 classes | 565 | 22,437 | 405 |
+| Current receipts | 0 | 19,493 | 326 |
+| Cover template selection and integration | 226 | 19,719 | 326 |
+| Finish other unmodeled rows with no detected conflict | 2,089 | 21,808 | 367 |
+| Resolve schedule conflicts across 38 classes | 629 | 22,437 | 405 |
 
-Reproduce the open comparisons independently before changing a verdict.
+Reproduce any new disagreements independently before changing a verdict.
 Decide which conflicts are genuine C tests, require a corrected generator
 or are outside the declared dialect. For any denominator change publish
 the old and new counts and the mapping. In parallel, investigate 8,938

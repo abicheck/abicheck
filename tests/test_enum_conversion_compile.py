@@ -115,6 +115,7 @@ def test_an_alias_is_read_in_every_scope(reverse: bool) -> None:
     ("kind", "symbol"),
     [
         (ChangeKind.TYPE_FIELD_TYPE_CHANGED, "S"),
+        (ChangeKind.UNION_FIELD_TYPE_CHANGED, "S"),
         (ChangeKind.STRUCT_FIELD_TYPE_CHANGED, "S::x"),  # as DWARF names it
     ],
 )
@@ -150,3 +151,60 @@ def test_a_field_breaks_only_the_clients_that_can_use_it(
     verdict = enum_conversion_verdict(change, snapshot, snapshot)
     expected = broken and access is not AccessLevel.PRIVATE
     assert verdict is (Verdict.API_BREAK if expected else None)
+
+
+@pytest.mark.parametrize("profile", ["cpp", "c"])
+def test_enum_retyped_to_an_alias_of_a_builtin(profile: str) -> None:
+    old, new = _snapshot(profile), _snapshot(profile)
+    old.declarations.typedefs = {"Mode": "n::Scoped"}
+    new.declarations.typedefs = {"Mode": "Number", "Number": "unsigned char"}
+    assert enum_conversion_lost(old, new, "Mode", "Mode", written=True) is (
+        profile == "cpp"
+    )
+    assert enum_conversion_lost(new, old, "Mode", "Mode", written=False) is (
+        profile == "cpp"
+    )
+
+
+@pytest.mark.parametrize("other", ["Scoped", "Missing", "int *"])
+def test_a_builtin_alias_must_be_unambiguous(other: str) -> None:
+    snapshot = _snapshot()
+    snapshot.declarations.typedefs_qualified = {"n::A": "int", "m::A": other}
+    assert not enum_conversion_lost(snapshot, snapshot, "Loose", "A", written=True)
+    assert enum_conversion_lost(snapshot, snapshot, "Loose", "n::A", written=True)
+
+
+def test_an_alias_of_a_const_builtin_never_allowed_a_store() -> None:
+    snapshot = _snapshot()
+    snapshot.declarations.typedefs = {"Value": "Alias", "Alias": "const int"}
+    assert not enum_conversion_lost(snapshot, snapshot, "Value", "Loose", written=True)
+    assert enum_conversion_lost(snapshot, snapshot, "Value", "Other", written=True)
+
+
+@pytest.mark.parametrize(
+    "options, lost",
+    [
+        ((), False),
+        (("-std=c++2b",), True),
+        (("-std=c++2b", "-std=c23"), False),
+        (("-std=c++17",), False),
+    ],
+)
+def test_explicit_cpp_client_of_c_linkage(options, lost):
+    def make(args):
+        snap = AbiSnapshot(
+            library="l",
+            version="1",
+            language_profile="cpp",
+            ast_compile_args=args,
+            ast_resolved_standard="c++2b",
+            ast_cplusplus_macro="202302L",
+        )
+        snap.declarations.enums = [EnumType("Mode", underlying_type="unsigned char")]
+        return snap
+
+    old, new = make(("-std=c++2b",)), make(options)
+    assert enum_conversion_lost(old, new, "Mode", "unsigned char", written=True) is lost
+    assert not enum_conversion_lost(old, new, "Mode", "Mode", written=True)
+    new.language_profile = "c"
+    assert not enum_conversion_lost(old, new, "Mode", "unsigned char", written=True)

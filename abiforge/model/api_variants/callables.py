@@ -206,13 +206,13 @@ def _member(inst: Instance, owner: Owner, release: Release) -> tuple[str, str]:
     members, source = [], []
     for fn in release:
         fn = replace(fn, name=cls) if owner.ctor else fn
-        quals = fn.quals
+        suffix = f" {fn.quals}" if fn.quals else ""
         before = (fn.before + " ") if fn.before else ""
         access = f"{fn.access}: " if fn.access else ""
         end = " = delete;" if fn.deleted else ";"
         if owner.ctor:
             args = ", ".join(p.text(True) for p in fn.params)
-            text = f"{before}{cls}({args})"
+            text = f"{before}{cls}({args}){suffix}"
         else:
             text = before + _signature(fn, "", trailing, True)
         if fn.inline:
@@ -224,9 +224,9 @@ def _member(inst: Instance, owner: Owner, release: Release) -> tuple[str, str]:
             continue
         if owner.ctor:
             args = ", ".join(p.text(False) for p in fn.params)
-            code = f"{path}{cls}({args}) : seed({fn.answer()}) {{}}"
+            code = f"{path}{cls}({args}){suffix} : seed({fn.answer()}) {{}}"
         else:
-            code = f"{_signature(replace(fn, quals=quals), path, trailing, False)} {_body(fn)}"
+            code = f"{_signature(fn, path, trailing, False)} {_body(fn)}"
         source.append(("template <class X> " if templated else "") + code)
     body = " ".join([*members, "public: int seed;"])
     text = f"struct {cls} {{ {body} }};"
@@ -416,8 +416,8 @@ def _pointer_edits(inst: Instance, edit: str) -> tuple[Release, Release] | None:
     if edit == "param_pointer_level":
         return one(_pointed(inst, False)), one(_pointed(inst, False, 2))
     if edit == "param_qualifier_change":
-        a, _ = _operands(inst)
-        return one(a.type), one(const(a.type))
+        param, _ = _operands(inst)
+        return one(param.type), one(const(param.type))
     if edit == "param_reference_change":
         a = operand(inst.operand, "plain", inst.spelling, inst.std, "VAlias")
         amp = "(&{})" if a.category == "array" else "&{}"
@@ -574,7 +574,8 @@ def operator_pair(inst: Instance) -> Pair:
     member = inst.edit.startswith("member_")
     left = () if member else (Param("s", TYPES["point"]),)
     shift = Fn((*left, a), name="operator<<")
-    old, new = (Fn((_K,)),), (Fn((_K,)), shift)
+    old: Release = (Fn((_K,)),)
+    new: Release = (*old, shift)
     if inst.edit.endswith("_removed"):
         old, new = (*old, shift), old
     return _render(inst, METHOD if member else FUNCTION, old, new)

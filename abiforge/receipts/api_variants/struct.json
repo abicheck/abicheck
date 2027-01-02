@@ -192,14 +192,7 @@
  "struct/retype_same_layout": {
   "digest": "d1e43abb3d273105",
   "instances": 368,
-  "open": {
-   "struct/retype_same_layout,enum_class,int,element,class_template,typedef,c++20": "castxml: API_BREAK..API_BREAK, said NO_CHANGE []",
-   "struct/retype_same_layout,enum_class,int,template_argument,global,using,c++11": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,base,inline_namespace,using,c++11": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,member,class_template,macro,c++20": "castxml: API_BREAK..API_BREAK, said NO_CHANGE []",
-   "struct/retype_same_layout,enum_fixed,uchar,parameter,extern_c,elaborated,c++23": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,template_argument,class,typedef,c++14": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]"
-  }
+  "open": {}
  },
  "struct/retype_shrinks": {
   "digest": "1a99c5bdcc256e24",

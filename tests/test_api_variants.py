@@ -79,6 +79,8 @@ _SEARCHED = (
     "callback/callback_noexcept_change",
     "variable/cv_change",
     "special_member/ctor_param_retyped",
+    "special_member/conversion_retyped",
+    "special_member/ctor_defaulted",
 )
 
 
@@ -188,7 +190,7 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 #: The weighted share of the scheduled instances each track covers. A share
 #: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
 #: libraries: that added 32 classes and 4,026 instances, none of them measured.
-FLOOR = {"generator": 0.907, "lean": 0.907, "checker": 0.906}
+FLOOR = {"generator": 0.915, "lean": 0.915, "checker": 0.915}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)
@@ -255,7 +257,28 @@ def test_a_measured_row_supports_only_what_it_shows(
 
 # --- through the compilers ---------------------------------------------------
 
-_SAMPLE = [i.key for i in variant_goal.written()][::97]
+# A stride moves when a generator fills an earlier gap. Keep regressions
+# from each frontend on the native lane independently of that movement.
+_PINNED = (
+    "callback/callback_typedef_added,vector,-,pointee,global,typedef,c23",
+    "callback/callback_typedef_removed,nullptr,-,referent,class_template,direct,c++17",
+    "method/became_out_of_line,big,-,plain,class_template,macro,c++20",
+    "method/nonpublic_method_removed,fnptr,-,template_argument,inline_namespace,macro,c++14",
+    "method/undeleted,-,deleted_overload_defined,-,inline_namespace,-,c++17",
+    "special_member/ctor_overload_added,char8,-,template_argument,class_template,macro,c++23",
+    "special_member/ctor_noexcept_change,big,-,callback_parameter,class_template,elaborated,c++20",
+    "struct/retype_same_layout,enum_class,int,element,class_template,typedef,c++20",
+    "typedef/retarget_same_size,enum_fixed,uchar,callback_parameter,global,typedef,c23",
+    "union/union_member_retyped_same_size,enum_fixed,uchar,result,class_template,elaborated,c++14",
+    "variable/retyped_same_size,enum_class,int,callback_parameter,extern_c,elaborated,c++20",
+)
+_SAMPLE = list(
+    dict.fromkeys([i.key for i in variant_goal.written()][::97] + list(_PINNED))
+)
+
+
+def test_native_regressions_keep_their_generator() -> None:
+    assert set(_PINNED) <= {i.key for i in variant_goal.written()}
 
 
 @pytest.mark.integration
@@ -275,31 +298,10 @@ def test_an_instance_is_what_lean_and_the_checker_say(key: str) -> None:
     assert variant_goal.why_not(inst, variant_goal.computed()[key], row) == ""
 
 
-def _first_open(cause: variant_goal.Cause) -> str:
-    return next(
-        key
-        for cls in cause.classes
-        for key in variant_goal.open_cells(cls)
-        if variant_goal.cause_of(Instance.parse(key)) == cause.reason
-    )
-
-
-@pytest.mark.integration
-@pytest.mark.known_gap_canary
-@LINUX_ONLY
-@pytest.mark.parametrize("cause", variant_goal.CAUSES, ids=lambda c: c.classes[0])
-def test_an_open_instance_is_still_graded_so(cause: variant_goal.Cause) -> None:
-    """When this fails, measure the classes of the cause again and remove it."""
-    from abiforge.run import api_variants
-
-    if not all(map(shutil.which, ("g++", "clang++", "castxml"))):
-        pytest.skip("Requires g++, clang++ and castxml")
-    key = _first_open(cause)
-    inst = Instance.parse(key)
-    row = api_variants.measure(inst)
-    # The recorded answer, not just any: a pair that no longer builds is no gap.
-    graded = variant_goal.why_not(inst, variant_goal.computed()[key], row)
-    assert graded == variant_goal.open_cells(inst.cls)[key]
+def test_generated_instances_have_no_open_comparisons() -> None:
+    assert not {
+        c: cells for c in goal.classes() if (cells := variant_goal.open_cells(c))
+    }
 
 
 @LINUX_ONLY
@@ -325,3 +327,36 @@ def test_the_sizes_the_edits_rely_on_are_the_compilers(tmp_path) -> None:
         text=True,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("edit", ["instantiation_added", "instantiation_dropped"])
+def test_instantiation_schedule(edit: str) -> None:
+    from formal.experiments.proof_coverage import conflict
+
+    rows = _rows("template/" + edit)
+    assert len(rows) == 43
+    for row in rows:
+        invalid = row.is_c or row.context == "extern_c"
+        assert conflict(row.cls, row.std, row.context) == invalid
+        assert (schedule.renderer(row) is None) == invalid
+        if not invalid:
+            old, new = schedule.render(row).source
+            assert old != new
+            assert "take(T x)" in old and "take(T x)" in new
+
+
+def test_variable_templates_need_cpp14() -> None:
+    from formal.experiments.proof_coverage import conflict
+
+    cls = "template/variable_template_changed"
+    assert conflict(cls, "c++11", "global")
+    assert not conflict(cls, "c++14", "global")
+
+
+def test_a_second_backend_failure_is_not_hidden_by_the_first() -> None:
+    inst = Instance("struct/reorder", "int", "-", "object", "global", "direct")
+    row = _row("keeps/accepts", "BREAKING X")
+    row["clang said"] = "BREAKING Y"
+    reason = variant_goal.why_not(inst, _computed("keeps", "accepts"), row)
+    assert "castxml:" in reason and "[X]" in reason
+    assert "clang:" in reason and "[Y]" in reason

@@ -37,18 +37,12 @@
  "callback/callback_typedef_added": {
   "digest": "86d36aaa194b8789",
   "instances": 46,
-  "open": {
-   "callback/callback_typedef_added,nullptr,-,referent,class_template,direct,c++17": "clang: NO_CHANGE..COMPATIBLE, said BREAKING [FUNC_PARAMS_CHANGED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED TYPEDEF_ADDED TYPE_ADDED]",
-   "callback/callback_typedef_added,vector,-,pointee,global,typedef,c23": "castxml: NO_CHANGE..COMPATIBLE, said BREAKING [FUNC_PARAMS_CHANGED SONAME_BUMP_RECOMMENDED TYPEDEF_ADDED]"
-  }
+  "open": {}
  },
  "callback/callback_typedef_removed": {
   "digest": "db360097b9ba58f6",
   "instances": 52,
-  "open": {
-   "callback/callback_typedef_removed,nullptr,-,referent,class_template,direct,c++17": "clang: API_BREAK..API_BREAK, said BREAKING [FUNC_PARAMS_CHANGED PUBLIC_SURFACE_SHRANK SONAME_BUMP_RECOMMENDED TYPEDEF_REMOVED]",
-   "callback/callback_typedef_removed,vector,-,pointee,global,typedef,c23": "castxml: API_BREAK..API_BREAK, said BREAKING [FUNC_PARAMS_CHANGED SONAME_BUMP_RECOMMENDED TYPEDEF_REMOVED]"
-  }
+  "open": {}
  },
  "callback/callback_variadic_change": {
   "digest": "0448c830c2ae4fec",

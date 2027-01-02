@@ -73,14 +73,14 @@ Current receipts, weighted by the survey, out of 22,437 scheduled instances:
 
 | Track | Share | Instances |
 |---|---:|---:|
-| Generator | 90.7 % | 19,097 |
-| Lean | 90.7 % | 19,097 |
-| Checker, with gcc and clang as the oracle | 90.6 % | 19,056 pass, 41 open, of 19,097 measured |
+| Generator | 91.6 % | 19,493 |
+| Lean | 91.6 % | 19,493 |
+| Checker, with gcc and clang as the oracle | 91.6 % | 19,493 pass, 0 open, of 19,493 measured |
 
 Every written instance is measured. The checker share differs from the generator share only by the open instances.
 
-* The 41 open instances have six stated reasons in `CAUSES` of `abiforge/variant_goal.py`. Five are checker defects, described in [known gaps](../known-gaps.md); most are an enumeration or a character type that becomes the integer type of its representation. In the sixth, one instance, the Lean model and gcc disagree.
-* 88 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. The heaviest groups are base classes, virtual functions, templates and anonymous members with an operand of another type.
+* All 41 earlier disagreements have a passing replay. The checker criterion is a verdict bound for each scheduled client. A successful replay does not prove that the extraction, complete diagnostic or evidence minimum generalizes. See the [special member and instantiation study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-special-members.md).
+* 79 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. Of the 2,944 remaining instances, 629 have a known schedule conflict. Of the other 2,315, the largest groups by row count are callbacks (301), templates (226), classes (224) and anonymous members (215).
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 
 Measure again after a change of the checker or the generator, into a new file, because `measure` keeps the rows a file already has. Then join the rows into the receipts (about 3 hours on four cores; the weekly `api-variants` job runs eight shards):

@@ -239,6 +239,21 @@ def Ty.value : Ty → Ty
   | .ref t | .rref t => t.plain
   | t => t.plain
 
+/-- C23 [enumeration specifiers], [compatible type]. The scheduled fixed
+    C enumeration with a one-byte unsigned representation has the declared
+    compatible type unsigned char. This is not general integer promotion. -/
+def byteEnumPair (a b : Ty) : Bool :=
+  let isByte := fun t => t == Ty.num "uchar" (.uint 1)
+  let isEnum := fun t => match t with
+    | Ty.enum _ (.uint 1) false => true
+    | _ => false
+  (isEnum a && isByte b) || (isEnum b && isByte a)
+
+/-- A single argument in a placed type or in the parameter list of a hook. -/
+def byteCallbackParams : Ty → Ty → Bool
+  | .cons a .none, .cons b .none => byteEnumPair a b
+  | a, b => byteEnumPair a b
+
 /-- Initializing `dst` with a value of type `src`: ill-formed, or whether the
 value survives. Every number here is in the range of both types. -/
 def init (cxx : Bool) (src dst : Ty) : Option Bool :=
@@ -257,6 +272,8 @@ def init (cxx : Bool) (src dst : Ty) : Option Bool :=
       else if b = .void && a = a.plain then some true
       else if a = .void && !cxx then some true
       else none
+    | .hook a r false, .hook b s false =>
+      if !cxx && r = s && byteCallbackParams a b then some true else none
     | .hook a r true, .hook b s false => if a = b && r = s then some true else none
     | _, _ => none
 
@@ -285,6 +302,14 @@ where
   isFlag : Ty → Bool
     | .num _ .flag => true
     | _ => false
+
+theorem fixed_byte_callback (name : String) (cxx : Bool) (r : Ty) :
+    let a := Ty.hook (.enum name (.uint 1) false) r false
+    let b := Ty.hook (.num "uchar" (.uint 1)) r false
+    a.meaning = b.meaning ∧
+      init cxx a b = (if cxx then none else some true) ∧
+      init cxx b a = (if cxx then none else some true) := by
+  cases cxx <;> simp [Ty.meaning, init, byteCallbackParams, byteEnumPair]
 
 theorem same_type_converts (cxx : Bool) (t : Ty) : init cxx t t = some true := by
   unfold init; simp

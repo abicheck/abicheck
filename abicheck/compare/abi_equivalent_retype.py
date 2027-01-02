@@ -80,6 +80,7 @@ from ..model.entities import RecordType, TypeField
 from ..model.execution_cache import memoized
 from ..model.fact import replace_with_fact_sync
 from ..model.snapshot import AbiSnapshot
+from .c_enum_callback import compatible_enum_callback
 from .c_fixed_array_spelling import equivalent_c_complex_arrays
 from .cxx_type_identity import FILE_SCOPE, UNSCOPED, Scope
 from .enum_conversion import enum_conversion_verdict
@@ -433,6 +434,8 @@ def _variable_retype(
     facts = compare_facts(old_var.type_abi_fact, new_var.type_abi_fact, UNREAD_DEFAULT)
     if index.equal_objects(facts, old_var.type, new_var.type):
         return _Slot.EQUIVALENT
+    if index.storage_alike(slot):
+        return _Slot.READS_ALIKE
     return _alike(slot, index)
 
 
@@ -459,9 +462,18 @@ def _typedef_retype(
         slot = SlotPair(old_slot, new_slot, FILE_SCOPE)
     if slot is not None and index.same[slot]:
         return _Slot.SAME
+    if (
+        slot is not None
+        and keys[0]
+        and keys[0] == keys[1]
+        and compatible_enum_callback(slot, index, old, new)
+    ):
+        return _Slot.EQUIVALENT
     facts = compare_facts(old_slot.abi, new_slot.abi, UNREAD_DEFAULT)
     if index.equal_objects(facts, change.old_value, change.new_value):
         return _Slot.EQUIVALENT
+    if index.storage_alike(slot):
+        return _Slot.READS_ALIKE
     return _alike(slot, index)
 
 
@@ -584,7 +596,7 @@ def refine_abi_equivalent_retypes(
                 if owner and leaf == member:
                     qualified = owner
             if field:
-                key = (symbol, field, change.old_value, change.new_value)
+                key = (qualified or symbol, field, change.old_value, change.new_value)
                 if key in stated:
                     continue
                 stated.add(key)

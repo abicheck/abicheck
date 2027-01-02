@@ -392,13 +392,13 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_constexpr_removed` | API_BREAK | 0 | 0 | 3 |
 | `func_contract_attribute_added` | RISK | 0 | 0 | 2 |
 | `func_contract_attribute_removed` | RISK | 0 | 0 | 2 |
-| `func_deleted` | BREAKING | 0 | 0 | 2 |
+| `func_deleted` | BREAKING | 0 | 0 | 3 |
 | `func_deleted_elf_fallback` | BREAKING | 0 | 0 | 3 |
 | `func_deprecated_added` | COMPATIBLE | 1 | 0 | 0 |
 | `func_deprecated_removed` | COMPATIBLE | 0 | 0 | 1 |
 | `func_exception_spec_changed` | RISK | 0 | 0 | 1 |
 | `func_lost_final` | RISK | 0 | 0 | 1 |
-| `func_lost_inline` | COMPATIBLE | 0 | 0 | 2 |
+| `func_lost_inline` | COMPATIBLE | 0 | 0 | 3 |
 | `func_noexcept_added` | COMPATIBLE | 0 | 0 | 2 |
 | `func_noexcept_removed` | RISK | 1 | 0 | 5 |
 | `func_override_specifier_added` | COMPATIBLE | 0 | 0 | 1 |

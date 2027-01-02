@@ -13,6 +13,7 @@ from ..builtin_abi import BuiltinAbi, builtin_type_fact
 from ..declaration_provenance import classify_origin, is_system_header
 from .castxml.context import CastxmlParserContext
 from .castxml.resolved_slots import resolved_slot_types as castxml_slot_types
+from .clang.ast_inner import ast_inner
 from .clang.resolved_slots import resolved_slot_types as clang_slot_types
 
 __all__ = ["header_resolved_slots", "state_enum_field_facts"]
@@ -37,6 +38,39 @@ class _ClangParse(Protocol):
     _typedefs: list[Any]
 
 
+def _template_enum_fields(
+    parser: _ClangParse, underlying: Mapping[str, str]
+) -> dict[tuple[str, str, str], str]:
+    """Explicit enum fields that Clang resolves in the pattern itself.
+
+    A dependent scope normally prevents slot lookup. For an elaborated enum
+    type the AST can already give the fully qualified tag. Keep the written
+    spelling in the key and decline conflicting definitions. LazyMembers will
+    copy the fact only after checking the instantiated layout.
+    """
+    tags: dict[tuple[str, str, str], str] = {}
+    for entry in parser._records:
+        if not entry.in_template or not entry.node.get("name"):
+            continue
+        owner = "::".join((*entry.scope, entry.node["name"]))
+        for child in ast_inner(entry.node):
+            if child.get("kind") != "FieldDecl" or not child.get("name"):
+                continue
+            info = child.get("type") or {}
+            text = info.get("qualType", "")
+            keyword, _, name = text.partition(" ")
+            if keyword != "enum" or not name:
+                continue
+            canonical = info.get("desugaredQualType", "")
+            key = (owner, child["name"], text)
+            if (
+                canonical not in underlying
+                or tags.setdefault(key, canonical) != canonical
+            ):
+                tags[key] = ""
+    return tags
+
+
 def state_enum_field_facts(
     parser: object,
     producer: str,
@@ -48,18 +82,23 @@ def state_enum_field_facts(
 
     CastXML and DWARF state it; Clang's field text names only the enum, so the
     slot's resolved type finds it here."""
-    if producer != "clang" or not slots:
+    if producer != "clang" or slots is None:
         return
     abi = cast(_ClangParse, parser).builtin_abi
     if abi is None:
         return
     underlying = {e.qualified_name or e.name: e.underlying_type for e in enums}
+    if not underlying:
+        return
+    patterns = _template_enum_fields(cast(_ClangParse, parser), underlying)
     for record in types:
         owner = record.qualified_name or record.name
         for field in record.fields:
             if field.type_abi_fact is not None:
                 continue
             text = slots.get(slot_key(FIELD_SLOT, owner, field.name), "")
+            if not text and record.is_template_pattern:
+                text = patterns.get((owner, field.name, field.type), "")
             text = text.removesuffix(" volatile").removesuffix(" const")
             fact = builtin_type_fact(underlying.get(text, "?"), abi)
             if fact is not None:

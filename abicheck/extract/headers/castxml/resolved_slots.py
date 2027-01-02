@@ -8,7 +8,8 @@ elaborated nodes to the declared type and never compares names. The text is
 CastXML drops an attribute written on a typedef. The preprocess pass records
 which typedef statements spell one (:mod:`.typedef_attributes`); a walk through
 such a typedef gives no answer, and neither does a walk through any typedef
-when that record is absent. An alignment written as a number is listed on its own.
+when that record is absent. An alignment written as a number is listed on its
+own. A sole vector_size is checked against the compiler's vector type.
 """
 
 from __future__ import annotations
@@ -38,11 +39,13 @@ from ....model.resolved_type import (
     render,
     slot_key,
 )
+from ..vector_slot import vector_slot
+from .abi_fundamental import castxml_abi_fundamental
 from .calling_convention import native_calling_convention
 from .context import FUNCTION_TAGS, CastxmlParserContext
 from .location import decl_is_system_dependency, is_builtin_element, qualified_name
-from .type_resolution import _array_bound, record_spelling
-from .typedef_attributes import NO_TAG, UNREAD, stated_alignment
+from .type_resolution import _array_bound, record_spelling, type_name
+from .typedef_attributes import NO_TAG, UNREAD, stated_alignment, stated_vector_size
 from .typedef_named_tags import UNTAGGED
 from .unnamed_records import record_field_elements
 
@@ -182,6 +185,18 @@ class _Resolver:
         if self.attributed is None:
             raise Unresolved
         mark = self.attributed.get(el.get("id", ""))
+        if size := stated_vector_size(mark):
+            # CastXML can supply a native vector or an unimplemented node
+            # joined to Clang. In either case require the complete vector
+            # spelling, including element type, and the exact byte count.
+            fact = castxml_abi_fundamental(self.ctx, inner)
+            if fact is None or not fact.lanes or fact.size != size:
+                raise Unresolved
+            spelling = type_name(self.ctx, inner)
+            suffix = f" __attribute__((vector_size({size})))"
+            if not spelling.endswith(suffix):
+                raise Unresolved
+            return vector_slot(spelling.removesuffix(suffix), fact.lanes)
         target = self.type_of(inner, depth + 1)
         if mark == "convention":
             # The convention must have reached the function type.

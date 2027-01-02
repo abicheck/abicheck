@@ -586,3 +586,40 @@ def test_castxml_callable_alias_join_requires_one_scoped_target() -> None:
     )
     assert decode_callable_alias_suffixes({"_plain": None}) is None
     assert decode_callable_alias_suffixes({"_plain": ""}) == {"_plain": ""}
+
+
+def test_ctor_scope_uses_only_reconstructible_specializations() -> None:
+    def specialization(arg: dict, symbol: str, **extra: object) -> dict:
+        return {
+            "kind": "ClassTemplateSpecializationDecl",
+            "name": "Box",
+            "inner": [
+                {"kind": "TemplateArgument", **arg},
+                _fn("CXXConstructorDecl", "Box", "void () noexcept", symbol),
+            ],
+            **extra,
+        }
+
+    root = {
+        "inner": [
+            {
+                "kind": "ClassTemplateDecl",
+                "name": "Box",
+                "inner": [
+                    _record("Box", _fn("CXXConstructorDecl", "Box", "void ()")),
+                    specialization({"type": {"qualType": "int"}}, "local"),
+                ],
+            },
+            specialization({"value": 1}, "unresolved"),
+            specialization(
+                {"type": {"qualType": "long"}}, "foreign", parentDeclContextId="ns"
+            ),
+        ]
+    }
+    assert clang_noexcept_map(root) == {
+        "ctor:Box#0": False,
+        "ctor:Box<int>#0": True,
+        "local": True,
+        "unresolved": True,
+        "foreign": True,
+    }

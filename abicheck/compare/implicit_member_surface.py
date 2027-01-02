@@ -131,7 +131,9 @@ def _is_orphan_implicit_member(
 ) -> bool:
     if not is_unexported_implicit_member(f):
         return False
-    owner = implicit_member_owner(key, f)
+    # Compare the spelling used by the type table, including specialization
+    # arguments. An encoded owner such as VIiE cannot match a surviving V<int>.
+    owner = _operation_owner(key, f)
     if owner is None or not present.isdisjoint(
         (owner, source_scopes.get(owner, owner))
     ):

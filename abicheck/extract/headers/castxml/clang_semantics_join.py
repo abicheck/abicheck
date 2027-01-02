@@ -60,6 +60,7 @@ from ..clang.source_names import (
     SourceNameEntry,
     source_name_entries,
 )
+from ..clang.specialization_arguments import _specialization_spelling
 from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     template_default_entries,
@@ -105,7 +106,7 @@ __all__ = [
 ]
 
 #: Combines callable alias, qualifier and pack-index evidence.
-SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v120"
+SEMANTICS_SIDECAR_BACKEND = "castxml-clang-semantics-v121"
 
 #: Text that can introduce an exception specification, directly or through a
 #: macro named after it (``noexcept``, ``_NOEXCEPT``, ``Q_DECL_NOTHROW``,
@@ -198,7 +199,31 @@ def function_decl_key(scope: str, name: str, arity: int, is_const: bool) -> str:
     return f"fn:{qualified}#{arity}{'c' if is_const else ''}"
 
 
-_SCOPES = frozenset({"NamespaceDecl", "CXXRecordDecl", "ClassTemplateDecl"})
+def _noexcept_scope(
+    scope: tuple[str, ...] | None, node: dict[str, Any]
+) -> tuple[str, ...] | None:
+    """Enter the pattern record or its specialization, each a separate owner."""
+    if scope is None or not (name := node.get("name")):
+        return scope
+    kind = node.get("kind")
+    # ClassTemplateDecl wraps both its pattern and implicit specializations.
+    # Only those children contribute an owner to the CastXML name.
+    if kind in ("NamespaceDecl", "CXXRecordDecl"):
+        return castxml_scope(scope, node)
+    if kind in (
+        "ClassTemplateSpecializationDecl",
+        "ClassTemplatePartialSpecializationDecl",
+    ):
+        # An out-of-scope specialization's lexical parents are insufficient.
+        # Keep mangled keys alone when the qualified name is uncertain.
+        if (
+            node.get("parentDeclContextId")
+            or kind == "ClassTemplatePartialSpecializationDecl"
+        ):
+            return None
+        spelling = _specialization_spelling(node, name, None)
+        return (*scope, spelling) if spelling else None
+    return scope
 
 
 def _clang_special_key(node: dict[str, Any], scope: tuple[str, ...]) -> str:
@@ -237,7 +262,7 @@ def clang_noexcept_map(
 
     paths = shared_tree_index(clang_root).paths(_FUNCTION_KINDS)
 
-    pending: list[tuple[int, tuple[str, ...]]] = [(0, ())]
+    pending: list[tuple[int, tuple[str, ...] | None]] = [(0, ())]
     while pending:
         position, scope = pending.pop()
         node = paths.nodes[position]
@@ -256,6 +281,8 @@ def clang_noexcept_map(
                     )
                     if mangled.startswith("__Z") and not has_explicit_asm_label(node):
                         constexpr["darwin:" + mangled[1:]] = constexpr[mangled]
+            if scope is None:
+                continue
             special = _clang_special_key(node, scope)
             if special:
                 record(special, value)
@@ -288,12 +315,7 @@ def clang_noexcept_map(
                             ambiguous_constexpr.add(typed)
                         constexpr[typed] = state
             continue
-        child_scope = scope
-        name = str(node.get("name") or "")
-        if kind in _SCOPES and name:
-            # A template's own pattern record repeats the template's name.
-            if not (kind == "CXXRecordDecl" and scope and scope[-1] == name):
-                child_scope = castxml_scope(scope, node)
+        child_scope = _noexcept_scope(scope, node)
         pending += [
             (child, child_scope) for child in reversed(paths.children(position))
         ]

@@ -1,3 +1,7 @@
+import AbiLean.ApiVariants.Instantiation
+import AbiLean.ApiVariants.Conversions
+import AbiLean.ApiVariants.CtorContract
+import AbiLean.ApiVariants.CtorInit
 import AbiLean.ApiVariants.RecordTriviality
 import AbiLean.ApiVariants.RecordNames
 import AbiLean.ApiVariants.BitUnits
@@ -57,10 +61,15 @@ def Case.outcome (c : Case) : Option Outcome := do
       match c.construct with
       | "function" | "method" | "special_member" | "inline_function"
       | "operator_function" | "hidden_friend" =>
-        if c.edit = "ctor_first_added" then some c.firstCtor else c.callable a b
+        if c.edit = "ctor_first_added" then some c.firstCtor
+        else if c.edit = "ctor_defaulted" || c.edit = "initializer_list_ctor_added" then c.ctorInit a
+        else if c.edit = "ctor_noexcept_change" || c.edit = "ctor_access_narrowed" then c.ctorContract a
+        else if c.construct = "special_member" && c.edit.startsWith "conversion_" then c.conversion a b
+        else c.callable a b
       | "variable" | "static_member" => c.object a b
       | "typedef" => c.typedef a b
       | "callback" => c.callback a b
+      | "template" => c.instantiation a
       | "header_constant" => if c.edit = "macro_value_changed" then some copied else none
       | _ => none
 where

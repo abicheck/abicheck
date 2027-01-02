@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from itertools import combinations, product
 
-from abiforge.model.api_variants import rules
+from abiforge.model.api_variants import instantiation, rules
 from abiforge.model.api_variants.callables import (
     ctor_pair,
     friend_pair,
@@ -25,7 +25,10 @@ from abiforge.model.api_variants.callables import (
     operator_pair,
 )
 from abiforge.model.api_variants.carried import basis, c_only, carried_pair, since
+from abiforge.model.api_variants.conversions import pair as conversion_pair
 from abiforge.model.api_variants.core import Instance, Pair, Render
+from abiforge.model.api_variants.ctor_contract import pair as contract_pair
+from abiforge.model.api_variants.ctor_init import pair as init_pair
 from abiforge.model.api_variants.macros import macro_pair
 from abiforge.model.api_variants.objects import (
     callback_pair,
@@ -201,6 +204,15 @@ def renderer(inst: Instance) -> Render | None:
         return names_pair
     if inst.cls == "struct/record_triviality_change":
         return triviality_pair
+    if inst.construct == "template" and inst.edit in instantiation.EDITS:
+        return None if inst.is_c or inst.context == "extern_c" else instantiation.pair
+    if inst.construct == "special_member":
+        if inst.edit in ("ctor_defaulted", "initializer_list_ctor_added"):
+            return init_pair
+        if inst.edit in ("ctor_access_narrowed", "ctor_noexcept_change"):
+            return contract_pair
+        if inst.edit.startswith("conversion_") and rules.is_typed(inst.cls):
+            return conversion_pair
     return _SCHEMA[inst.construct] if rules.is_typed(inst.cls) else None
 
 

@@ -117,6 +117,14 @@ def without_snapshot_generation_notices(notices: tuple[str, ...]) -> tuple[str, 
 #: carry the artifact.
 _INLINE_FOLD_FIXED = 137
 
+#: Earlier Clang snapshots mistook a body omitted at instantiation for a
+#: declaration without an in-class definition. A negative value for a
+#: concrete class-template member cannot distinguish the two. The pattern's
+#: source range is not in the snapshot, so we cannot reconstruct it on load.
+#: Development builds within generation 150 can be either side of the fix
+#: (ADR-062 D2). The fixed Clang reader stamps those facts with its producer.
+_LAST_UNSTAMPED_TEMPLATE_INLINE = 150
+
 
 def stale_families_of_generation(
     snap: AbiSnapshot, fact_generations: FactGenerations | None
@@ -134,21 +142,36 @@ def demote_stale_declaration_facts(
     snap: AbiSnapshot, fact_generations: FactGenerations | None
 ) -> None:
     """Mark the per-declaration facts *snap*'s generation wrote wrong as not
-    collected, where only some declarations carry the artifact: a hybrid
-    snapshot's clang-only functions before generation 137."""
+    collected. In a hybrid snapshot only clang-only functions are affected."""
     if (
         fact_generations is None
         or not snap.from_headers
-        or snap.ast_producer != "hybrid"
-        or fact_generations[0] >= _INLINE_FOLD_FIXED
+        or snap.ast_producer not in ("clang", "hybrid")
+        or fact_generations[0] > _LAST_UNSTAMPED_TEMPLATE_INLINE
     ):
         return
     from ..fact_provenance import func_fact_key
     from ..model import Fact
 
+    hybrid = snap.ast_producer == "hybrid"
     provenance = snap.fact_provenance
     for fn in snap.declarations.functions:
-        if provenance.get(func_fact_key(fn.mangled, "visibility")) == "clang":
+        if (
+            hybrid
+            and provenance.get(func_fact_key(fn.mangled, "visibility")) != "clang"
+        ):
+            continue
+        # The Clang reader qualifies concrete members as A<int>::f. A
+        # template argument in a free function's name is not such an owner.
+        owner = fn.name.rpartition("::")[0]
+        uncertain = (
+            owner.endswith(">")
+            and "<" in owner
+            and fn.is_inline_fact is not None
+            and fn.is_inline_fact.value is False
+            and fn.is_inline_fact.producer is None
+        )
+        if uncertain or (hybrid and fact_generations[0] < _INLINE_FOLD_FIXED):
             fn.is_inline_fact = Fact.not_collected()
 
 

@@ -200,11 +200,11 @@ def test_sysv_campaign_and_representative_tables() -> None:
     assert Counter(r["kind"] for r in entries) == {
         "family": 52,
         "interaction": 169,
-        "fragment": 14,
+        "fragment": 15,
     }
     assert Counter((r["model"], r["generator"], r["checker"]) for r in entries) == {
         ("mapped", "open", "open"): 221,
-        ("proved", "proved", "tested"): 14,
+        ("proved", "proved", "tested"): 15,
     }
     for name, records in (
         ("obligations", entries),
@@ -227,7 +227,7 @@ def test_summary_distinguishes_conditions_from_minima() -> None:
 
     assert totals["inventory_classes"] == 186
     assert totals["supplemental_witnesses"] == 22
-    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 14
+    assert totals["proofs_by_kind"]["fragment"]["generator_proved"] == 15
     assert totals["proofs_by_kind"]["interaction"]["model_proved"] == 0
     assert totals["proofs_by_kind"]["family"]["checker_tested"] == 0
     assert totals["distinct_family_pairs"] == {"nominated": 100, "unclassified": 1226}

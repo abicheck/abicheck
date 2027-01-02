@@ -211,6 +211,9 @@ def _resolve_pointee(
 def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
     out: dict[str, IdiomTag] = {}
     c_profile = graph.snapshot.language_profile == "c"
+    # A pointer to a known enumeration is a scalar pointer. The absence
+    # of a record with that name is no evidence of an opaque structure.
+    enum_names = {e.qualified_name or e.name for e in graph.snapshot.declarations.enums}
     # ``template <class T> using P = T *`` points to an argument, not a token.
     names = family_rows(graph.snapshot.cxx_source_names or {}, TEMPLATE_ALIAS)
     templates = {*names, *(name.rpartition("::")[2] for name in names)}
@@ -237,6 +240,7 @@ def _recognise_handle(graph: SurfaceGraph) -> dict[str, IdiomTag]:
         # tagged (it may resolve to a complete type — ADR-027 review).
         is_token = pointee in ("void", "") or (
             not ambiguous
+            and (rec is not None or pointee not in enum_names)
             and _record_is_incomplete(rec)
             and not _is_builtin_type(pointee, c_profile=c_profile)
         )

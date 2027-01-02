@@ -107,15 +107,15 @@ def handedOver (c : Case) (old new : Hook) : Outcome :=
 theorem same_hook_keeps (c : Case) (h : Hook) : (handedOver c h h).old = .keeps := by
   simp [handedOver]
 
-/-- **Every edit of a callback's type rejects the old source**, unless the new
+/-- **Every C++ edit of a callback's type rejects the old source**, unless the new
 type is the old one without `noexcept`. -/
-theorem other_hook_rejects (c : Case) (old new : Hook) (o : old.quiet = false)
+theorem other_hook_rejects (c : Case) (cpp : c.cxx = true) (old new : Hook) (o : old.quiet = false)
     (ne : new.type ≠ old.type) : (handedOver c old new).rebuilt = .rejects := by
   have h : old.type ≠ new.type := fun e => ne e.symm
   have none' : init c.cxx old.type new.type = none := by
     unfold init
     rw [if_neg h]
-    simp only [Hook.type, o]
+    cases q : new.quiet <;> simp [Hook.type, o, q, cpp]
   simp [handedOver, none']
 
 def Case.callback (c : Case) (a b : Ty) : Option Outcome :=

@@ -26,8 +26,16 @@ END = "<!-- proof-coverage:end -->"
 
 
 @cache
-def conflict(cls: str, std: str) -> bool:
+def conflict(cls: str, std: str, context: str) -> bool:
     construct, edit = cls.split("/")
+    # A template declaration cannot have C linkage ([temp.pre]).
+    # Variable templates first appear in C++14 (N3651). The baseline
+    # point does not include declaration scope. Keep the keys visible.
+    if construct == "template" and (
+        context == "extern_c"
+        or (edit == "variable_template_changed" and std == "c++11")
+    ):
+        return True
     point = space.Point(
         construct,
         "c++" if std.startswith("c++") else "c",
@@ -46,7 +54,7 @@ def summary() -> str:
     rows = [item for group in plan.values() for item in group]
     keys = {i.key for i in rows}
     generated = {i.key for i in variant_goal.written()}
-    conflicts = {i.key for i in rows if conflict(i.cls, i.std)}
+    conflicts = {i.key for i in rows if conflict(i.cls, i.std, i.context)}
     computed = set(variant_goal.computed())
     measured = {i.key for cls in plan for i in variant_goal.measured(cls)}
     opened = {k for cls in plan for k in variant_goal.open_cells(cls)}
@@ -116,7 +124,7 @@ def summary() -> str:
         "  have a model outcome for every scheduled variant.",
         f"  In {checked_classes:,} classes every variant also has a recorded pass.",
         f"* **Generator backlog.** Of {len(unwritten):,} variants without a generator,",
-        f"  {len(unwritten & conflicts):,} conflict with the baseline schedule and",
+        f"  {len(unwritten & conflicts):,} conflict with the baseline or declaration context and",
         f"  {len(unwritten - conflicts):,} have no recorded schedule conflict.",
         f"  {len(generated - computed):,} generated variants lack a Lean outcome and",
         f"  {len(generated - measured):,} lack a recorded comparison.",

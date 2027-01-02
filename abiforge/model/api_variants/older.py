@@ -8,6 +8,9 @@ anywhere; its two outcomes are the Lean row of the class and the edit named.
 from __future__ import annotations
 
 from abiforge.model.api_basis import ApiEdit, Family, Fixture
+from abiforge.model.api_names_seed import FIXTURES
+
+_DTOR = FIXTURES["dtor"]
 
 _CALC = "class VlCalc {{ public: VlCalc() : total(4) {{}} {} int total; }};"
 _SUM = "int vl_sum(int a, int b)"
@@ -29,6 +32,16 @@ _BITS_CLIENT = "auto s = vl_bits(); r += s.a + s.b + s.c + s.tail;"
 #: ``(class, edit, first standard, header, new header, source, new source,
 #: client)``; ``None``: the source stays.
 _ROWS: tuple[tuple[str, str, int, str, str, str, str | None, str], ...] = (
+    (
+        "special_member/dtor_exception_spec_change",
+        "destructor_became_throwing",
+        _DTOR.since,
+        _DTOR.header,
+        _DTOR.header.replace("~NmDt();", "~NmDt() noexcept(false);"),
+        _DTOR.source,
+        _DTOR.source.replace("NmDt::~NmDt()", "NmDt::~NmDt() noexcept(false)"),
+        _DTOR.client,
+    ),
     (
         "struct/bitfield_barrier_absorbed",
         "bitfield_barrier_removed_after_16",

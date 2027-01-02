@@ -240,6 +240,22 @@ def bounded_fragments(
             "remaining": "prove extraction and calling sequence refinement, extend mixed evidence beyond direct named parameters",
         }
     )
+    result.append(
+        {
+            "rule": "S1 COMDAT static member × strong reference",
+            "anchors": anchors["S1"] + ", gABI GRP_COMDAT, Itanium §5.2.6",
+            "effect": "loss of the last emitted copy with a sibling specialization present",
+            "slots": "name",
+            "theorem": "SysvComdat.emission + witness + preserves + minimum + need_both",
+            "native": "tests/test_sysv_instantiation.py::test_comdat_reports",
+            "diagnostic": "instantiation_missing_from_binary",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove ELF extraction and linker refinement, allow alternate providers and versioned definitions",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result

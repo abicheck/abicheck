@@ -118,6 +118,7 @@ def union_member_changes(
             name=name,
             detail=member,
             field_name=member,
+            qualified_name=after.qualified_name or before.qualified_name,
             old_value=old,
             new_value=new,
             entity_id=entity_id,

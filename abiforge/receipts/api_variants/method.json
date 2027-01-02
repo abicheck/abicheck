@@ -17,16 +17,7 @@
  "method/became_out_of_line": {
   "digest": "6dd6ce9a73df3d9b",
   "instances": 49,
-  "open": {
-   "method/became_out_of_line,big,-,plain,class_template,macro,c++20": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,char16,-,callback_parameter,class_template,trailing_result,c++11": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,enum_class,-,callback_parameter,class_template,elaborated,c++17": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,int128,-,callback_parameter,class_template,trailing_result,c++11": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,llong,-,callback_parameter,class_template,trailing_result,c++20": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,memfn,-,referent,class_template,direct,c++23": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,ref,-,callback_parameter,class_template,direct,c++26": "clang: NO_CHANGE without a finding",
-   "method/became_out_of_line,ushort,-,callback_parameter,class_template,trailing_result,c++23": "clang: NO_CHANGE without a finding"
-  }
+  "open": {}
  },
  "method/became_template": {
   "digest": "e4ab357f0379922d",
@@ -111,9 +102,7 @@
  "method/nonpublic_method_removed": {
   "digest": "2dbdec3ec453c47d",
   "instances": 49,
-  "open": {
-   "method/nonpublic_method_removed,fnptr,-,template_argument,inline_namespace,macro,c++14": "castxml: NO_CHANGE..COMPATIBLE, said API_BREAK [INLINE_FUNCTION_REMOVED PUBLIC_SURFACE_SHRANK]"
-  }
+  "open": {}
  },
  "method/object_parameter_explicit": {
   "digest": "97d4119a7501de5d",
@@ -123,9 +112,7 @@
  "method/overload_added": {
   "digest": "e93294edd1d9cad9",
   "instances": 282,
-  "open": {
-   "method/overload_added,char8,-,referent,class_template,trailing_result,c++23": "clang: NO_CHANGE..COMPATIBLE_WITH_RISK, said BREAKING [CHAR8T_MIGRATION FUNC_ADDED OVERLOAD_ADDED PUBLIC_SURFACE_GREW SONAME_BUMP_RECOMMENDED]"
-  }
+  "open": {}
  },
  "method/overload_removed": {
   "digest": "8ee600bd53629995",
@@ -195,9 +182,6 @@
  "method/undeleted": {
   "digest": "d7d37eb261916a77",
   "instances": 6,
-  "open": {
-   "method/undeleted,-,deleted_overload_defined,-,inline_namespace,-,c++17": "castxml: NO_CHANGE..COMPATIBLE, said COMPATIBLE_WITH_RISK [FUNC_ADDED OVERLOAD_ADDED OVERLOAD_AMBIGUITY_INTRODUCED PUBLIC_SURFACE_GREW]",
-   "method/undeleted,-,deleted_overload_defined,-,inline_namespace,-,c++26": "castxml: NO_CHANGE..COMPATIBLE, said COMPATIBLE_WITH_RISK [FUNC_ADDED OVERLOAD_ADDED OVERLOAD_AMBIGUITY_INTRODUCED PUBLIC_SURFACE_GREW]"
-  }
+  "open": {}
  }
 }

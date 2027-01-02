@@ -65,17 +65,21 @@ emitted, which is the mistake that entry names as the recurring one.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ....model import Fact, Function
 from ....model.identity import Anonymous, Record, ScopePath
 from .ast_inner import ast_inner
+
+if TYPE_CHECKING:
+    from .context import _Decl
 
 __all__ = [
     "encloses_class_scope",
     "fold_inline_across_redeclarations",
     "has_body",
     "is_effectively_inline",
+    "inline_instantiations",
 ]
 
 # Function-shaped clang AST node kinds that can be class members. A plain
@@ -219,6 +223,67 @@ def is_effectively_inline(
     # whose base class has none), and that declaration was still defaulted on
     # its first declaration.
     return has_body(node) or node.get("explicitlyDefaulted") is not None
+
+
+_MemberSite = tuple[str, tuple[str, ...], str, int, int, int]
+
+
+def _member_site(entry: _Decl) -> _MemberSite | None:
+    """One spelled member, shared by a pattern and its instantiations."""
+    node = entry.node
+    kind = node.get("kind")
+    if (
+        not entry.file
+        or not entry.scope
+        or kind not in _MEMBER_KINDS
+        or node.get("isImplicit")
+        or not encloses_class_scope(entry.scope_path)
+    ):
+        return None
+    span = node.get("range")
+    if not isinstance(span, dict):
+        return None
+    # Expansion locations can stand for several different declarations.
+    # Require ordinary source locations at all three points.
+    points = (span.get("begin"), node.get("loc"), span.get("end"))
+    offsets = []
+    for point in points:
+        if not isinstance(point, dict) or not isinstance(point.get("offset"), int):
+            return None
+        if point.get("file", entry.file) != entry.file:
+            return None
+        offsets.append(point["offset"])
+    owner = (*entry.scope[:-1], entry.scope[-1].partition("<")[0])
+    return entry.file, owner, str(kind), offsets[0], offsets[1], offsets[2]
+
+
+def inline_instantiations(functions: list[_Decl]) -> set[int]:
+    """Recover an in-class definition Clang omitted from an instantiation.
+
+    With ``extern template struct A<int>``, Clang retains the source range
+    of the pattern's definition but may omit its body from the concrete
+    method. Only the latter has the exported mangling. Match by declaration
+    site, never by name: overloads and written specializations have independent
+    inline status, and constructor names can differ (``A<T>`` vs ``A``).
+    """
+    sites = {
+        site
+        for e in functions
+        if e.in_template
+        and not e.node.get("mangledName")
+        and (site := _member_site(e)) is not None
+        and has_body(e.node)
+    }
+    if not sites:
+        return set()
+    return {
+        id(e)
+        for e in functions
+        if e.scope
+        and "<" in e.scope[-1]
+        and e.node.get("mangledName")
+        and _member_site(e) in sites
+    }
 
 
 #: A real (not display-name fallback) symbol: Itanium ``_Z``/Darwin ``__Z`` or

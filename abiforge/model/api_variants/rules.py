@@ -46,7 +46,17 @@ TYPED: dict[str, tuple[str, ...]] = {
     "union": UNION_EDITS,
     "function": FUNCTION_EDITS,
     "method": METHOD_EDITS,
-    "special_member": CTOR_EDITS,
+    "special_member": (
+        *CTOR_EDITS,
+        "ctor_access_narrowed",
+        "ctor_defaulted",
+        "ctor_noexcept_change",
+        "initializer_list_ctor_added",
+        "conversion_added",
+        "conversion_removed",
+        "conversion_retyped",
+        "conversion_explicit_added",
+    ),
     "variable": VARIABLE_EDITS,
     "static_member": STATIC_MEMBER_EDITS,
     "typedef": TYPEDEF_EDITS,
@@ -65,16 +75,6 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
         "became_template",
         "lost_template",
         "constexpr_change",
-    ),
-    "special_member": (
-        "ctor_access_narrowed",
-        "ctor_defaulted",
-        "ctor_noexcept_change",
-        "initializer_list_ctor_added",
-        "conversion_added",
-        "conversion_removed",
-        "conversion_retyped",
-        "conversion_explicit_added",
     ),
     "operator_function": (
         "member_became_free",
@@ -191,6 +191,7 @@ _RETYPES = {
     "param_retyped": t_.RETYPE,
     "return_retyped": t_.RETYPE,
     "ctor_param_retyped": t_.RETYPE,
+    "conversion_retyped": t_.RETYPE,
     "static_member_retyped": t_.RETYPE,
     "callback_param_retyped": t_.RETYPE,
     "callback_return_changed": t_.RETYPE,
@@ -360,6 +361,8 @@ def _edit_problem(inst: Instance) -> str:
     c, edit, t = inst.construct, inst.edit, TYPES[inst.type]
     is_ref = t.category == "reference" or inst.position == "referent"
     is_array = t.category == "array" and inst.position in ("-", "plain", *REACHES)
+    if edit.startswith("conversion_") and inst.position == "plain" and is_array:
+        return "[class.conv.fct]: a conversion function cannot return an array"
     if inst.is_c and edit == "member_access_change":
         return "[class.access]: C has no private member access specifier"
     if inst.is_c and edit == "record_triviality_change":

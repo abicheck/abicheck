@@ -195,11 +195,11 @@ exhibits a missing infinite behavior with no finite separating prefix.
 [The general contract](COVERAGE_BOUNDARY.md) distinguishes this boundary
 from the information needed for one verdict and from finite testability.
 
-For the current registry the 3,381 rows without a recorded pass split
-into 41 open comparisons, 2,775 unmodeled rows without a detected
-schedule conflict, and 565 conflicts. If all nonconflicting rows pass
+For the current registry the 2,944 rows without a recorded pass split
+into 2,315 unmodeled rows without a detected schedule conflict
+and 629 conflicts. All 19,493 generated rows have a passing receipt. If all nonconflicting rows pass
 with the denominator fixed, the ceiling **without resolving conflicts**
-is 21,872 of 22,437 variants and 367 of 405 classes. This conditional
+is 21,808 of 22,437 variants and 367 of 405 classes. This conditional
 ceiling says nothing about completeness for other programs.
 
 ## What would establish full coverage
@@ -238,8 +238,8 @@ The [P0 draft](../docs/contribute/plans/abiforge-abi-inventory.md) starts
 with 40 ABI families and 12 interactions. No family has a certificate
 for its full P0 scope. The source API needs a separate inventory per
 language edition and compilation context. A registry row is a scheduled
-example. The 41 open comparisons in the current registry cannot be
-used as M without independent ground truth.
+example. A passing receipt alone cannot be used as M without independent
+ground truth.
 
 ## Registry coverage
 
@@ -254,18 +254,18 @@ certifies a whole source class.
 
 | Language | Basis classes | Basis edits | Scheduled variants | Generated | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C | 98 | 113 | 4,427 | 3,572 | 3,572 (80.7%) | 3,569 | 3 | 565 |
-| C++ | 313 | 367 | 18,010 | 15,525 | 15,525 (86.2%) | 15,487 | 38 | 0 |
-| Union | 405 | 480 | 22,437 | 19,097 | 19,097 (85.1%) | 19,056 | 41 | 565 |
+| C | 98 | 113 | 4,427 | 3,572 | 3,572 (80.7%) | 3,572 | 0 | 565 |
+| C++ | 313 | 367 | 18,010 | 15,921 | 15,921 (88.4%) | 15,921 | 0 | 64 |
+| Union | 405 | 480 | 22,437 | 19,493 | 19,493 (86.9%) | 19,493 | 0 | 629 |
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
-* **All scheduled variants of a class.** 317 of 405 classes
+* **All scheduled variants of a class.** 326 of 405 classes
   have a model outcome for every scheduled variant.
-  In 306 classes every variant also has a recorded pass.
-* **Generator backlog.** Of 3,340 variants without a generator,
-  565 conflict with the baseline schedule and
-  2,775 have no recorded schedule conflict.
+  In 326 classes every variant also has a recorded pass.
+* **Generator backlog.** Of 2,944 variants without a generator,
+  629 conflict with the baseline or declaration context and
+  2,315 have no recorded schedule conflict.
   0 generated variants lack a Lean outcome and
   0 lack a recorded comparison.
 * **Interacting pairs.** Of 36,075 registered class pairs,

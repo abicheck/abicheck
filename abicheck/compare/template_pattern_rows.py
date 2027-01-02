@@ -165,7 +165,14 @@ def _row_key(change: Change, table: Mapping[str, str]) -> str | None:
     scope = _scope(entity)
     if change.kind in _ALIASES:
         return keys.TEMPLATE_ALIAS + "::".join((*scope, entity.leaf_name))
-    if change.kind in _CLASSES and _in_an_instance(entity):
+    # A retyped field can keep its layout yet lose an implicit conversion.
+    # The pattern's layout row does not answer for that concrete instance.
+    conversion = (
+        change.kind is _SAME_TYPE
+        and entity.kind is EntityKind.TYPE
+        and change.effective_verdict is Verdict.API_BREAK
+    )
+    if (change.kind in _CLASSES or conversion) and _in_an_instance(entity):
         return None  # the row leaves a layout both sides measured to it
     if (
         change.kind in _CLASSES

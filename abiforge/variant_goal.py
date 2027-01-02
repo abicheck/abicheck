@@ -126,13 +126,16 @@ def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
     if c is None:
         return "no Lean row"
     seen = False
+    issues: list[str] = []
     for family in ("gcc", "clang"):
         if row[family] == "unavailable":
             continue
         old, _, rebuilt = row[family].partition("/")
         hidden = c.old_client == "breaks" and c.shown == "may" and old == "keeps"
         if (old != c.old_client and not hidden) or rebuilt != c.rebuilt:
-            return f"{family}: Lean {c.old_client}/{c.rebuilt}, measured {row[family]}"
+            issues.append(
+                f"{family}: Lean {c.old_client}/{c.rebuilt}, measured {row[family]}"
+            )
     low, high, named = bounds(inst.cls, c)
     if inst.cls == "static_member/static_member_added":
         if inst.context == "class_template":
@@ -148,12 +151,14 @@ def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
         verdict, _, kinds = said.partition(" ")
         rank = VERDICT_RANK.get(verdict)
         if rank is None:
-            return f"{backend}: {said}"
-        if not low <= rank <= high:
+            issues.append(f"{backend}: {said}")
+        elif not low <= rank <= high:
             wanted = f"{names[low]}..{names[high]}"
-            return f"{backend}: {wanted}, said {verdict} [{kinds}]"
-        if named and not kinds:
-            return f"{backend}: {verdict} without a finding"
+            issues.append(f"{backend}: {wanted}, said {verdict} [{kinds}]")
+        elif named and not kinds:
+            issues.append(f"{backend}: {verdict} without a finding")
+    if issues:
+        return " | ".join(issues)
     return "" if seen else "no compiler has the standard"
 
 
@@ -232,53 +237,9 @@ class Cause:
         )
 
 
-CAUSES: tuple[Cause, ...] = (
-    Cause(
-        "gcc takes a C23 enumeration and its underlying type for one type in a "
-        "callback's parameter list; the Lean model rejects the pair",
-        ("typedef/retarget_same_size",),
-        {
-            "type": ("enum_fixed",),
-            "std": ("c23",),
-            "position": ("callback_parameter",),
-        },
-    ),
-    Cause(
-        "CastXML: an enumeration or a character type that becomes the integer type "
-        "of its representation is graded by the slot it is spelled in",
-        (
-            "struct/retype_same_layout",
-            "union/union_member_retyped_same_size",
-            "typedef/retarget_same_size",
-            "variable/retyped_same_size",
-        ),
-        {"type": ("enum_fixed", "enum_class", "char", "char8", "char16")},
-    ),
-    Cause(
-        "Clang: a member of a class template that leaves the header, where an "
-        "explicit instantiation exports it on both sides, gets no finding",
-        ("method/became_out_of_line", "special_member/ctor_became_out_of_line"),
-        {"context": ("class_template",)},
-    ),
-    Cause(
-        "a callback type written out and named by a typedef compare as two types "
-        "when a parameter leads to a nullptr_t (Clang) or a C vector (CastXML)",
-        ("callback/callback_typedef_added", "callback/callback_typedef_removed"),
-        {"type": ("nullptr", "vector")},
-    ),
-    Cause(
-        "Clang: a char8_t overload added to a class template beside another one "
-        "reads as a char8_t migration of that one",
-        ("method/overload_added", "special_member/ctor_overload_added"),
-        {"type": ("char8",), "context": ("class_template",)},
-    ),
-    Cause(
-        "CastXML in an inline namespace: a private member function that goes, or "
-        "a deleted overload that gets a body, is graded as a public change",
-        ("method/nonpublic_method_removed", "method/undeleted"),
-        {"context": ("inline_namespace",)},
-    ),
-)
+# Each open instance needs a cause. Keep the registry empty while every
+# generated instance passes both the native and the checker bounds.
+CAUSES: tuple[Cause, ...] = ()
 
 
 def cause_of(inst: Instance) -> str:

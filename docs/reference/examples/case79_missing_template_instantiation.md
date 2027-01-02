@@ -52,11 +52,10 @@ abicheck compare libfoo_v1.so libfoo_v2.so -H old=v1.h -H new=v2.h --config .abi
 Verdict: BREAKING (exit 4)
 
 - instantiation_missing_from_binary: Template instantiation 'descriptor'
-  was exported by the old library but is missing from the new binary.
-  Other instantiations of 'mylib::descriptor::descriptor()' still exist,
-  so the public header very likely still advertises this one. Consumers
-  built against the old header link cleanly but fail at load time with an
-  undefined-symbol error. (mylib::descriptor<double>::descriptor())
+  disappeared from the dynamic exports. Other instantiations of
+  'mylib::descriptor::descriptor()' remain. An old strong reference fails
+  at resolution if no other definition is in scope.
+  (mylib::descriptor<double>::descriptor())
 - instantiation_missing_from_binary: ... mylib::descriptor<double>::threshold() const
 - func_removed_elf_only: Elf_only function removed:
   mylib::descriptor<double>::set_threshold(double)
