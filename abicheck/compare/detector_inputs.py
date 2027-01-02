@@ -103,6 +103,14 @@ _TEMPLATE_FACTS = {
     "surface_graph": _TEMPLATE_GRAPH,
 }
 _ALL_TEMPLATE_FACTS = {"cxx_source_names": _ALL_NAMES, **_TEMPLATE_FACTS}
+_SIGNATURE_FACTS = {
+    **_ALL_TEMPLATE_FACTS,
+    "canonical_ir": _CANONICAL,
+    "declarations.enums": _LOOKUP,
+    "declarations.typedefs": _LOOKUP,
+    "declarations.typedefs_qualified": _LOOKUP,
+    "declarations.types": _LOOKUP,
+}
 _BUILD_MODE = (
     "re-derived from the always-present mangled symbols when the recorded "
     "L3 build mode is absent (_effective_build_mode)"
@@ -185,28 +193,10 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "param_defaults": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "param_renames": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "pointer_levels": DetectorInputs(
         tolerates={
@@ -220,15 +210,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "access_levels": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-        },
+        tolerates=dict(_SIGNATURE_FACTS),
     ),
     "anon_fields": DetectorInputs(
         requires=frozenset(["declarations.types"]),
@@ -244,51 +226,16 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "param_restrict": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "param_pointee_qualifier": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "func_return_pointee_qualifier": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "func_deprecated": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-        },
+        tolerates=dict(_SIGNATURE_FACTS),
     ),
     "func_override_specifier": DetectorInputs(
         tolerates={
@@ -334,16 +281,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
         },
     ),
     "param_va_list": DetectorInputs(
-        tolerates={
-            "declarations.enums": _LOOKUP,
-            "cxx_source_names": _ALL_NAMES,
-            "declarations.typedefs": _LOOKUP,
-            "declarations.typedefs_qualified": _LOOKUP,
-            **_TEMPLATE_FACTS,
-            "canonical_ir": _CANONICAL,
-            "declarations.types": _LOOKUP,
-            "from_headers": _FROM_HEADERS,
-        },
+        tolerates={**_SIGNATURE_FACTS, "from_headers": _FROM_HEADERS},
     ),
     "constants": DetectorInputs(
         requires=frozenset(["declarations.constants"]),
