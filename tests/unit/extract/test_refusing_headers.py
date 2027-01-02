@@ -104,7 +104,7 @@ def test_the_parse_answers_when_all_or_none_refuse(
 ) -> None:
     paths = _write(tmp_path, **REFUSING, **PARSED)
     missing = [] if "first" in names else [tmp_path / "missing.h"]
-    raise_if_refused([*(paths[name] for name in names), *missing])
+    assert refusal([*(paths[name] for name in names), *missing]) is None
 
 
 def test_a_refusal_is_raised_as_a_failed_parse(tmp_path: Path) -> None:
