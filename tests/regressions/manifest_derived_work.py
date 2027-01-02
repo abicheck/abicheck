@@ -32,6 +32,8 @@ DERIVED_WORK_BUG_CLASSES: tuple[BugClass, ...] = (
             # Two readers of one clang document, and two probers of one header set.
             "tests/unit/extract/test_shared_clang_tree.py",
             "tests/unit/extract/test_early_layouts.py",
+            # A failed parse of every header, to learn what one line says.
+            "tests/unit/extract/test_refusing_headers.py",
             # One walk of a clang tree, whatever the number of its readers.
             "tests/unit/extract/test_clang_tree_index.py",
             # One graph finalized per pass, and one pair's edge diff per consumer.

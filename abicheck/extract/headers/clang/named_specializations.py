@@ -28,6 +28,7 @@ from typing import Any
 from ....storage.cache_integrity import evict_with_derived
 from ....storage.derived_ast import carries_superseded_ast
 from ..ast_config import clang_aggregate_text
+from ..completion_rejections import rejected_driver_lines
 from ..specialization_nesting import CompletedNames, followed_names
 from .ast_inner import ast_inner
 from .context import node_file
@@ -259,8 +260,8 @@ class Completion:
                 self.accepted = wanted
                 return result
             named = {
-                int(number) - len(self.headers) - 1
-                for number in line.findall(result.stderr or "")
+                number - len(self.headers) - 1
+                for number in rejected_driver_lines(result.stderr or "", line)
             }
             rejected = {wanted[i] for i in named if 0 <= i < len(wanted)}
             if not rejected:

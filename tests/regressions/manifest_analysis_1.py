@@ -666,6 +666,10 @@ ANALYSIS_1_BUG_CLASSES: tuple[BugClass, ...] = (
             # headers never reached AST. Oracle: both sides' recorded frontend
             # plus the gcc-built struct change, nested #include included.
             "tests/test_tar_include_root.py",
+            # A compiler warning about a specialization was read as its
+            # rejection, so its layout was never recorded and a moved field
+            # compared as no change. Oracle: each class compiled alone.
+            "tests/unit/extract/test_completion_rejections.py",
             "tests/test_unconfirmed_compatibility_matrix.py",
             "tests/test_invariant_oracles_reduced_evidence.py",
             "tests/test_action_unconfirmed_verdict.py",

@@ -14,6 +14,11 @@ driver file, which is what a client's first dereference does: it instantiates
 the class and nothing else (no member body). The assertion declares nothing, so
 the document gains the records and no other element.
 
+The first rerun asks a softer question: whether a pointer to the specialization
+converts to one to an unrelated class. That instantiates a class that has a
+definition, and is no error for a template that is only declared, where the
+``sizeof`` ends the parse and costs one more. On SVS that was 8 s a side.
+
 A specialization that cannot be completed stays incomplete. The compiler
 rejects a template that is only declared, a private one, or one whose
 instantiation is ill-formed; the driver line each error names is dropped and
@@ -37,6 +42,7 @@ from xml.etree.ElementTree import Element
 from ....errors import SnapshotError
 from ....storage.ast_handoff import current_ast_handoff
 from ...castxml_header_compat import AGGREGATE_DIR_PREFIX
+from ..completion_rejections import rejected_driver_lines
 from ..specialization_nesting import CompletedNames, followed_names
 
 __all__ = [
@@ -142,10 +148,34 @@ def _specializations(
     return tuple(sorted(spelled))
 
 
+def _unrelated_class(root: Element) -> str | None:
+    """``struct ::ns::Name`` for some class of *root* that is no specialization."""
+    by_id = {el.get("id", ""): el for el in root if el.get("id")}
+    for tag in ("Struct", "Class"):
+        for el in root.iterfind(tag):
+            # A reserved name can be the compiler's own, which no source names.
+            if not el.get("name", "_").startswith("_"):
+                text = _spelling(el, by_id)
+                if text is not None and "<" not in text:
+                    # The keyword finds it where a function has the same name.
+                    return f"{tag.lower()} {text}"
+    return None
+
+
+def _assertions(names: Iterable[str], unrelated: str | None) -> tuple[str, ...]:
+    if unrelated is None:
+        return tuple(f'_Static_assert(sizeof({name}) > 0, "");\n' for name in names)
+    return tuple(
+        f'_Static_assert(__is_convertible_to({name} *, {unrelated} *) || true, "");\n'
+        for name in names
+    )
+
+
 def _rejected(error: SnapshotError, first_line: int, count: int) -> set[int]:
     """Indexes of the appended lines *error*'s compiler output names."""
     text = str(getattr(error, "stderr", None) or error)
-    named = {int(line) - first_line for line in _DRIVER_LINE.findall(text)}
+    lines = rejected_driver_lines(text, _DRIVER_LINE)
+    named = {line - first_line for line in lines}
     return {index for index in named if 0 <= index < count}
 
 
@@ -170,14 +200,16 @@ def complete_named_specializations(
     trial_xml = out_xml.with_suffix(".completed.xml")
     # The header graph's clang, which runs beside this parse.
     graph = current_ast_handoff()
+    # Only the first rerun asks softly: it has the most names, and a later one
+    # that the compiler rejects whole is cheaper than one it accepts.
+    incomplete = incomplete_specializations(root, headers)
+    unrelated = _unrelated_class(root) if incomplete else None
     try:
-        for _ in range(_MAX_ROUNDS):
+        rounds = 0
+        while rounds < _MAX_ROUNDS:
             found = [
                 name
-                for name in followed_names(
-                    incomplete_specializations(root, headers),
-                    first_parse=not accepted,
-                )
+                for name in followed_names(incomplete, first_parse=not accepted)
                 if name not in refused and name not in accepted
             ]
             if not found:
@@ -185,13 +217,15 @@ def complete_named_specializations(
             wanted = (*accepted, *found)
             if graph is not None:
                 graph.completing(headers)
-            lines = tuple(
-                f'_Static_assert(sizeof({name}) > 0, "");\n' for name in wanted
-            )
+            soft, unrelated = unrelated, None
+            rounds += 1
             try:
-                completed = attempt(trial_xml, completions=lines)
+                completed = attempt(trial_xml, completions=_assertions(wanted, soft))
             except SnapshotError as error:
                 rejected = _rejected(error, first_line, len(wanted))
+                if soft is not None and len(rejected) == len(wanted):
+                    rounds -= 1  # the unrelated class may be what it rejects
+                    continue
                 if not rejected:
                     log.debug("specialization completion stopped: %s", error)
                     break
@@ -199,8 +233,11 @@ def complete_named_specializations(
                 accepted = tuple(n for n in accepted if n not in refused)
                 # Rerun with what is left, even when it only repeats *found*.
                 continue
-            accepted = wanted
             root = completed
+            incomplete = incomplete_specializations(root, headers)
+            left = set(incomplete)  # only a soft question leaves any
+            refused.update(name for name in wanted if name in left)
+            accepted = tuple(name for name in wanted if name not in left)
             os.replace(trial_xml, out_xml)
             if graph is not None:
                 # A later round seldom adds a name. When one does, the join

@@ -54,6 +54,8 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
     "abicheck.extract.headers.castxml.document_evidence",
     # Reruns castxml so the specializations the headers name are complete.
     "abicheck.extract.headers.castxml.specialization_completion",
+    # Reads from the compiler's errors which of them it cannot complete.
+    "abicheck.extract.headers.completion_rejections",
     # The preprocessed-text table the splice carries; decides which
     # declarations are kept.
     "abicheck.extract.headers.castxml.preprocessed_text",
@@ -95,6 +97,10 @@ CASTXML_AST_OUTPUT_MODULES: tuple[str, ...] = (
 
 #: Modules whose code determines the bytes of a stored clang entry.
 CLANG_AST_OUTPUT_MODULES: tuple[str, ...] = (
+    # Reruns clang so the specializations the headers name are complete.
+    "abicheck.extract.headers.clang.named_specializations",
+    # Reads from the compiler's errors which of them it cannot complete.
+    "abicheck.extract.headers.completion_rejections",
     # Tracks headers excluded by the retry and publishes only complete parses.
     "abicheck.extract.headers.clang.backend",
     # Decides what is published: compacted single document vs. the selected

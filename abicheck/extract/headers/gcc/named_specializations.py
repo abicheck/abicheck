@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+from ..completion_rejections import rejected_driver_lines
 from ..specialization_nesting import followed_names
 
 __all__ = ["acquire_completed", "named_specializations"]
@@ -77,7 +78,9 @@ def acquire_completed(
         try:
             rows = acquire()
         except RuntimeError as exc:
-            lines = {int(number) - first for number in location.findall(str(exc))}
+            lines = {
+                number - first for number in rejected_driver_lines(str(exc), location)
+            }
             rejected = {wanted[i] for i in lines if 0 <= i < len(wanted)}
             if not rejected:
                 break

@@ -221,13 +221,16 @@ class TestOutputCodeIsPerBackend:
         assert _key(tmp_path, backend) != own
         assert _key(tmp_path, other) == foreign
 
-    def test_listed_modules_exist_and_lists_are_disjoint(self) -> None:
+    def test_listed_modules_exist_and_lists_share_one_module(self) -> None:
         shaping = {
             "clang": set(producers.CLANG_AST_OUTPUT_MODULES),
             "castxml": set(producers.CASTXML_AST_OUTPUT_MODULES),
         }
         non_shaping = set(producers.NON_SHAPING_MODULES)
-        assert not shaping["clang"] & shaping["castxml"]
+        # Both completion passes read their compiler's errors with this one.
+        assert shaping["clang"] & shaping["castxml"] == {
+            "abicheck.extract.headers.completion_rejections"
+        }
         for names in shaping.values():
             assert not names & non_shaping
         listed = shaping["clang"] | shaping["castxml"] | non_shaping
