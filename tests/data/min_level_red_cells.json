@@ -1,8 +1,3 @@
 {
- "cells": {
-  "by_value_struct_became_nontrivial-cxx_alt-BH-at-minimum": "A2.4",
-  "record_became_packed-c_elf-BH-at-minimum": "A2.2",
-  "record_lost_trivially_copyable-cxx_more-BH-at-minimum": "A2.4",
-  "returned_struct_grew_past_registers-c_elf_alt-BH-at-minimum": "A2.3"
- }
+ "cells": {}
 }

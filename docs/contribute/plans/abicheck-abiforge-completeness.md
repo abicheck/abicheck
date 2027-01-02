@@ -793,6 +793,17 @@ WS-0 (#2065, plan PR) ──┬──> WS-1 ADR-093 + observable_at (A0, A1)
 
 **WS-6 PE follow-up (open).** `object_became_weak` on PE (`tests/test_edit_corpus_platform_expectations.py`) owes `VAR_REMOVED` only where `observable_at` admits it at the cell's evidence (catalog `{B,D}`/`{B,H}`, so not at binary). Whether abicheck emits `VAR_REMOVED` on PE at binary is **unverified**: there is no PE corpus lane, so no run shows it. A real PE run decides whether `VAR_REMOVED` gets a PE `{B}` alternative. Until then the test derives the owed group from the catalog.
 
+**WS-2 and WS-6, minimum-evidence checks.** The header-layout detectors from
+#2130 and #2131 pass the stripped `{B,H}` cells for `record_became_packed`
+(A2.2) and `returned_struct_grew_past_registers` (A2.3). The nightly matrix
+now requires both to pass. The compiler layout oracle covers adding a
+packing attribute or pragma, removing a pragma, and changing the pack value.
+Both A2.4 cells also pass at `{B,H}` with CastXML 0.8 and its Clang
+semantics join. The GCC 14 and Clang 19 builds report the argument
+passing change on the by-value functions and preserve the pointer and
+reference parameter conventions. The generated consumer observes the
+break in both edits. The minimum-evidence failure baseline is empty.
+
 **WS-1 DWARF `is_inline` reader gap (open, follow-up row).** The DWARF reader never sets `is_inline` (`is_inline_fact` stays `not_collected`), so `func_lost_inline` and `func_became_inline` are declared `{B,H}` and not `{B,D}`. This is a reader gap, not a physical absence: DWARF carries `DW_AT_inline` on an inline function's abstract instance, so a DWARF-reader change could make the twins observable from debug info. Oracle for the current declaration: a DWARF-only pair emits neither twin in either direction, and the same pair with headers emits both (`tests/test_observable_at_matches_emission.py`, inline tests). Re-decide the declaration when the reader sets the fact.
 
 **WS-1 binary-only value reader gap (closed by G7, PR #2115).** A binary-only dump now records an exported read-only object's own section bytes (`Variable.initializer_hex`, declarations section v2, extractor generation 82), and `var_value_changed` compares them hex to hex when both sides have equal-length bytes. The kind is declared `{B}` on that evidence: the binary-only oracle (`tests/test_var_value_initializer_bytes.py`) emits the finding from bytes alone. The gap was that a stripped snapshot carried no type or value for the object, so the detector had nothing to compare.

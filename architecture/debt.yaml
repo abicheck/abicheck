@@ -1587,7 +1587,7 @@
     },
     {
       "path": "tests/test_reclassify.py",
-      "baseline_lines": 1822,
+      "baseline_lines": 1817,
       "target": "tests/unit-or-contract ownership matching production migration",
       "rule": "no_growth",
       "disposition": "migrate",
