@@ -96,16 +96,27 @@ def _packing_kinds(
 
 _NATURAL = "struct S { char a; int b; };\n"
 _PACKED = "struct __attribute__((packed)) S { char a; int b; };\n"
+_PRAGMA_PACKED = "#pragma pack(push, 2)\n" + _NATURAL + "#pragma pack(pop)\n"
 
 
 @pytest.mark.parametrize("family", ["gcc", "clang"])
-def test_a_record_that_becomes_packed_is_structure_packing_changed(
-    tmp_path: Path, family: str
+@pytest.mark.parametrize(
+    ("old", "new", "offsets"),
+    [
+        pytest.param(_NATURAL, _PACKED, (4, 1), id="add-attribute"),
+        pytest.param(_NATURAL, _PRAGMA_PACKED, (4, 2), id="add-pragma"),
+        pytest.param(_PRAGMA_PACKED, _NATURAL, (2, 4), id="remove-pragma"),
+        pytest.param(_PRAGMA_PACKED, _PACKED, (2, 1), id="tighten-pack"),
+    ],
+)
+def test_changed_record_packing_is_reported(
+    tmp_path: Path, family: str, old: str, new: str, offsets: tuple[int, int]
 ) -> None:
-    # Oracle: the compiler moves b from offset 4 (natural) to offset 1 (packed).
-    assert _last_member_offset(family, _NATURAL, tmp_path / "pn.c") == 4
-    assert _last_member_offset(family, _PACKED, tmp_path / "pp.c") == 1
-    kinds = _packing_kinds(tmp_path, family, _NATURAL, _PACKED)
+    assert (
+        _last_member_offset(family, old, tmp_path / "probe_old.c"),
+        _last_member_offset(family, new, tmp_path / "probe_new.c"),
+    ) == offsets
+    kinds = _packing_kinds(tmp_path, family, old, new)
     assert ChangeKind.STRUCT_PACKING_CHANGED in kinds, sorted(k.value for k in kinds)
 
 
