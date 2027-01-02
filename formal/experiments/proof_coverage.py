@@ -28,9 +28,12 @@ END = "<!-- proof-coverage:end -->"
 @cache
 def conflict(cls: str, std: str, context: str) -> bool:
     construct, edit = cls.split("/")
+    # P0386R2 first admits inline variables in C++17.
+    if cls == "variable/became_inline" and std in ("c++11", "c++14"):
+        return True
     # A template declaration cannot have C linkage ([temp.pre]).
     # Variable templates first appear in C++14 (N3651). The baseline
-    # point does not include declaration scope. Keep the keys visible.
+    # point does not include declaration scope. Audit it independently.
     if construct == "template" and (
         context == "extern_c"
         or (edit == "variable_template_changed" and std == "c++11")

@@ -73,14 +73,14 @@ Current receipts, weighted by the survey, out of 22,437 scheduled instances:
 
 | Track | Share | Instances |
 |---|---:|---:|
-| Generator | 91.6 % | 19,493 |
-| Lean | 91.6 % | 19,493 |
-| Checker, with gcc and clang as the oracle | 91.6 % | 19,493 pass, 0 open, of 19,493 measured |
+| Generator | 93.8 % | 20,092 |
+| Lean | 93.8 % | 20,092 |
+| Checker, with gcc and clang as the oracle | 93.8 % | 20,092 pass, 0 open, of 20,092 measured |
 
 Every written instance is measured. The checker share differs from the generator share only by the open instances.
 
 * All 41 earlier disagreements have a passing replay. The checker criterion is a verdict bound for each scheduled client. A successful replay does not prove that the extraction, complete diagnostic or evidence minimum generalizes. See the [special member and instantiation study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-special-members.md).
-* 79 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. Of the 2,944 remaining instances, 629 have a known schedule conflict. Of the other 2,315, the largest groups by row count are callbacks (301), templates (226), classes (224) and anonymous members (215).
+* 64 classes still have scheduled instances with no generator. `python -m abiforge.run.api_variants report` lists them by weight. The 2,345 remaining instances have no known schedule conflicts. The largest groups are templates (430), classes (344), callbacks (301) and anonymous members (215).
 * `tests/test_api_variants.py` holds the schedule, the table and the three shares, which may only rise.
 
 Measure again after a change of the checker or the generator, into a new file, because `measure` keeps the rows a file already has. Then join the rows into the receipts (about 3 hours on four cores; the weekly `api-variants` job runs eight shards):

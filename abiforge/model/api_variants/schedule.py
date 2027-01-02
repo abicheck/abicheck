@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from itertools import combinations, product
 
-from abiforge.model.api_variants import instantiation, rules
+from abiforge.model.api_variants import inheritance, instantiation, rules, virtuals
 from abiforge.model.api_variants.callables import (
     ctor_pair,
     friend_pair,
@@ -45,6 +45,9 @@ from abiforge.model.api_variants.types import CXX, C
 PAIRWISE_FROM = 33
 
 _SCHEMA: dict[str, Render] = {
+    "inheritance": inheritance.pair,
+    "class_virtual": virtuals.pair,
+    "template": instantiation.pair,
     "struct": struct_pair,
     "union": union_pair,
     "function": function_pair,
@@ -204,8 +207,6 @@ def renderer(inst: Instance) -> Render | None:
         return names_pair
     if inst.cls == "struct/record_triviality_change":
         return triviality_pair
-    if inst.construct == "template" and inst.edit in instantiation.EDITS:
-        return None if inst.is_c or inst.context == "extern_c" else instantiation.pair
     if inst.construct == "special_member":
         if inst.edit in ("ctor_defaulted", "initializer_list_ctor_added"):
             return init_pair

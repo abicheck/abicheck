@@ -9,7 +9,8 @@ covered on a track when
 * ``lean``: ``formal/fixtures/api_variants.csv`` holds its computed outcomes;
 * ``checker``: gcc and clang showed those outcomes, and the checker's verdict
   from the stripped library and the header lies in the bounds they imply, with
-  the CastXML and the Clang backend.
+  the CastXML and the Clang backend. Typed base, virtual and explicit
+  instantiation probes also require their specific findings.
 
 A class counts with its survey weight times the share of its instances that
 are covered. The receipt of a class names the digest of all its library pairs
@@ -121,6 +122,29 @@ def bounds(cls: str, c: Computed) -> tuple[int, int, bool]:
     return low, max(high, stated), named or c.rebuilt == "differs"
 
 
+def _required_findings(inst: Instance) -> tuple[str, ...]:
+    """Reject an unrelated break even if it has the requested severity.
+
+    These probes expose a particular displacement, slot or specialization.
+    Basis programs use different clients and have their own contracts.
+    """
+    if inst.type == "-":
+        return ()
+    if inst.construct == "inheritance":
+        if inst.edit == "base_reorder":
+            return ("BASE_CLASS_POSITION_CHANGED", "BASE_CLASS_OFFSET_CHANGED")
+        if inst.edit in ("base_became_virtual", "base_became_nonvirtual"):
+            return ("TYPE_FIELD_OFFSET_CHANGED", "BASE_CLASS_VIRTUAL_CHANGED")
+        return ("TYPE_FIELD_OFFSET_CHANGED",)
+    if inst.construct == "class_virtual":
+        return ("TYPE_VTABLE_CHANGED",)
+    if inst.cls == "template/instantiation_dropped":
+        return ("INSTANTIATION_MISSING_FROM_BINARY",)
+    if inst.cls == "template/instantiation_added":
+        return ("FUNC_ADDED",)
+    return ()
+
+
 def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
     """Why a measured *row* does not support *inst*, or ``""``."""
     if c is None:
@@ -157,6 +181,9 @@ def why_not(inst: Instance, c: Computed | None, row: Mapping[str, str]) -> str:
             issues.append(f"{backend}: {wanted}, said {verdict} [{kinds}]")
         elif named and not kinds:
             issues.append(f"{backend}: {verdict} without a finding")
+        for required in _required_findings(inst):
+            if required not in kinds.split():
+                issues.append(f"{backend}: missing {required}")
     if issues:
         return " | ".join(issues)
     return "" if seen else "no compiler has the standard"

@@ -244,26 +244,26 @@ therefore needs more evidence on such inputs.
 See the [record matrix](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-record-access.md) for the three newly generated classes and the distinction between source use and binary transport.
 
 The [special member and instantiation study](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-special-members.md)
-adds 396 generated variants and distinguishes last-copy loss from a
-source query. The audit also finds 60 template declarations with C
-linkage and four C++11 variable templates. These 64 entries join the
-565 C dialect conflicts in the same 38 classes.
+describes the [schedule reconciliation](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-special-members.md#reconciliation-after-the-first-instantiation-measurement).
+All 38 affected classes retain their 43 operand types. The language
+rules now exclude all 639 identified conflicts before factor selection.
+The [direct base measurement](https://github.com/abicheck/abicheck/blob/main/research/standard-space/sysv-base-order.md)
+checks an exact diagnostic independently of this count.
 
-Keep the 22,437 variant denominator stable through reconciliation. The
-following are conditional upper bounds if each stage resolves every
-listed row and all earlier results still hold.
+The conditional totals below assume every row in a stage obtains a
+passing receipt and all earlier results still hold.
 
 | Stage | Additional rows | Cumulative recorded passes | Classes with all variants passing |
 | --- | ---: | ---: | ---: |
-| Current receipts | 0 | 19,493 | 326 |
-| Cover template selection and integration | 226 | 19,719 | 326 |
-| Finish other unmodeled rows with no detected conflict | 2,089 | 21,808 | 367 |
-| Resolve schedule conflicts across 38 classes | 629 | 22,437 | 405 |
+| Current receipts | 0 | 20,092 | 341 |
+| Cover template selection and integration | 430 | 20,522 | 351 |
+| Cover data members and standard layout | 344 | 20,866 | 359 |
+| Cover callback tables and conventions | 301 | 21,167 | 366 |
+| Finish remaining operand schemas | 1,270 | 22,437 | 405 |
 
 Reproduce any new disagreements independently before changing a verdict.
-Decide which conflicts are genuine C tests, require a corrected generator
-or are outside the declared dialect. For any denominator change publish
-the old and new counts and the mapping. In parallel, investigate 8,938
+For any denominator change publish the old and new counts and the mapping.
+In parallel, investigate 8,938
 modeled pairs without a paired pass and 22,474 pairs with no model.
 Preserve the 4,663 existing pair passes. Require the joint result and
 both independent component results. Separate the P0 work on 40 ABI

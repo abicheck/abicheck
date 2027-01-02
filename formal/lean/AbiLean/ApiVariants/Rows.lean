@@ -1,3 +1,5 @@
+import AbiLean.ApiVariants.Inheritance
+import AbiLean.ApiVariants.Virtuals
 import AbiLean.ApiVariants.Instantiation
 import AbiLean.ApiVariants.Conversions
 import AbiLean.ApiVariants.CtorContract
@@ -70,6 +72,8 @@ def Case.outcome (c : Case) : Option Outcome := do
       | "typedef" => c.typedef a b
       | "callback" => c.callback a b
       | "template" => c.instantiation a
+      | "inheritance" => c.inheritance a
+      | "class_virtual" => c.virtuals a b
       | "header_constant" => if c.edit = "macro_value_changed" then some copied else none
       | _ => none
 where

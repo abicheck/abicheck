@@ -91,7 +91,7 @@ branch on an unbounded input sequence and diverge after any tested prefix.
 A finite inventory of observations cannot bound that prefix. The schedule
 therefore counts concrete variants separately from certified reductions.
 
-## Schedule reconciliation
+## Schedule at 0a1409cfd
 
 The first nine classes contribute 350 new generated rows. Eight add 43
 operands each. The destructor carries six scope and standard combinations.
@@ -127,3 +127,122 @@ trivial one-field specialization with the same storage interpretation.
 These comparisons assume ordinary SysV calls without indirect-call
 sanitizers, CFI or whole-program type checks. They do not establish
 source-language validity of a call through a mismatched function type.
+
+## Reconciliation after the first instantiation measurement
+
+The preceding counts describe commit 0a1409cfd. The [direct base
+study](sysv-base-order.md) accompanies the next schedule. Join its
+predecessor to the new schedule by (class, operand type) for these 38
+classes. Each has 43 operands at strength one. There is exactly one
+old and one new row for every such key. The basis rows retain their
+full keys. In each checkout, the following prints the operand mapping
+in a reproducible order.
+
+```sh
+python - <<'PY'
+from abiforge.variant_goal import scheduled
+for cls, rows in sorted(scheduled().items()):
+    for row in sorted(rows):
+        if row.type != "-":
+            print(row.key)
+PY
+```
+
+| Construct | Classes | Old infeasible rows | Keys changed |
+| --- | ---: | ---: | ---: |
+| class | 8 | 120 | 336 |
+| inheritance | 7 | 105 | 294 |
+| class_virtual | 6 | 90 | 253 |
+| template | 12 | 244 | 504 |
+| enum_fixed_underlying | 1 | 10 | 39 |
+| enum_class | 1 | 15 | 42 |
+| inline_function constexpr | 2 | 30 | 82 |
+| variable became_inline | 1 | 25 | 42 |
+| Total | 38 | 639 | 1,592 |
+
+The previous audit counted 629 conflicts. P0386R2 rules out another
+ten pre-C++17 inline variable cases. The C++ constructs require C++
+([class.derived], [class.virtual], [dcl.enum], [dcl.constexpr]).
+C23 admits fixed underlying enums (N3030). The template restrictions
+above apply before the covering search. The search balances the
+remaining factor values, so 953 valid combinations also change. Of
+these, 44 had receipts, all in the two explicit instantiation classes.
+Rerun both classes from scratch. Do not carry evidence by type alone.
+C now has 3,863 scheduled instances and C++ has 18,574. All 22,437
+positions remain. This preserves coverage of each admissible factor
+value in those classes, without claiming preservation of arbitrary
+interactions or of the diagnostic for a changed key.
+
+## Inherited members and virtual calls
+
+Run the same measure command with `--only inheritance/ class_virtual/`.
+For every edit below, the generator varies 43 operand types. Both sides
+supply a stripped DSO and its public header (L2). The native program
+compares execution against the original provider, then rebuilds. Only
+the two providers and their headers go to the checker.
+
+| Rule | Lean statement | Generated edit | Diagnostic to inspect | Open obligation |
+| --- | --- | --- | --- | --- |
+| Itanium §2.4 nonvirtual layout | Inheritance.read_at_offset, witness | base_add_nonvirtual, base_remove, base_layout_changed | type_field_offset_changed or base_class_offset_changed | overlapping empty bases |
+| Itanium §2.4 virtual placement | Inheritance.shifts, observed | base_add_virtual, base_became_virtual, base_became_nonvirtual | type_field_offset_changed | construction state and virtual diamonds |
+| Itanium §2.4 direct order | Inheritance.observed, SysvBaseOrder.preserves | base_reorder | base_class_position_changed | secondary address points |
+| Itanium §2.5 client-owned table | Virtuals.same_lowering, displaced | vfunc_appended, pure_vfunc_added | type_vtable_changed | multiple overriding paths |
+| Itanium §2.5 provider-owned table | Virtuals.displaced | vfunc_inserted, vfunc_removed, vfunc_reordered | type_vtable_changed | VTT and adjusting thunks |
+| Itanium §5.1 qualified call and virtual call | Virtuals.lost_direct_import | vfunc_signature_changed | removal of old entry or type_vtable_changed | calling through the slot alone |
+
+A getter returns an object built by the DSO. The inheritance probe uses
+the old displacement to read an initialized integer. The virtual append
+probe reverses ownership. An old derived class has its own method at the
+slot the new DSO expects to occupy. Calling that method in place of the
+new one demonstrates a slot mismatch without reading past the table.
+The retyped probe also binds a qualified call to the original member.
+That probe alone cannot establish what an indirect call would decode.
+The variant receipts check verdict bounds. Exact diagnostics and
+weaker evidence are tested separately for the direct order fragment.
+
+### Virtual signature diagnostics
+
+All 43 operand changes lost the old qualified import. Eleven rebuilt
+clients compiled and 32 rejected the replacement. Both compiler and
+backend combinations gave BREAKING and TYPE_VTABLE_CHANGED throughout.
+The CastXML comparison used to label four class-template replacements
+(ullong, handle, memfn, union) as FUNC_VISIBILITY_CHANGED. Both ELF
+entries were weak definitions with default visibility. The sole declared
+primary signature changed and the old mangled symbol was absent.
+[The control](../../tests/test_virtual_instantiation_replacement.py)
+keeps the primary signature and hides the definition in a changed DSO.
+The corrected checker preserves the visibility diagnosis on this control.
+
+Eight reports still differ in supplementary codes. The Clang run includes
+DECLARATION_IDENTITY_RECONCILED_UNRESOLVED in seven class-template
+cases and PUBLIC_SURFACE_GREW for the nullptr change under C linkage.
+These measurements pair GCC with CastXML and Clang with its own frontend.
+Differences between those runs cannot be attributed to one extractor
+without also holding the provider fixed.
+
+### Replay at L2
+
+The combined run measured 843 distinct keys in 33 classes, including
+basis edits. Rerun the signature class after the visibility fix. When
+joining measurements put that file last. The 645 typed probes require
+the following findings from **each** backend in addition to verdict
+bounds. An unrelated finding of the same severity fails the replay.
+The last column counts changes in the set of supplied codes between
+the two compiler and backend combinations.
+
+| Typed probes | Rows | Minimum required findings | Different sets |
+| --- | ---: | --- | ---: |
+| Add, remove or grow a base | 172 | TYPE_FIELD_OFFSET_CHANGED | 34 |
+| Change direct to virtual or back | 86 | TYPE_FIELD_OFFSET_CHANGED and BASE_CLASS_VIRTUAL_CHANGED | 36 |
+| Swap direct bases | 43 | BASE_CLASS_POSITION_CHANGED and BASE_CLASS_OFFSET_CHANGED | 0 |
+| Change virtual slots or signature | 258 | TYPE_VTABLE_CHANGED | 52 |
+| Add a specialization | 43 | FUNC_ADDED | 16 |
+| Drop a specialization | 43 | INSTANTIATION_MISSING_FROM_BINARY | 1 |
+
+Both producers agreed on old-client and rebuild outcomes in these 645
+cases. Of the 139 code-set differences, all 43 pure virtual additions
+include TYPE_BECAME_ABSTRACT and TYPE_VTABLE_CHANGED on both paths.
+Clang can additionally import a runtime symbol. Agreement on a required
+finding is weaker than equality of reports, and a changed import can
+reflect a genuine difference in the compiled providers. L2 here is a
+tested budget. Only the separate exact studies establish minima.

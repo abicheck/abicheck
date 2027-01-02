@@ -152,6 +152,7 @@ import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
 import AbiLean.SysvComdat
+import AbiLean.SysvBaseOrder
 import AbiLean.SysvModeBytes
 import AbiLean.SysvBitSign
 import AbiLean.SysvBitUnits

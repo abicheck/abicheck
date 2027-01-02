@@ -50,13 +50,13 @@
   "open": {}
  },
  "class_virtual/pure_vfunc_added": {
-  "digest": "16a1365409cb7b03",
-  "instances": 6,
+  "digest": "e76e8890954a1f00",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/vfunc_appended": {
-  "digest": "15104f5f8ad07990",
-  "instances": 6,
+  "digest": "32a396780df164c3",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/vfunc_became_pure": {
@@ -70,8 +70,8 @@
   "open": {}
  },
  "class_virtual/vfunc_inserted": {
-  "digest": "a0501d7b228a40d3",
-  "instances": 6,
+  "digest": "31af9a3ef54d789d",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/vfunc_lost_pure": {
@@ -80,13 +80,13 @@
   "open": {}
  },
  "class_virtual/vfunc_removed": {
-  "digest": "106ed6d9ea504d92",
-  "instances": 6,
+  "digest": "6cda5d43dddb7de2",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/vfunc_reordered": {
-  "digest": "4fbda73f24a27e1e",
-  "instances": 6,
+  "digest": "863acecbc68b702b",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/vfunc_return_covariant": {
@@ -95,8 +95,8 @@
   "open": {}
  },
  "class_virtual/vfunc_signature_changed": {
-  "digest": "6babf31f25a14325",
-  "instances": 6,
+  "digest": "e9b7e018f24d3bf0",
+  "instances": 49,
   "open": {}
  },
  "class_virtual/virtual_dtor_added": {

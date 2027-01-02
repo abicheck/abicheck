@@ -27,6 +27,7 @@ from abiforge.model.api_variants.types import (
     SHRINKS,
     TYPES,
 )
+from formal.experiments.proof_coverage import conflict
 from tests._integration_platform import LINUX_ONLY
 
 TYPED = [c for c in goal.classes() if rules.is_typed(c)]
@@ -81,6 +82,10 @@ _SEARCHED = (
     "special_member/ctor_param_retyped",
     "special_member/conversion_retyped",
     "special_member/ctor_defaulted",
+    "inheritance/base_became_virtual",
+    "class_virtual/vfunc_appended",
+    "class_virtual/vfunc_signature_changed",
+    "template/instantiation_dropped",
 )
 
 
@@ -190,7 +195,7 @@ def test_a_listed_cause_still_has_an_open_instance() -> None:
 #: The weighted share of the scheduled instances each track covers. A share
 #: may only rise. The checker's was 0.093 until the survey grew from 63 to 198
 #: libraries: that added 32 classes and 4,026 instances, none of them measured.
-FLOOR = {"generator": 0.915, "lean": 0.915, "checker": 0.915}
+FLOOR = {"generator": 0.937, "lean": 0.937, "checker": 0.937}
 
 
 @pytest.mark.parametrize("track", variant_goal.TRACKS)
@@ -259,7 +264,27 @@ def test_a_measured_row_supports_only_what_it_shows(
 
 # A stride moves when a generator fills an earlier gap. Keep regressions
 # from each frontend on the native lane independently of that movement.
+# Each of these classes covers all operand types. Keep a concrete native
+# witness per edit, including both directions of the virtual-base change.
+_CXX_PINNED = (
+    "inheritance/base_add_nonvirtual,array,-,pointee,global,direct,c++17",
+    "inheritance/base_add_virtual,memfn,-,referent,class_template,using,c++23",
+    "inheritance/base_remove,rref,-,callback_parameter,namespace,direct,c++11",
+    "inheritance/base_reorder,vector,-,pointee,class,typedef,c++20",
+    "inheritance/base_became_virtual,ldouble,-,template_argument,global,using,c++17",
+    "inheritance/base_became_nonvirtual,int128,-,plain,namespace,macro,c++11",
+    "inheritance/base_layout_changed,big,-,callback_parameter,class,elaborated,c++20",
+    "class_virtual/vfunc_appended,union,-,plain,class_template,elaborated,c++23",
+    "class_virtual/vfunc_inserted,ushort,-,callback_parameter,class_template,direct,c++23",
+    "class_virtual/vfunc_removed,ulong,-,referent,inline_namespace,direct,c++14",
+    "class_virtual/vfunc_reordered,char32,-,plain,class,macro,c++14",
+    "class_virtual/vfunc_signature_changed,int128,long,plain,namespace,macro,c++11",
+    "class_virtual/pure_vfunc_added,uint128,-,callback_parameter,inline_namespace,direct,c++14",
+    "template/instantiation_added,big,-,callback_parameter,class_template,elaborated,c++20",
+    "template/instantiation_dropped,char16,-,callback_parameter,class_template,using,c++11",
+)
 _PINNED = (
+    *_CXX_PINNED,
     "callback/callback_typedef_added,vector,-,pointee,global,typedef,c23",
     "callback/callback_typedef_removed,nullptr,-,referent,class_template,direct,c++17",
     "method/became_out_of_line,big,-,plain,class_template,macro,c++20",
@@ -329,28 +354,75 @@ def test_the_sizes_the_edits_rely_on_are_the_compilers(tmp_path) -> None:
     assert done.returncode == 0, done.stderr
 
 
-@pytest.mark.parametrize("edit", ["instantiation_added", "instantiation_dropped"])
-def test_instantiation_schedule(edit: str) -> None:
-    from formal.experiments.proof_coverage import conflict
-
-    rows = _rows("template/" + edit)
+@pytest.mark.parametrize("cls", [Instance.parse(key).cls for key in _CXX_PINNED])
+def test_cpp_operand_schedule(cls: str) -> None:
+    assert rules.is_typed(cls)
+    rows = _rows(cls)
     assert len(rows) == 43
+    assert {row.type for row in rows} == set(TYPES)
+    outcomes = set()
     for row in rows:
-        invalid = row.is_c or row.context == "extern_c"
-        assert conflict(row.cls, row.std, row.context) == invalid
-        assert (schedule.renderer(row) is None) == invalid
-        if not invalid:
-            old, new = schedule.render(row).source
+        assert not row.is_c
+        pair = schedule.render(row)
+        assert pair.header[0] != pair.header[1] or pair.source[0] != pair.source[1]
+        if row.construct == "template":
+            assert row.context != "extern_c"
+            old, new = pair.source
             assert old != new
             assert "take(T x)" in old and "take(T x)" in new
+        result = variant_goal.computed()[row.key]
+        outcomes.add((result.old_client, result.rebuilt))
+    if cls == "template/instantiation_added":
+        assert outcomes == {("keeps", "accepts")}
+    elif cls == "class_virtual/vfunc_signature_changed":
+        assert outcomes == {("breaks", "accepts"), ("breaks", "rejects")}
+    elif cls in {
+        "inheritance/base_remove",
+        "class_virtual/pure_vfunc_added",
+        "class_virtual/vfunc_removed",
+        "template/instantiation_dropped",
+    }:
+        assert outcomes == {("breaks", "rejects")}
+    else:
+        assert outcomes == {("breaks", "accepts")}
 
 
-def test_variable_templates_need_cpp14() -> None:
-    from formal.experiments.proof_coverage import conflict
+@pytest.mark.parametrize(
+    ("cls", "std", "context", "supported"),
+    [
+        ("template/instantiation_added", "c17", "global", "c++11"),
+        ("template/instantiation_dropped", "c23", "global", "c++11"),
+        ("template/instantiation_added", "c++17", "extern_c", "c++17"),
+        ("template/instantiation_dropped", "c++20", "extern_c", "c++20"),
+        ("template/variable_template_changed", "c++11", "global", "c++14"),
+        ("inheritance/base_add_virtual", "c23", "global", "c++11"),
+        ("class_virtual/vfunc_removed", "c11", "global", "c++11"),
+        ("inline_function/constexpr_added", "c23", "global", "c++11"),
+        ("variable/became_inline", "c++14", "global", "c++17"),
+        ("enum_fixed_underlying/underlying_type_change", "c17", "global", "c23"),
+    ],
+)
+def test_language_restrictions(
+    cls: str, std: str, context: str, supported: str
+) -> None:
+    def trial(language: str, scope: str) -> Instance:
+        return Instance(
+            cls, "int", rules.new_type(cls, "int"), "plain", scope, "direct", language
+        )
 
-    cls = "template/variable_template_changed"
-    assert conflict(cls, "c++11", "global")
-    assert not conflict(cls, "c++14", "global")
+    assert rules.problem(trial(std, context))
+    assert conflict(cls, std, context)
+    assert not rules.problem(trial(supported, "global"))
+    assert not conflict(cls, supported, "global")
+
+
+def test_every_scheduled_point_respects_the_language_profile() -> None:
+    assert not [
+        i.key
+        for rows in variant_goal.scheduled().values()
+        for i in rows
+        if conflict(i.cls, i.std, i.context)
+    ]
 
 
 def test_a_second_backend_failure_is_not_hidden_by_the_first() -> None:
@@ -360,3 +432,18 @@ def test_a_second_backend_failure_is_not_hidden_by_the_first() -> None:
     reason = variant_goal.why_not(inst, _computed("keeps", "accepts"), row)
     assert "castxml:" in reason and "[X]" in reason
     assert "clang:" in reason and "[Y]" in reason
+
+
+@pytest.mark.parametrize("key", _CXX_PINNED)
+def test_unrelated_finding_cannot_certify_cpp_operand(key: str) -> None:
+    inst = Instance.parse(key)
+    lean = variant_goal.computed()[key]
+    verdict = "BREAKING" if lean.old_client == "breaks" else "COMPATIBLE"
+    row = {
+        "gcc": f"{lean.old_client}/{lean.rebuilt}",
+        "clang": f"{lean.old_client}/{lean.rebuilt}",
+        "castxml said": f"{verdict} PUBLIC_SURFACE_GREW",
+        "clang said": f"{verdict} PUBLIC_SURFACE_GREW",
+    }
+    reason = variant_goal.why_not(inst, lean, row)
+    assert "castxml: missing" in reason and "clang: missing" in reason

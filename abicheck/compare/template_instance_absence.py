@@ -117,6 +117,7 @@ from ..model.surface_facts import (
     is_binary_exported,
     is_export_confirmed_absent,
     is_export_table_only_record,
+    is_header_declared,
     surface_fact_summary,
     visibility_label,
 )
@@ -127,6 +128,7 @@ from .finding_identity.ctor_dtor import (
     _synthetic_ctor_dtor_scope as synthetic_ctor_dtor_scope,
 )
 from .folded_structors import described_as_variant
+from .instantiation_replacement import instantiation_signature, uniquely_replaced_keys
 from .namespace_alias_reach import reached_through_alias
 from .public_surface import observed_exports
 from .qualified_name_normalization import strip_inline_abi_namespaces
@@ -322,6 +324,7 @@ class TemplateInstanceAbsence:
         self._declared: dict[str, frozenset[str]] | None = None
         self._old_declared: dict[str, frozenset[str]] | None = None
         self._vanished: frozenset[str] | None = None
+        self._replacements: set[str] | None = None
         self._kept: KeptLayouts | None = None
         self._types: frozenset[tuple[str, ...]] | None = None
         self._folded: Callable[[str], bool] | None = None
@@ -493,7 +496,49 @@ class TemplateInstanceAbsence:
         stem = _primary_stem_of(parsed)
         if stem is None or not self._primary_still_declared(stem):
             return None
+        if self._virtual_replaced(stem, mangled, f_old):
+            return None  # let pair_instantiation_replacements compare the signatures
         return self._judged(mangled, f_old, FUNCTION_SYMBOL_TYPES)
+
+    def _virtual_replaced(self, stem: str, mangled: str, old: Function) -> bool:
+        """A common stem alone cannot prove that the old virtual survived.
+
+        Require a changed primary signature AND a unique replacement for
+        this exact specialization. A changed hash alone can reflect a
+        different overload, and an export alone need not be declared.
+        """
+        if not (
+            self._old
+            and old.is_virtual
+            and is_header_declared(old)
+            and is_binary_exported(old)
+        ):
+            return False
+        before = (self._old_declared_primaries() or {}).get(stem, frozenset())
+        after = self._declared_primaries().get(stem, frozenset())
+        if len(before) != 1 or len(after) != 1 or before == after:
+            return False
+        if not all("#sha256:" in node for node in before | after):
+            return False
+        sig = instantiation_signature(mangled)
+        if (
+            sig is None
+            or self._export_table(FUNCTION_SYMBOL_TYPES).answer(mangled)
+            is not EdgeAnswer.PROVEN_ABSENT
+        ):
+            return False
+        if self._replacements is None:
+            keys = uniquely_replaced_keys(self._old, self._new)
+            self._replacements = {
+                other[0]
+                for fn in self._new.declarations.functions
+                if fn.is_virtual
+                and is_header_declared(fn)
+                and is_binary_exported(fn)
+                and (other := instantiation_signature(fn.mangled)) is not None
+                and other[0] in keys
+            }
+        return sig[0] in self._replacements
 
     def _instantiation_kept(self, mangled: str, f_old: Function) -> bool:
         """Whether *f_old*, declared by an explicit instantiation, is still

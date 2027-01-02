@@ -65,13 +65,13 @@
   "open": {}
  },
  "template/instantiation_added": {
-  "digest": "fcacd19b98f13f77",
-  "instances": 29,
+  "digest": "96e974b20f514df0",
+  "instances": 49,
   "open": {}
  },
  "template/instantiation_dropped": {
-  "digest": "4b8498bcebe2a6b8",
-  "instances": 29,
+  "digest": "92caed7d4ae25b84",
+  "instances": 49,
   "open": {}
  },
  "template/member_template_added": {

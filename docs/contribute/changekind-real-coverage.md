@@ -90,7 +90,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `func_likely_renamed` | BREAKING | 0 | 0 | 1 |
 | `func_removed` | BREAKING | 15 | 1 | 37 |
 | `func_removed_elf_only` | BREAKING | 5 | 0 | 12 |
-| `func_visibility_changed` | BREAKING | 2 | 0 | 6 |
+| `func_visibility_changed` | BREAKING | 2 | 0 | 7 |
 | `func_visibility_protected_changed` | RISK | 1 | 0 | 0 |
 | `glibcxx_dual_abi_changed` | BREAKING | 0 | 0 | 5 |
 | `glibcxx_dual_abi_flip_detected` | COMPATIBLE | 1 | 0 | 0 |
@@ -257,7 +257,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `bundle_intra_type_changed` | BREAKING | 0 | 0 | 1 |
 | `calling_convention_changed` | BREAKING | 4 | 0 | 8 |
 | `char8t_migration` | BREAKING | 1 | 0 | 0 |
-| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 3 |
+| `dwarf_info_missing` | COMPATIBLE | 0 | 0 | 5 |
 | `enum_became_scoped` | API_BREAK | 0 | 0 | 2 |
 | `enum_last_member_value_changed` | RISK | 1 | 0 | 0 |
 | `enum_lost_scoped` | RISK | 0 | 0 | 1 |
@@ -280,7 +280,7 @@ Which `ChangeKind`s are named by at least one *real end-to-end* evidence source 
 | `flexible_array_member_changed` | COMPATIBLE | 1 | 0 | 0 |
 | `func_cv_changed` | BREAKING | 1 | 0 | 1 |
 | `func_deleted_dwarf` | BREAKING | 0 | 0 | 1 |
-| `func_params_changed` | BREAKING | 5 | 1 | 39 |
+| `func_params_changed` | BREAKING | 5 | 1 | 40 |
 | `func_pure_virtual_added` | BREAKING | 0 | 0 | 1 |
 | `func_return_changed` | BREAKING | 5 | 0 | 31 |
 | `func_return_covariant_narrowed` | RISK | 0 | 0 | 1 |

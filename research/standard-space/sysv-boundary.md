@@ -332,6 +332,7 @@ No complete family or unrestricted interaction is certified yet.
 | [Contextual return summaries](sysv-return-bound.md#combining-return-components) | 52 | 169 | 13 | 13 | 13 | 13 |
 | [Unsigned bit-field allocation units](sysv-bit-units.md) | 52 | 169 | 14 | 14 | 14 | 14 |
 | [COMDAT emission and strong imports](sysv-special-members.md#last-copy-of-a-specialization) | 52 | 169 | 15 | 15 | 15 | 15 |
+| [Direct base order and offsets](sysv-base-order.md) | 52 | 169 | 16 | 16 | 16 | 16 |
 
 The 12 additional rules cover image admission, symbol kind, aliases,
 alignment, embedded values, callback transport and six return obligations.

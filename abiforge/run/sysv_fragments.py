@@ -256,6 +256,22 @@ def bounded_fragments(
             "remaining": "prove ELF extraction and linker refinement, allow alternate providers and versioned definitions",
         }
     )
+    result.append(
+        {
+            "rule": "H1 direct base order × pointer result",
+            "anchors": anchors["H1"] + ", [class.derived]",
+            "effect": "a client reads an old base offset through a shared pointer result despite equal complete sizes",
+            "slots": "address",
+            "theorem": "SysvBaseOrder.covers + same_size + witness + reader + preserves + minimum + need_both",
+            "native": "tests/test_sysv_base_order.py::test_base_order + test_base_order_headers",
+            "diagnostic": "base_class_offset_changed + base_class_position_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"],["old.headers","new.DWARF"],["old.DWARF","new.headers"],["old.headers","new.headers"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "verify extraction, support indirect and virtual bases and prove separate mixed evidence warnings",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result

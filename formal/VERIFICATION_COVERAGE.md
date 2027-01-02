@@ -195,12 +195,13 @@ exhibits a missing infinite behavior with no finite separating prefix.
 [The general contract](COVERAGE_BOUNDARY.md) distinguishes this boundary
 from the information needed for one verdict and from finite testability.
 
-For the current registry the 2,944 rows without a recorded pass split
-into 2,315 unmodeled rows without a detected schedule conflict
-and 629 conflicts. All 19,493 generated rows have a passing receipt. If all nonconflicting rows pass
-with the denominator fixed, the ceiling **without resolving conflicts**
-is 21,808 of 22,437 variants and 367 of 405 classes. This conditional
-ceiling says nothing about completeness for other programs.
+The current registry has 2,345 rows without a generator in 64 classes.
+The [schedule audit](../research/standard-space/sysv-special-members.md#reconciliation-after-the-first-instantiation-measurement)
+documents the move to admissible language contexts, including the valid
+combinations replaced by the covering search. No known language conflict
+remains in the schedule. Passing every remaining row would cover the
+22,437 scheduled variants. The search selects factors at strength one
+or two and supplies no upper bound for arbitrary programs.
 
 ## What would establish full coverage
 
@@ -254,18 +255,18 @@ certifies a whole source class.
 
 | Language | Basis classes | Basis edits | Scheduled variants | Generated | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C | 98 | 113 | 4,427 | 3,572 | 3,572 (80.7%) | 3,572 | 0 | 565 |
-| C++ | 313 | 367 | 18,010 | 15,921 | 15,921 (88.4%) | 15,921 | 0 | 64 |
-| Union | 405 | 480 | 22,437 | 19,493 | 19,493 (86.9%) | 19,493 | 0 | 629 |
+| C | 98 | 113 | 3,863 | 3,572 | 3,572 (92.5%) | 3,572 | 0 | 0 |
+| C++ | 313 | 367 | 18,574 | 16,520 | 16,520 (88.9%) | 16,520 | 0 | 0 |
+| Union | 405 | 480 | 22,437 | 20,092 | 20,092 (89.5%) | 20,092 | 0 | 0 |
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
-* **All scheduled variants of a class.** 326 of 405 classes
+* **All scheduled variants of a class.** 341 of 405 classes
   have a model outcome for every scheduled variant.
-  In 326 classes every variant also has a recorded pass.
-* **Generator backlog.** Of 2,944 variants without a generator,
-  629 conflict with the baseline or declaration context and
-  2,315 have no recorded schedule conflict.
+  In 341 classes every variant also has a recorded pass.
+* **Generator backlog.** Of 2,345 variants without a generator,
+  0 conflict with the baseline or declaration context and
+  2,345 have no recorded schedule conflict.
   0 generated variants lack a Lean outcome and
   0 lack a recorded comparison.
 * **Interacting pairs.** Of 36,075 registered class pairs,
