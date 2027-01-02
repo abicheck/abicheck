@@ -396,7 +396,7 @@ def _scripted(
         if rejected:
             raise SnapshotError(
                 "".join(
-                    f"/tmp/abicheck_castxml_x/aggregate.hpp:{3 + i}:1: error\n"
+                    f"{tmp_path}/abicheck_castxml_x/aggregate.hpp:{3 + i}:1: error\n"
                     for i in rejected
                 )
             )
