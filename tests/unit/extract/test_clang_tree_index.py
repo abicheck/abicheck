@@ -15,6 +15,8 @@ from hypothesis import given, strategies as st
 
 from abicheck.buildsource.header_graph_ast_projection import project_header_graph_ast
 from abicheck.buildsource.header_graph_ast_stream import project_header_graph_ast_file
+from abicheck.dump_manifest import TranslationUnit
+from abicheck.dumper_clang import _ClangAstParser
 from abicheck.extract.headers.castxml.clang_semantics_join import clang_noexcept_map
 from abicheck.extract.headers.clang.ast_inner import MalformedClangAstError
 from abicheck.extract.headers.clang.concept_constraints import (
@@ -32,7 +34,9 @@ from abicheck.extract.headers.clang.tree_index import (
     tree_index_scope,
 )
 from abicheck.extract.headers.clang.var_alignment import clang_variable_alignment_map
+from abicheck.extract.headers.manifest import run_tu_fragment
 from abicheck.extract.headers.using_enum import enum_using_rows
+from abicheck.model.execution_cache import REFERENCE_MODE_ENV_VAR
 
 KINDS = ("A", "B", "C", "D")
 
@@ -223,9 +227,13 @@ def test_a_reader_leaves_no_cycle_around_the_tree(read: Any) -> None:
             gc.enable()
 
 
-def test_streaming_keeps_the_file_across_declarations(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reference_mode", ["0", "1"])
+def test_streaming_keeps_the_file_across_declarations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reference_mode: str
+) -> None:
     """A declaration without a file is in the one the previous top-level
     declaration named, and the two projections agree on it."""
+    monkeypatch.setenv(REFERENCE_MODE_ENV_VAR, reference_mode)
     first = _tree({"kind": "CompoundStmt", "inner": []})["inner"][0]
     second = {
         "kind": "FunctionDecl",
@@ -236,9 +244,64 @@ def test_streaming_keeps_the_file_across_declarations(tmp_path: Path) -> None:
         "loc": {"line": 9},
         "inner": [{"kind": "CompoundStmt", "inner": []}],
     }
-    root = {"kind": "TranslationUnitDecl", "id": "0", "inner": [first, second]}
+    third = {
+        "kind": "CXXRecordDecl",
+        "id": "b",
+        "name": "B",
+        "tagUsed": "struct",
+        "completeDefinition": True,
+        "inner": [],
+    }
+    root = {
+        "kind": "TranslationUnitDecl",
+        "id": "0",
+        "inner": [first, second, third],
+    }
     stored = tmp_path / "ast.json"
     stored.write_text(json.dumps(root), encoding="utf-8")
     streamed = project_header_graph_ast_file(stored)
     assert streamed == project_header_graph_ast(root)
-    assert "a.h" in repr(streamed)
+    assert streamed.type_files["B"] == "a.h"
+
+
+@pytest.mark.parametrize("constraints_only", [False, True])
+def test_the_native_clang_parse_builds_one_index(
+    monkeypatch: pytest.MonkeyPatch, constraints_only: bool
+) -> None:
+    """The parser and every field read from it share the index of their tree."""
+    root = _tree({"kind": "CompoundStmt", "inner": []})
+    built: list[object] = []
+    original = TreeIndex.__init__
+
+    def counted(self: TreeIndex, tree: dict[str, Any], *rest: Any) -> None:
+        built.append(tree)
+        original(self, tree, *rest)
+
+    monkeypatch.setattr(TreeIndex, "__init__", counted)
+
+    def parser(*_: object, **__: object) -> _ClangAstParser:
+        made = _ClangAstParser(root, set(), set())
+        made._abicheck_ast_toolchain = {"producer": "clang"}  # type: ignore[attr-defined]
+        return made
+
+    fragment = run_tu_fragment(
+        TranslationUnit(name="t", forced_includes=()),
+        header_ast_parser=parser,
+        backend="clang",
+        compiler="c++",
+        gcc_path=None,
+        gcc_prefix=None,
+        gcc_options=None,
+        gcc_option_tokens=(),
+        sysroot=None,
+        nostdinc=False,
+        lang=None,
+        exported_dynamic=set(),
+        exported_static=set(),
+        public_header_paths=[],
+        public_dir_paths=[],
+        constraints_only=constraints_only,
+    )
+    assert fragment.ast_producer == "clang"
+    assert len(built) == 1
+    assert built[0] is root

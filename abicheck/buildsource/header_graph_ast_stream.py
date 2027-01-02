@@ -192,7 +192,7 @@ from typing import Any
 from ..extract.headers.clang.locations import LocationMaterializer
 from ..extract.headers.clang.tree_index import (
     FileReader,
-    shared_tree_index,
+    document_part_scope,
     tree_index_scope,
 )
 from ..storage.acyclic_json import gc_paused, loads_acyclic
@@ -679,8 +679,7 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
         validate_ast_shape(element)
         location_states.append(materialize.state)
         materialize(element)
-        with tree_index_scope(own=True):
-            tree = shared_tree_index(element, before)
+        with document_part_scope(element, before) as tree:
             collect_special_member_names(element, special)
             _index_member_decls(element, member_index)
             index_declarations(element, idx)
@@ -699,8 +698,7 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
     for element in stream_recorded_decls(
         path, extents, location_states=location_states
     ):
-        with tree_index_scope(own=True):
-            tree = shared_tree_index(element, before)
+        with document_part_scope(element, before) as tree:
             bodies.add(element)
             pending_anon_enum = _walk_child_sequence(
                 type_edge_paths(element), (0,), [], "", type_edges, idx,

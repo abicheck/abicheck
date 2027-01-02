@@ -22,8 +22,9 @@ from __future__ import annotations
 
 from array import array
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
 from itertools import compress
 from typing import Any
 
@@ -31,7 +32,13 @@ from ....model.execution_cache import request_key
 from ....model.execution_cache_scoped import ScopedCache
 from .ast_inner import ast_inner
 
-__all__ = ["TreeIndex", "TreePaths", "shared_tree_index", "tree_index_scope"]
+__all__ = [
+    "TreeIndex",
+    "TreePaths",
+    "document_part_scope",
+    "shared_tree_index",
+    "tree_index_scope",
+]
 
 _Node = dict[str, Any]
 #: A reader's own ``(node, current) -> file``: *current* exactly when the
@@ -149,12 +156,32 @@ def tree_index_scope(*, own: bool = False) -> AbstractContextManager[None]:
     return _TREES.scope(own=own)
 
 
-def shared_tree_index(
-    root: _Node, before: Mapping[FileReader, str] | None = None
-) -> TreeIndex:
-    """The index of *root*, whose tree must not change inside the scope. *before*
-    (see :class:`TreeIndex`) counts for the first request in the scope."""
+#: The streamed part of a document and the files in effect before it. Kept
+#: beside the cache, which reference mode bypasses.
+_PART: ContextVar[tuple[_Node, Mapping[FileReader, str]] | None] = ContextVar(
+    "extract.headers.clang.tree_index.part", default=None
+)
+
+
+def shared_tree_index(root: _Node) -> TreeIndex:
+    """The index of *root*, whose tree must not change inside the scope."""
+    part = _PART.get()
+    before = part[1] if part is not None and part[0] is root else None
     index: TreeIndex = _TREES.get_or_compute(
         request_key(tree=id(root)), lambda: TreeIndex(root, before), pin=root
     )
     return index
+
+
+@contextmanager
+def document_part_scope(
+    root: _Node, before: Mapping[FileReader, str]
+) -> Iterator[TreeIndex]:
+    """A scope of its own for *root*, one part of a document that is read in
+    parts. *before*: see :class:`TreeIndex`."""
+    token = _PART.set((root, before))
+    try:
+        with tree_index_scope(own=True):
+            yield shared_tree_index(root)
+    finally:
+        _PART.reset(token)
