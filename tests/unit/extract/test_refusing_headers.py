@@ -115,7 +115,14 @@ def test_a_refusal_is_raised_as_a_failed_parse(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["#undef static_assert\n# define static_assert(...)\n", "// what??/\n"],
+    [
+        "#undef static_assert\n# define static_assert(...)\n",
+        "#define/* */static_assert(...)\n",
+        "#define \\\n  _Static_assert(...)\n",
+        "#define static_\\\nassert(...)\n",
+        "#define false 1\n",
+        "// what??/\n",
+    ],
 )
 def test_a_header_that_changes_the_reading_leaves_it_to_the_parse(
     tmp_path: Path, text: str

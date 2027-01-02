@@ -8,8 +8,8 @@ learn that, dropped the header the error named, and parsed the rest: on SVS
 8 s of CastXML and 18 s of clang for each side.
 
 Only a file whose first token is such an assertion counts: nothing before it in
-the file can guard it. A listed header that defines ``static_assert`` as a macro
-leaves the answer to the parse. Every other refusal
+the file can guard it. A listed header that defines ``static_assert`` or ``false`` as a
+macro leaves the answer to the parse. Every other refusal
 (``#error`` under a condition, an assertion on a macro) is left to the parse.
 """
 
@@ -22,7 +22,11 @@ from pathlib import Path
 from ..errors import SnapshotError
 
 #: A file that may give the word another meaning, or whose lines a trigraph joins.
-_UNSURE = re.compile(r"\#\s*define\s+(?:static_assert|_Static_assert)\b|\?\?/")
+_UNSURE = re.compile(
+    r"define(?:\s|/\*.*?\*/)+(?:static_assert|_Static_assert|false)\b|\?\?/",
+    re.DOTALL,
+)
+_SPLICE = re.compile(r"\\[ \t\f\v\r]*\n")
 
 __all__ = ["raise_if_refused", "refusal"]
 
@@ -50,7 +54,7 @@ def refusal(headers: Iterable[Path]) -> SnapshotError | None:
             text = header.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if _UNSURE.search(text):
+        if _UNSURE.search(_SPLICE.sub("", text)):
             return None
         if found := _FIRST_TOKEN.match(text):
             line = text.count("\n", 0, found.start(1)) + 1

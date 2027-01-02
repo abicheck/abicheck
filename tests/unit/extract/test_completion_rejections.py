@@ -16,6 +16,9 @@ _DECLARATIONS = """template <class T> struct Fwd;
 template <class T> struct Bad { typename T::nope x; };
 template <class T> struct Deep { Bad<T> b; };
 template <unsigned long long N> struct Big { char c; };
+[[deprecated]] int dep(int);
+template <class T> struct Warns { int a[sizeof(dep(T{}))]; T x; };
+template <class T> struct WarnsBad { int a[sizeof(dep(T{}))]; typename T::nope x; };
 template <class T> struct Old { [[deprecated]] typedef T old; old x; };
 """
 #: Each assertion and whether the class it names can be completed.
@@ -23,6 +26,9 @@ _ASKED = {
     "Big<18446744073709551615>": True,
     "Fwd<int>": False,
     "Old<int>": True,
+    "Warns<int>": True,
+    "WarnsBad<int>": False,
+    "Warns<long>": True,
     "Bad<int>": False,
     "Deep<char>": False,
     "Big<3>": True,
@@ -87,6 +93,26 @@ _AT = re.compile(r"d\.hpp:(\d+):")
             "d.hpp:7:9:   required from here\na.h:1:1: note: n\nd.hpp:8:1: error: e\n",
             {8},
         ),
+        (  # GCC prints the chain once, with the warning
+            "d.hpp:7:9:   required from here\na.h:1:1: warning: w\na.h:2:1: error: e\n",
+            {7},
+        ),
+        (  # clang does too, after it
+            "a.h:1:1: warning: w\nd.hpp:7:1: note: in instantiation of\n"
+            "a.h:2:1: error: e\n",
+            {7},
+        ),
+        (
+            "d.hpp:7:9:   required from here\na.h:1:1: warning: w\n"
+            "d.hpp:8:9:   required from here\na.h:2:1: error: e\n",
+            {8},
+        ),
+        (
+            "a.h:1:1: warning: w\nd.hpp:7:1: note: in instantiation of\n"
+            "a.h:2:1: error: e\nd.hpp:8:1: note: in instantiation of\n",
+            {8},
+        ),
+        ("d.hpp:7:1: warning: w\na.h:1:1: error: e\n", set()),
         ("In file included from d.hpp:3:\na.h:1:1: error: e\n", set()),
     ],
 )
