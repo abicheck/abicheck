@@ -57,9 +57,13 @@ def _plain(r: RecordType) -> bool:
 
 def _tokens(spelling: str) -> list[str]:
     words = spelling.split()
-    if sorted(words) == ["int", "short", "unsigned"]:
-        return ["short", "unsigned"]
-    return sorted(words[1:] if words[:1] == ["enum"] else words)
+    if words[:1] == ["enum"]:
+        return words[1:]
+    tokens = sorted(words)
+    # CastXML can include the optional int in unsigned short int.
+    if tokens == ["int", "short", "unsigned"]:
+        return tokens[1:]
+    return tokens
 
 
 def _member(

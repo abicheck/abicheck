@@ -483,7 +483,7 @@ A header-declared symbol or type lives under a versioned inline namespace (e.g. 
 
 ### instantiation_missing_from_binary
 
-Header declares an explicit template instantiation that the shipped library no longer exports. Consumer source compiles cleanly but fails to link at load time with an undefined-symbol error. Common when a build trim drops a Float/Method/Task combination without updating the public header's `extern template` declarations.
+A consumer with a strong reference to the missing instantiation fails when that reference is resolved unless another provider supplies it.
 
 - **Maintainer:** Keep exporting the old instantiation next to the new one, or restore the old template argument.
 - **Consumer:** Consumers must rebuild against the new version.

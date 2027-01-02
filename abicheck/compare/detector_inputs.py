@@ -186,6 +186,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_defaults": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -197,6 +198,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_renames": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -219,6 +221,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "access_levels": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -242,6 +245,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_restrict": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -253,6 +257,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_pointee_qualifier": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -264,6 +269,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_return_pointee_qualifier": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -275,6 +281,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "func_deprecated": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -328,6 +335,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "param_va_list": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -663,6 +671,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "value_passing": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _ALL_NAMES,
             "declarations.typedefs": _LOOKUP,
             "declarations.typedefs_qualified": _LOOKUP,
@@ -690,6 +699,7 @@ DETECTOR_INPUTS: dict[str, DetectorInputs] = {
     ),
     "result_const": DetectorInputs(
         tolerates={
+            "declarations.enums": _LOOKUP,
             "cxx_source_names": _REEXPORTS,
             **_TEMPLATE_FACTS,
             "declarations.types": _LOOKUP,

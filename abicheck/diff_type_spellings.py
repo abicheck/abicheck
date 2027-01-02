@@ -147,7 +147,15 @@ def _match_functions_by_mangled(
     placeholders: set[str] = set()
     for key in set(old_fns) & set(new_fns):
         matched_new.add(key)
-        if is_header_pattern(old_fns[key]) and is_header_pattern(new_fns[key]):
+        # Only a bare leaf can be the shared key of a dependent family.
+        entity = old_fns[key].entity_id
+        if (
+            entity is not None
+            and key == entity.leaf_name
+            and entity.extra[:1] == ("sig",)
+            and is_header_pattern(old_fns[key])
+            and is_header_pattern(new_fns[key])
+        ):
             placeholders.add(key)
         else:
             yield from _emit_function_slot_changes(old_fns[key], new_fns[key])

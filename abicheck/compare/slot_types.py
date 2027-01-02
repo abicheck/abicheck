@@ -26,6 +26,7 @@ from ..model.availability import FactStatus
 from ..model.call_interface import SYSV_AMD64
 from ..model.declarations import Function, Param
 from ..model.entities import RecordType, TypeField
+from ..model.execution_cache import memoized_property
 from ..model.fact import Fact
 from ..model.identity import scope_names
 from ..model.snapshot import AbiSnapshot
@@ -153,7 +154,6 @@ class SlotTypes:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
-        self._sysv_amd64: bool | None = None
         self._old = old
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
@@ -323,11 +323,9 @@ class SlotTypes:
         pair = self.types[slot]
         return pointer_spellings(*pair) if pair else None
 
-    @property
+    @memoized_property
     def sysv_amd64(self) -> bool:
-        if self._sysv_amd64 is None:
-            self._sysv_amd64 = abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
-        return self._sysv_amd64
+        return abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
 
     def _decimal_value(
         self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None

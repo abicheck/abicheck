@@ -338,11 +338,11 @@ LEADING_ROWS: tuple[FactRow, ...] = (
         "Function",
         "is_inline_fact",
         _NONE,
-        _NONE,
+        _PARTIAL,
         note=(
-            "Fact[bool] sibling of is_inline, bridge-derived on both backends the "
-            "same way is_restrict_fact is; guarded by the stale 'inline' fact "
-            "family (model.snapshot_reliability)."
+            "Clang records producer-tagged inline facts for instantiated members. "
+            "Other declarations and CastXML can derive the fact from is_inline. "
+            "Legacy unverified Clang template negatives are unavailable."
         ),
     ),
     FactRow(
