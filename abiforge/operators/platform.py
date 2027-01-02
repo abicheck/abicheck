@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from abiforge.model.expect import Rule
+from abiforge.model.finding import EntityClaim, EntityRef
 from abiforge.model.opkit import (
     _REMOVED,
     BUILD_RECORD,
@@ -851,6 +852,21 @@ _CXX = (
         "a user-provided destructor makes Tv non-trivial for calls: it is now "
         "passed by invisible reference, where old callers pass it in a register",
         expected=frozenset({"VALUE_ABI_TRAIT_CHANGED"}),
+        claims=tuple(
+            EntityClaim(
+                EntityRef(name, symbol),
+                required=by_value,
+                kinds=frozenset({"VALUE_ABI_TRAIT_CHANGED"}),
+                needs=frozenset({"H"}),
+                why="only by-value Tv parameters change how the argument is passed",
+            )
+            for name, symbol, by_value in (
+                ("tv_get", "_Z6tv_get2Tv", True),
+                ("tv_late", "_Z7tv_lateid2Tv", True),
+                ("tv_pointer", "_Z10tv_pointerP2Tv", False),
+                ("tv_reference", "_Z12tv_referenceR2Tv", False),
+            )
+        ),
         precondition=_x86_64,
         host_arch=_X86_HOSTS,
         edit_classes=("struct/record_triviality_change",),
