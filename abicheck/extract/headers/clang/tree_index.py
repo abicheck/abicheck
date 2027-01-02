@@ -47,6 +47,9 @@ class TreePaths:
         # nodes until a full collection.
         self.nodes = tree.nodes
         self.parents = parents = tree.parents
+        self._children: dict[int, list[int]] = {}
+        if kinds.isdisjoint(tree.by_kind):
+            return  # Most declarations of a C header lead nowhere.
         on_path = bytearray(len(parents))
         for kind in kinds:
             for position in tree.by_kind.get(kind, ()):

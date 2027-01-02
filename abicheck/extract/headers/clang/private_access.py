@@ -216,19 +216,27 @@ def _uses(
     dependency: dict[str, bool] = {}
     tree = shared_tree_index(root)
     names_nothing = _REFERENCES.isdisjoint
+    #: position -> the private body around the node, and whether it is evaluated
+    placed: dict[int, tuple[str | None, bool]] = {-1: (None, True)}
     for position, node in enumerate(tree.nodes):
         if names_nothing(node) and node.get("kind") != "UsingDecl":
             continue
         names = list(_names(node, known))
         if not names:
             continue
-        body: str | None = None
-        evaluated = True
-        for around in (*tree.ancestors(position), node):
+        # Up to the nearest node already placed, then back down: each node is
+        # placed once however deep the expression.
+        above = [position]
+        while (at := tree.parents[above[-1]]) not in placed:
+            above.append(at)
+        body, evaluated = placed[at]
+        for at in reversed(above):
+            around = tree.nodes[at]
             kind = around.get("kind")
             evaluated = evaluated and kind not in _UNEVALUATED
             if kind in _FUNCTIONS and around.get("id") in known.private_ids:
                 body = known.key(around.get("id"))
+            placed[at] = (body, evaluated)
         if not evaluated:
             continue
         file = tree.file_at(position, _loc_file)

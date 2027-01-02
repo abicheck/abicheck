@@ -296,7 +296,7 @@
       "abicheck/extract/headers/clang/param_kind.py": "78351f59d837f0d367655e591d861518fdadc4227b905cf72deb2207b311e024",
       "abicheck/extract/headers/clang/partial_argument_packs.py": "41d204909a5432dd9ecd8a035a1fd0a0857241f402ea5a719b6e4844c684fc6d",
       "abicheck/extract/headers/clang/pointer_depth.py": "65354d97df0eb34314be714d4fa66f28e0d8087cd2d9403f14413ba7febd461c",
-      "abicheck/extract/headers/clang/private_access.py": "f67e8a039019510dd83f7ecc30e395e6639a161992ac1d40a66ee45dda7a171e",
+      "abicheck/extract/headers/clang/private_access.py": "d846429522da0ea7e888085550676a8bde476414ca30f889a1654af0b0191a0f",
       "abicheck/extract/headers/clang/public_source_names.py": "551e745f352c01d40af6610827ac4fb00aff4601099585cd03163004c355d878",
       "abicheck/extract/headers/clang/qualifiers.py": "169afd6d99f0b73fcac845a56eebb8bfd10c1d1f2ed96b6a3db4f03239aac6a4",
       "abicheck/extract/headers/clang/record_layout_dump.py": "33390e216b562a65dceb21c28bc56be7ef2f0d9a21f8c9e9a9e1e49a2e73643e",
@@ -331,7 +331,7 @@
       "abicheck/extract/headers/clang/template_shape.py": "63cd50174a070ce25167d86da533e87c9eef0cc9765a63449a6fe4121e291d8d",
       "abicheck/extract/headers/clang/templates.py": "b1c5101dc2c02bffff6e9314928902601c4029b71398ac13a43cb0f045d0be08",
       "abicheck/extract/headers/clang/trailing_return.py": "8e6866588d3f468374a8c65bc15a4d2b593322792857bb6c48190f03b9323aaa",
-      "abicheck/extract/headers/clang/tree_index.py": "2226e50c3ea3729c70ed88862e342b57d57e31d2c5a061feef843514c1cf1042",
+      "abicheck/extract/headers/clang/tree_index.py": "93877ea815832e4d1ac2519c7e325805c84d88c8ba140a98407e8bf90985c0e3",
       "abicheck/extract/headers/clang/type_alignment.py": "ac59322b3c0c8de33fd104219a406f76dfe1f82c2f1474c155f91923b426f935",
       "abicheck/extract/headers/clang/type_attributes.py": "53bb444b0e76a4d6eb812633a911ec79359166dd954a3135ab6865cbc7226ec0",
       "abicheck/extract/headers/clang/type_identity.py": "cff71acec4cd310f4a9ef1c3d9c8402b8530edda87c381438718be5ef06f5664",
@@ -478,7 +478,7 @@
       "abicheck/workflows/dump/native.py": "d9bb8a03df4c91e37f96f299a4431d264fcedc1f02a70d00ab5ab723480309d6",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "3cf5dfb873b10bdc48c8bcf57d111122064bcea92a1694848810ef22e9611347",
+    "fingerprint": "400da286a198b55c132581e54b7798e221961c6171d77947cfdeec24fa353094",
     "generation": 150,
     "pending_release": true,
     "reason": "Track AMD64 return state including MMX, GCC bit-field signedness, C linkage, MinGW time aliases, platform data identities, C++ parameter and header joins Darwin names, toolchain dependency filtering and AST publication across CastXML joins."
@@ -517,7 +517,7 @@
       "abicheck/buildsource/include_graph.py": "66e0153b7bb6887ed532818ee1f8789667551179f40de9a35a34bcfbe415cd99",
       "abicheck/buildsource/include_graph_workers.py": "efd233af0f27f8c50f29eb467e88fe42cb907246de22285a78f8552981d0c027",
       "abicheck/buildsource/inline_graph_fold.py": "adb7db738f350679e27b2e3c79f9da4e127bb0963dd309767144cc15df34057a",
-      "abicheck/buildsource/l5_ast_pass.py": "a0617b5baca2532c9838d866ce5776565ba58041550e60554ffa6c73930c6b54",
+      "abicheck/buildsource/l5_ast_pass.py": "2efe87fe8af065da2b21c21eced55537bc0a7f7320036423a132c63d2272c649",
       "abicheck/buildsource/l5_ast_run.py": "819d2e615617945d0bdb2319765a757a5edbb18fc5b5373e949e83ee2e113e12",
       "abicheck/buildsource/macro_graph.py": "b824f6ba64881f10dcd3ee1c3b7d20bccd95a27b03b7447dc196d38e44fb267b",
       "abicheck/buildsource/override_graph.py": "0a79a4df81678ca5d59b271d72c1a7acab86380a1cfdab7719d96110c05a161d",
@@ -550,7 +550,7 @@
       "abicheck/buildsource/source_extractors/clang_projection.py": "7d731ca0551bec84372d4c57bdb31af143220e99bbf04e7417cc34a9f851fc6f",
       "abicheck/buildsource/source_extractors/clang_public_roots.py": "c1752f2798886c97716c2361c2fe772defa2b6170104b8486871ecbc7beb3ba3",
       "abicheck/buildsource/source_extractors/clang_scalar_history.py": "2f806b2cf6b17bcd1fcc701ffb08b6318608706e67b239c3bf943ef8e5b2f3bb",
-      "abicheck/buildsource/source_extractors/clang_source_edges.py": "c9b8c3daacd02c4913b486a6ac658b435744243ed4433f14792588f67ef800e9",
+      "abicheck/buildsource/source_extractors/clang_source_edges.py": "7eef91baca4c78958befa02ba1e62a4ec84979cdb326bc027942de8fbb838e86",
       "abicheck/buildsource/source_extractors/clang_tls_first_return.py": "9f5f0c90fffb4b6491126fb9c9d27849da2f2834d3ed920a5790b9e25052989b",
       "abicheck/buildsource/source_extractors/clang_tls_teardown.py": "3a0df97ee3fdeb482c2baf83fc27ca423750a46819cc0a1945a2b383b1b7880b",
       "abicheck/buildsource/source_extractors/clang_typedefs.py": "587f6303a6395e5409bbe75586a2a2e28d77a4758d2efb9d9fc057203d5ddf5d",
@@ -579,7 +579,7 @@
       "abicheck/extract/source/export_ownership_hints.py": "c97bd7fdda2282f4c831e0081a19207bd00090507ff5085d50284bc02213c68c",
       "abicheck/extract/source/sycl_source_replay.py": "87c29bbe96bfbf97eaa58e4f07e518f967f4f6301f08e1b571a8574c54552c68"
     },
-    "fingerprint": "b96778492b52a4c1144b3de69c189a31bc6b4c932e9fc4a76643e18e0efcb763",
+    "fingerprint": "9e4d1934723ea7666345ac67d14fa830f96748e644c358510126c95e384fb9b7",
     "generation": 26,
     "pending_release": true,
     "reason": "Account for Windows thread macros and home separators, unique TLS records, separate vptr sanitizer in Clang 22 and Darwin linker spelling in source observations."

@@ -43,6 +43,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ..extract.headers.clang.locations import materialize_locations
+from ..extract.headers.clang.tree_index import tree_index_scope
 from ..parallel_probe import run_parallel_probes
 from .call_graph import (
     _call_graph_jobs,
@@ -209,7 +210,8 @@ def consume_tu_dump(
     diagnostics: list[list[str]] = []
     # One TU's passes share its type graph: the type_graph pass and both
     # override_graph parsers read the same tree (type_graph.ast_derived_scope).
-    with ast_derived_scope():
+    # All of them share one index of the tree.
+    with ast_derived_scope(), tree_index_scope():
         for p in passes:
             own = list(dump_diags)
             result = None
