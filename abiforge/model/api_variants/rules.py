@@ -42,11 +42,39 @@ from abiforge.model.api_variants.types import STDS, TYPES, lang
 
 #: The edits a schema writes for every operand type, by construct.
 TYPED: dict[str, tuple[str, ...]] = {
+    "inheritance": (
+        "base_add_nonvirtual",
+        "base_add_virtual",
+        "base_remove",
+        "base_reorder",
+        "base_became_virtual",
+        "base_became_nonvirtual",
+        "base_layout_changed",
+    ),
+    "class_virtual": (
+        "vfunc_appended",
+        "vfunc_inserted",
+        "vfunc_removed",
+        "vfunc_reordered",
+        "vfunc_signature_changed",
+        "pure_vfunc_added",
+    ),
+    "template": ("instantiation_added", "instantiation_dropped"),
     "struct": STRUCT_EDITS,
     "union": UNION_EDITS,
     "function": FUNCTION_EDITS,
     "method": METHOD_EDITS,
-    "special_member": CTOR_EDITS,
+    "special_member": (
+        *CTOR_EDITS,
+        "ctor_access_narrowed",
+        "ctor_defaulted",
+        "ctor_noexcept_change",
+        "initializer_list_ctor_added",
+        "conversion_added",
+        "conversion_removed",
+        "conversion_retyped",
+        "conversion_explicit_added",
+    ),
     "variable": VARIABLE_EDITS,
     "static_member": STATIC_MEMBER_EDITS,
     "typedef": TYPEDEF_EDITS,
@@ -59,33 +87,12 @@ TYPED: dict[str, tuple[str, ...]] = {
 #: Classes that name an operand type and have no schema yet. Their instances
 #: are part of the denominator and count as open.
 UNWRITTEN: dict[str, tuple[str, ...]] = {
-    "struct": (
-        "member_access_change",
-        "pointee_rename",
-        "record_triviality_change",
-        "field_to_bitfield",
-        "bitfield_to_field",
-        "bitfield_width_absorbed",
-        "bitfield_width_shifts",
-        "bitfield_barrier_absorbed",
-        "bitfield_barrier_shifts",
-    ),
     "function": ("calling_convention_change",),
     "method": (
         "return_cv_ref_change",
         "became_template",
         "lost_template",
         "constexpr_change",
-    ),
-    "special_member": (
-        "ctor_access_narrowed",
-        "ctor_defaulted",
-        "ctor_noexcept_change",
-        "initializer_list_ctor_added",
-        "conversion_added",
-        "conversion_removed",
-        "conversion_retyped",
-        "conversion_explicit_added",
     ),
     "operator_function": (
         "member_became_free",
@@ -130,23 +137,6 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
         "anonymous_became_named",
         "anonymous_union_grew",
     ),
-    "inheritance": (
-        "base_add_nonvirtual",
-        "base_add_virtual",
-        "base_remove",
-        "base_reorder",
-        "base_became_virtual",
-        "base_became_nonvirtual",
-        "base_layout_changed",
-    ),
-    "class_virtual": (
-        "vfunc_appended",
-        "vfunc_inserted",
-        "vfunc_removed",
-        "vfunc_reordered",
-        "vfunc_signature_changed",
-        "pure_vfunc_added",
-    ),
     "enum": ("underlying_type_change",),
     "enum_fixed_underlying": ("underlying_type_change",),
     "enum_class": ("underlying_type_change",),
@@ -160,8 +150,6 @@ UNWRITTEN: dict[str, tuple[str, ...]] = {
     ),
     "template": (
         "param_retyped",
-        "instantiation_added",
-        "instantiation_dropped",
         "specialization_added",
         "specialization_removed",
         "partial_specialization_added",
@@ -202,6 +190,8 @@ _RETYPES = {
     "param_retyped": t_.RETYPE,
     "return_retyped": t_.RETYPE,
     "ctor_param_retyped": t_.RETYPE,
+    "vfunc_signature_changed": t_.RETYPE,
+    "conversion_retyped": t_.RETYPE,
     "static_member_retyped": t_.RETYPE,
     "callback_param_retyped": t_.RETYPE,
     "callback_return_changed": t_.RETYPE,
@@ -209,11 +199,18 @@ _RETYPES = {
 }
 _MEMBERS = {"method", "special_member", "static_member"}
 _CXX_CONSTRUCTS = {
+    "class",
+    "enum_class",
+    "template",
+    "inheritance",
+    "class_virtual",
     *_MEMBERS,
     "operator_function",
     "hidden_friend",
 }
 _CXX_EDITS = {
+    "constexpr_added",
+    "constexpr_removed",
     "overload_added",
     "default_argument_changed",
     "exception_spec_change",
@@ -286,7 +283,23 @@ def _type_problem(inst: Instance) -> str:
 
 def _context_problem(inst: Instance) -> str:
     c, context = inst.construct, inst.context
+    if c == "template" and context == "extern_c":
+        return "[temp.pre]: a template cannot have C linkage"
+    if (
+        c == "template"
+        and inst.edit == "variable_template_changed"
+        and inst.std == "c++11"
+    ):
+        return "N3651: variable templates require C++14"
+    if (
+        c == "variable"
+        and inst.edit == "became_inline"
+        and (inst.is_c or inst.std in ("c++11", "c++14"))
+    ):
+        return "P0386R2: inline variables require C++17"
     if inst.is_c:
+        if c == "enum_fixed_underlying" and inst.std != "c23":
+            return "N3030: fixed underlying types require C23"
         if c in _CXX_CONSTRUCTS or inst.edit in _CXX_EDITS:
             return "C has no such declaration"
         return "" if context == "global" else "C has one scope for declarations"
@@ -371,6 +384,12 @@ def _edit_problem(inst: Instance) -> str:
     c, edit, t = inst.construct, inst.edit, TYPES[inst.type]
     is_ref = t.category == "reference" or inst.position == "referent"
     is_array = t.category == "array" and inst.position in ("-", "plain", *REACHES)
+    if edit.startswith("conversion_") and inst.position == "plain" and is_array:
+        return "[class.conv.fct]: a conversion function cannot return an array"
+    if inst.is_c and edit == "member_access_change":
+        return "[class.access]: C has no private member access specifier"
+    if inst.is_c and edit == "record_triviality_change":
+        return "[class.dtor]: C has no user-provided destructor"
     if c == "union" or edit == "record_kind_change":
         if t.category == "reference":
             return "[class.union]/2: a union has no member of reference type"

@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The resolved type of each declaration slot in a Clang JSON AST.
 
-An alias declaration carries its target as a type tree whose nodes name
-declaration ids; :class:`_Resolver` reads those directly. Every other slot
-carries text only, which :mod:`.type_text` parses and
-:mod:`.type_scopes` looks up. When Clang also printed the desugared type of a
-slot, both texts must give one answer.
+Read alias type trees by declaration ID and other slots via type_text
+and type_scopes. A desugared spelling must agree with the written one.
 """
 
 from __future__ import annotations
@@ -37,6 +34,7 @@ from ....model.resolved_type import (
     slot_key,
 )
 from ..convention_macros import stored_convention_macros
+from ..vector_slot import vector_slot
 from .ast_inner import ast_inner, stated_flag
 from .context import undecorated_symbol
 from .member_layout import INERT_ATTRIBUTES, layout_attributes
@@ -112,13 +110,19 @@ class _Resolver(NameLookup):
         self._rendered: dict[str, RType] = {}
         self._depth = 0
 
-    # -- type trees ---------------------------------------------------------
-
     def tree(self, node: dict[str, Any], depth: int = 0) -> RType:
         kind = str(node.get("kind"))
         if depth > _MAX_DEPTH or node.get("isDependent"):
             raise Unresolved
         children = _type_children(node)
+        if (
+            kind == "VectorType"
+            and "vectorKind" not in node  # e.g. NEON is a distinct type
+            and len(children) == 1
+            and children[0].get("kind") == "BuiltinType"
+        ):
+            elem = (children[0].get("type") or {}).get("qualType", "")
+            return vector_slot(elem, node.get("numElements", 0))
         if kind == "BuiltinType":
             text = str((node.get("type") or {}).get("qualType"))
             return arithmetic(text) or leaf(text)
@@ -182,8 +186,6 @@ class _Resolver(NameLookup):
         if entity is None:
             raise Unresolved
         return self.entity_type(entity, depth)
-
-    # -- declarations -------------------------------------------------------
 
     def alias(self, entity: Entity, depth: int = 0) -> RType:
         key = id(entity.node)
@@ -330,8 +332,6 @@ class _Resolver(NameLookup):
                 yield from self._argument(child)
         else:
             raise Unresolved
-
-    # -- type text ----------------------------------------------------------
 
     def text(self, spelling: str, scope: Scope, point: int) -> RType:
         """The type *spelling* means where *point* is in *scope*."""

@@ -559,3 +559,48 @@ def test_castxml_join_does_not_depend_on_matching_mangling(
         sorted(kinds),
     )
     assert result.analysis_assurance.status == "complete"  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("backend", ["castxml", "clang"])
+def test_ctor_noexcept_stays_with_its_specialization(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    """CastXML emits no constructor mangling. Equal arity does not imply equal owner."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    header = """
+        template<class T> struct Box { Box(int, int){q}; int seed; };
+        extern template struct Box<int>;
+        template<> struct Box<long> { Box(int, int); int seed; };
+    """
+    source = """
+        template<class T> Box<T>::Box(int a, int b){q} : seed(a+b) {}
+        template struct Box<int>;
+        Box<long>::Box(int a, int b) : seed(a+b+OFFSET) {}
+    """
+    snaps = []
+    for i, spec in enumerate(("", " noexcept", "")):
+        home = tmp_path / str(i)
+        so, h = _write(
+            home, str(i), header.replace("{q}", spec), source.replace("OFFSET", str(i))
+        )
+        assert _consumer_compiles(
+            h,
+            f"static_assert(noexcept(Box<int>(1,2)) == {int(bool(spec))});"
+            "static_assert(!noexcept(Box<long>(1,2)));",
+            home,
+        )
+        snaps.append(
+            dump(
+                so,
+                [h],
+                version=str(i),
+                compiler="c++",
+                lang="c++",
+                header_backend=backend,
+                gcc_options=_STD,
+            )
+        )
+    changed = compare(snaps[0], snaps[1])
+    assert changed.verdict.name == "COMPATIBLE"
+    assert [c.kind.name for c in changed.changes] == ["FUNC_NOEXCEPT_ADDED"]
+    assert compare(snaps[0], snaps[2]).verdict.name == "NO_CHANGE"

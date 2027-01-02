@@ -343,3 +343,19 @@ def test_a_class_row_does_not_restate_its_specialization(
     restated = finding(K.TYPE_FIELD_REMOVED, pattern + member, None)
     kept = defer_to_pattern_rows([own, restated], side, _patterns({}))
     assert kept == ([own] if one_finding else [own, restated])
+
+
+@pytest.mark.parametrize("scope", ["Box<int>", "Box<type-parameter-0-0>"])
+@pytest.mark.parametrize("verdict", [None, Verdict.API_BREAK])
+def test_retyped_field_in_an_instance_keeps_its_proven_conversion_loss(
+    scope: str, verdict: Verdict | None
+) -> None:
+    row = "template-class n::Box::Inner"
+    old = rows('[[], [["m", "Mode"]]]', row)
+    new = rows('[[], [["m", "int"]]]', row)
+    entity = EntityId((NS, Record(scope)), EntityKind.TYPE, "Inner")
+    change = finding(K.ABI_EQUIVALENT_TYPE_CHANGED, "Inner", entity)
+    change.field_name = "m"
+    change.effective_verdict = verdict
+    keep = scope == "Box<int>" and verdict is Verdict.API_BREAK
+    assert defer_to_pattern_rows([change], old, new) == ([change] if keep else [])

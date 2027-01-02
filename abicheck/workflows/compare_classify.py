@@ -224,8 +224,8 @@ def classify_resolved_pair(
             on_output=on_output,
             compact_evidence=compact_evidence,
         )
-        # A common binary view drops one-sided declarations. A matching DWARF
-        # slot can still establish the same parameter fact on the other side.
+        # A common binary view drops one-sided declarations. Matching DWARF
+        # slots can still establish parameter or layout facts on both sides.
         mixed = (
             asymmetric_parameter_changes(pair.old, pair.new)
             if asymmetry_warning

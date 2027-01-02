@@ -22,11 +22,7 @@
  "variable/retyped_same_size": {
   "digest": "a89581cf5105bae3",
   "instances": 41,
-  "open": {
-   "variable/retyped_same_size,char16,ushort,template_argument,inline_namespace,using,c++11": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED VAR_TYPE_CHANGED]",
-   "variable/retyped_same_size,enum_class,int,callback_parameter,extern_c,elaborated,c++20": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED VAR_TYPE_CHANGED]",
-   "variable/retyped_same_size,enum_fixed,uchar,template_argument,inline_namespace,elaborated,c++14": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED TYPE_ADDED VAR_TYPE_CHANGED]"
-  }
+  "open": {}
  },
  "variable/shared_storage_change": {
   "digest": "4b24328338d0bdcb",

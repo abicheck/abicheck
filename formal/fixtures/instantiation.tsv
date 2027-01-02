@@ -1,0 +1,16 @@
+0	0	0	0	false	UNCONFIRMED	1
+0	1	0	1	false	UNCONFIRMED	1	func_added	_ZN5VPoolIaLi1EE4takeEa	New public function: _ZN5VPoolIaLi1EE4takeEa	-	_ZN5VPoolIaLi1EE4takeEa	public_surface_grew	<surface>	public surface grew: 1 → 2 declarations (+1)	1	2
+0	2	0	1	false	UNCONFIRMED	1	func_added	_ZN5VPoolIaLi1EE4takeEa	New public function: _ZN5VPoolIaLi1EE4takeEa	-	_ZN5VPoolIaLi1EE4takeEa	public_surface_grew	<surface>	public surface grew: 1 → 2 declarations (+1)	1	2
+0	3	0	1	false	UNCONFIRMED	1	func_added	_ZN5VPoolIaLi1EE4takeEa	New public function: _ZN5VPoolIaLi1EE4takeEa	-	_ZN5VPoolIaLi1EE4takeEa	public_surface_grew	<surface>	public surface grew: 1 → 2 declarations (+1)	1	2
+1	0	1	0	true	BREAKING	4	func_removed_elf_only	_ZN5VPoolIaLi1EE4takeEa	Removed exported symbol (public declaration not verified from headers): _ZN5VPoolIaLi1EE4takeEa	_ZN5VPoolIaLi1EE4takeEa	-	instantiation_missing_from_binary	_ZN5VPoolIaLi1EE4takeEa	Template instantiation '_ZN5VPoolIaLi1EE4takeEa' disappeared from the dynamic exports. Other instantiations of 'VPool::take' remain. An old strong reference fails at resolution if no other definition is in scope.	_ZN5VPoolIaLi1EE4takeEa	-	soname_bump_recommended	DT_SONAME	1 binary-incompatible change(s) detected but SONAME remains 'libv.so'. Consumers linked against 'libv.so' will encounter runtime failures. Recommended: bump SONAME to signal the ABI break.	libv.so	libv.so	public_surface_shrank	<surface>	public surface shrank: 2 → 1 declarations (-1)	2	1
+1	1	0	0	false	UNCONFIRMED	1
+1	2	0	0	false	UNCONFIRMED	1
+1	3	0	0	false	UNCONFIRMED	1
+2	0	1	0	true	BREAKING	4	func_removed_elf_only	_ZN5VPoolIaLi1EE4takeEa	Removed exported symbol (public declaration not verified from headers): _ZN5VPoolIaLi1EE4takeEa	_ZN5VPoolIaLi1EE4takeEa	-	instantiation_missing_from_binary	_ZN5VPoolIaLi1EE4takeEa	Template instantiation '_ZN5VPoolIaLi1EE4takeEa' disappeared from the dynamic exports. Other instantiations of 'VPool::take' remain. An old strong reference fails at resolution if no other definition is in scope.	_ZN5VPoolIaLi1EE4takeEa	-	soname_bump_recommended	DT_SONAME	1 binary-incompatible change(s) detected but SONAME remains 'libv.so'. Consumers linked against 'libv.so' will encounter runtime failures. Recommended: bump SONAME to signal the ABI break.	libv.so	libv.so	public_surface_shrank	<surface>	public surface shrank: 2 → 1 declarations (-1)	2	1
+2	1	0	0	false	UNCONFIRMED	1
+2	2	0	0	false	UNCONFIRMED	1
+2	3	0	0	false	UNCONFIRMED	1
+3	0	1	0	true	BREAKING	4	func_removed_elf_only	_ZN5VPoolIaLi1EE4takeEa	Removed exported symbol (public declaration not verified from headers): _ZN5VPoolIaLi1EE4takeEa	_ZN5VPoolIaLi1EE4takeEa	-	instantiation_missing_from_binary	_ZN5VPoolIaLi1EE4takeEa	Template instantiation '_ZN5VPoolIaLi1EE4takeEa' disappeared from the dynamic exports. Other instantiations of 'VPool::take' remain. An old strong reference fails at resolution if no other definition is in scope.	_ZN5VPoolIaLi1EE4takeEa	-	soname_bump_recommended	DT_SONAME	1 binary-incompatible change(s) detected but SONAME remains 'libv.so'. Consumers linked against 'libv.so' will encounter runtime failures. Recommended: bump SONAME to signal the ABI break.	libv.so	libv.so	public_surface_shrank	<surface>	public surface shrank: 2 → 1 declarations (-1)	2	1
+3	1	0	0	false	UNCONFIRMED	1
+3	2	0	0	false	UNCONFIRMED	1
+3	3	0	0	false	UNCONFIRMED	1

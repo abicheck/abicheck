@@ -33,13 +33,18 @@ from ..model.change import Change
 from ..model.change_catalog.kinds import ChangeKind
 from ..model.change_catalog.registry import Verdict
 from ..model.encoded_type_match import BUILTIN_TYPE_NAMES
+from ..model.language_standard import language_standard_is_cxx, last_language_standard
 from ..model.surface_facts import is_binary_exported
 from ..model.vocabulary import AccessLevel
 
 __all__ = ["enum_conversion_lost", "enum_conversion_verdict"]
 
 _FIELDS = frozenset(
-    {ChangeKind.TYPE_FIELD_TYPE_CHANGED, ChangeKind.STRUCT_FIELD_TYPE_CHANGED}
+    {
+        ChangeKind.TYPE_FIELD_TYPE_CHANGED,
+        ChangeKind.STRUCT_FIELD_TYPE_CHANGED,
+        ChangeKind.UNION_FIELD_TYPE_CHANGED,
+    }
 )
 #: Slots a client also stores into.
 _WRITTEN = _FIELDS | {ChangeKind.VAR_TYPE_CHANGED}
@@ -86,19 +91,40 @@ def _aliased(snapshot: AbiSnapshot, name: str) -> set[str]:
     return found
 
 
-def _slot_enums(snapshot: AbiSnapshot, name: str) -> list[EnumType]:
-    """:func:`_enums`, also through aliases (``sycl::access_mode``)."""
-    found = _enums(snapshot, name)
-    seen, names = {name}, [] if found else [name]
+def _slot_enums(snapshot: AbiSnapshot, name: str) -> tuple[list[EnumType], bool] | None:
+    """Enumeration candidates ([] for a builtin) and whether aliases allow writes.
+
+    Follow aliases on *both* sides. An alias of an integer is just as much
+    evidence as one of an enumeration. A short name that could mean either,
+    or an unresolved alias, cannot establish a lost conversion.
+    """
+    if not name:
+        return [], True
+    writable = True
+    found: list[EnumType] = []
+    builtin = False
+    seen, names = {name}, [name]
     while names:
-        targets = {_named(t) or "" for t in _aliased(snapshot, names.pop())}
-        for target in targets - seen - {""}:
-            seen.add(target)
-            if enums := _enums(snapshot, target):
-                found.extend(enums)
-            else:
+        current = names.pop()
+        enums = _enums(snapshot, current)
+        found.extend(enums)
+        targets = _aliased(snapshot, current)
+        if not enums and not targets:
+            return None
+        for spelling in targets:
+            if "const" in _WORD.findall(spelling):
+                writable = False
+            target = _named(spelling)
+            if target is None:
+                return None
+            if not target:
+                builtin = True
+            elif target not in seen:
+                seen.add(target)
                 names.append(target)
-    return found
+    if builtin:
+        return None if found else ([], writable)
+    return (found, writable) if found else None
 
 
 def _c_interface(snapshot: AbiSnapshot) -> bool:
@@ -119,6 +145,18 @@ def _c_interface(snapshot: AbiSnapshot) -> bool:
     )
 
 
+def _explicit_cpp(snapshot: AbiSnapshot) -> bool:
+    """An explicitly selected C++ dialect permits C++ clients even for C
+    linkage. The default parser and injected dialects alone prove less."""
+    selected = last_language_standard(snapshot.ast_compile_args)
+    return (
+        snapshot.language_profile == "cpp"
+        and snapshot.ast_cplusplus_macro is not None
+        and selected == snapshot.ast_resolved_standard
+        and language_standard_is_cxx(selected)
+    )
+
+
 def enum_conversion_lost(
     old: AbiSnapshot, new: AbiSnapshot, before: str, after: str, *, written: bool
 ) -> bool:
@@ -129,24 +167,27 @@ def enum_conversion_lost(
     ``False`` when a name is not known to be an enumeration or a builtin type,
     or can mean the same enumeration on both sides.
     """
-    if _c_interface(old) and _c_interface(new):
+    if (
+        _c_interface(old)
+        and _c_interface(new)
+        and not (_explicit_cpp(old) and _explicit_cpp(new))
+    ):
         return False
-    names = _named(before), _named(after)
-    if None in names:
+    left, right = _named(before), _named(after)
+    if left is None or right is None:
         return False
-    was, now = (
-        _slot_enums(side, name) if name else []
-        for side, name in zip((old, new), names, strict=True)
-    )
-    if any(name and not found for name, found in zip(names, (was, now), strict=True)):
+    prior, current = _slot_enums(old, left), _slot_enums(new, right)
+    if prior is None or current is None:
         return False
+    was, writable = prior
+    now, _ = current
     if {e.qualified_name or e.name for e in was} & {
         e.qualified_name or e.name for e in now
     }:
         return False
     # Reading converts new to old, and writing converts old to new.
     read = bool(was) or any(e.is_scoped for e in now)
-    return read or (written and bool(now))
+    return read or (written and writable and bool(now))
 
 
 def _private_member(change: Change, old: AbiSnapshot) -> bool:

@@ -1,0 +1,7 @@
+public	public	NO_CHANGE
+public	protected	API_BREAK	field_access_changed	Ticket	Field access level narrowed: Ticket::price (public → protected)	public	protected
+public	private	API_BREAK	field_access_changed	Ticket	Field access level narrowed: Ticket::price (public → private)	public	private
+protected	public	COMPATIBLE	field_access_widened	Ticket	Field access level widened: Ticket::price (protected → public)	protected	public
+protected	private	API_BREAK	field_access_changed	Ticket	Field access level narrowed: Ticket::price (protected → private)	protected	private
+private	public	COMPATIBLE	field_access_widened	Ticket	Field access level widened: Ticket::price (private → public)	private	public
+private	protected	COMPATIBLE	field_access_widened	Ticket	Field access level widened: Ticket::price (private → protected)	private	protected

@@ -1,0 +1,16 @@
+-	-	noexcept	noexcept	true	true	NO_CHANGE
+-	noexcept	noexcept	noexcept	true	true	NO_CHANGE
+-	noexcept(true)	noexcept	noexcept	true	true	NO_CHANGE
+-	noexcept(false)	noexcept(true)	noexcept(false)	true	false	COMPATIBLE_WITH_RISK	func_noexcept_removed	~D	noexcept specifier removed: ~D
+noexcept	-	noexcept	noexcept	true	true	NO_CHANGE
+noexcept	noexcept	noexcept	noexcept	true	true	NO_CHANGE
+noexcept	noexcept(true)	noexcept	noexcept	true	true	NO_CHANGE
+noexcept	noexcept(false)	noexcept(true)	noexcept(false)	true	false	COMPATIBLE_WITH_RISK	func_noexcept_removed	~D	noexcept specifier removed: ~D
+noexcept(true)	-	noexcept	noexcept	true	true	NO_CHANGE
+noexcept(true)	noexcept	noexcept	noexcept	true	true	NO_CHANGE
+noexcept(true)	noexcept(true)	noexcept	noexcept	true	true	NO_CHANGE
+noexcept(true)	noexcept(false)	noexcept(true)	noexcept(false)	true	false	COMPATIBLE_WITH_RISK	func_noexcept_removed	~D	noexcept specifier removed: ~D
+noexcept(false)	-	noexcept(false)	noexcept(true)	false	true	COMPATIBLE	func_noexcept_added	~D	noexcept specifier added: ~D
+noexcept(false)	noexcept	noexcept(false)	noexcept(true)	false	true	COMPATIBLE	func_noexcept_added	~D	noexcept specifier added: ~D
+noexcept(false)	noexcept(true)	noexcept(false)	noexcept(true)	false	true	COMPATIBLE	func_noexcept_added	~D	noexcept specifier added: ~D
+noexcept(false)	noexcept(false)	noexcept	noexcept	false	false	NO_CHANGE

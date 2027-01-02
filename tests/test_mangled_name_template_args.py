@@ -51,6 +51,14 @@ class TestReadLengthPrefixedName:
 
 
 class TestSkipTemplateArgs:
+    def test_function_types_close_before_the_enclosing_argument_list(self) -> None:
+        for args in ("IPFiiEE", "IPFvPFiiEEE", "I1FSF_E", "IPDoFvN2ns1TEEE"):
+            assert skip_template_args(args + "aSERKS2_", 0) == len(args)
+        assert skip_template_args("IPFiiE", 0) is None
+        assert skip_template_args("IDFE", 0) is None
+        for args in ("IDF16_E", "IDF16bE", "IPFvDF32xEE"):
+            assert skip_template_args(args + "1fEv", 0) == len(args)
+
     def test_a_malformed_length_prefix_mid_scan_is_rejected(self) -> None:
         # The lone digit "9" claims a 9-char name than the 1 remaining
         # character can supply.

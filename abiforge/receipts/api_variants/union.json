@@ -42,10 +42,7 @@
  "union/union_member_retyped_same_size": {
   "digest": "4ead194b5d2f674d",
   "instances": 46,
-  "open": {
-   "union/union_member_retyped_same_size,enum_class,int,object,extern_c,elaborated,c++20": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "union/union_member_retyped_same_size,enum_fixed,uchar,result,class_template,elaborated,c++14": "castxml: API_BREAK..API_BREAK, said NO_CHANGE []"
-  }
+  "open": {}
  },
  "union/union_opaque": {
   "digest": "8abea602ed2b8147",

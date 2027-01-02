@@ -17,13 +17,7 @@
  "typedef/retarget_same_size": {
   "digest": "f24a40563ae5955d",
   "instances": 355,
-  "open": {
-   "typedef/retarget_same_size,char,schar,template_argument,extern_c,using,c++17": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED TYPEDEF_BASE_CHANGED TYPE_ADDED]",
-   "typedef/retarget_same_size,char8,uchar,template_argument,extern_c,typedef,c++23": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED TYPEDEF_BASE_CHANGED TYPE_ADDED]",
-   "typedef/retarget_same_size,enum_class,int,referent,extern_c,typedef,c++23": "castxml: API_BREAK..API_BREAK, said BREAKING [SONAME_BUMP_RECOMMENDED TYPEDEF_BASE_CHANGED]",
-   "typedef/retarget_same_size,enum_fixed,uchar,callback_parameter,global,typedef,c23": "gcc: Lean keeps/rejects, measured keeps/accepts",
-   "typedef/retarget_same_size,enum_fixed,uchar,pointee,extern_c,typedef,c++23": "castxml: API_BREAK..API_BREAK, said BREAKING [HANDLE_TYPE_CHANGED SONAME_BUMP_RECOMMENDED TYPEDEF_BASE_CHANGED]"
-  }
+  "open": {}
  },
  "typedef/retarget_size_change": {
   "digest": "f163a1d4b5c732bd",

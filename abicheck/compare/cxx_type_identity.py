@@ -605,6 +605,9 @@ class _CxxParser(TypeNameParser):
         return self._grouped(base, ("*", "&", "&&", "("))
 
     def _parameters(self) -> tuple[tuple[CType, ...] | None, bool]:
-        found, variadic = super()._parameters()
+        # A function pointer with no named result can still have named
+        # arguments. The outer slot's identity does not constrain those.
+        with self.cxx.argument_names():
+            found, variadic = super()._parameters()
         # An empty list declares no parameters ([dcl.fct]/4).
         return found or (), variadic

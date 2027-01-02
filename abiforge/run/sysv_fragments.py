@@ -224,6 +224,54 @@ def bounded_fragments(
             "remaining": "verify final ELF note extraction and DWARF lowering, determine actual enforcement separately",
         }
     )
+    result.append(
+        {
+            "rule": "L3×C1 unsigned allocation units after a byte array",
+            "anchors": "AMD64 §3.1.2 bit-unit and §3.2.3 merge-fields",
+            "effect": "a moved bit-field changes the word decoded from a by-value record",
+            "slots": "representation+argument",
+            "theorem": "ApiVariants.BitUnits.access_exact + SysvBitUnits.breaking_iff + preserves + covered + minimum + evidence",
+            "native": "tests/test_sysv_bit_units.py::test_bit_unit_reports + test_mixed_unit_reports + test_erasing_either_unit_layout",
+            "diagnostic": "field_bitfield_changed + type_field_offset_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"],["old.headers","new.DWARF"],["old.DWARF","new.headers"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove extraction and calling sequence refinement, extend mixed evidence beyond direct named parameters",
+        }
+    )
+    result.append(
+        {
+            "rule": "S1 COMDAT static member × strong reference",
+            "anchors": anchors["S1"] + ", gABI GRP_COMDAT, Itanium §5.2.6",
+            "effect": "loss of the last emitted copy with a sibling specialization present",
+            "slots": "name",
+            "theorem": "SysvComdat.emission + witness + preserves + minimum + need_both",
+            "native": "tests/test_sysv_instantiation.py::test_comdat_reports",
+            "diagnostic": "instantiation_missing_from_binary",
+            "profiles_old_new": '[["old.elf","new.elf"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "prove ELF extraction and linker refinement, allow alternate providers and versioned definitions",
+        }
+    )
+    result.append(
+        {
+            "rule": "H1 direct base order × pointer result",
+            "anchors": anchors["H1"] + ", [class.derived]",
+            "effect": "a client reads an old base offset through a shared pointer result despite equal complete sizes",
+            "slots": "address",
+            "theorem": "SysvBaseOrder.covers + same_size + witness + reader + preserves + minimum + need_both",
+            "native": "tests/test_sysv_base_order.py::test_base_order + test_base_order_headers",
+            "diagnostic": "base_class_offset_changed + base_class_position_changed",
+            "profiles_old_new": '[["old.DWARF","new.DWARF"],["old.headers","new.DWARF"],["old.DWARF","new.headers"],["old.headers","new.headers"]]',
+            "model": "proved",
+            "generator": "proved",
+            "checker": "tested",
+            "remaining": "verify extraction, support indirect and virtual bases and prove separate mixed evidence warnings",
+        }
+    )
     for row in result:
         row.setdefault("kind", "fragment")
     return result

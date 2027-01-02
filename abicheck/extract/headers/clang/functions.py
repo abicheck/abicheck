@@ -57,7 +57,11 @@ from .deleted_comparisons import generated_equality, record_defaulted_deletion
 from .explicit_instantiation import spelled_function_specialization
 from .explicit_specifier import explicit_specifier_fact
 from .function_template_defaults import function_template_defaults_fact
-from .inline_semantics import fold_inline_across_redeclarations, is_effectively_inline
+from .inline_semantics import (
+    fold_inline_across_redeclarations,
+    inline_instantiations,
+    is_effectively_inline,
+)
 from .macro_qualifier import node_qualtype_without_macro_qualifiers
 from .pack_index_parameters import PackIndexAliases
 from .param_kind import (
@@ -381,6 +385,7 @@ def parse_functions(
     funcs: list[Function] = []
     source_cache: dict[str, bytes | None] = {}
     span = _source_span_reader()
+    inherited_inline = inline_instantiations(functions)
     redeclared = RedeclarationIdentity()  # out-of-line def -> in-class identity
     for entry in functions:
         node = entry.node
@@ -398,7 +403,8 @@ def parse_functions(
         # which is a *display*/owner-matching spelling, not this
         # declaration's leaf identity (ADR-063 Phase 2).
         leaf_name = name
-        if entry.scope and "<" in entry.scope[-1]:
+        instantiated_member = bool(entry.scope and "<" in entry.scope[-1])
+        if instantiated_member:
             # A method of a concrete class-template specialization
             # (`A<int>::f`) -- unlike an ordinary member, whose name
             # this backend deliberately leaves bare everywhere else
@@ -559,6 +565,9 @@ def parse_functions(
             type_identities,
             entry.typedefs_before,
         )
+        inline = id(entry) in inherited_inline or is_effectively_inline(
+            node, entry.scope_path, in_friend=entry.in_friend
+        )
         funcs.append(
             fn := Function(
                 name=name,
@@ -625,9 +634,12 @@ def parse_functions(
                 )
                 if not node.get("isImplicit") and node.get("mangledName")
                 else None,
-                is_inline=is_effectively_inline(
-                    node, entry.scope_path, in_friend=entry.in_friend
-                ),
+                is_inline=inline,
+                # Distinguish a checked negative from pre-fix generation 150
+                # dumps that missed the body of the template pattern.
+                is_inline_fact=Fact.present(inline, producer="clang")
+                if instantiated_member
+                else None,
                 access=_access_level(entry.access),
                 return_pointer_depth=_pointer_depth(ret_type),
                 ref_qualifier=ref_qualifier,

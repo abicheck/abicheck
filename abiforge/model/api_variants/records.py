@@ -83,6 +83,7 @@ class _Reach:
 
     inst: Instance
     name: str
+    guarded: bool = False
 
     @property
     def by_value(self) -> bool:
@@ -141,11 +142,13 @@ def record_pair(
     reads: Sequence[str] = (),
     refilled: str = "",
     also: str = "",
+    guarded: bool = False,
 ) -> Pair:
     """The library pair that changes *old* into *new*. Both programs look at
     the members *reads*, by default every one of the old record; the client
-    writes each element of the array member *refilled* itself."""
-    reach = _Reach(inst, "VRec")
+    writes each element of the array member *refilled* itself. With *guarded*
+    it also checks two integers following a by-value parameter."""
+    reach = _Reach(inst, "VRec", guarded)
     reads = reads or list(old.roles)
     movable = all(f.type.bind != "&&" for f in (*old.fields, *new.fields))
     support = includes(
@@ -192,10 +195,11 @@ def _library(
             f"for (; n; ++p, --n) r += {total(tests)}; return r; }}"
         )
     if inst.position == "parameter":
-        functions.append(f"int v_take({q} s);")
-        code.append(
-            f"int v_take({q} s) {{ return {total(_tests(body, reads, 's.'))}; }}"
-        )
+        extra = ", int x, int y" if reach.guarded else ""
+        guard = "if (x != 17 || y != 29) return 0; " if reach.guarded else ""
+        sig = f"int v_take({q} s{extra})"
+        functions.append(sig + ";")
+        code.append(f"{sig} {{ {guard}return {total(_tests(body, reads, 's.'))}; }}")
     if inst.position == "result":
         functions.append(f"{q} v_make(void);")
         code.append(f"{q} v_make(void) {{ return v_store[0]; }}")
@@ -285,7 +289,8 @@ def _client(
     elif movable:
         out.append(f"{box} mine = p[0]; r += 1000 * {ns}v_sum(&mine, 1);")
     if inst.position == "parameter":
-        out.append(f"r += 100000 * {ns}v_take(p[0]);")
+        extra = ", 17, 29" if reach.guarded else ""
+        out.append(f"r += 100000 * {ns}v_take(p[0]{extra});")
     if inst.position == "result":
         out.append(f"{reach.record(old.key, True)} made = {ns}v_make();")
         out.append(_read_all(old, reads, "made.", 1 << 20))
@@ -392,8 +397,40 @@ def const(t: VType) -> VType:
     return replace(t, decl=t.decl.format("const {}"))
 
 
+def _bits(edit: str, m: Field) -> tuple[Body, Body]:
+    """After the operand, compare two aligned 32-bit allocation units.
+
+    Both releases use the same three values. The last member stays in
+    the second unit even when the middle member fits in the first.
+    """
+
+    def part(name: str, width: int, value: int, barrier: bool) -> Field:
+        suffix = f" : {width}" if width else ""
+        t = replace(number(name, value), decl="unsigned {}" + suffix)
+        return Field(name, t, before="unsigned : 0; " if barrier else "")
+
+    def layout(width: int, fence: str = "") -> Body:
+        return fields(
+            m,
+            part("a", width, 1, True),
+            part("b", 16, 65535, fence == "b"),
+            part("c", 16, 3, fence == "c"),
+        )
+
+    return {
+        "field_to_bitfield": (layout(0), layout(8)),
+        "bitfield_to_field": (layout(8), layout(0)),
+        "bitfield_width_absorbed": (layout(8), layout(12)),
+        "bitfield_width_shifts": (layout(16), layout(17)),
+        "bitfield_barrier_shifts": (layout(7), layout(7, "b")),
+        "bitfield_barrier_absorbed": (layout(16, "c"), layout(16)),
+    }[edit]
+
+
 def struct_pair(inst: Instance) -> Pair:
     m = Field("m", operand(inst.operand, "plain", inst.spelling, inst.std, "VAlias"))
+    if inst.edit in BIT_EDITS:
+        return record_pair(inst, *_bits(inst.edit, m))
     if inst.edit in ("record_added", "record_removed"):
         return _whole(inst, fields(A, m, B), inst.edit == "record_added")
     if inst.edit in _ARRAYS:
@@ -489,7 +526,19 @@ _ARRAYS = (
     "array_grow_absorbed",
     "array_shrink_absorbed",
 )
+BIT_EDITS = (
+    "field_to_bitfield",
+    "bitfield_to_field",
+    "bitfield_width_absorbed",
+    "bitfield_width_shifts",
+    "bitfield_barrier_absorbed",
+    "bitfield_barrier_shifts",
+)
 STRUCT_EDITS = (
+    *BIT_EDITS,
+    "member_access_change",
+    "pointee_rename",
+    "record_triviality_change",
     "insert_head_shifts",
     "insert_middle_shifts",
     "insert_tail_shifts",

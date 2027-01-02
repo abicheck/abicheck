@@ -42,6 +42,8 @@ demangled qualified type string.
 
 from __future__ import annotations
 
+import re
+
 _ASCII_DIGITS = "0123456789"
 
 
@@ -116,8 +118,10 @@ def _skip_literal(s: str, i: int) -> int | None:
 
 #: Productions opened by one character and closed by a matching ``E``:
 #: template args (``I``), nested names (``N``), argument packs (``J``),
-#: expressions (``X``).
-_OPENERS = frozenset("INJX")
+#: expressions (``X``), function types (``F``).
+_OPENERS = frozenset("INJXF")
+# In an extended floating type, F does not open a function type.
+_FLOAT_TYPE = re.compile(r"DF(?:[0-9]+[_x]|16b)")
 
 
 _ATOM_STARTS = frozenset(_ASCII_DIGITS) | {"S", "T", "L"}
@@ -136,7 +140,7 @@ def _skip_atom(s: str, i: int) -> int | None:
 
 
 def _skip_balanced(s: str, i: int, *, until_unmatched_e: bool = False) -> int | None:
-    """Skip one balanced ``I``/``N``/``J``/``X`` production starting at ``s[i]``.
+    """Skip one balanced ``I``/``N``/``J``/``X``/``F`` production starting at ``s[i]``.
 
     With *until_unmatched_e*, instead scan from ``s[i]`` until the first
     ``E`` that closes nothing opened here, and return the index past it.
@@ -153,7 +157,11 @@ def _skip_balanced(s: str, i: int, *, until_unmatched_e: bool = False) -> int | 
             if c == "L" and depth == 0:
                 return i
             continue
-        if c in _OPENERS:
+        if c == "D" and s.startswith("DF", i):
+            if not (floating := _FLOAT_TYPE.match(s, i)):
+                return None
+            i = floating.end()
+        elif c in _OPENERS:
             depth += 1
             i += 1
         elif c == "E":
@@ -171,8 +179,8 @@ def skip_template_args(s: str, i: int) -> int | None:
 
     Tracks every ``E``-closed production that can appear inside a template
     argument list -- nested template arguments (``I``), nested names (``N``),
-    argument packs (``J``) and expressions (``X``) -- so the inner ``E`` of
-    e.g. ``Box<ns::T>`` does not close the outer list early; skips
+    argument packs (``J``), expressions (``X``) and function types (``F``) --
+    so the inner ``E`` of ``Box<ns::T>`` does not close the outer list early; skips
     length-prefixed names so their literal ``I``/``N``/``E`` letters are not
     miscounted; consumes substitutions and template-parameter references
     (``S12_``, ``T0_``) as a unit so a seq-id is never read as a length; and

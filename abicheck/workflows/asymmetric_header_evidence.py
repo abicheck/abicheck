@@ -60,7 +60,8 @@ def asymmetric_header_evidence_warning(old: AbiSnapshot) -> str:
     return (
         f"headers were given for the {side} side only: the {other} side has no "
         "header-level evidence, so the pair was compared at depth binary "
-        "(exported symbols), retaining parameter passing facts matched to DWARF. Give "
+        "(exported symbols), retaining parameter passing, bit-field and base "
+        "offset facts matched to DWARF. Give "
         "headers for both sides to compare declarations"
     )
 

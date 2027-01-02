@@ -195,12 +195,13 @@ exhibits a missing infinite behavior with no finite separating prefix.
 [The general contract](COVERAGE_BOUNDARY.md) distinguishes this boundary
 from the information needed for one verdict and from finite testability.
 
-For the current registry the 3,786 rows without a recorded pass split
-into 41 open comparisons, 3,180 unmodeled rows without a detected
-schedule conflict, and 565 conflicts. If all nonconflicting rows pass
-with the denominator fixed, the ceiling **without resolving conflicts**
-is 21,872 of 22,437 variants and 367 of 405 classes. This conditional
-ceiling says nothing about completeness for other programs.
+The current registry has 2,345 rows without a generator in 64 classes.
+The [schedule audit](../research/standard-space/sysv-special-members.md#reconciliation-after-the-first-instantiation-measurement)
+documents the move to admissible language contexts, including the valid
+combinations replaced by the covering search. No known language conflict
+remains in the schedule. Passing every remaining row would cover the
+22,437 scheduled variants. The search selects factors at strength one
+or two and supplies no upper bound for arbitrary programs.
 
 ## What would establish full coverage
 
@@ -238,8 +239,8 @@ The [P0 draft](../docs/contribute/plans/abiforge-abi-inventory.md) starts
 with 40 ABI families and 12 interactions. No family has a certificate
 for its full P0 scope. The source API needs a separate inventory per
 language edition and compilation context. A registry row is a scheduled
-example. The 41 open comparisons in the current registry cannot be
-used as M without independent ground truth.
+example. A passing receipt alone cannot be used as M without independent
+ground truth.
 
 ## Registry coverage
 
@@ -252,28 +253,42 @@ certifies a whole source class.
 
 <!-- proof-coverage:begin -->
 
-| Language | Basis classes | Basis edits | Scheduled variants | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C | 98 | 113 | 4,457 | 3,467 (77.8%) | 3,464 | 3 | 565 |
-| C++ | 313 | 367 | 17,980 | 15,225 (84.7%) | 15,187 | 38 | 0 |
-| Union | 405 | 480 | 22,437 | 18,692 (83.3%) | 18,651 | 41 | 565 |
+| Language | Basis classes | Basis edits | Scheduled variants | Generated | Lean outcomes | Recorded passes | Open comparisons | Schedule conflicts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C | 98 | 113 | 3,863 | 3,572 | 3,572 (92.5%) | 3,572 | 0 | 0 |
+| C++ | 313 | 367 | 18,574 | 16,520 | 16,520 (88.9%) | 16,520 | 0 | 0 |
+| Union | 405 | 480 | 22,437 | 20,092 | 20,092 (89.5%) | 20,092 | 0 | 0 |
 
 * **Single edits.** The registry has 405 classes.
   960 recorded edit/backend comparisons accompany the basis.
-* **All scheduled variants of a class.** 308 of 405 classes
+* **All scheduled variants of a class.** 341 of 405 classes
   have a model outcome for every scheduled variant.
-  In 297 classes every variant also has a recorded pass.
+  In 341 classes every variant also has a recorded pass.
+* **Generator backlog.** Of 2,345 variants without a generator,
+  0 conflict with the baseline or declaration context and
+  2,345 have no recorded schedule conflict.
+  0 generated variants lack a Lean outcome and
+  0 lack a recorded comparison.
 * **Interacting pairs.** Of 36,075 registered class pairs,
+  13,601 have composable edits,
   13,601 have model outcomes and
   4,663 meet the paired checker criterion.
-* **SysV boundary.** 204 fixtures map to 30 primary slots
-  across 7 operations. The split is 150 artifact-diagnostic, 11 binary, 42 conditional, 1 header.
+* **SysV boundary.** 208 fixtures map to 30 primary slots
+  across 7 operations. The split is 150 artifact-diagnostic, 15 binary, 42 conditional, 1 header.
 * **Original two-build audit.** Of 186 fixtures,
   36 use ELF alone,
   112 use other artifact profiles and
   38 require external context.
 
 <!-- proof-coverage:end -->
+
+Generated means that a renderer exists for the scheduled variant.
+For a class pair, generation requires two edits that meet and compose.
+The checker criterion requires a passing cell on both header backends
+and no failing measured cell for that pair. Unmeasured pairs and
+disagreements both require work. Counts here mix source and binary
+outcomes. The separate [SysV ledger](../research/standard-space/sysv-obligations.csv)
+tracks ABI rule families and the scope of their proofs.
 
 C and C++ share some basis classes. Union counts each class once. The
 percentage divides computed outcomes by the scheduled variants in that

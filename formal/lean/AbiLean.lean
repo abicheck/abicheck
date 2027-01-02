@@ -151,8 +151,11 @@ import AbiLean.SysvCxxMixedAlignment
 import AbiLean.SysvCxxUniqueStatic
 import AbiLean.SysvContextual
 import AbiLean.SysvBoundary
+import AbiLean.SysvComdat
+import AbiLean.SysvBaseOrder
 import AbiLean.SysvModeBytes
 import AbiLean.SysvBitSign
+import AbiLean.SysvBitUnits
 import AbiLean.SysvIntegerExcess
 import AbiLean.SysvIntegerCet
 import AbiLean.SysvProjection
@@ -486,4 +489,6 @@ import AbiLean.UnnamedRecords
 import AbiLean.DataObjects
 import AbiLean.PointerConversion
 import AbiLean.SymbolBinding
+import AbiLean.ApiVariants.DtorSpec
+import AbiLean.ApiVariants.FieldAccess
 import AbiLean.ApiVariants.Rows

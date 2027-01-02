@@ -16,6 +16,7 @@ L = "capture_source.memo"  # tests/test_checkout_stable_hashing.py
 F = "field_transitions.memo"  # tests/test_struct_field_type_cross_tier_fold.py
 _NEEDS_L5 = "UNCOVERED: L3-L5 build-source graph extraction (needs a compile database + clang); no in-process fixture reaches it"
 COVERAGE: dict[str, str] = {
+    "abicheck.compare.slot_types::memoized_property::SlotTypes.sysv_amd64": R,
     **{
         f"abicheck.compare.{site}": f"UNCOVERED: read from the snapshot its object holds for one comparison. Pinned by tests/{test}"
         for test, sites in {

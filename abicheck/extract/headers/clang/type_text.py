@@ -21,6 +21,7 @@ from ....model.resolved_type import (
     arithmetic,
     array,
     function,
+    leaf,
     member_pointer,
     pointer,
     qualify,
@@ -216,7 +217,7 @@ class _Parser:
         return rtype
 
     def _decltype(self) -> RType:
-        """``decltype(name)`` and ``decltype(name())``; no other expression."""
+        """A name, a nullary call or the C++ null pointer literal."""
         self.take("decltype")
         self.take("(")
         name = self.take()
@@ -227,6 +228,10 @@ class _Parser:
             self.take("(")
             self.take(")")
         self.take(")")
+        if name == "nullptr" and not called:
+            # [dcl.type.decltype]: the prvalue's type. This is the spelling
+            # Clang gives the builtin node inside a callback typedef.
+            return leaf("std::nullptr_t")
         return self.names.value_type(name, self.scope, called)
 
     def _is_macro(self) -> bool:

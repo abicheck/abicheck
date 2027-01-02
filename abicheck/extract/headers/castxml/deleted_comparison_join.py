@@ -21,6 +21,7 @@ from ..scope_segments import record_segment
 from .context import CastxmlParserContext
 from .location import decl_is_public, qualified_name
 from .scope import scope_path
+from .specialization_names import inline_namespace_segments
 
 
 def restore_deleted_declarations(
@@ -36,6 +37,13 @@ def restore_deleted_declarations(
             continue
         if decl_is_public(ctx, record):
             name = qualified_name(ctx, record)
+            # CastXML elides inline namespaces. Only a member on this
+            # record can supply the missing segments of Clang's owner.
+            # Keep the exact qualified key and reject duplicate owners.
+            if "<" not in name:
+                *parents, leaf = name.split("::")
+                segments = inline_namespace_segments(ctx, record, parents)
+                name = "::".join((*segments, leaf))
             owners[name] = None if name in owners else record
 
     entries = []

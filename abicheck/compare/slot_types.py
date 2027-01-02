@@ -26,11 +26,13 @@ from ..model.availability import FactStatus
 from ..model.call_interface import SYSV_AMD64
 from ..model.declarations import Function, Param
 from ..model.entities import RecordType, TypeField
+from ..model.execution_cache import memoized_property
 from ..model.fact import Fact
 from ..model.identity import scope_names
 from ..model.snapshot import AbiSnapshot
 from ..model.synthetic_key import synthetic_ctor_owner
 from .call_axis_shadow import abi_of
+from .cxx_scalar_storage import storage_matches
 from .cxx_type_identity import (
     C_LINKAGE,
     FILE_SCOPE,
@@ -152,7 +154,6 @@ class SlotTypes:
     def __init__(self, old: AbiSnapshot, new: AbiSnapshot) -> None:
         self._fields: dict[int, dict[str, TypeField]] = {}
         self._typedefs: dict[int, dict[str, str | None]] = {}
-        self._sysv_amd64: bool | None = None
         self._old = old
         self._new = new
         self._spelling_indexes: dict[int, TypedefSpellingIndex] = {}
@@ -269,6 +270,15 @@ class SlotTypes:
         agree = self._facts_agree(slot)
         return self._no_fact_stated(slot) if agree is None else agree
 
+    def storage_alike(self, slot: SlotPair | None) -> bool:
+        if slot is None or not self.sysv_amd64:
+            return False
+        pair = self.types[slot]
+        if pair is None or not storage_matches(self._old, self._new, *pair):
+            return False
+        agree = self._facts_agree(slot)
+        return self._no_fact_stated(slot) if agree is None else agree
+
     def _other_slots_agree(self, symbol: str) -> bool:
         """``-mlong-double-64`` changes such a slot and breaks the call there."""
         slots = (self.returned[symbol], *self.parameters[symbol])
@@ -313,11 +323,9 @@ class SlotTypes:
         pair = self.types[slot]
         return pointer_spellings(*pair) if pair else None
 
-    @property
+    @memoized_property
     def sysv_amd64(self) -> bool:
-        if self._sysv_amd64 is None:
-            self._sysv_amd64 = abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
-        return self._sysv_amd64
+        return abi_of(self._old) == abi_of(self._new) == SYSV_AMD64
 
     def _decimal_value(
         self, snap: AbiSnapshot, value: AbiFundamental | None, spelling: str | None

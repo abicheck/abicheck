@@ -249,6 +249,7 @@ def test_exported_compiler_generated_member_of_new_record_is_kept() -> None:
         ("~ns::W", "~W", "ns::W"),
         ("~_b_t", "~_b_t", "_b_t"),
         ("_ZN2ns1WaSERKS0_", "operator=", "ns::W"),
+        ("_ZN5VPackIPFiiEEaSERKS2_", "operator=", "VPackIPFiiEE"),
         ("plain_c", "plain_c", None),
     ],
 )
@@ -337,3 +338,21 @@ def test_a_record_moved_between_two_scopes_leaves_no_implicit_members(
     result = compare(_snap("1", old, ["f"]), _snap("2", new, ["f"]))
     symbols = {c.symbol for c in result.changes}
     assert not symbols & (_implicit_keys(old) | _implicit_keys(new))
+
+
+@pytest.mark.parametrize("survives", [True, False])
+def test_assignment_of_a_function_pointer_specialization(survives: bool) -> None:
+    """An artificial member matters only while the very same owner survives."""
+    key = "_ZN5VPackIPFiiEEaSERKS2_"
+    old = _snap("1", _SURVIVOR, ["f"])
+    new = _snap("2", _SURVIVOR, ["f"])
+    record = "VPack<int (*)(int)>"
+    old.declarations.types.append(_record(record))
+    new.declarations.types.append(
+        _record(record if survives else "VPack<int (*)(long)>")
+    )
+    old.declarations.functions.append(
+        _member("operator=", key, f"const {record}&", **_facts(exported=False))
+    )
+    symbols = {c.symbol for c in compare(old, new).changes}
+    assert (key in symbols) is survives

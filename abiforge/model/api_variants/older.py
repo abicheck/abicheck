@@ -8,13 +8,70 @@ anywhere; its two outcomes are the Lean row of the class and the edit named.
 from __future__ import annotations
 
 from abiforge.model.api_basis import ApiEdit, Family, Fixture
+from abiforge.model.api_names_seed import FIXTURES
+
+_DTOR = FIXTURES["dtor"]
 
 _CALC = "class VlCalc {{ public: VlCalc() : total(4) {{}} {} int total; }};"
 _SUM = "int vl_sum(int a, int b)"
 
+
+def _unit(width: int, fence: str = "") -> str:
+    before = "unsigned : 0;" if fence == "b" else ""
+    after = "unsigned : 0;" if fence == "c" else ""
+    return (
+        f"struct VlBits {{ unsigned a:{width}; {before} unsigned b:16; "
+        f"{after} unsigned c:3; unsigned char tail; }}; VlBits vl_bits();"
+    )
+
+
+_BITS_SOURCE = "VlBits vl_bits() { return VlBits{1, 65535, 3, 42}; }"
+_BITS_CLIENT = "auto s = vl_bits(); r += s.a + s.b + s.c + s.tail;"
+
+
 #: ``(class, edit, first standard, header, new header, source, new source,
 #: client)``; ``None``: the source stays.
 _ROWS: tuple[tuple[str, str, int, str, str, str, str | None, str], ...] = (
+    (
+        "special_member/dtor_exception_spec_change",
+        "destructor_became_throwing",
+        _DTOR.since,
+        _DTOR.header,
+        _DTOR.header.replace("~NmDt();", "~NmDt() noexcept(false);"),
+        _DTOR.source,
+        _DTOR.source.replace("NmDt::~NmDt()", "NmDt::~NmDt() noexcept(false)"),
+        _DTOR.client,
+    ),
+    (
+        "struct/bitfield_barrier_absorbed",
+        "bitfield_barrier_removed_after_16",
+        201103,
+        _unit(16, "c"),
+        _unit(16),
+        _BITS_SOURCE,
+        None,
+        _BITS_CLIENT,
+    ),
+    (
+        "struct/bitfield_barrier_shifts",
+        "bitfield_barrier_inserted_before_7",
+        201103,
+        _unit(7),
+        _unit(7, "b"),
+        _BITS_SOURCE,
+        None,
+        _BITS_CLIENT,
+    ),
+    (
+        "struct/bitfield_width_shifts",
+        "bitfield_width_1_to_7",
+        201103,
+        _unit(1),
+        _unit(7),
+        _BITS_SOURCE,
+        None,
+        _BITS_CLIENT,
+    ),
     (
         "enum/enum_added",
         "enum_added",

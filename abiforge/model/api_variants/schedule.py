@@ -15,7 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from itertools import combinations, product
 
-from abiforge.model.api_variants import rules
+from abiforge.model.api_variants import inheritance, instantiation, rules, virtuals
 from abiforge.model.api_variants.callables import (
     ctor_pair,
     friend_pair,
@@ -25,13 +25,18 @@ from abiforge.model.api_variants.callables import (
     operator_pair,
 )
 from abiforge.model.api_variants.carried import basis, c_only, carried_pair, since
+from abiforge.model.api_variants.conversions import pair as conversion_pair
 from abiforge.model.api_variants.core import Instance, Pair, Render
+from abiforge.model.api_variants.ctor_contract import pair as contract_pair
+from abiforge.model.api_variants.ctor_init import pair as init_pair
 from abiforge.model.api_variants.macros import macro_pair
 from abiforge.model.api_variants.objects import (
     callback_pair,
     object_pair,
     typedef_pair,
 )
+from abiforge.model.api_variants.record_names import pair as names_pair
+from abiforge.model.api_variants.record_triviality import pair as triviality_pair
 from abiforge.model.api_variants.records import struct_pair, union_pair
 from abiforge.model.api_variants.types import CXX, C
 
@@ -40,6 +45,9 @@ from abiforge.model.api_variants.types import CXX, C
 PAIRWISE_FROM = 33
 
 _SCHEMA: dict[str, Render] = {
+    "inheritance": inheritance.pair,
+    "class_virtual": virtuals.pair,
+    "template": instantiation.pair,
     "struct": struct_pair,
     "union": union_pair,
     "function": function_pair,
@@ -195,6 +203,17 @@ def renderer(inst: Instance) -> Render | None:
     """Who writes *inst*, or ``None`` when no generator does yet."""
     if inst.type == "-":
         return carried_pair if inst.cls in basis() else None
+    if inst.cls in ("struct/member_access_change", "struct/pointee_rename"):
+        return names_pair
+    if inst.cls == "struct/record_triviality_change":
+        return triviality_pair
+    if inst.construct == "special_member":
+        if inst.edit in ("ctor_defaulted", "initializer_list_ctor_added"):
+            return init_pair
+        if inst.edit in ("ctor_access_narrowed", "ctor_noexcept_change"):
+            return contract_pair
+        if inst.edit.startswith("conversion_") and rules.is_typed(inst.cls):
+            return conversion_pair
     return _SCHEMA[inst.construct] if rules.is_typed(inst.cls) else None
 
 

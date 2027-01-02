@@ -101,6 +101,34 @@ def align_header_overloads(
     return old_map, new_map
 
 
+def header_spelling_pairs(
+    old: AbiSnapshot, new: AbiSnapshot, leaves: set[str]
+) -> Iterator[tuple[Function, Function]]:
+    """Keep all signatures behind a common placeholder on the two sides.
+
+    An unchanged overload can change its result. Its parameters, including
+    qualifiers, identify the overload. A parameter migration changes that
+    identity, so compare unmatched siblings only for a unique replacement
+    in the same scoped family.
+    """
+    before, after = (
+        _families(
+            [f for f in side if f.mangled in leaves and is_header_pattern(f)], leaves
+        )
+        for side in reconciled_public_functions(old, new)
+    )
+    for name, functions in before.items():
+        left = {f.entity_id: f for f in functions}
+        right = {f.entity_id: f for f in after.get(name, [])}
+        for eid, previous in left.items():
+            if eid in right:
+                yield previous, right[eid]
+        removed = left.keys() - right.keys()
+        added = right.keys() - left.keys()
+        if len(removed) == len(added) == 1:
+            yield left[removed.pop()], right[added.pop()]
+
+
 def _default_patterns(
     functions: list[Function], wanted: set[EntityId] | None = None
 ) -> dict[EntityId, Function]:

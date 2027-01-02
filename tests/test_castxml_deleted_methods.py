@@ -20,13 +20,21 @@ _LONG = "_ZN3api4Math3sumEl"
 _CONST = "_ZNK3api4Math5valueEv"
 
 
-def _capture(root: Path, declaration: str, implementation: str = "") -> AbiSnapshot:
+def _capture(
+    root: Path, declaration: str, implementation: str = "", *, versioned: bool = False
+) -> AbiSnapshot:
     root.mkdir()
     header = root / "api.hpp"
+    opening = "inline namespace v1 {" if versioned else ""
+    closing = "} namespace v2 { struct Math { int sum(int); }; }" if versioned else ""
     header.write_text(
-        "namespace api { class Math { public: long sum(long);\n"
+        "namespace api {"
+        + opening
+        + "class Math { public: long sum(long);\n"
         + declaration
-        + "\n}; }\n",
+        + "\n}; "
+        + closing
+        + "}\n",
         encoding="utf-8",
     )
     library = root / "libmath.so"
@@ -51,8 +59,14 @@ def _capture(root: Path, declaration: str, implementation: str = "") -> AbiSnaps
         text=True,
         check=True,
     )
+    # Match dump -H: a deleted declaration has no export, so public API
+    # membership comes from the public header set.
     snapshot = dump(
-        library, [header], header_backend="castxml", gcc_options="-std=c++17"
+        library,
+        [header],
+        public_headers=[header],
+        header_backend="castxml",
+        gcc_options="-std=c++17",
     )
     path = root / "saved.json"
     save_snapshot(snapshot, path)
@@ -171,3 +185,30 @@ def test_cached_deletion_requires_the_same_method_evidence(override: dict) -> No
     assert decode_deleted_declaration_rows([row])
     assert decode_deleted_declaration_rows([row, row]) is None
     assert decode_deleted_declaration_rows([[*row[:2], {**method, **override}]]) is None
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    (platform.system(), platform.machine()) != ("Linux", "x86_64")
+    or not all(shutil.which(tool) for tool in ("g++", "castxml", "clang++")),
+    reason="Linux Itanium C++ L2 extraction with the optional Clang join",
+)
+def test_inline_namespace_deletion_is_not_an_added_overload(tmp_path: Path) -> None:
+    deleted = _capture(tmp_path / "deleted", "int sum(int) = delete;", versioned=True)
+    defined = _capture(
+        tmp_path / "defined",
+        "int sum(int);",
+        "int api::Math::sum(int n) {return n;}",
+        versioned=True,
+    )
+    symbol = "_ZN3api2v14Math3sumEi"
+    assert {f.mangled for f in deleted.declarations.functions if f.is_deleted} == {
+        symbol
+    }
+    assert compare(deleted, defined).verdict == Verdict.COMPATIBLE
+    reverse = compare(defined, deleted)
+    assert reverse.verdict == Verdict.BREAKING
+    assert any(
+        c.kind == ChangeKind.FUNC_DELETED and c.symbol == symbol
+        for c in reverse.changes
+    )

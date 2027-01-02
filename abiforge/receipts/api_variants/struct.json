@@ -19,14 +19,29 @@
   "instances": 46,
   "open": {}
  },
+ "struct/bitfield_barrier_absorbed": {
+  "digest": "31c0d77e17f78ba6",
+  "instances": 49,
+  "open": {}
+ },
+ "struct/bitfield_barrier_shifts": {
+  "digest": "6fe941997ccaa6ee",
+  "instances": 49,
+  "open": {}
+ },
  "struct/bitfield_to_field": {
-  "digest": "a56065f1e1b52a42",
-  "instances": 6,
+  "digest": "1e8cde8735b9120a",
+  "instances": 49,
   "open": {}
  },
  "struct/bitfield_width_absorbed": {
-  "digest": "e1567f0961a938ed",
-  "instances": 6,
+  "digest": "dac467a5c530db9c",
+  "instances": 49,
+  "open": {}
+ },
+ "struct/bitfield_width_shifts": {
+  "digest": "0c7cba1a9f15dac6",
+  "instances": 49,
   "open": {}
  },
  "struct/declaration_text_only": {
@@ -35,8 +50,8 @@
   "open": {}
  },
  "struct/field_to_bitfield": {
-  "digest": "799b043ddf1e9a46",
-  "instances": 6,
+  "digest": "e51a8550c002db12",
+  "instances": 49,
   "open": {}
  },
  "struct/flexible_array_change": {
@@ -70,8 +85,8 @@
   "open": {}
  },
  "struct/member_access_change": {
-  "digest": "4e6f69bf574eded7",
-  "instances": 6,
+  "digest": "b0e8ecf087bc1fee",
+  "instances": 49,
   "open": {}
  },
  "struct/member_cv_change": {
@@ -95,8 +110,8 @@
   "open": {}
  },
  "struct/pointee_rename": {
-  "digest": "9025d86918adbd47",
-  "instances": 6,
+  "digest": "427bb2cb5dac722c",
+  "instances": 49,
   "open": {}
  },
  "struct/record_added": {
@@ -130,8 +145,8 @@
   "open": {}
  },
  "struct/record_triviality_change": {
-  "digest": "494541e8c4e706e7",
-  "instances": 6,
+  "digest": "dc8a72fcc56168f9",
+  "instances": 49,
   "open": {}
  },
  "struct/remove_head_shifts": {
@@ -177,14 +192,7 @@
  "struct/retype_same_layout": {
   "digest": "d1e43abb3d273105",
   "instances": 368,
-  "open": {
-   "struct/retype_same_layout,enum_class,int,element,class_template,typedef,c++20": "castxml: API_BREAK..API_BREAK, said NO_CHANGE []",
-   "struct/retype_same_layout,enum_class,int,template_argument,global,using,c++11": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,base,inline_namespace,using,c++11": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,member,class_template,macro,c++20": "castxml: API_BREAK..API_BREAK, said NO_CHANGE []",
-   "struct/retype_same_layout,enum_fixed,uchar,parameter,extern_c,elaborated,c++23": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]",
-   "struct/retype_same_layout,enum_fixed,uchar,template_argument,class,typedef,c++14": "castxml: API_BREAK..API_BREAK, said COMPATIBLE_WITH_RISK [ABI_EQUIVALENT_TYPE_CHANGED]"
-  }
+  "open": {}
  },
  "struct/retype_shrinks": {
   "digest": "1a99c5bdcc256e24",

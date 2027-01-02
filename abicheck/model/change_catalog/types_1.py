@@ -175,12 +175,9 @@ TYPES_ENTRIES_1: list[ChangeKindMeta] = [
         "instantiation_missing_from_binary",
         _B,
         observable_at=(_OBS_B,),
-        impact="Header declares an explicit template instantiation that the shipped "
-        "library no longer exports. Consumer source compiles cleanly but fails "
-        "to link at load time with an undefined-symbol error. Common when a "
-        "build trim drops a Float/Method/Task combination without updating "
-        "the public header's `extern template` declarations.",
-        description_template="Template instantiation '{name}' was exported by the old library but is missing from the new binary. Other instantiations of '{detail}' still exist, so the public header very likely still advertises this one. Consumers built against the old header link cleanly but fail at load time with an undefined-symbol error.",
+        impact="A consumer with a strong reference to the missing instantiation "
+        "fails when that reference is resolved unless another provider supplies it.",
+        description_template="Template instantiation '{name}' disappeared from the dynamic exports. Other instantiations of '{detail}' remain. An old strong reference fails at resolution if no other definition is in scope.",
         entity=_ENT.FUNCTION,
         contract_subject=_CS.DECLARATION,
         operation=_OP.REMOVED,

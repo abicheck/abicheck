@@ -246,3 +246,62 @@ def test_added_event_default_reaches_compare(queue_first):
     assert ChangeKind.PARAM_DEFAULT_VALUE_REMOVED not in {
         c.kind for c in report.changes
     }
+
+
+@pytest.mark.parametrize("spelling", ["const char8_t &", "Pack<char8_t>"])
+@pytest.mark.parametrize("first", [True, False])
+def test_added_header_overload_is_not_a_char8t_migration(spelling, first):
+    kept = pattern("int")
+    extra = pattern(spelling, "int")
+    before = snap(kept)
+    after = snap(extra, kept) if first else snap(kept, extra)
+    for old, new in ((before, after), (after, before)):
+        assert not any(
+            c.kind == ChangeKind.CHAR8T_MIGRATION for c in compare(old, new).changes
+        )
+
+
+@pytest.mark.parametrize("old_first", [True, False])
+@pytest.mark.parametrize("new_first", [True, False])
+def test_replaced_header_overload_still_reports_a_char8t_migration(
+    old_first, new_first
+):
+    kept = pattern("int")
+    old, new = pattern("const char *"), pattern("const char8_t *")
+    before = snap(old, kept) if old_first else snap(kept, old)
+    after = snap(new, kept) if new_first else snap(kept, new)
+    [change] = [
+        c
+        for c in compare(before, after).changes
+        if c.kind == ChangeKind.CHAR8T_MIGRATION
+    ]
+    assert (change.symbol, change.old_value, change.new_value) == (
+        "wrap",
+        "const char *",
+        "const char8_t *",
+    )
+
+
+def test_independent_header_overloads_do_not_prove_a_char8t_migration():
+    before = snap(pattern("char *", scope="left"))
+    after = snap(pattern("char8_t *", scope="right"))
+    assert not any(
+        c.kind == ChangeKind.CHAR8T_MIGRATION for c in compare(before, after).changes
+    )
+
+
+def test_multiple_unmatched_header_overloads_do_not_prove_a_migration():
+    before = snap(pattern("char *"), pattern("int"))
+    after = snap(pattern("long"), pattern("char8_t *"))
+    assert not any(
+        c.kind == ChangeKind.CHAR8T_MIGRATION for c in compare(before, after).changes
+    )
+
+
+def test_surviving_header_signature_still_reports_a_char8t_result_change():
+    before, after = pattern("int"), pattern("int")
+    before.return_type, after.return_type = "char *", "char8_t *"
+    kept = pattern("double")
+    result = compare(snap(before, kept), snap(after, kept))
+    [change] = [c for c in result.changes if c.kind == ChangeKind.CHAR8T_MIGRATION]
+    assert (change.old_value, change.new_value) == ("char *", "char8_t *")

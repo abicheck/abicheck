@@ -27,6 +27,7 @@ __all__ = [
     "attach_marks",
     "read_marks",
     "stated_alignment",
+    "stated_vector_size",
     "typedef_attributes",
 ]
 
@@ -39,6 +40,11 @@ _ALIGNED = re.compile(
 )
 _ALIGNED_WORDS = frozenset({"aligned", "align"})
 _ALIGNED_MARK = "aligned:"
+_VECTOR_MARK = "vector_size:"
+_VECTOR = re.compile(
+    r"__attribute(?:__)?\s*\(\s*\(\s*(?:vector_size|__vector_size__)\s*"
+    r"\(\s*(0[xX][0-9a-fA-F]{1,8}|[1-9]\d{0,9})[uUlL]*\s*\)\s*\)\s*\)"
+)
 _NAME = re.compile(r"[A-Za-z_]\w*")
 #: Marks: an enum its typedef names, and a statement that was not found.
 NO_TAG = "no-tag"
@@ -118,10 +124,14 @@ def _without_bodies(text: str) -> str:
 
 
 def _mark(statement: str) -> str | None:
-    """``"convention"``, ``"aligned:N"`` for a sole attribute that aligns to *N*
-    bytes, ``"other"`` or ``None`` for an inert statement."""
+    """A convention, a sole alignment or vector size in bytes, an unknown
+    attribute (``"other"``), or ``None`` for an inert statement."""
     if _ATTRIBUTE.search(statement) is None:
         return None
+    # Only a single literal vector_size is independently verifiable in
+    # the type graph. A second attribute might change alignment or aliasing.
+    if (size := _VECTOR.search(statement)) and len(_ATTRIBUTE.findall(statement)) == 1:
+        return f"{_VECTOR_MARK}{int(size[1], 0)}"
     marks = set()
     alignments: list[int] = []
     for match in _ATTRIBUTE.finditer(statement):
@@ -165,6 +175,14 @@ def stated_alignment(mark: str | None) -> int | None:
     if mark is None or not mark.startswith(_ALIGNED_MARK):
         return None
     return int(mark.removeprefix(_ALIGNED_MARK))
+
+
+def stated_vector_size(mark: str | None) -> int | None:
+    """The byte count of a sole vector_size attribute, if recorded."""
+    if not mark or not mark.startswith(_VECTOR_MARK):
+        return None
+    size = mark.removeprefix(_VECTOR_MARK)
+    return int(size) if size.isdecimal() and len(size) <= 10 else None
 
 
 def read_marks(

@@ -84,7 +84,8 @@ _CLANG_CACHE_SCHEMA_VERSION = 13
 #: typedef-chain forms: entries before them left those as ``Unimplemented``.
 #: Bumped to 11 when the entry's ``deps`` started carrying the parse's
 #: depfile manifest and system dirs left the key's content material.
-_CASTXML_CACHE_SCHEMA_VERSION = 12
+#: Version 13 distinguishes a sole vector_size(N) on a typedef.
+_CASTXML_CACHE_SCHEMA_VERSION = 13
 
 #: Which module constant salts each backend's header-parse cache key. Named,
 #: not copied, so the key always reads the constant's current value.

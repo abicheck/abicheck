@@ -5,38 +5,38 @@
   "open": {}
  },
  "inheritance/base_add_nonvirtual": {
-  "digest": "a13b5d11913d5fbc",
-  "instances": 6,
+  "digest": "8b463e67b7c7802e",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_add_virtual": {
-  "digest": "efc4952831cfa434",
-  "instances": 6,
+  "digest": "664ebe31d7846c04",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_became_nonvirtual": {
-  "digest": "a24dc76b93fd0ee0",
-  "instances": 6,
+  "digest": "55b517125ea0979f",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_became_virtual": {
-  "digest": "3d0846edc8484db5",
-  "instances": 6,
+  "digest": "2004943fce660b30",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_layout_changed": {
-  "digest": "dcd14484220ab30d",
-  "instances": 6,
+  "digest": "5d1f060516c3df6e",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_remove": {
-  "digest": "70675b10d9eed6b7",
-  "instances": 6,
+  "digest": "0f39e57b7eb3f8e0",
+  "instances": 49,
   "open": {}
  },
  "inheritance/base_reorder": {
-  "digest": "91f363b9ca4c23e4",
-  "instances": 6,
+  "digest": "605149555ffdb8b1",
+  "instances": 49,
   "open": {}
  }
 }
