@@ -715,20 +715,22 @@ def test_active_reclassify_rules_are_disclosed_in_the_standard_report(
     report. `policy_reclassify` (report_schema_version 2.30) now lists the
     active rule set, mirroring the existing `policy_overrides` disclosure."""
     import json
+    from datetime import date, timedelta
 
     from abicheck.checker_types import DiffResult
     from abicheck.report.diff_report import to_json
     from abicheck.schemas import REPORT_SCHEMA_VERSION
 
+    expires = (date.today() + timedelta(days=30)).isoformat()
     p = tmp_path / "policy.yaml"
     p.write_text(
-        """
+        f"""
 reclassify:
   - kind: func_visibility_changed
     symbol_pattern: "_ZN6oneapi3dal.*"
     to: risk
     reason: "COMDAT-inline demotions"
-    expires: 2027-01-01
+    expires: {expires}
 """.strip(),
         encoding="utf-8",
     )
@@ -751,7 +753,7 @@ reclassify:
             "kind": "func_visibility_changed",
             "symbol_pattern": "_ZN6oneapi3dal.*",
             "reason": "COMDAT-inline demotions",
-            "expires": "2027-01-01",
+            "expires": expires,
         }
     ]
 
