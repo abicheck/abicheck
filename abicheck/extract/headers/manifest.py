@@ -77,6 +77,7 @@ from ..progress import track
 from ..semantic_normalizer import normalize_header_ast
 from ..tu_jobs import _tu_jobs
 from .castxml.hidden_declarations import parser_preprocessor_hidden
+from .clang.tree_index import tree_index_scope
 from .toolchain import (
     _parser_ast_fallback_reason,
     _parser_ast_supported,
@@ -163,31 +164,38 @@ def run_tu_fragment(
                 *public_dir_paths,
             )
         )
-    parser = header_ast_parser(
-        list(tu.forced_includes),
-        [entry.path for entry in tu.includes],
-        backend=backend,
-        compiler=compiler,
-        gcc_path=gcc_path,
-        gcc_prefix=gcc_prefix,
-        gcc_options=gcc_options,
-        gcc_option_tokens=gcc_option_tokens,
-        sysroot=sysroot,
-        nostdinc=nostdinc,
-        lang=lang,
-        exported_dynamic=exported_dynamic,
-        exported_static=exported_static,
-        public_header_paths=public_header_paths,
-        public_dir_paths=public_dir_paths,
-        extra_hash_dirs=extra_hash_dirs,
-        frontend_context=frontend_context,
-        pruning_header_roots=pruning_header_roots,
-        no_binary_evidence=no_binary_evidence,
-    )
-    producer = _parser_ast_toolchain(parser).get("producer", "castxml")
-    fields = (
-        None if constraints_only else parse_header_ast_fields(parser, producer=producer)
-    )
+    # The native clang parser and its fields read one tree.
+    with tree_index_scope(own=True):
+        parser = header_ast_parser(
+            list(tu.forced_includes),
+            [entry.path for entry in tu.includes],
+            backend=backend,
+            compiler=compiler,
+            gcc_path=gcc_path,
+            gcc_prefix=gcc_prefix,
+            gcc_options=gcc_options,
+            gcc_option_tokens=gcc_option_tokens,
+            sysroot=sysroot,
+            nostdinc=nostdinc,
+            lang=lang,
+            exported_dynamic=exported_dynamic,
+            exported_static=exported_static,
+            public_header_paths=public_header_paths,
+            public_dir_paths=public_dir_paths,
+            extra_hash_dirs=extra_hash_dirs,
+            frontend_context=frontend_context,
+            pruning_header_roots=pruning_header_roots,
+            no_binary_evidence=no_binary_evidence,
+        )
+        producer = _parser_ast_toolchain(parser).get("producer", "castxml")
+        fields = (
+            None
+            if constraints_only
+            else parse_header_ast_fields(parser, producer=producer)
+        )
+        constraints = (
+            parser_concept_constraints(parser, producer) if constraints_only else None
+        )
     fragment = TuFragment(
         tu_name=tu.name,
         ast_producer=producer,
@@ -200,10 +208,7 @@ def run_tu_fragment(
         frontend_context_kind=_parser_frontend_context_kind(parser),
     )
     if fields is None:
-        return _dataclasses_replace(
-            fragment,
-            cxx_concept_constraints=parser_concept_constraints(parser, producer),
-        )
+        return _dataclasses_replace(fragment, cxx_concept_constraints=constraints)
     return _dataclasses_replace(
         fragment,
         functions=fields.functions,

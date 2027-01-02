@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .ast_inner import ast_inner
+from .tree_index import shared_tree_index
 
 #: The declaration kinds a ``FunctionTemplateDecl`` can wrap as its pattern.
 FUNCTION_NODE_KINDS = frozenset(
@@ -70,22 +70,23 @@ def class_template_decls(root: dict[str, Any]) -> ClassTemplateDecls:
     the same, for one whole-document traversal instead of four.
     """
     out: ClassTemplateDecls = []
+    paths = shared_tree_index(root).paths({"ClassTemplateDecl"})
 
-    def walk(node: Any, scope: tuple[str, ...]) -> None:
-        if not isinstance(node, dict):
-            return
+    pending: list[tuple[int, tuple[str, ...]]] = [(0, ())]
+    while pending:
+        position, scope = pending.pop()
+        node = paths.nodes[position]
         kind = node.get("kind")
         # Clang nests friend declarations under the befriending record,
         # including instantiated copies before the namespace definition.
         # They cannot supply class template defaults and do not own this scope.
         if kind == "FriendDecl":
-            return
+            continue
         name = str(node.get("name") or "")
         if kind == "ClassTemplateDecl" and name:
             out.append(("::".join((*scope, name)) if scope else name, node))
         child_scope = (*scope, name) if kind in _SCOPE_NODE_KINDS and name else scope
-        for child in ast_inner(node):
-            walk(child, child_scope)
-
-    walk(root, ())
+        pending += [
+            (child, child_scope) for child in reversed(paths.children(position))
+        ]
     return out

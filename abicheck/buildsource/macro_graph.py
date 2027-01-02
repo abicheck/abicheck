@@ -159,8 +159,8 @@ from .type_graph_index import (
     _FUNCTION_DECL_KINDS,
     _OTHER_TYPE_DECL_KINDS,
     _RECORD_DECL_KINDS,
+    _function_decl_ident,
 )
-from .type_graph_walk import _function_decl_ident
 
 if TYPE_CHECKING:
     from ..model.source_graph import SourceGraphSummary

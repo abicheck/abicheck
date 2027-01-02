@@ -108,47 +108,48 @@ def enum_using_rows(
         if scope_known and spelling is not None:
             record("::".join((*owner, spelling)), node)
 
-    def walk(node: dict[str, Any], scope: str = "") -> None:
-        for child in ast_inner(node):
-            if not isinstance(child, dict):
-                continue
-            kind, name = child.get("kind"), child.get("name")
-            if kind == "NamespaceDecl":
-                if child.get("isInline") or not name:
-                    rows[scope] = None
-                if isinstance(name, str) and name:
-                    nested = f"{scope}::{name}" if scope else name
-                    if not scope and (name == "std" or name.startswith("_")):
-                        rows[nested] = None
-                    else:
-                        walk(child, nested)
-            elif kind in {"LinkageSpecDecl", "ExportDecl"}:
-                walk(child, scope)
-            elif kind in {"UsingDirectiveDecl", "ImportDecl"}:
+    # A list, not a recursive closure: a function that names itself is a cycle,
+    # which would hold the tree until a collection.
+    pending = [(child, "") for child in reversed(ast_inner(root))]
+    while pending:
+        child, scope = pending.pop()
+        if not isinstance(child, dict):
+            continue
+        kind, name = child.get("kind"), child.get("name")
+        if kind == "NamespaceDecl":
+            if child.get("isInline") or not name:
                 rows[scope] = None
-            elif kind == "NamespaceAliasDecl" and isinstance(name, str):
-                rows[f"{scope}::{name}" if scope else name] = None
-            elif kind == "ClassTemplateSpecializationDecl" and isinstance(name, str):
-                specialized_record(scope, name, child)
-            elif kind in {
-                "UsingShadowDecl",
-                "VarDecl",
-                "FunctionDecl",
-                "TypedefDecl",
-                "TypeAliasDecl",
-                "CXXRecordDecl",
-                "EnumDecl",
-            }:
-                mark(scope, child)
-                if isinstance(name, str) and name:
-                    qualified = f"{scope}::{name}" if scope else name
-                    if kind == "CXXRecordDecl":
-                        record(qualified, child)
-                    elif kind in {"TypeAliasDecl", "TypedefDecl"}:
-                        rows[qualified] = None
-                unscoped_enumerators(scope, child)
-
-    walk(root)
+            if isinstance(name, str) and name:
+                nested = f"{scope}::{name}" if scope else name
+                if not scope and (name == "std" or name.startswith("_")):
+                    rows[nested] = None
+                else:
+                    pending.extend((c, nested) for c in reversed(ast_inner(child)))
+        elif kind in {"LinkageSpecDecl", "ExportDecl"}:
+            pending.extend((c, scope) for c in reversed(ast_inner(child)))
+        elif kind in {"UsingDirectiveDecl", "ImportDecl"}:
+            rows[scope] = None
+        elif kind == "NamespaceAliasDecl" and isinstance(name, str):
+            rows[f"{scope}::{name}" if scope else name] = None
+        elif kind == "ClassTemplateSpecializationDecl" and isinstance(name, str):
+            specialized_record(scope, name, child)
+        elif kind in {
+            "UsingShadowDecl",
+            "VarDecl",
+            "FunctionDecl",
+            "TypedefDecl",
+            "TypeAliasDecl",
+            "CXXRecordDecl",
+            "EnumDecl",
+        }:
+            mark(scope, child)
+            if isinstance(name, str) and name:
+                qualified = f"{scope}::{name}" if scope else name
+                if kind == "CXXRecordDecl":
+                    record(qualified, child)
+                elif kind in {"TypeAliasDecl", "TypedefDecl"}:
+                    rows[qualified] = None
+            unscoped_enumerators(scope, child)
     return rows
 
 

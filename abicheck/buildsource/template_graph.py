@@ -203,6 +203,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ..extract.headers.clang.tree_index import TreePaths, shared_tree_index
 from ..model.name_decoration import itanium_structors
 from .template_class_origin import ClassOriginIndex
 from .template_graph_value_decls import (
@@ -247,6 +248,13 @@ _RECORD_DECL_KINDS = frozenset(
     {"CXXRecordDecl", "RecordDecl", _CLASS_SPECIALIZATION_KIND}
 )
 _OTHER_TYPE_DECL_KINDS = frozenset({"EnumDecl", "TypedefDecl", "TypeAliasDecl"})
+_CLASS_PARTIAL_SPECIALIZATION_KIND = "ClassTemplatePartialSpecializationDecl"
+#: The declarations whose file :class:`TemplateParse` looks up by id.
+_FILED_KINDS = _MEMBER_FUNCTION_KINDS | {
+    "FunctionDecl",
+    _CLASS_SPECIALIZATION_KIND,
+    _CLASS_PARTIAL_SPECIALIZATION_KIND,
+}
 _TYPE_NODE_KIND_BY_DECL: dict[str, str] = {
     "EnumDecl": "enum_type",
     "TypedefDecl": "typedef",
@@ -364,6 +372,11 @@ def _node_file(node: dict[str, Any]) -> str:
     return ""
 
 
+def _file_from(node: dict[str, Any], current: str) -> str:
+    """:func:`_node_file`, or the file in effect before *node*."""
+    return _node_file(node) or current
+
+
 def _specialization_scope_name(node: dict[str, Any], name: str) -> str:
     """A ``ClassTemplateSpecializationDecl`` node's own scope-disambiguating
     name: its bare *name* parameterized by its direct ``TemplateArgument``
@@ -381,57 +394,29 @@ def _specialization_scope_name(node: dict[str, Any], name: str) -> str:
 
 
 def _index_type_decls(
-    node: Any,
-    scope: list[str],
+    ast: dict[str, Any],
     id_to_qname: dict[str, str],
     id_to_decl_kind: dict[str, str],
     id_to_file: dict[str, str],
-    cur_file: str = "",
-) -> str:
-    """Populate ``id_to_qname``/``id_to_decl_kind``/``id_to_file``: every
-    declaration's clang node ``id`` -> (for a record/enum/typedef) its
-    scope-qualified name and own AST decl kind (``"CXXRecordDecl"``/
-    ``"EnumDecl"``/…, for :func:`_type_node_kind` — otherwise every resolved
-    argument mints a ``record_type`` node regardless of whether it's
-    actually an enum or typedef target), and (for *every* node with an id,
-    regardless of kind) its declaring file, anywhere in *node*'s subtree.
+) -> None:
+    """Populate ``id_to_qname``/``id_to_decl_kind``: every record's, enum's and
+    typedef's clang node ``id`` -> its scope-qualified name and own AST decl
+    kind (``"CXXRecordDecl"``/``"EnumDecl"``/…, for :func:`_type_node_kind` --
+    otherwise every resolved argument mints a ``record_type`` node regardless
+    of whether it's actually an enum or typedef target). And ``id_to_file``:
+    the declaring file of every declaration a reader asks it for
+    (:data:`_FILED_KINDS`).
 
-    A small, independent AST walk rather than a reuse/extension of
-    ``type_graph._index_declared_entities`` (Codex-review-shaped precedent:
-    that function's docstring already accepts duplicating the walk rather
-    than threading an output parameter through it, for
-    ``index_declared_type_files``'s identical situation) — that function
-    builds no id-keyed index for type declarations at all, so there is
-    nothing to reuse here, only a risk of destabilizing an already-hardened
-    function for an unrelated caller's need.
-
-    Returns the last-seen file after visiting *node* and its whole subtree,
-    same sticky-file threading contract as ``type_graph._index_declared_
-    entities``: clang emits ``loc.file`` only on the very *first* node with
-    a location in a TU (verified empirically) -- every subsequent node,
-    including every ``ClassTemplateSpecializationDecl``/``FunctionDecl``
-    this module cares about, carries none at all. An earlier revision
-    called the stateless :func:`_node_file` directly at each instantiation
-    site, correct only for the file's first declaration, leaving
-    ``TemplateInstantiation.file`` unset for nearly every real one. Every
-    caller loop must thread the returned ``cur_file`` from one sibling call
-    into the next, not the parent's own value independently, or every
-    sibling after the first loses the file.
-    """
-    if not isinstance(node, dict):
-        return cur_file
-    f = _node_file(node)
-    if f:
-        cur_file = f
-    kind = str(node.get("kind", ""))
-    name = str(node.get("name") or "")
-    node_id = str(node.get("id") or "")
-    # Every reader asks for a declaration's file, never an expression's or a
-    # type's, so only `*Decl` ids are kept: the sticky file still threads
-    # through every node, and a streamed parse does not hold one entry per
-    # node of the whole document.
-    if node_id and kind.endswith("Decl"):
-        if f:
+    clang states a file only where it changes, so nearly every
+    ``ClassTemplateSpecializationDecl``/``FunctionDecl`` carries none of its
+    own: ``TreeIndex.file_at`` answers with the one in effect."""
+    tree = shared_tree_index(ast)
+    for position in tree.positions(_FILED_KINDS):
+        node = tree.nodes[position]
+        node_id = str(node.get("id") or "")
+        if not node_id:
+            continue
+        if _node_file(node):
             # This node carries its own explicit loc.file -- authoritative for this exact
             # id, so it always wins over whatever an earlier occurrence of the same id
             # recorded (Codex review, fresh evidence): the explicit-instantiation/
@@ -448,61 +433,42 @@ def _index_type_decls(
             # provenance. An inherited (non-own) file still only sets if absent, so a
             # later loc-less occurrence of an id already resolved by an explicit one
             # can't un-set it.
-            id_to_file[node_id] = cur_file
+            id_to_file[node_id] = _node_file(node)
         else:
-            id_to_file.setdefault(node_id, cur_file)
+            id_to_file.setdefault(node_id, tree.file_at(position, _file_from))
 
-    if kind in _RECORD_DECL_KINDS and name:
-        if node_id:
-            id_to_qname.setdefault(node_id, "::".join([*scope, name]))
-            id_to_decl_kind.setdefault(node_id, kind)
-        # A ClassTemplateSpecializationDecl's own *nested* declarations (e.g.
-        # `Wrapper<int>::Nested`) must scope under the specialization's own arguments,
-        # not its bare, unparameterized name -- otherwise two distinct specializations'
-        # nested types (`Wrapper<int>::Nested` vs. `Wrapper<double>::Nested`) both index
-        # as the identical bare "Wrapper::Nested" and collide onto one type node (Codex
-        # review, empirically confirmed against real clang AST output). Builds the
-        # disambiguated scope name directly from this node's own TemplateArgument
-        # children's raw spellings (mirrors _instantiation_label) -- deliberately not a
-        # _resolve_specialization_qname-style resolved qname: that helper needs
-        # id_to_qname/full_by_id/id_to_template_qname, none of which exist yet at this
-        # point in the "index first, resolve second" pipeline (this call *is* the pass
-        # building id_to_qname).
-        child_scope = [*scope, _specialization_scope_name(node, name)]
-        for child in node.get("inner", []) or []:
-            cur_file = _index_type_decls(
-                child, child_scope, id_to_qname, id_to_decl_kind, id_to_file, cur_file
-            )
-        return cur_file
+    paths = tree.paths(_RECORD_DECL_KINDS | _OTHER_TYPE_DECL_KINDS)
 
-    if kind in _OTHER_TYPE_DECL_KINDS and name:
-        if node_id:
-            id_to_qname.setdefault(node_id, "::".join([*scope, name]))
-            id_to_decl_kind.setdefault(node_id, kind)
-        # No new scope: an enum's own enumerators aren't qualified by its
+    pending: list[tuple[int, list[str]]] = [(0, [])]
+    while pending:
+        position, scope = pending.pop()
+        node = tree.nodes[position]
+        kind = str(node.get("kind", ""))
+        name = str(node.get("name") or "")
+        below = scope
+        if name and (kind in _RECORD_DECL_KINDS or kind in _OTHER_TYPE_DECL_KINDS):
+            if node_id := str(node.get("id") or ""):
+                id_to_qname.setdefault(node_id, "::".join([*scope, name]))
+                id_to_decl_kind.setdefault(node_id, kind)
+        # No new scope for an enum: its own enumerators aren't qualified by its
         # name in clang's spelling (mirrors type_graph's identical choice).
-        for child in node.get("inner", []) or []:
-            cur_file = _index_type_decls(
-                child, scope, id_to_qname, id_to_decl_kind, id_to_file, cur_file
-            )
-        return cur_file
-
-    if kind in _SCOPE_DECL_KINDS and name:
-        child_scope = [*scope, name]
-        for child in node.get("inner", []) or []:
-            cur_file = _index_type_decls(
-                child, child_scope, id_to_qname, id_to_decl_kind, id_to_file, cur_file
-            )
-        return cur_file
-
-    for child in node.get("inner", []) or []:
-        cur_file = _index_type_decls(
-            child, scope, id_to_qname, id_to_decl_kind, id_to_file, cur_file
-        )
-    return cur_file
-
-
-_CLASS_PARTIAL_SPECIALIZATION_KIND = "ClassTemplatePartialSpecializationDecl"
+        if name and kind in _RECORD_DECL_KINDS:
+            # A ClassTemplateSpecializationDecl's own *nested* declarations (e.g.
+            # `Wrapper<int>::Nested`) must scope under the specialization's own arguments,
+            # not its bare, unparameterized name -- otherwise two distinct specializations'
+            # nested types (`Wrapper<int>::Nested` vs. `Wrapper<double>::Nested`) both index
+            # as the identical bare "Wrapper::Nested" and collide onto one type node (Codex
+            # review, empirically confirmed against real clang AST output). Builds the
+            # disambiguated scope name directly from this node's own TemplateArgument
+            # children's raw spellings (mirrors _instantiation_label) -- deliberately not a
+            # _resolve_specialization_qname-style resolved qname: that helper needs
+            # id_to_qname/full_by_id/id_to_template_qname, none of which exist yet at this
+            # point in the "index first, resolve second" pipeline (this call *is* the pass
+            # building id_to_qname).
+            below = [*scope, _specialization_scope_name(node, name)]
+        elif name and kind in _SCOPE_DECL_KINDS:
+            below = [*scope, name]
+        pending += [(child, below) for child in reversed(paths.children(position))]
 
 
 def _partial_specialization_pattern_signature(node: dict[str, Any]) -> str:
@@ -1100,7 +1066,8 @@ def _function_template_pattern_signature(node: dict[str, Any]) -> str:
 
 
 def _walk_function_templates(
-    node: Any,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
     id_to_qname: dict[str, str],
     id_to_decl_kind: dict[str, str],
@@ -1111,8 +1078,7 @@ def _walk_function_templates(
     out: list[TemplateInstantiation],
     qname_to_member_locs: dict[str, dict[tuple[str, str], int]],
 ) -> None:
-    if not isinstance(node, dict):
-        return
+    node = paths.nodes[position]
     kind = str(node.get("kind", ""))
     resolve_spec_qname = lambda sid: _resolve_specialization_qname(  # noqa: E731
         sid, id_to_qname, id_to_decl_kind, id_to_template_qname, full_by_id
@@ -1279,7 +1245,8 @@ def _walk_function_templates(
         member_locs = qname_to_member_locs.get(class_qname, {})
         disambiguated_name: str | None = None
         disambiguation_failed = False
-        for child in node.get("inner", []) or []:
+        for at in paths.children(position):
+            child = paths.nodes[at]
             if str(child.get("kind", "")) == _FUNCTION_TEMPLATE_KIND:
                 member_name = str(child.get("name") or "")
                 # Keyed by (name, signature), not name alone -- a
@@ -1314,7 +1281,8 @@ def _walk_function_templates(
             # was already correctly resolved.
             child_scope = [*class_parent_scope, name] if name else class_parent_scope
             _walk_function_templates(
-                child,
+                paths,
+                at,
                 child_scope,
                 id_to_qname,
                 id_to_decl_kind,
@@ -1330,9 +1298,10 @@ def _walk_function_templates(
     if kind in _SCOPE_DECL_KINDS:
         name = str(node.get("name") or "")
         child_scope = [*scope, name] if name else scope
-        for child in node.get("inner", []) or []:
+        for at in paths.children(position):
             _walk_function_templates(
-                child,
+                paths,
+                at,
                 child_scope,
                 id_to_qname,
                 id_to_decl_kind,
@@ -1345,9 +1314,10 @@ def _walk_function_templates(
             )
         return
 
-    for child in node.get("inner", []) or []:
+    for at in paths.children(position):
         _walk_function_templates(
-            child,
+            paths,
+            at,
             scope,
             id_to_qname,
             id_to_decl_kind,
@@ -1361,7 +1331,8 @@ def _walk_function_templates(
 
 
 def _walk_class_templates(
-    node: Any,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
     id_to_qname: dict[str, str],
     id_to_template_qname: dict[str, str],
@@ -1371,8 +1342,7 @@ def _walk_class_templates(
     qname_to_member_locs: dict[str, dict[tuple[str, str], int]],
     qname_has_auto_nttp: set[str],
 ) -> None:
-    if not isinstance(node, dict):
-        return
+    node = paths.nodes[position]
     kind = str(node.get("kind", ""))
 
     if kind == _CLASS_TEMPLATE_KIND:
@@ -1408,9 +1378,10 @@ def _walk_class_templates(
     if kind in _SCOPE_DECL_KINDS:
         name = str(node.get("name") or "")
         child_scope = [*scope, name] if name else scope
-        for child in node.get("inner", []) or []:
+        for at in paths.children(position):
             _walk_class_templates(
-                child,
+                paths,
+                at,
                 child_scope,
                 id_to_qname,
                 id_to_template_qname,
@@ -1422,9 +1393,10 @@ def _walk_class_templates(
             )
         return
 
-    for child in node.get("inner", []) or []:
+    for at in paths.children(position):
         _walk_class_templates(
-            child,
+            paths,
+            at,
             scope,
             id_to_qname,
             id_to_template_qname,
@@ -1448,7 +1420,7 @@ class TemplateParse:
     each walk once; the header-graph stream (``header_graph_ast_stream``)
     feeds each top-level declaration in turn, one walk per pass over the
     document. Only the sticky declaring file is order-dependent across a
-    top-level boundary, and :meth:`index` threads it.
+    top-level boundary, and the shared tree index carries it.
 
     A complete specialization or explicit function specialization is kept
     as :func:`_compact_full_node` -- the fields any reader looks at -- so a
@@ -1470,17 +1442,12 @@ class TemplateParse:
         self._functions: list[TemplateInstantiation] = []
         self._partials: list[tuple[str, int, str]] = []
         self._partial_sigs: dict[tuple[str, int], str] | None = None
-        self._cur_file = ""
 
     def index(self, node: dict[str, Any]) -> None:
         """First walk: the id indexes and the content half of each join."""
-        self._cur_file = _index_type_decls(
-            node, [], self.id_to_qname, self.id_to_decl_kind, self.id_to_file,
-            self._cur_file,
-        )  # fmt: skip
+        _index_type_decls(node, self.id_to_qname, self.id_to_decl_kind, self.id_to_file)
         index_value_decls(
             node,
-            [],
             self.id_to_qname,
             self.id_to_decl_kind,
             _RECORD_DECL_KINDS,
@@ -1502,7 +1469,8 @@ class TemplateParse:
                 for pid, offset, sig in self._partials
             }
         _walk_class_templates(
-            node,
+            shared_tree_index(node).paths((_CLASS_TEMPLATE_KIND,)),
+            0,
             [],
             self.id_to_qname,
             self.id_to_template_qname,
@@ -1518,7 +1486,8 @@ class TemplateParse:
         """Third walk: function-template instantiations. Call
         :meth:`start_functions` once first."""
         _walk_function_templates(
-            node,
+            shared_tree_index(node).paths((_FUNCTION_TEMPLATE_KIND,)),
+            0,
             [],
             self.id_to_qname,
             self.id_to_decl_kind,
@@ -1591,12 +1560,12 @@ class TemplateParse:
 
 
 def _collect_join_content(
-    node: Any,
+    ast: dict[str, Any],
     full_by_id: dict[str, dict[str, Any]],
     full_function_by_id: dict[str, dict[str, Any]],
     partials: list[tuple[str, int, str]],
 ) -> None:
-    """The content half of each two-pass join, in one scope-free walk of the
+    """The content half of each two-pass join, over the
     whole tree: complete class specializations, explicit function
     specializations, and partial-specialization patterns, each found node
     kept as :func:`_compact_full_node`. A complete specialization seen twice
@@ -1646,11 +1615,10 @@ def _collect_join_content(
     pattern in one header wrongly inherit a partial spec's signature from a
     different header sharing its byte position.
     """
-    stack = [node]
-    while stack:
-        cur = stack.pop()
-        if not isinstance(cur, dict):
-            continue
+    # In document order, which the last/first-copy rules above depend on.
+    tree = shared_tree_index(ast)
+    for position in tree.positions(_FILED_KINDS):
+        cur = tree.nodes[position]
         kind = str(cur.get("kind", ""))
         if kind == _CLASS_SPECIALIZATION_KIND:
             spec_id = str(cur.get("id") or "")
@@ -1667,11 +1635,6 @@ def _collect_join_content(
             if isinstance(mangled, str) and mangled and node_id:
                 if node_id not in full_function_by_id:
                     full_function_by_id[node_id] = _compact_full_node(cur)
-        inner = cur.get("inner")
-        if inner:
-            # Reversed onto the stack so nodes are visited in document order,
-            # which the last/first-copy rules above depend on.
-            stack.extend(reversed(inner))
 
 
 def _compact_full_node(node: dict[str, Any]) -> dict[str, Any]:

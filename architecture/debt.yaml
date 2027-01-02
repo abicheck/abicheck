@@ -47,7 +47,7 @@
     },
     {
       "path": "abicheck/buildsource/call_graph.py",
-      "baseline_lines": 915,
+      "baseline_lines": 900,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -58,7 +58,7 @@
     },
     {
       "path": "abicheck/buildsource/callback_graph.py",
-      "baseline_lines": 918,
+      "baseline_lines": 916,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",
@@ -223,7 +223,7 @@
     },
     {
       "path": "abicheck/buildsource/template_graph.py",
-      "baseline_lines": 1789,
+      "baseline_lines": 1751,
       "target": "extract/build-or-source",
       "rule": "no_growth",
       "disposition": "migrate",

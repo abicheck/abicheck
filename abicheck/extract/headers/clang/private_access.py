@@ -23,6 +23,7 @@ from ....model.inline_reach import FRIEND_CLASS
 from ..std_reexports import _loc_file
 from .ast_inner import ast_inner
 from .context import undecorated_symbol
+from .tree_index import shared_tree_index
 
 __all__ = ["collect_private_access"]
 
@@ -51,6 +52,8 @@ _BODIES = frozenset({"CompoundStmt", "CXXTryStmt"})
 _UNEVALUATED = frozenset({"UnaryExprOrTypeTraitExpr", "CXXNoexceptExpr"})
 #: Where a node names a declaration by its ID.
 _NAMED = ("referencedDecl", "decl", "target", "foundReferencedDecl")
+#: The keys of a node that names something; a ``UsingDecl`` does by its own name.
+_REFERENCES = frozenset({*_NAMED, "referencedMemberDecl", "lookups", "member"})
 
 
 def _children(node: _Node) -> list[_Node]:
@@ -210,32 +213,53 @@ def _uses(
 
     *body* is the private member function whose code uses it, if any. A name that
     only an instantiation resolves is its last component."""
-    file = ""
     dependency: dict[str, bool] = {}
-    pending: list[tuple[_Node, str | None, bool]] = [(root, None, True)]
-    while pending:
-        node, body, evaluated = pending.pop()
-        file = _loc_file(node, file)
-        kind = node.get("kind")
-        evaluated = evaluated and kind not in _UNEVALUATED
-        if kind in _FUNCTIONS and node.get("id") in known.private_ids:
-            body = known.key(node.get("id"))
-        if evaluated:
-            if (skipped := dependency.get(file)) is None:
-                skipped = dependency[file] = bool(file) and is_dependency(file)
-            if not skipped:
-                referenced: list[object] = [node.get("referencedMemberDecl")]
-                named = [node.get(key) for key in _NAMED]
-                named += node.get("lookups") or ()
-                referenced += [d.get("id") for d in named if isinstance(d, dict)]
-                for ident in referenced:
-                    if (key := known.key(ident)) is not None:
-                        yield body, key, True
-                if isinstance(leaf := node.get("member"), str):
-                    yield body, leaf, False
-                elif kind == "UsingDecl" and isinstance(leaf := node.get("name"), str):
-                    yield body, leaf.rpartition("::")[2], False
-        pending += [(c, body, evaluated) for c in reversed(_children(node))]
+    tree = shared_tree_index(root)
+    names_nothing = _REFERENCES.isdisjoint
+    #: position -> the private body around the node, and whether it is evaluated
+    placed: dict[int, tuple[str | None, bool]] = {-1: (None, True)}
+    for position, node in enumerate(tree.nodes):
+        if names_nothing(node) and node.get("kind") != "UsingDecl":
+            continue
+        names = list(_names(node, known))
+        if not names:
+            continue
+        # Up to the nearest node already placed, then back down: each node is
+        # placed once however deep the expression.
+        above = [position]
+        while (at := tree.parents[above[-1]]) not in placed:
+            above.append(at)
+        body, evaluated = placed[at]
+        for at in reversed(above):
+            around = tree.nodes[at]
+            kind = around.get("kind")
+            evaluated = evaluated and kind not in _UNEVALUATED
+            if kind in _FUNCTIONS and around.get("id") in known.private_ids:
+                body = known.key(around.get("id"))
+            placed[at] = (body, evaluated)
+        if not evaluated:
+            continue
+        file = tree.file_at(position, _loc_file)
+        if (skipped := dependency.get(file)) is None:
+            skipped = dependency[file] = bool(file) and is_dependency(file)
+        if not skipped:
+            for name, resolved in names:
+                yield body, name, resolved
+
+
+def _names(node: _Node, known: _Declarations) -> Iterator[tuple[str, bool]]:
+    """``(name, resolved)`` for each name that *node* itself uses."""
+    referenced: list[object] = [node.get("referencedMemberDecl")]
+    named = [node.get(key) for key in _NAMED]
+    named += node.get("lookups") or ()
+    referenced += [d.get("id") for d in named if isinstance(d, dict)]
+    for ident in referenced:
+        if (key := known.key(ident)) is not None:
+            yield key, True
+    if isinstance(leaf := node.get("member"), str):
+        yield leaf, False
+    elif node.get("kind") == "UsingDecl" and isinstance(leaf := node.get("name"), str):
+        yield leaf.rpartition("::")[2], False
 
 
 def collect_private_access(

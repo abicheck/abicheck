@@ -35,19 +35,17 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from typing import Any
 
+from ..extract.headers.clang.tree_index import shared_tree_index
 from ..model.source_graph import function_decl_identity
 
 
 def index_value_decls(
-    node: Any,
-    scope: list[str],
+    ast: dict[str, Any],
     id_to_qname: dict[str, str],
     id_to_decl_kind: dict[str, str],
     record_decl_kinds: Collection[str],
     value_decl_kinds: Collection[str],
     normalize_mangled: Callable[[str], str],
-    *,
-    enclosing_func: bool = False,
 ) -> None:
     """Populate ``id_to_qname``/``id_to_decl_kind`` (the same dicts
     ``template_graph._index_type_decls`` builds) for TEMPLATE_USES_DECL
@@ -100,69 +98,47 @@ def index_value_decls(
     ELF/Windows collides with a genuine ``_Zfake`` after stripping. Left as
     a known, cross-module gap rather than special-cased here alone.
     """
-    if not isinstance(node, dict):
-        return
-    kind = str(node.get("kind", ""))
-    if kind in record_decl_kinds:
-        return
-    name = str(node.get("name") or "")
-    if kind == "NamespaceDecl" and name:
-        child_scope = [*scope, name]
-        for child in node.get("inner", []) or []:
-            index_value_decls(
-                child,
-                child_scope,
-                id_to_qname,
-                id_to_decl_kind,
-                record_decl_kinds,
-                value_decl_kinds,
-                normalize_mangled,
-                enclosing_func=enclosing_func,
-            )
-        return
-    if (
-        kind in value_decl_kinds
-        and name
-        and (kind == "FunctionDecl" or not enclosing_func)
-    ):
-        node_id = str(node.get("id") or "")
-        if node_id:
-            type_obj = node.get("type")
-            type_qual = (
-                str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else ""
-            )
-            identity = function_decl_identity(
-                normalize_mangled(str(node.get("mangledName") or "")),
-                name,
-                "::".join([*scope, name]),
-                type_qual if kind == "FunctionDecl" else "",
-            )
-            id_to_qname.setdefault(node_id, identity)
-            id_to_decl_kind.setdefault(node_id, kind)
-        if kind == "FunctionDecl":
-            for child in node.get("inner", []) or []:
-                index_value_decls(
-                    child,
-                    scope,
-                    id_to_qname,
-                    id_to_decl_kind,
-                    record_decl_kinds,
-                    value_decl_kinds,
-                    normalize_mangled,
-                    enclosing_func=True,
+    paths = shared_tree_index(ast).paths(value_decl_kinds)
+
+    pending: list[tuple[int, list[str], bool]] = [(0, [], False)]
+    while pending:
+        position, scope, enclosing_func = pending.pop()
+        node = paths.nodes[position]
+        kind = str(node.get("kind", ""))
+        if kind in record_decl_kinds:
+            continue
+        name = str(node.get("name") or "")
+        below = scope
+        if kind == "NamespaceDecl" and name:
+            below = [*scope, name]
+        elif (
+            kind in value_decl_kinds
+            and name
+            and (kind == "FunctionDecl" or not enclosing_func)
+        ):
+            node_id = str(node.get("id") or "")
+            if node_id:
+                type_obj = node.get("type")
+                type_qual = (
+                    str(type_obj.get("qualType", ""))
+                    if isinstance(type_obj, dict)
+                    else ""
                 )
-        return
-    for child in node.get("inner", []) or []:
-        index_value_decls(
-            child,
-            scope,
-            id_to_qname,
-            id_to_decl_kind,
-            record_decl_kinds,
-            value_decl_kinds,
-            normalize_mangled,
-            enclosing_func=enclosing_func,
-        )
+                identity = function_decl_identity(
+                    normalize_mangled(str(node.get("mangledName") or "")),
+                    name,
+                    "::".join([*scope, name]),
+                    type_qual if kind == "FunctionDecl" else "",
+                )
+                id_to_qname.setdefault(node_id, identity)
+                id_to_decl_kind.setdefault(node_id, kind)
+            if kind != "FunctionDecl":
+                continue
+            enclosing_func = True
+        pending += [
+            (child, below, enclosing_func)
+            for child in reversed(paths.children(position))
+        ]
 
 
 def arg_label_spelling(a: Any, value_decl_kinds: Collection[str]) -> str:
