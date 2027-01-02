@@ -118,6 +118,16 @@ class ScopeIndex:
         self._position = 0
         self.walk(root, self.root)
 
+    def release(self) -> None:
+        """Let the tree go. Scopes and entities point at each other, so only
+        the cycle collector frees them, and with them what they hold."""
+        for entity in self.entities.values():
+            entity.node = {}
+            entity.declarations.clear()
+            entity.specializations.clear()
+        self.specializations.clear()
+        del self._base_scope  # it can hold this index
+
     # -- index
 
     def walk(self, node: dict[str, Any], scope: Scope) -> None:

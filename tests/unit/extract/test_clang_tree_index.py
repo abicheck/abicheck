@@ -21,12 +21,18 @@ from abicheck.extract.headers.clang.concept_constraints import (
     concept_constraint_entries,
 )
 from abicheck.extract.headers.clang.deduction_guides import deduction_guide_entries
+from abicheck.extract.headers.clang.friend_template_grants import (
+    record_friend_template_grants,
+)
+from abicheck.extract.headers.clang.source_names import source_name_entries
 from abicheck.extract.headers.clang.template_decl_walk import class_template_decls
 from abicheck.extract.headers.clang.tree_index import (
     TreeIndex,
     shared_tree_index,
     tree_index_scope,
 )
+from abicheck.extract.headers.clang.var_alignment import clang_variable_alignment_map
+from abicheck.extract.headers.using_enum import enum_using_rows
 
 KINDS = ("A", "B", "C", "D")
 
@@ -137,6 +143,19 @@ class _Body(dict[str, Any]):
     """A node that can be watched."""
 
 
+_SPECIALIZATION = {
+    "kind": "ClassTemplateSpecializationDecl",
+    "id": "s",
+    "name": "T",
+    "completeDefinition": True,
+    "tagUsed": "class",
+    "inner": [
+        {"kind": "TemplateArgument", "type": {"qualType": "int"}},
+        {"kind": "FieldDecl", "name": "m", "type": {"qualType": "int"}},
+    ],
+}
+
+
 def _tree(body: dict[str, Any]) -> dict[str, Any]:
     function = {
         "kind": "FunctionDecl",
@@ -159,8 +178,16 @@ def _tree(body: dict[str, Any]) -> dict[str, Any]:
     return {
         "kind": "TranslationUnitDecl",
         "id": "0",
-        "inner": [{**space, "inner": [function, template]}],
+        "inner": [
+            {**space, "inner": [function, template, _SPECIALIZATION]},
+            {**record, "id": "top", "tagUsed": "class", "inner": [body]},
+            {"kind": "TypedefDecl", "id": "d", "name": "D", "inner": [body]},
+        ],
     }
+
+
+def _friend_grants(root: dict[str, Any]) -> object:
+    return record_friend_template_grants(root, {"R"})
 
 
 @pytest.mark.parametrize(
@@ -171,6 +198,10 @@ def _tree(body: dict[str, Any]) -> dict[str, Any]:
         deduction_guide_entries,
         class_template_decls,
         project_header_graph_ast,
+        source_name_entries,
+        clang_variable_alignment_map,
+        enum_using_rows,
+        _friend_grants,
     ],
     ids=lambda read: read.__name__,
 )
