@@ -7,6 +7,7 @@ Covers the third policy-file primitive: same selector grammar as
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -121,8 +122,6 @@ def test_reclassify_rule_rejects_no_change_as_a_target_verdict() -> None:
 
 
 def test_reclassify_rule_expires() -> None:
-    from datetime import date
-
     rule = ReclassifyRule(
         to_verdict=Verdict.COMPATIBLE,
         to="ignore",
@@ -281,8 +280,6 @@ def test_reclassify_expires_normalizes_a_yaml_datetime(tmp_path: Path) -> None:
     `Suppression.is_expired()`'s `date.today() > self.expires` comparison
     doesn't crash with `TypeError: can't compare datetime.date to
     datetime.datetime`."""
-    from datetime import date
-
     p = tmp_path / "policy.yaml"
     p.write_text(
         """
@@ -312,8 +309,6 @@ def test_reclassify_rule_direct_construction_normalizes_a_datetime_expires() -> 
     it) hit the identical `TypeError` crash on `is_expired()`/`matches()`.
     Verified by deliberately reverting the __post_init__ normalization and
     confirming this test fails with a raised TypeError."""
-    from datetime import date, datetime
-
     rule = ReclassifyRule(
         to_verdict=Verdict.COMPATIBLE,
         to="ignore",
@@ -715,7 +710,6 @@ def test_active_reclassify_rules_are_disclosed_in_the_standard_report(
     report. `policy_reclassify` (report_schema_version 2.30) now lists the
     active rule set, mirroring the existing `policy_overrides` disclosure."""
     import json
-    from datetime import date, timedelta
 
     from abicheck.checker_types import DiffResult
     from abicheck.report.diff_report import to_json
@@ -854,8 +848,6 @@ def test_reclassify_rule_describe_includes_expiry_and_label() -> None:
     and `label` -- a reader of those two formats had no way to tell when a
     temporary waiver stops applying. to_report_dict() already included both;
     describe() must match."""
-    from datetime import date
-
     rule = ReclassifyRule(
         to_verdict=Verdict.COMPATIBLE_WITH_RISK,
         to="risk",
@@ -957,8 +949,6 @@ def test_expired_reclassify_rule_absent_from_sarif_report(tmp_path: Path) -> Non
 
 
 def test_active_reclassify_rules_filters_expired() -> None:
-    from datetime import date
-
     from abicheck.policy.reclassify import active_reclassify_rules
 
     active = ReclassifyRule(to_verdict=Verdict.COMPATIBLE, to="ignore", symbol="a")
