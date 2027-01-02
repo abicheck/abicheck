@@ -122,6 +122,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from ..extract.headers.clang.tree_index import TreePaths, shared_tree_index
 from ..model.graph_facts import (
     CONF_HIGH,
     CONF_REDUCED,
@@ -282,35 +283,31 @@ class OverrideInputs:
         self.methods_by_class: dict[str, list[_MethodInfo]] = {}
         self.virtual_destructor_owners: set[str] = set()
 
-    def collect(self, node: Any, scope: list[str] | None = None) -> None:
-        if not isinstance(node, dict):
-            return
-        scope = scope or []
+    def collect(self, node: dict[str, Any]) -> None:
+        self._collect(shared_tree_index(node).paths(_RECORD_DECL_KINDS), 0, [])
+
+    def _collect(self, paths: TreePaths, position: int, scope: list[str]) -> None:
+        node = paths.nodes[position]
         kind = node.get("kind")
         name = str(node.get("name") or "")
-        children = node.get("inner", []) or []
         if kind in _RECORD_DECL_KINDS and name:
-            qname = "::".join([*scope, name])
-            child_scope = [*scope, name]
+            scope = [*scope, name]
+            qname = "::".join(scope)
             methods = self.methods_by_class.setdefault(qname, [])
-            for child in children:
+            for child in node.get("inner", []) or []:
                 if not isinstance(child, dict):
                     continue
                 child_kind = child.get("kind")
                 if child_kind in _OVERRIDE_CANDIDATE_KINDS:
-                    info = _method_info(child, child_scope)
+                    info = _method_info(child, scope)
                     if info is not None:
                         methods.append(info)
                 elif child_kind == "CXXDestructorDecl" and child.get("virtual"):
                     self.virtual_destructor_owners.add(qname)
-            for child in children:
-                self.collect(child, child_scope)
-            return
-        child_scope = (
-            [*scope, name] if kind in _NAMESPACE_SCOPE_KINDS and name else scope
-        )
-        for child in children:
-            self.collect(child, child_scope)
+        elif kind in _NAMESPACE_SCOPE_KINDS and name:
+            scope = [*scope, name]
+        for at in paths.children(position):
+            self._collect(paths, at, scope)
 
     def facts(
         self, type_edges: Iterable[Any]

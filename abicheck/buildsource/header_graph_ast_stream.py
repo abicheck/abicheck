@@ -136,10 +136,9 @@ recursion and a streamed one cannot:
 
 * the **sticky declaring file**. clang emits ``loc.file`` only when it
   *changes*, so a declaration can inherit its file from a previous sibling
-  -- across a top-level boundary like any other. Both
-  ``_index_declared_entities`` and ``_walk_calls`` already return their
-  last-seen file for exactly this reason; this module feeds each element's
-  return value into the next call.
+  -- across a top-level boundary like any other. The readers ask one shared
+  ``TreeIndex`` for it, and this module starts each element's index with the
+  files in effect after the one before (``TreeIndex.files_after``).
 * the **anonymous-tag group**. ``enum : U { A } x;`` reaches the AST as an
   anonymous ``EnumDecl`` followed by its declarator as a *sibling*, and at
   top level those two fall either side of an element boundary whenever the
@@ -191,10 +190,16 @@ from pathlib import Path
 from typing import Any
 
 from ..extract.headers.clang.locations import LocationMaterializer
+from ..extract.headers.clang.tree_index import (
+    FileReader,
+    shared_tree_index,
+    tree_index_scope,
+)
 from ..storage.acyclic_json import gc_paused, loads_acyclic
 from .ast_special_members import collect_special_member_names
 from .call_graph import (
     _dedupe_edges as _dedupe_call_edges,
+    _file_from,
     _fill_callee_files,
     _index_member_decls,
     _walk_calls,
@@ -205,8 +210,10 @@ from .header_graph_ast_projection import (
     validate_ast_shape,
 )
 from .semantic_fact_folds import SemanticFactStream
+from .template_graph import _file_from as _template_file_from
 from .type_graph import _dedupe_edges as _dedupe_type_edges
-from .type_graph_index import _index_declared_entities, _new_ast_indexes
+from .type_graph_index import _new_ast_indexes, index_declarations
+from .type_graph_paths import type_edge_paths
 from .type_graph_walk import _walk_child_sequence
 
 #: Structural JSON bytes the scanner jumps between. Everything else in the
@@ -643,14 +650,14 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
     faster one. The second scan re-reads the file rather than retaining the
     elements, which is exactly the cost being paid for the memory.
 
-    The single ``_index_declared_entities`` pass here also replaces the
+    The single ``index_declarations`` pass here also replaces the
     **three** the non-streaming path runs (``index_declared_type_files``,
     ``index_declared_entity_files`` and ``parse_clang_ast_types`` each build
     their own), which is why the wall-time multiple is as low as it is.
     """
     idx = _new_ast_indexes()
     member_index: dict[str, dict[str, Any]] = {}
-    cur_file = ""
+    before: dict[FileReader, str] = {}
     extents: list[tuple[int, int]] = []
     special: set[str] = set()
     semantic = SemanticFactStream()
@@ -672,10 +679,14 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
         validate_ast_shape(element)
         location_states.append(materialize.state)
         materialize(element)
-        collect_special_member_names(element, special)
-        _index_member_decls(element, member_index)
-        cur_file = _index_declared_entities(element, [], cur_file, idx)
-        semantic.index(element)
+        with tree_index_scope(own=True):
+            tree = shared_tree_index(element, before)
+            collect_special_member_names(element, special)
+            _index_member_decls(element, member_index)
+            index_declarations(element, idx)
+            semantic.index(element)
+            before = tree.files_after((_file_from, _template_file_from))
+            del tree
         del element
 
     type_edges: list[Any] = []
@@ -683,27 +694,22 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
     decl_files: dict[str, str] = {}
     id_index: dict[str, str] = {}
     pending_anon_enum: dict[str, Any] | None = None
-    call_file = ""
+    before = {}
     bodies = FunctionBodies()
     for element in stream_recorded_decls(
         path, extents, location_states=location_states
     ):
-        bodies.add(element)
-        pending_anon_enum = _walk_child_sequence(
-            (element,), [], "", type_edges, idx, pending_anon_enum
-        )
-        call_file = _walk_calls(
-            element,
-            "",
-            "",
-            call_file,
-            [],
-            call_edges,
-            decl_files,
-            id_index,
-            member_index,
-        )
-        semantic.walk(element)
+        with tree_index_scope(own=True):
+            tree = shared_tree_index(element, before)
+            bodies.add(element)
+            pending_anon_enum = _walk_child_sequence(
+                type_edge_paths(element), (0,), [], "", type_edges, idx,
+                pending_anon_enum,
+            )  # fmt: skip
+            _walk_calls(element, call_edges, decl_files, id_index, member_index)
+            semantic.walk(element)
+            before = tree.files_after((_file_from,))
+            del tree
         del element
     # The template parse's third walk resolves function templates against
     # the whole TU's class-template registrations, which the second pass
@@ -715,7 +721,8 @@ def project_header_graph_ast_file(path: Path) -> HeaderGraphAstProjection:
     for element in stream_recorded_decls(
         path, extents, b'"FunctionTemplateDecl"', location_states
     ):
-        semantic.walk_late(element)
+        with tree_index_scope(own=True):
+            semantic.walk_late(element)
         del element
 
     type_edges = _dedupe_type_edges(type_edges)

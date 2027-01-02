@@ -64,6 +64,7 @@ from ..clang.template_default_entries import (
     TemplateDefaultEntry,
     template_default_entries,
 )
+from ..clang.tree_index import shared_tree_index, tree_index_scope
 from ..clang.type_identity import record_call_traits
 from ..clang.var_alignment import clang_variable_alignment_map
 from ..concept_scan import concept_header_scan
@@ -234,13 +235,12 @@ def clang_noexcept_map(
             conflicting.add(key)
         out[key] = value
 
-    def walk(node: Any, scope: tuple[str, ...]) -> None:
-        if isinstance(node, list):
-            for child in node:
-                walk(child, scope)
-            return
-        if not isinstance(node, dict):
-            return
+    paths = shared_tree_index(clang_root).paths(_FUNCTION_KINDS)
+
+    pending: list[tuple[int, tuple[str, ...]]] = [(0, ())]
+    while pending:
+        position, scope = pending.pop()
+        node = paths.nodes[position]
         kind = node.get("kind")
         if kind in _FUNCTION_KINDS and not node.get("isImplicit"):
             quals = _function_qualifiers(
@@ -287,16 +287,16 @@ def clang_noexcept_map(
                         if typed in constexpr and constexpr[typed] != state:
                             ambiguous_constexpr.add(typed)
                         constexpr[typed] = state
-            return
+            continue
         child_scope = scope
         name = str(node.get("name") or "")
         if kind in _SCOPES and name:
             # A template's own pattern record repeats the template's name.
             if not (kind == "CXXRecordDecl" and scope and scope[-1] == name):
                 child_scope = castxml_scope(scope, node)
-        walk(ast_inner(node), child_scope)
-
-    walk(ast_inner(clang_root), ())
+        pending += [
+            (child, child_scope) for child in reversed(paths.children(position))
+        ]
     for name in conflicting:
         out.pop(name, None)
     if constexpr is not None:
@@ -613,80 +613,88 @@ def join_clang_semantics(
         )
         cache_dep_manifest.note_uncacheable()
         return _with_semantics(root, mention_files, None, None, None, None)
-    constexpr: dict[str, bool] = {}
-    noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
-    concepts = concept_constraint_entries(clang_root)
-    guides = deduction_guide_entries(clang_root) if cxx else None
-    conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
-    is_dependency = dependency_header_predicate(headers)
-    source_names = source_name_entries(
-        clang_root, (lambda file: not is_dependency(file)) if cxx else None
-    )
-    arities: list[tuple[str, int, str, bool]] = []
-    template_defaults = template_default_entries(clang_root, arities=arities)
-    alignment = clang_variable_alignment_map(
-        clang_root,
-        natural=natural_alignment_candidates(root, local_ids)
-        if wants_alignment
-        else None,
-    )
-    traits = record_call_traits(clang_root)
-    pack_values = pack_index_constant_values(clang_root)
-    literal_values = clang_root.get(VALUES_KEY, {})
-    base_members = clang_root.get(WITNESSED_BASE_MEMBERS, {})
-    target_triple = None
-    if deduced_targets or wants_callbacks:
-        target_triple = explicit_target_triple(gcc_options, gcc_option_tokens) or (
-            probe_target_triple(compiler, gcc_path, gcc_prefix, ())
+    with tree_index_scope(own=True):
+        constexpr: dict[str, bool] = {}
+        noexcept = clang_noexcept_map(clang_root, constexpr=constexpr)
+        concepts = concept_constraint_entries(clang_root)
+        guides = deduction_guide_entries(clang_root) if cxx else None
+        conditional_explicit = conditional_explicit_entries(clang_root) if cxx else None
+        is_dependency = dependency_header_predicate(headers)
+        source_names = source_name_entries(
+            clang_root, (lambda file: not is_dependency(file)) if cxx else None
         )
-    deduced_returns = clang_deduced_returns(clang_root, deduced_targets, target_triple)
-    alias_evidence = resolve_callable_alias_evidence(
-        clang_root, alias_candidates, include_plain=cxx
-    )
-    enum_using = enum_using_rows(clang_root) if cxx else None
-    orders = designator_orders(clang_root) if cxx else {}
-    grants = (
-        record_friend_template_grants(
+        arities: list[tuple[str, int, str, bool]] = []
+        template_defaults = template_default_entries(clang_root, arities=arities)
+        alignment = clang_variable_alignment_map(
             clang_root,
-            {
-                el.get("name", "")
-                for el in root
-                if el.tag in {"Struct", "Class"} and el.get("file") in local_ids
-            },
+            natural=natural_alignment_candidates(root, local_ids)
+            if wants_alignment
+            else None,
         )
-        if cxx
-        else {}
-    )
-    deleted = deleted_declaration_rows(clang_root) if cxx else []
-    lambdas = lambda_alias_rows(clang_root) if cxx else {}
-    callback_noexcept = (
-        resolve_callback_noexcept(
-            root,
-            clang_root,
-            local_ids,
-            target_triple,
-            include_functions=has_noexcept_types,
+        traits = record_call_traits(clang_root)
+        pack_values = pack_index_constant_values(clang_root)
+        literal_values = clang_root.get(VALUES_KEY, {})
+        base_members = clang_root.get(WITNESSED_BASE_MEMBERS, {})
+        target_triple = None
+        if deduced_targets or wants_callbacks:
+            target_triple = explicit_target_triple(gcc_options, gcc_option_tokens) or (
+                probe_target_triple(compiler, gcc_path, gcc_prefix, ())
+            )
+        deduced_returns = clang_deduced_returns(
+            clang_root, deduced_targets, target_triple
         )
-        if wants_callbacks
-        else {}
-    )
-    public_headers, public_dirs, have_scope = build_public_set(
-        list(inline_scope[0]), list(inline_scope[1])
-    )
-    inline_reach = (
-        scoped_inline_reach(clang_root, public_headers, public_dirs)
-        if wants_inline_reach and have_scope
-        else InlineReach()
-        if cxx and have_scope
-        else None
-    )
-    deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
-    links = declaration_rows(clang_root, cxx=cxx)
-    if handoff is not None and tree.stored_as and not _streaming_prune_enabled():
-        handoff.offer(
-            ast_cache_store(tree.stored_as[0], "clang").path(tree.stored_as[0]),
-            clang_root,
+        alias_evidence = resolve_callable_alias_evidence(
+            clang_root, alias_candidates, include_plain=cxx
         )
+        enum_using = enum_using_rows(clang_root) if cxx else None
+        orders = designator_orders(clang_root) if cxx else {}
+        grants = (
+            record_friend_template_grants(
+                clang_root,
+                {
+                    el.get("name", "")
+                    for el in root
+                    if el.tag in {"Struct", "Class"} and el.get("file") in local_ids
+                },
+            )
+            if cxx
+            else {}
+        )
+        deleted = deleted_declaration_rows(clang_root) if cxx else []
+        lambdas = lambda_alias_rows(clang_root) if cxx else {}
+        callback_noexcept = (
+            resolve_callback_noexcept(
+                root,
+                clang_root,
+                local_ids,
+                target_triple,
+                include_functions=has_noexcept_types,
+            )
+            if wants_callbacks
+            else {}
+        )
+        public_headers, public_dirs, have_scope = build_public_set(
+            list(inline_scope[0]), list(inline_scope[1])
+        )
+        inline_reach = (
+            scoped_inline_reach(clang_root, public_headers, public_dirs)
+            if wants_inline_reach and have_scope
+            else InlineReach()
+            if cxx and have_scope
+            else None
+        )
+        deferred_types = deferred_type_spellings(root, clang_root) if cxx else {}
+        links = declaration_rows(clang_root, cxx=cxx)
+        offered = bool(
+            handoff is not None and tree.stored_as and not _streaming_prune_enabled()
+        )
+        if offered:
+            assert handoff is not None and tree.stored_as
+            handoff.offer(
+                ast_cache_store(tree.stored_as[0], "clang").path(tree.stored_as[0]),
+                clang_root,
+            )
+    if offered:
         # The graph has its projection, so no reader is left for a tree of up
         # to several GB, which the request's table would keep to its end. The
         # scope indexes above point into it and at each other: only the cycle

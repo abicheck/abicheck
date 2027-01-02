@@ -29,12 +29,14 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..extract.headers.clang.tree_index import TreeIndex, TreePaths, shared_tree_index
 from ..extract.headers.clang.typedefs import resolved_record_alias_targets
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
 from ..model.name_decoration import macho_underscore as macho_decoration
+from ..model.source_graph import function_decl_identity
 from ..model.source_graph_query import is_tu_local_file, itanium_has_internal_linkage
-from .type_graph import _node_file
+from .call_graph import _file_from
 
 _RECORD_DECL_KINDS = frozenset(
     {"CXXRecordDecl", "RecordDecl", "ClassTemplateSpecializationDecl"}
@@ -94,6 +96,35 @@ def _decl_identity(node: dict[str, Any]) -> str:
     """Stable identity for a decl node: mangled name when clang emits one."""
     return macho_decoration.decode_itanium(
         str(node.get("mangledName") or node.get("name") or "")
+    )
+
+
+def _var_decl_ident(node: Any, scope: list[str], name: str) -> str:
+    """The identity a namespace/class-scope variable contributes as an edge src.
+
+    Factored out of :func:`_emit_var_decl_edge` so a variable *template*'s own
+    template-parameter edges (G29 Phase 5 item 5) land on the exact same
+    ``decl://`` node the templated ``VarDecl``'s own type edge does — see that
+    function's docstring for why the qualified-name fallback is load-bearing.
+    """
+    return function_decl_identity(
+        macho_decoration.decode_itanium(str(node.get("mangledName") or "")),
+        name,
+        "::".join([*scope, name]) if scope else name,
+        "",
+    )
+
+
+def _function_decl_ident(node: Any, scope: list[str], name: str) -> str:
+    """The identity a function/method declaration contributes as an edge src."""
+    if not name:
+        return ""
+    type_obj = node.get("type")
+    return function_decl_identity(
+        macho_decoration.decode_itanium(str(node.get("mangledName") or "")),
+        name,
+        "::".join([*scope, name]) if scope else name,
+        str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else "",
     )
 
 
@@ -222,36 +253,15 @@ def _index_reference_target(
         idx.id_index.setdefault(node_id, (ident, cur_file))
 
 
-def _index_children(
-    node: Any,
-    scope: list[str],
-    cur_file: str,
-    idx: _AstIndexes,
-    in_body: bool,
-    in_anon_ns: bool = False,
-) -> str:
-    """Index every child of *node* in order, threading the sticky file state.
-
-    clang emits ``loc.file`` only on the *first* declaration in a file — later
-    siblings carry line/column only (Codex review) — so each sibling's return
-    value feeds the next call rather than every child re-receiving the parent's
-    value, which would lose the file for every sibling after the first.
-    """
-    for child in node.get("inner", []) or []:
-        cur_file = _index_declared_entities(
-            child, scope, cur_file, idx, in_body, in_anon_ns
-        )
-    return cur_file
-
-
 def _index_declared_entities(
-    node: Any,
+    tree: TreeIndex,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
-    cur_file: str,
     idx: _AstIndexes,
     in_body: bool = False,
     in_anon_ns: bool = False,
-) -> str:
+) -> None:
     """First pass: record every type declaration's qualified name (+declaring
     file) and every var/enum-constant's identity (+declaring file, +bare-name
     index, +clang node id) seen anywhere in the TU, so the second pass can
@@ -263,16 +273,16 @@ def _index_declared_entities(
     typedef/type-alias declarations are all indexed as resolvable type
     targets (Codex review: a private enum/typedef used as a field/param type
     was previously left un-indexed, same gap as an un-indexed record).
-
-    Returns the last-seen file after visiting *node* and its whole subtree;
-    :func:`_index_children` documents why that state is threaded sibling to
-    sibling.
     """
-    if not isinstance(node, dict):
-        return cur_file
-    f = _node_file(node)
-    if f:
-        cur_file = f
+    node = paths.nodes[position]
+    cur_file = tree.file_at(position, _file_from)
+
+    def below(scope: list[str], in_body: bool, in_anon_ns: bool) -> None:
+        for child in paths.children(position):
+            _index_declared_entities(
+                tree, paths, child, scope, idx, in_body, in_anon_ns
+            )
+
     kind = str(node.get("kind", ""))
     name = str(node.get("name") or "")
 
@@ -289,7 +299,7 @@ def _index_declared_entities(
             _mark_tu_local(qname, cur_file, idx)
         elif not in_anon_ns and not in_body:
             idx.external_types.add(qname)
-        return _index_children(node, [*scope, name], cur_file, idx, in_body, in_anon_ns)
+        return below([*scope, name], in_body, in_anon_ns)
 
     if kind in _OTHER_TYPE_DECL_KINDS and name:
         qname = "::".join([*scope, name])
@@ -309,15 +319,15 @@ def _index_declared_entities(
         # Enum constants (and any nested decls) still need indexing; no new
         # scope is opened — an unscoped/scoped enum's own name is not part of
         # its enumerators' spelling in clang's AST dump.
-        return _index_children(node, scope, cur_file, idx, in_body, in_anon_ns)
+        return below(scope, in_body, in_anon_ns)
 
     if kind == "NamespaceDecl" and name:
-        return _index_children(node, [*scope, name], cur_file, idx, in_body, in_anon_ns)
+        return below([*scope, name], in_body, in_anon_ns)
 
     if kind == "NamespaceDecl":
         # An anonymous namespace adds no name component (clang spells its
         # members without one) but gives everything in it internal linkage.
-        return _index_children(node, scope, cur_file, idx, in_body, True)
+        return below(scope, in_body, True)
 
     if kind == "FieldDecl" and name and not in_body:
         # A field's own qualified identity (``Widget::x``), mirroring
@@ -333,7 +343,7 @@ def _index_declared_entities(
         # their own right, only entities with their own file to look up.
         if cur_file:
             idx.decl_file.setdefault("::".join([*scope, name]), cur_file)
-        return _index_children(node, scope, cur_file, idx, in_body, in_anon_ns)
+        return below(scope, in_body, in_anon_ns)
 
     if kind in _FUNCTION_DECL_KINDS:
         if node.get("id") and node.get("mangledName"):
@@ -347,14 +357,14 @@ def _index_declared_entities(
         # local variables* get marked ``defined_in_project`` and reported by
         # ``public_to_internal_dependency`` as a hidden internal dependency
         # (Codex review).
-        return _index_children(node, scope, cur_file, idx, True, in_anon_ns)
+        return below(scope, True, in_anon_ns)
 
     if kind in _REFERENCE_DECL_KINDS and not in_body:
         _index_reference_target(node, name, cur_file, idx)
         if _has_internal_linkage(node, in_anon_ns):
             _mark_tu_local(_decl_identity(node), cur_file, idx)
 
-    return _index_children(node, scope, cur_file, idx, in_body, in_anon_ns)
+    return below(scope, in_body, in_anon_ns)
 
 
 #: :func:`_resolve_type_name` resolution labels (ADR-041 richer-confidence
@@ -625,12 +635,24 @@ def ast_derived_scope() -> AbstractContextManager[None]:
     return _AST_DERIVED.scope()
 
 
+def index_declarations(ast: dict[str, Any], idx: _AstIndexes) -> None:
+    """Add every declaration of *ast* that an edge can name to *idx*."""
+    tree = shared_tree_index(ast)
+    paths = tree.paths(
+        _INDEXED_TYPE_DECL_KINDS
+        | _FUNCTION_DECL_KINDS
+        | _REFERENCE_DECL_KINDS
+        | {"FieldDecl"}
+    )
+    _index_declared_entities(tree, paths, 0, [], idx)
+
+
 def _ast_indexes(ast: dict[str, Any]) -> _AstIndexes:
     """The whole-TU indexes of *ast*: read-only to every caller."""
 
     def build() -> _AstIndexes:
         idx = _new_ast_indexes()
-        _index_declared_entities(ast, [], "", idx)
+        index_declarations(ast, idx)
         idx.record_alias_targets.update(resolved_record_alias_targets(ast, by_id=True))
         return idx
 

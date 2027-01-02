@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..demangle import demangle
 from ..extract.declaration_provenance import is_system_header
+from ..extract.headers.clang.tree_index import TreePaths, shared_tree_index
 from ..model.graph_facts import CONF_HIGH, GraphNode, _decl_node_id
 from ..model.source_graph_coverage import (
     HEADER_BODY_ATTR,
@@ -96,10 +97,11 @@ class FunctionBodies:
         #: Class -> constructor type, or "" for the destructor -> what it runs.
         self._special: dict[str, dict[str, dict[str, str]]] = {}
 
-    def add(self, node: Any, scope: list[str] | None = None) -> None:
-        """Record every body under *node*, a declaration found in *scope*."""
+    def add(self, node: dict[str, Any]) -> None:
+        """Record every body under *node*, a declaration outside any scope."""
         self._index_members(node)
-        self._walk(node, scope or [], "", "")
+        paths = shared_tree_index(node).paths(_FUNCTION_DECL_KINDS)
+        self._walk(paths, 0, [], "", "")
 
     def _index_members(self, node: Any) -> None:
         stack = [node]
@@ -130,10 +132,16 @@ class FunctionBodies:
             if _is_scope(current):
                 stack.extend(children)
 
-    def _walk(self, node: Any, scope: list[str], file: str, own: str | None) -> None:
+    def _walk(
+        self,
+        paths: TreePaths,
+        position: int,
+        scope: list[str],
+        file: str,
+        own: str | None,
+    ) -> None:
         """*own* is the mark of a fingerprint, or None inside another body."""
-        if not isinstance(node, dict):
-            return
+        node = paths.nodes[position]
         kind = str(node.get("kind", ""))
         name = str(node.get("name") or "")
         file = _node_file(node, file)
@@ -158,8 +166,8 @@ class FunctionBodies:
                 self.found[ident] = fingerprint
             own = None
         inner_scope = [*scope, name] if kind in _SCOPE_DECL_KINDS and name else scope
-        for child in node.get("inner", []) or []:
-            self._walk(child, inner_scope, file, own)
+        for child in paths.children(position):
+            self._walk(paths, child, inner_scope, file, own)
 
     def _fingerprint(self, node: dict[str, Any], file: str) -> str:
         system = self._system.get(file)
@@ -326,7 +334,7 @@ def _written_initializer(child: dict[str, Any], owner: dict[str, Any]) -> bool:
     return at is None or at != _offset(owner.get("loc"))
 
 
-def collect_function_bodies(node: Any) -> dict[str, str]:
+def collect_function_bodies(node: dict[str, Any]) -> dict[str, str]:
     """Identity -> fingerprint of every function under *node* with a body.
 
     A body listed here was walked in full by the call and reference walks, so
