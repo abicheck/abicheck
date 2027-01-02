@@ -193,21 +193,28 @@ def _loc_file(node: dict[str, Any], current: str) -> str:
     possibly a private header) and ``expansionLoc`` (where the declaration
     lands); clang writes them in that order, and the expansion file is the
     one that decides where the declaration is, so it is read last."""
-    for key in ("loc", "range"):
-        part = node.get(key)
-        if not isinstance(part, dict):
-            continue
-        spots: list[Any] = (
-            [part, part.get("spellingLoc"), part.get("expansionLoc")]
-            if key == "loc"
-            else [part.get("begin"), part.get("end")]
-        )
-        for spot in spots:
-            if isinstance(spot, dict):
-                for sub in (spot, spot.get("spellingLoc"), spot.get("expansionLoc")):
-                    if isinstance(sub, dict) and isinstance(sub.get("file"), str):
-                        current = sub["file"] or current
+    # Read from the end back: the last file written is the answer.
+    span = node.get("range")
+    if isinstance(span, dict):
+        for spot in (span.get("end"), span.get("begin")):
+            if isinstance(spot, dict) and (file := _spot_file(spot)):
+                return file
+    loc = node.get("loc")
+    if isinstance(loc, dict):
+        return _spot_file(loc) or current
     return current
+
+
+def _spot_file(spot: dict[str, Any]) -> str:
+    """The file clang wrote last inside one location."""
+    for key in ("expansionLoc", "spellingLoc"):
+        part = spot.get(key)
+        if isinstance(part, dict):
+            file = part.get("file")
+            if isinstance(file, str) and file:
+                return file
+    file = spot.get("file")
+    return file if isinstance(file, str) else ""
 
 
 def clang_std_reexports(

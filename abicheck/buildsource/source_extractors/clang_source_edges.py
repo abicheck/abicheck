@@ -39,21 +39,22 @@ def build_source_edges(
     parsers are caught independently, so a failure in one does not discard
     the other's successful edges (CodeRabbit review, P2).
     """
+    from ...extract.headers.clang.tree_index import tree_index_scope
     from ..call_graph import CallEdge, parse_clang_ast_calls
     from ..type_graph import TypeEdge
     from ..type_graph_walk import parse_clang_ast_types
 
     call_edges: list[CallEdge] = []
-    try:
-        call_edges = parse_clang_ast_calls(ast_root)
-    except Exception as exc:  # noqa: BLE001 - never abort the TU over edges
-        diags.append(f"source_edges unavailable: call parser failed: {exc}")
-
     type_edges: list[TypeEdge] = []
-    try:
-        type_edges = parse_clang_ast_types(ast_root)
-    except Exception as exc:  # noqa: BLE001 - never abort the TU over edges
-        diags.append(f"source_edges unavailable: type parser failed: {exc}")
+    with tree_index_scope():
+        try:
+            call_edges = parse_clang_ast_calls(ast_root)
+        except Exception as exc:  # noqa: BLE001 - never abort the TU over edges
+            diags.append(f"source_edges unavailable: call parser failed: {exc}")
+        try:
+            type_edges = parse_clang_ast_types(ast_root)
+        except Exception as exc:  # noqa: BLE001 - never abort the TU over edges
+            diags.append(f"source_edges unavailable: type parser failed: {exc}")
 
     edges: list[dict[str, Any]] = []
     for ce in call_edges:

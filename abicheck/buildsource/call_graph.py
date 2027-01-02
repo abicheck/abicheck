@@ -42,6 +42,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from ..extract.headers.clang.tree_index import shared_tree_index
 from ..model.graph_facts import (
     CONF_HIGH,
     CONF_REDUCED,
@@ -485,6 +486,11 @@ def _node_file(node: dict[str, Any]) -> str:
     return ""
 
 
+def _file_from(node: dict[str, Any], current: str) -> str:
+    """:func:`_node_file`, or the file in effect before *node*."""
+    return _node_file(node) or current
+
+
 def _has_function_body(node: dict[str, Any]) -> bool:
     """Whether a function-decl node carries a definition body: a ``CompoundStmt``
     child, or a ``CXXTryStmt`` child for a function-try-block."""
@@ -560,61 +566,44 @@ def _append_call_edge(
 
 
 def _walk_calls(
-    node: Any,
-    caller: str,
-    caller_file: str,
-    cur_file: str,
-    scope: list[str],
+    ast: dict[str, Any],
     edges: list[CallEdge],
     decl_files: dict[str, str],
     id_index: dict[str, str],
     member_index: dict[str, dict[str, Any]],
-) -> str:
-    """Recursive AST walk tracking the nearest enclosing function as the *caller*
-    and the qualified-name scope (ADR-041 P1 #5), mirroring
-    ``type_graph._walk_types``'s identical scope-tracking pattern. Returns the
-    sticky *cur_file* as last updated by this subtree, so the caller's loop
-    over sibling children can thread it forward (Codex review): clang emits a
-    node's ``file`` only when it *changes* from the previous node in the
-    pre-order dump, so a sibling with no ``loc``/``range`` of its own (a
-    second declaration from the same included header) must still see the
-    file the *previous* sibling discovered, not the stale value from before
-    that sibling ran.
-    """
-    if not isinstance(node, dict):
-        return cur_file
-    f = _node_file(node)
-    if f:
-        cur_file = f
-    kind = str(node.get("kind", ""))
-    name = str(node.get("name") or "")
-    if kind in _FUNCTION_DECL_KINDS:
-        caller, caller_file = _enter_function_scope(
-            node,
-            caller,
-            caller_file,
-            cur_file,
-            scope,
-            decl_files,
-            id_index,
-            member_index,
-        )
-    if kind in _CALL_EXPR_KINDS and caller:
-        _append_call_edge(node, caller, caller_file, edges, id_index, member_index)
-    child_scope = [*scope, name] if kind in _SCOPE_DECL_KINDS and name else scope
-    for child in node.get("inner", []) or []:
-        cur_file = _walk_calls(
-            child,
-            caller,
-            caller_file,
-            cur_file,
-            child_scope,
-            edges,
-            decl_files,
-            id_index,
-            member_index,
-        )
-    return cur_file
+) -> None:
+    """Walk to every call expression of *ast* in document order, tracking the
+    nearest enclosing function as the *caller* and the qualified-name scope
+    (ADR-041 P1 #5), mirroring ``type_graph._walk_types``'s identical
+    scope-tracking pattern."""
+    tree = shared_tree_index(ast)
+    paths = tree.paths(_FUNCTION_DECL_KINDS | _CALL_EXPR_KINDS)
+
+    pending: list[tuple[int, str, str, list[str]]] = [(0, "", "", [])]
+    while pending:
+        position, caller, caller_file, scope = pending.pop()
+        node = tree.nodes[position]
+        kind = str(node.get("kind", ""))
+        below = scope
+        if kind in _FUNCTION_DECL_KINDS:
+            caller, caller_file = _enter_function_scope(
+                node,
+                caller,
+                caller_file,
+                tree.file_at(position, _file_from),
+                scope,
+                decl_files,
+                id_index,
+                member_index,
+            )
+        elif kind in _CALL_EXPR_KINDS and caller:
+            _append_call_edge(node, caller, caller_file, edges, id_index, member_index)
+        elif kind in _SCOPE_DECL_KINDS and (name := str(node.get("name") or "")):
+            below = [*scope, name]
+        pending += [
+            (child, caller, caller_file, below)
+            for child in reversed(paths.children(position))
+        ]
 
 
 def _fill_callee_files(
@@ -641,7 +630,7 @@ def _dedupe_edges(edges: list[CallEdge]) -> list[CallEdge]:
     return out
 
 
-def _index_member_decls(node: Any, index: dict[str, dict[str, Any]]) -> None:
+def _index_member_decls(ast: dict[str, Any], index: dict[str, dict[str, Any]]) -> None:
     """Pre-index every function-decl node's ``id -> full node`` over the *whole*
     AST, before any call site is resolved (Codex review, fresh evidence).
 
@@ -667,15 +656,12 @@ def _index_member_decls(node: Any, index: dict[str, dict[str, Any]]) -> None:
     already populated the same id) and keeps that function's index
     self-contained for any future caller that walks without this pre-pass.
     """
-    if not isinstance(node, dict):
-        return
-    kind = str(node.get("kind", ""))
-    if kind in _FUNCTION_DECL_KINDS:
+    tree = shared_tree_index(ast)
+    for position in tree.positions(_FUNCTION_DECL_KINDS):
+        node = tree.nodes[position]
         node_id = str(node.get("id") or "")
-        if node_id:
-            index.setdefault(node_id, _compact_decl_record(node))
-    for child in node.get("inner", []) or []:
-        _index_member_decls(child, index)
+        if node_id and node_id not in index:
+            index[node_id] = _compact_decl_record(node)
 
 
 def parse_clang_ast_calls(ast: dict[str, Any]) -> list[CallEdge]:
@@ -711,7 +697,7 @@ def parse_clang_ast_calls(ast: dict[str, Any]) -> list[CallEdge]:
     # evidence) so a call to a member declared *later* in the same class body
     # still resolves -- see `_index_member_decls`'s own docstring.
     _index_member_decls(ast, member_index)
-    _walk_calls(ast, "", "", "", [], edges, decl_files, id_index, member_index)
+    _walk_calls(ast, edges, decl_files, id_index, member_index)
     return _dedupe_edges(_fill_callee_files(edges, decl_files))
 
 

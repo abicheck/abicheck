@@ -44,6 +44,7 @@ from .header_ast_fields import (
     read_header_ast,
 )
 from .header_parse_class import parse_class_of as parse_class_of
+from .headers.clang.tree_index import tree_index_scope
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,8 @@ def parse_header_ast_fields(
 
 def _normalized(parser: Any, producer: str) -> HeaderAstFields:
     """Read header declarations and their normalized semantic IR."""
-    fields = read_header_ast(parser, producer)
+    with tree_index_scope():
+        fields = read_header_ast(parser, producer)
     return replace(
         fields, semantic_ir=_normalize_header_ast_fields(fields, producer=producer)
     )

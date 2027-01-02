@@ -72,21 +72,28 @@ def record_friend_template_grants(
     records: dict[str, dict[str, Any]] = {}
     ambiguous: set[str] = set()
 
-    def walk(
-        node: dict[str, Any], scope: tuple[str, ...], xml_scope: tuple[str, ...]
-    ) -> None:
+    # A list, not a recursive closure: a function that names itself is a cycle,
+    # which would hold the tree until a collection.
+    pending: list[tuple[dict[str, Any], tuple[str, ...], tuple[str, ...]]] = [
+        (root, (), ())
+    ]
+    while pending:
+        node, scope, xml_scope = pending.pop()
+        nested_scopes = []
         for child in ast_inner(node):
             if not isinstance(child, dict):
                 continue
             kind, name = child.get("kind"), child.get("name")
             if kind == "LinkageSpecDecl":
-                walk(child, scope, xml_scope)
+                nested_scopes.append((child, scope, xml_scope))
             elif isinstance(name, str) and name:
                 if kind == "NamespaceDecl":
                     nested = (*scope, name)
                     if isinstance(key := child.get("id"), str):
                         namespaces[key] = nested
-                    walk(child, nested, castxml_scope(xml_scope, child))
+                    nested_scopes.append(
+                        (child, nested, castxml_scope(xml_scope, child))
+                    )
                 elif (
                     kind == "CXXRecordDecl"
                     and child.get("completeDefinition") is True
@@ -97,8 +104,8 @@ def record_friend_template_grants(
                     if owner in records or child.get("isInvalid"):
                         ambiguous.add(owner)
                     records[owner] = child
+        pending.extend(reversed(nested_scopes))
 
-    walk(root, (), ())
     return {
         owner: grants
         for owner, record in records.items()

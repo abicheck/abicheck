@@ -94,6 +94,7 @@ from ..errors import SnapshotError
 from ..extract.headers.clang.ast_inner import (
     MalformedClangAstError as MalformedClangAstError,
 )
+from ..extract.headers.clang.tree_index import tree_index_scope
 from ..model import ScopeOrigin
 from ..model.execution_cache import request_key
 from ..model.execution_cache_scoped import ScopedCache
@@ -235,14 +236,15 @@ def project_header_graph_ast(ast_root: dict[str, Any]) -> HeaderGraphAstProjecti
     Raises :class:`MalformedClangAstError` on a tree whose shape the readers
     cannot trust (see :func:`validate_ast_shape`).
     """
-    # Seven-plus full walks over *ast_root*, each allocating many small
+    # One walk of *ast_root* for the index the readers share, and each reader's
+    # own over the part it reads, all allocating many small
     # objects while the whole tree stays alive. Cyclic GC would rescan that
     # live tree on every generation-2 threshold crossing, which dominated the
     # first walk at scale (measured on a 10x synthetic clang AST: 8.4 s with
     # GC on vs 5.5 s paused; the result is identical). The projection creates
     # only acyclic dicts, lists and frozen results, so pausing is safe, and
     # ``gc_paused`` restores the caller's setting on exit.
-    with gc_paused():
+    with gc_paused(), tree_index_scope():
         validate_ast_shape(ast_root)
         # The type-file index, the type edges and the entity-file index all
         # come from one whole-TU index walk (type_graph.ast_derived_scope).

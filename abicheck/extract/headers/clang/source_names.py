@@ -150,6 +150,7 @@ class _Collector:
         for row in friend_class_rows(self._friends, self._ids.values(), self._classes):
             self._add(*row)
         self._templates.flush()
+        del self._templates  # It calls back into this object: a cycle.
         for name, (types, file) in self._functions.items():
             self._add(keys.TEMPLATE_FUNCTION + name, json.dumps(sorted(types)), file)
         for name, (tokens, file) in self._attributes.items():
@@ -161,9 +162,8 @@ class _Collector:
         for name, (parameters, file) in self._parameters.items():
             self._add(keys.TEMPLATE_PARAMETERS + name, json.dumps(parameters), file)
         for name, (names, file) in self._members.items():
-            self._add(
-                keys.TEMPLATE_MEMBERS + name, json.dumps(names, sort_keys=True), file
-            )
+            value = json.dumps(names, sort_keys=True)
+            self._add(keys.TEMPLATE_MEMBERS + name, value, file)
         for row in (*self._layouts.rows(), *self._instances.rows()):
             self._add(*row)
         for family, tables in (

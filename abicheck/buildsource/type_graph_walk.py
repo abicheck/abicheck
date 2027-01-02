@@ -25,13 +25,13 @@ and the cross-TU fold live in :mod:`~abicheck.buildsource.type_graph`.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
+from ..extract.headers.clang.tree_index import TreePaths
 from ..model.execution_cache import request_key
 from ..model.graph_facts import CONF_HIGH, CONF_REDUCED
-from ..model.name_decoration import macho_underscore as macho_decoration
-from ..model.source_graph import function_decl_identity
 from .source_extractors.clang_lambda_scope import is_capture_pack_reference
 from .type_graph import (
     EDGE_DECL_HAS_TYPE,
@@ -55,8 +55,10 @@ from .type_graph_index import (
     _ast_indexes,
     _AstIndexes,
     _declares_anonymous_enum_type,
+    _function_decl_ident,
     _resolve_ref_identity,
     _resolve_type_name,
+    _var_decl_ident,
     tu_local_identities,
 )
 from .type_graph_names import (
@@ -65,6 +67,7 @@ from .type_graph_names import (
     _is_excluded_type,
     _resolve_nested_type_names,
 )
+from .type_graph_paths import _skipped_sibling, type_edge_paths
 from .type_graph_template_params import _PARAMETRIZED_DECL_KINDS, without_parameters
 
 
@@ -110,7 +113,8 @@ def _emit_type_edges(
 
 
 def _walk_children(
-    node: Any,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
     enclosing_func: str,
     edges: list[TypeEdge],
@@ -154,11 +158,14 @@ def _walk_children(
 
     Wraps :func:`_walk_child_sequence` for the ordinary whole-tree walk.
     """
-    _walk_child_sequence(node.get("inner", []) or [], scope, enclosing_func, edges, idx)
+    _walk_child_sequence(
+        paths, paths.children(position), scope, enclosing_func, edges, idx
+    )
 
 
 def _walk_child_sequence(
-    children: Any,
+    paths: TreePaths,
+    children: Iterable[int],
     scope: list[str],
     enclosing_func: str,
     edges: list[TypeEdge],
@@ -183,68 +190,72 @@ def _walk_child_sequence(
     Returns the group state left over after the last child, for that caller
     to feed into the next call.
     """
-    for child in children:
-        if isinstance(child, dict):
-            tag_id = str((pending_anon_enum or {}).get("id") or "")
-            name = str(child.get("name") or "")
-            kind = child.get("kind")
-            matched = False
-            if (
-                tag_id
-                and name
-                and kind in ("TypedefDecl", "TypeAliasDecl")
-                and _anonymous_tag_id_referenced(child, tag_id)
-            ):
-                assert pending_anon_enum is not None
-                _emit_enum_underlying_edge(pending_anon_enum, scope, name, edges, idx)
-                matched = True
-            elif (
-                pending_anon_enum is not None
-                and kind == "FieldDecl"
-                and name
-                and _declares_anonymous_enum_type(child)
-            ):
-                _emit_enum_underlying_edge_from(
-                    "::".join(scope),
-                    pending_anon_enum,
-                    EDGE_TYPE_HAS_FIELD_TYPE,
-                    scope,
-                    edges,
-                    idx,
-                )
-                matched = True
-            elif (
-                pending_anon_enum is not None
-                and kind == "VarDecl"
-                and name
-                and not enclosing_func
-                and _declares_anonymous_enum_type(child)
-            ):
-                _emit_enum_underlying_edge_from(
-                    _var_decl_ident(child, scope, name),
-                    pending_anon_enum,
-                    EDGE_DECL_HAS_TYPE,
-                    scope,
-                    edges,
-                    idx,
-                )
-                matched = True
+    last = -1
+    for position in children:
+        child = paths.nodes[position]
+        if pending_anon_enum is not None and _skipped_sibling(paths, last, position):
+            pending_anon_enum = None
+        last = position
+        tag_id = str((pending_anon_enum or {}).get("id") or "")
+        name = str(child.get("name") or "")
+        kind = child.get("kind")
+        matched = False
+        if (
+            tag_id
+            and name
+            and kind in ("TypedefDecl", "TypeAliasDecl")
+            and _anonymous_tag_id_referenced(child, tag_id)
+        ):
+            assert pending_anon_enum is not None
+            _emit_enum_underlying_edge(pending_anon_enum, scope, name, edges, idx)
+            matched = True
+        elif (
+            pending_anon_enum is not None
+            and kind == "FieldDecl"
+            and name
+            and _declares_anonymous_enum_type(child)
+        ):
+            _emit_enum_underlying_edge_from(
+                "::".join(scope),
+                pending_anon_enum,
+                EDGE_TYPE_HAS_FIELD_TYPE,
+                scope,
+                edges,
+                idx,
+            )
+            matched = True
+        elif (
+            pending_anon_enum is not None
+            and kind == "VarDecl"
+            and name
+            and not enclosing_func
+            and _declares_anonymous_enum_type(child)
+        ):
+            _emit_enum_underlying_edge_from(
+                _var_decl_ident(child, scope, name),
+                pending_anon_enum,
+                EDGE_DECL_HAS_TYPE,
+                scope,
+                edges,
+                idx,
+            )
+            matched = True
 
-            if kind == "EnumDecl" and not child.get("name"):
-                pending_anon_enum = child
-            elif not matched:
-                # A sibling that neither starts a new anonymous tag nor
-                # continues the current one ends the group -- but a
-                # *matching* declarator does NOT (Codex review, fresh
-                # evidence): one anonymous-enum declaration can introduce
-                # more than one declarator (`enum : U { A } first, second;`
-                # / `typedef enum : U { A } NameA, NameB;`, both verified
-                # against real Clang 18 to emit the tag once followed by
-                # ALL of its declarators as siblings, each independently
-                # carrying the same id/marker linkage) -- clearing on the
-                # first match silently dropped every declarator after it.
-                pending_anon_enum = None
-        _walk_types(child, scope, enclosing_func, edges, idx)
+        if kind == "EnumDecl" and not child.get("name"):
+            pending_anon_enum = child
+        elif not matched:
+            # A sibling that neither starts a new anonymous tag nor
+            # continues the current one ends the group -- but a
+            # *matching* declarator does NOT (Codex review, fresh
+            # evidence): one anonymous-enum declaration can introduce
+            # more than one declarator (`enum : U { A } first, second;`
+            # / `typedef enum : U { A } NameA, NameB;`, both verified
+            # against real Clang 18 to emit the tag once followed by
+            # ALL of its declarators as siblings, each independently
+            # carrying the same id/marker linkage) -- clearing on the
+            # first match silently dropped every declarator after it.
+            pending_anon_enum = None
+        _walk_types(paths, position, scope, enclosing_func, edges, idx)
     return pending_anon_enum
 
 
@@ -395,22 +406,6 @@ def _emit_enum_underlying_edge(
     )
 
 
-def _var_decl_ident(node: Any, scope: list[str], name: str) -> str:
-    """The identity a namespace/class-scope variable contributes as an edge src.
-
-    Factored out of :func:`_emit_var_decl_edge` so a variable *template*'s own
-    template-parameter edges (G29 Phase 5 item 5) land on the exact same
-    ``decl://`` node the templated ``VarDecl``'s own type edge does — see that
-    function's docstring for why the qualified-name fallback is load-bearing.
-    """
-    return function_decl_identity(
-        macho_decoration.decode_itanium(str(node.get("mangledName") or "")),
-        name,
-        "::".join([*scope, name]) if scope else name,
-        "",
-    )
-
-
 def _emit_var_decl_edge(
     node: Any, scope: list[str], name: str, edges: list[TypeEdge], idx: _AstIndexes
 ) -> None:
@@ -477,19 +472,6 @@ def _emit_function_signature_edges(
                 idx.name_index,
                 idx.decl_file,
             )
-
-
-def _function_decl_ident(node: Any, scope: list[str], name: str) -> str:
-    """The identity a function/method declaration contributes as an edge src."""
-    if not name:
-        return ""
-    type_obj = node.get("type")
-    return function_decl_identity(
-        macho_decoration.decode_itanium(str(node.get("mangledName") or "")),
-        name,
-        "::".join([*scope, name]) if scope else name,
-        str(type_obj.get("qualType", "")) if isinstance(type_obj, dict) else "",
-    )
 
 
 def _templated_entity_src(node: Any, scope: list[str]) -> tuple[str, str]:
@@ -668,15 +650,15 @@ def _emit_decl_ref_edge(
 
 
 def _walk_types(
-    node: Any,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
     enclosing_func: str,
     edges: list[TypeEdge],
     idx: _AstIndexes,
 ) -> None:
     """Recursive AST walk tracking the qualified-name scope and enclosing function."""
-    if not isinstance(node, dict):
-        return
+    node = paths.nodes[position]
     kind = str(node.get("kind", ""))
     name = str(node.get("name") or "")
 
@@ -694,18 +676,18 @@ def _walk_types(
             _emit_record_member_edges(
                 node, "::".join([*scope, name]), child_scope, edges, idx
             )
-        _walk_children(node, child_scope, enclosing_func, edges, idx)
+        _walk_children(paths, position, child_scope, enclosing_func, edges, idx)
         return
 
     if kind == "NamespaceDecl" and name:
-        _walk_children(node, [*scope, name], enclosing_func, edges, idx)
+        _walk_children(paths, position, [*scope, name], enclosing_func, edges, idx)
         return
 
     if kind in _PARAMETRIZED_DECL_KINDS:
         first = len(edges)
         if kind in _TEMPLATE_DECL_KINDS:
             _emit_template_parameter_edges(node, scope, edges, idx)
-        _walk_children(node, scope, enclosing_func, edges, idx)
+        _walk_children(paths, position, scope, enclosing_func, edges, idx)
         edges[first:] = without_parameters(node, edges[first:])
         return
 
@@ -733,7 +715,7 @@ def _walk_types(
         # DECL_REFERENCES_DECL edge for a private constant read only in a
         # default argument (Codex review). ParmVarDecl isn't a case this
         # walk special-cases, so recursing into it just walks its children.
-        _walk_children(node, scope, ident or enclosing_func, edges, idx)
+        _walk_children(paths, position, scope, ident or enclosing_func, edges, idx)
         return
 
     if kind == "FieldDecl" and name:
@@ -746,7 +728,9 @@ def _walk_types(
         # review). Give it a scope-qualified identity, mirroring how a
         # function's own identity becomes the enclosing_func for its body.
         field_ident = "::".join([*scope, name])
-        _walk_children(node, scope, field_ident or enclosing_func, edges, idx)
+        _walk_children(
+            paths, position, scope, field_ident or enclosing_func, edges, idx
+        )
         return
 
     if kind == "CallExpr" and enclosing_func:
@@ -757,7 +741,7 @@ def _walk_types(
     if kind == "DeclRefExpr" and enclosing_func:
         _emit_decl_ref_edge(node, enclosing_func, edges, idx)
 
-    _walk_children(node, scope, enclosing_func, edges, idx)
+    _walk_children(paths, position, scope, enclosing_func, edges, idx)
 
 
 def parse_clang_ast_types(ast: dict[str, Any]) -> list[TypeEdge]:
@@ -791,7 +775,7 @@ def parse_clang_ast_types(ast: dict[str, Any]) -> list[TypeEdge]:
 def _parse_clang_ast_types(ast: dict[str, Any]) -> tuple[TypeEdge, ...]:
     idx = _ast_indexes(ast)
     edges: list[TypeEdge] = []
-    _walk_types(ast, [], "", edges, idx)
+    _walk_types(type_edge_paths(ast), 0, [], "", edges, idx)
     tu_local = tu_local_identities(idx)
     if tu_local:
         edges = [

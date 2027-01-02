@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..extract.headers.clang.tree_index import shared_tree_index
 from ..model.name_decoration import macho_underscore as macho_decoration
 
 __all__ = ["collect_special_member_names"]
@@ -37,20 +38,10 @@ __all__ = ["collect_special_member_names"]
 _SPECIAL_MEMBER_KINDS = frozenset({"CXXConstructorDecl", "CXXDestructorDecl"})
 
 
-def collect_special_member_names(node: Any, out: set[str]) -> None:
-    """Add every ctor/dtor ``mangledName`` under *node* to *out*.
-
-    Iterative, so a deep AST cannot exhaust the recursion limit."""
-    stack = [node]
-    while stack:
-        cur = stack.pop()
-        if isinstance(cur, dict):
-            if cur.get("kind") in _SPECIAL_MEMBER_KINDS:
-                mangled = cur.get("mangledName")
-                if isinstance(mangled, str) and mangled.startswith(("_Z", "__Z")):
-                    out.add(macho_decoration.decode_itanium(mangled))
-            inner = cur.get("inner")
-            if isinstance(inner, list):
-                stack.extend(inner)
-        elif isinstance(cur, list):
-            stack.extend(cur)
+def collect_special_member_names(node: dict[str, Any], out: set[str]) -> None:
+    """Add every ctor/dtor ``mangledName`` under *node* to *out*."""
+    tree = shared_tree_index(node)
+    for position in tree.positions(_SPECIAL_MEMBER_KINDS):
+        mangled = tree.nodes[position].get("mangledName")
+        if isinstance(mangled, str) and mangled.startswith(("_Z", "__Z")):
+            out.add(macho_decoration.decode_itanium(mangled))

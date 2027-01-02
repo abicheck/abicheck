@@ -81,6 +81,7 @@ from .lambda_aliases import direct_lambda_record, primary_lambda_call_operator
 from .lambda_pack_folds import normalize_pack_folds
 from .source_spans import source_span_reader
 from .static_assertions import assertion_predicate
+from .tree_index import shared_tree_index
 
 __all__ = [
     "collect_cxx_concept_constraints",
@@ -112,6 +113,18 @@ _TEMPLATE_PARAM_KINDS = frozenset(
 )
 _PARTIAL_SPECIALIZATIONS = frozenset(
     {"ClassTemplatePartialSpecializationDecl", "VarTemplatePartialSpecializationDecl"}
+)
+
+#: The declarations that can carry a constraint of their own.
+_CONSTRAINED = frozenset(
+    {
+        "ConceptDecl",
+        "StaticAssertDecl",
+        "TypeAliasDecl",
+        *_TEMPLATE_PATTERNS,
+        *_PARTIAL_SPECIALIZATIONS,
+        *(_FUNCTION_KINDS - {"FunctionDecl"}),
+    }
 )
 
 
@@ -163,25 +176,24 @@ class _Collector:
         #: ``(key, encoded constraint, declaring header)`` per declaration
         #: outside a compiler-builtin file, in walk order.
         self.entries: list[tuple[str, str, str]] = [(ASSERTION_INVENTORY, "1", "")]
-        self._walk(root, (), "", namespace_scope=True, in_lambda=False)
+        self._tree = shared_tree_index(root)
+        self._paths = self._tree.paths(_CONSTRAINED)
+        self._walk(0, (), namespace_scope=True, in_lambda=False)
 
-    # -- traversal (pre-order, threading clang's sticky ``loc.file``) --------
+    # -- traversal, in document order ----------------------------------------
 
     def _walk(
         self,
-        node: Any,
+        position: int,
         scope: tuple[str, ...],
-        file: str,
         *,
         namespace_scope: bool,
         in_lambda: bool,
         parameters: tuple[str, ...] = (),
         parent: str = "",
         instantiated: bool = False,
-    ) -> str:
-        if not isinstance(node, dict):
-            return file
-        file = node_file(node, file)
+    ) -> None:
+        node = self._tree.nodes[position]
         kind = node.get("kind")
         # Clang can repeat a lambda record outside its LambdaExpr. Closure
         # methods have no stable name here, so collect through the public alias.
@@ -203,12 +215,12 @@ class _Collector:
             if kind in _PARTIAL_SPECIALIZATIONS
             else None
         )
-        if not in_lambda and not node.get("isImplicit"):
+        if kind in _CONSTRAINED and not in_lambda and not node.get("isImplicit"):
             self._declaration_constraints(
                 node,
                 children,
                 scope,
-                file,
+                self._tree.file_at(position, node_file),
                 namespace_scope=namespace_scope,
                 parameters=parameters,
                 names=names,
@@ -216,19 +228,20 @@ class _Collector:
                 pattern=pattern,
                 instantiated=instantiated,
             )
+        below = self._paths.children(position)
+        if not below:
+            return
         child_scope = self._child_scope(node, scope, names, pattern)
-        for child in children:
-            file = self._walk(
+        for child in below:
+            self._walk(
                 child,
                 child_scope,
-                file,
                 namespace_scope=namespace_scope and kind in _NAMESPACE_CONTAINERS,
                 in_lambda=in_lambda,
                 parameters=names,
                 parent=kind or "",
                 instantiated=instantiated,
             )
-        return file
 
     def _child_scope(
         self,

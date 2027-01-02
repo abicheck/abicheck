@@ -318,6 +318,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from ..extract.headers.clang.tree_index import TreePaths, shared_tree_index
 from ..model.graph_facts import (
     CONF_HIGH,
     CONF_REDUCED,
@@ -430,16 +431,17 @@ class CallbackEdge:
 
 
 def _index_walk(
-    node: Any,
+    paths: TreePaths,
+    position: int,
     scope: list[str],
     id_index: dict[str, str],
     callee_params: dict[str, list[_ParamInfo]],
     field_by_id: dict[str, dict[str, Any]],
 ) -> None:
-    if not isinstance(node, dict):
-        return
+    node = paths.nodes[position]
     kind = str(node.get("kind", ""))
     name = str(node.get("name") or "")
+    child_scope = scope
 
     if kind in _FUNCTION_DECL_KINDS:
         node_id = str(node.get("id") or "")
@@ -476,9 +478,6 @@ def _index_walk(
                         )
                     )
             callee_params[node_id] = params
-        for child in node.get("inner", []) or []:
-            _index_walk(child, scope, id_index, callee_params, field_by_id)
-        return
 
     if kind in _RECORD_DECL_KINDS:
         # An unnamed struct/union still owns real FieldDecl children whose
@@ -488,23 +487,18 @@ def _index_walk(
         # (`union { handler_t cb; };`) could never resolve. Its own scope
         # only extends with a name when it has one; an unnamed record
         # contributes no extra qualification level of its own.
-        child_scope = [*scope, name] if name else scope
+        if name:
+            child_scope = [*scope, name]
         for child in node.get("inner", []) or []:
             if isinstance(child, dict) and child.get("kind") == "FieldDecl":
                 field_id = str(child.get("id") or "")
                 if field_id:
                     field_by_id[field_id] = child
-        for child in node.get("inner", []) or []:
-            _index_walk(child, child_scope, id_index, callee_params, field_by_id)
-        return
+    elif kind == "NamespaceDecl" and name:
+        child_scope = [*scope, name]
 
-    if kind == "NamespaceDecl" and name:
-        for child in node.get("inner", []) or []:
-            _index_walk(child, [*scope, name], id_index, callee_params, field_by_id)
-        return
-
-    for child in node.get("inner", []) or []:
-        _index_walk(child, scope, id_index, callee_params, field_by_id)
+    for at in paths.children(position):
+        _index_walk(paths, at, child_scope, id_index, callee_params, field_by_id)
 
 
 def _resolve_func_ref(node: Any, id_index: dict[str, str]) -> str | None:
@@ -743,20 +737,23 @@ def _emit_init_address_of(
     )
 
 
-def _walk_emit(node: Any, idx: _CallbackIndexes, edges: list[CallbackEdge]) -> None:
-    if not isinstance(node, dict):
-        return
-    kind = node.get("kind")
-    # Deliberately a plain CallExpr only, not CXXMemberCallExpr/
-    # CXXOperatorCallExpr -- see the module docstring's "Deferred" section.
-    if kind == "CallExpr":
-        _emit_call_registrations(node, idx, edges)
-    elif kind == "BinaryOperator" and node.get("opcode") == "=":
-        _emit_assignment_address_of(node, idx, edges)
-    elif kind in ("VarDecl", "FieldDecl"):
-        _emit_init_address_of(node, idx, edges)
-    for child in node.get("inner", []) or []:
-        _walk_emit(child, idx, edges)
+def _walk_emit(
+    ast: dict[str, Any], idx: _CallbackIndexes, edges: list[CallbackEdge]
+) -> None:
+    tree = shared_tree_index(ast)
+    for position in tree.positions(
+        ("CallExpr", "BinaryOperator", "VarDecl", "FieldDecl")
+    ):
+        node = tree.nodes[position]
+        kind = node.get("kind")
+        # Deliberately a plain CallExpr only, not CXXMemberCallExpr/
+        # CXXOperatorCallExpr -- see the module docstring's "Deferred" section.
+        if kind == "CallExpr":
+            _emit_call_registrations(node, idx, edges)
+        elif kind != "BinaryOperator":
+            _emit_init_address_of(node, idx, edges)
+        elif node.get("opcode") == "=":
+            _emit_assignment_address_of(node, idx, edges)
 
 
 def _dedupe_callback_edges(edges: list[CallbackEdge]) -> list[CallbackEdge]:
@@ -800,7 +797,8 @@ class CallbackParse:
         every field declaration, across the whole TU, before any edge is
         built -- ``type_graph``'s/``macro_graph``'s two-pass shape."""
         idx = self._idx
-        _index_walk(node, [], idx.id_index, idx.callee_params, idx.field_by_id)
+        paths = shared_tree_index(node).paths(_FUNCTION_DECL_KINDS | _RECORD_DECL_KINDS)
+        _index_walk(paths, 0, [], idx.id_index, idx.callee_params, idx.field_by_id)
 
     def emit(self, node: dict[str, Any]) -> None:
         _walk_emit(node, self._idx, self._edges)

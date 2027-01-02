@@ -11,7 +11,7 @@ generated: false
 
 Index: [Known gaps](../known-gaps.md)
 
-**Status (2026-10-11 at `b2e478513`): OPEN.** Measured on oneDAL (45/125 header roots), a 2021.x DWARF dump and a 28-member release; the cheap levers landed (see below), the structural ones did not.
+**Status (2026-10-11 at `b2e478513`): OPEN.** Measured on oneDAL (45/125 header roots), a 2021.x DWARF dump and a 28-member release; the cheap levers landed (see below); of the structural ones, only the shared tree index did (2027-01-02).
 
 ## Landed
 
@@ -24,13 +24,14 @@ Index: [Known gaps](../known-gaps.md)
 
 ## Still open
 
-1. **The clang JSON tree is walked at least eight times**, each paying
-   Python per-node dispatch: `dict.get` alone is 225 M calls (expr.walk
-   25.5 M, `qualified_name_segments_walk._flag_fields` 24.5 M, templates.walk
-   15.4 M, `_flag_plan` 14.4 M, `dumper_clang._walk` 11.1 M,
-   `type_graph._node_file` and `call_graph._node_file` 7.8 M each). Fusing
-   them (one visitor, per-pass callbacks) is the largest remaining CPU lever;
-   `json.load` itself is only 8 s of 435 s. `_node_file` is computed twice.
+1. **Some readers of the clang JSON tree still walk it on their own.** Most now
+   ask one shared index (`extract/headers/clang/tree_index.py`) for the nodes
+   they act on, so the 2.5 M nodes of an SVS side are dispatched on once
+   (1.3 s) instead of once per reader. Measured on that stored tree, all
+   readers together went from 71 s to about 50 s. What is left is mostly work
+   on the nodes a reader wants, not the way to them: written source names
+   (12 s, `source_names`, `source_scopes`), type edges (10 s, resolving type
+   spellings) and inline reach (6 s). A new reader should use the index.
 2. **Side-boundary pickling**: ~6 s `reduction.dumps` + ~2.5 s
    `_pickle.loads` per run on the fork path; `storage/json_compact._compact`
    is the top abicheck self-frame there (4 %).

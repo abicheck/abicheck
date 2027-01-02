@@ -221,6 +221,7 @@ COVERAGE: dict[str, str] = {
     "abicheck.storage.snapshot_digest_cache::scoped_cache::_SCOPE": D,
     "abicheck.extract.cache_input_digest::scoped_cache::_TREE_MEMO": H,
     "abicheck.extract.quoted_include_expansion::scoped_cache::_RESOLVED": H,
+    "abicheck.extract.headers.clang.tree_index::scoped_cache::_TREES": H,
     "abicheck.extract.unparseable_header_memo::scoped_cache::_SCOPE": "UNCOVERED: request-scoped unparseable-header search shared by sibling parses; reference parity (the excluded set equals a fresh search) is held by tests/test_unparseable_header_memo.py with a mocked frontend",
     "abicheck.model.graph_identity::shared_scoped_cache::_NORMALIZE_MEMO": "UNCOVERED: opened only while loading a stored L5 source graph; no cell carries one",
     "abicheck.compare.surface_reconcile::instance_memo::PAIR_MEMO": R,

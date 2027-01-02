@@ -176,13 +176,13 @@ def clang_variable_alignment_map(
     seen: set[str] = set()
     typedefs: dict[str, dict[str, Any]] = {}
 
-    def walk(node: Any, nested: bool) -> None:
-        if isinstance(node, list):
-            for child in node:
-                walk(child, nested)
-            return
+    # A list, not a recursive closure: a function that names itself is a cycle,
+    # which would hold the tree until a collection.
+    pending = [(child, False) for child in reversed(ast_inner(clang_root))]
+    while pending:
+        node, nested = pending.pop()
         if not isinstance(node, dict) or node.get("kind") in _BODY_KINDS:
-            return
+            continue
         if node.get("kind") == "TypedefDecl" and isinstance(node.get("id"), str):
             typedefs[node["id"]] = node
         if node.get("kind") == "VarDecl" and not node.get("isImplicit"):
@@ -211,9 +211,8 @@ def clang_variable_alignment_map(
                         max(v for v in values if v is not None)
                     )
         inner_nested = nested or node.get("kind") in _SCOPE_KINDS
-        walk(ast_inner(node), inner_nested)
+        pending.extend((child, inner_nested) for child in reversed(ast_inner(node)))
 
-    walk(ast_inner(clang_root), False)
     for key, values in stated.items():
         first = values[0]
         if first is not None and all(v == first for v in values):

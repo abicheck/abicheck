@@ -186,6 +186,7 @@ class _Rows:
                 self._state(f"constructors {owner}", value, file)
         for key in self._disputed:
             del self.rows[key]
+        self._types.index.release()
 
 
 def canonical_type_rows(

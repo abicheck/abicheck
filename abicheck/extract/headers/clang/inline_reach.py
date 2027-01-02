@@ -63,6 +63,7 @@ from .ast_inner import ast_inner
 from .context import undecorated_symbol
 from .initializer_nodes import destructor_subobjects, initializer_nodes
 from .skipped_subtree import file_after_children
+from .tree_index import shared_tree_index
 
 __all__ = ["collect_inline_reach"]
 
@@ -88,6 +89,22 @@ _RECORDS = frozenset(
 _VARIABLES = frozenset({"VarDecl", "VarTemplateSpecializationDecl"})
 _TRANSPARENT = frozenset({"TranslationUnitDecl", "LinkageSpecDecl", "ExportDecl"})
 _BODIES = frozenset({"CompoundStmt", "CXXTryStmt"})
+#: What the index reads, besides the children a declaration is asked for.
+_INDEXED = frozenset(
+    {
+        *_FUNCTIONS,
+        *_RECORDS,
+        *_VARIABLES,
+        "AccessSpecDecl",
+        "ClassTemplateDecl",
+        "FriendDecl",
+        "FunctionTemplateDecl",
+        "NamespaceDecl",
+        "TypeAliasDecl",
+        "TypedefDecl",
+        "VarTemplateDecl",
+    }
+)
 _TEXT_RESOLVED = frozenset(
     {
         "DependentScopeDeclRefExpr",
@@ -144,13 +161,13 @@ def _type_paths(node: _Node) -> list[str]:
     return list(paths)
 
 
-def _advance(node: _Node, file: str, *, own: bool = True) -> str:
-    """The file clang's location encoding names after *node*'s subtree:
-    a file is written only where it changes, so a skipped subtree must
-    still be read for it."""
-    if own:
-        file = _loc_file(node, file)
-    return file_after_children(node, file, _loc_file)
+def _last_file(passed: list[_Node], file: str) -> str:
+    """The file in effect after the nodes *passed*, *file* being the one before
+    them. Clang writes a file only where it changes."""
+    for node in reversed(passed):
+        if found := _loc_file(node, ""):
+            return found
+    return file
 
 
 #: (file, enclosing scope, nodes) of one definition: its body and, for a
@@ -178,7 +195,9 @@ def _object_paths(node: _Node) -> list[str]:
 class _Index:
     """Namespace- and class-scope declarations of the tree, by ID and name."""
 
-    def __init__(self) -> None:
+    def __init__(self, root: _Node) -> None:
+        self._tree = shared_tree_index(root)
+        self._paths = self._tree.paths(_INDEXED)
         self.names: dict[str, str] = {}
         self.previous: dict[str, str] = {}
         self.ids_by_name: dict[str, set[str]] = {}
@@ -218,15 +237,14 @@ class _Index:
             self.mangled[ident] = undecorated_symbol(node)
         return ident
 
-    def _friend(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
+    def _friend(self, position: int, scope: tuple[str, ...]) -> None:
         """A friend function defined in the class is a member of the enclosing
         namespace, and its body looks names up in the class first."""
         owner = scope
         while owner and "::".join(owner) in self.records:
             owner = owner[:-1]
-        for child in ast_inner(node):
-            if not isinstance(child, dict):
-                continue
+        for at in self._paths.children(position):
+            child = self._tree.nodes[at]
             templated = child.get("kind") == "FunctionTemplateDecl"
             inner = ast_inner(child) if templated else [child]
             defined = any(
@@ -236,10 +254,7 @@ class _Index:
                 for part in ast_inner(function)
             )
             if defined:
-                file = self.walk(child, scope, file, owner or _GLOBAL)
-            else:
-                file = _advance(child, _loc_file(child, file), own=False)
-        return file
+                self.walk(at, scope, owner or _GLOBAL)
 
     def _member_initializers(
         self, node: _Node, scope: tuple[str, ...], file: str
@@ -269,27 +284,29 @@ class _Index:
 
     def walk(
         self,
-        node: _Node,
-        scope: tuple[str, ...],
-        file: str,
+        position: int = 0,
+        scope: tuple[str, ...] = (),
         owned: tuple[str, ...] = (),
-    ) -> str:
-        """Index *node*; *owned* replaces *scope* in the name of a friend."""
-        file = _loc_file(node, file)
+    ) -> None:
+        """Index the node at *position*; *owned* replaces *scope* in the name of
+        a friend."""
+        node = self._tree.nodes[position]
+        file = self._tree.file_at(position, _loc_file)
         kind = node.get("kind")
         leaf = node.get("name")
         if node.get("isImplicit") and kind in _RECORDS:
-            return _advance(node, file)
+            return
         parent = node.get("parentDeclContextId")
         if isinstance(parent, str) and parent in self.names:
             scope = tuple(self.names[parent].split("::"))
         if kind == "NamespaceDecl":
             inner = (*scope, leaf) if isinstance(leaf, str) and leaf else scope
             self.add(node, "::".join(inner), file)
-            return self._children(node, inner, file)
+            self._children(position, inner)
+            return
         if kind in _RECORDS or kind == "ClassTemplateDecl":
             if not isinstance(leaf, str) or not leaf:
-                return _advance(node, file)
+                return
             name = "::".join((*scope, leaf))
             self.add(node, name, file)
             self.records.add(name)
@@ -297,8 +314,10 @@ class _Index:
             inner = scope if kind == "ClassTemplateDecl" else (*scope, leaf)
             if kind == "CXXRecordDecl" and node.get("completeDefinition"):
                 self._member_initializers(node, inner, file)
-                return self._record_definition(node, inner, file)
-            return self._children(node, inner, file)
+                self._record_definition(position, inner, file)
+            else:
+                self._children(position, inner)
+            return
         if kind == "FunctionTemplateDecl" and isinstance(leaf, str):
             ident = self.add(node, _named(owned or scope, leaf), file)
             if ident is not None:
@@ -309,12 +328,14 @@ class _Index:
                     and c.get("kind") in _FUNCTIONS
                     and isinstance(c.get("id"), str)
                 ]
-            return self._children(node, scope, file, owned)
+            self._children(position, scope, owned)
+            return
         if kind == "FriendDecl":
-            return self._friend(node, scope, file)
+            self._friend(position, scope)
+            return
         if kind in _FUNCTIONS and isinstance(leaf, str):
             ident = self.add(node, _named(owned or scope, leaf), file)
-            start, nodes = file, []
+            nodes: list[_Node] = []
             defaults: list[_Node] = []
             if kind == "CXXDestructorDecl" and ident is not None:
                 owner = "::".join(scope)
@@ -330,12 +351,11 @@ class _Index:
                 elif child.get("kind") == "ParmVarDecl":
                     # A call that omits the argument evaluates it.
                     defaults += initializer_nodes(child)
-                file = _advance(child, file)
             if ident is not None and defaults:
-                self.bodies.setdefault(ident, []).append((start, scope, defaults))
+                self.bodies.setdefault(ident, []).append((file, scope, defaults))
             if ident is not None and any(n.get("kind") in _BODIES for n in nodes):
-                self.bodies.setdefault(ident, []).append((start, scope, nodes))
-            return file
+                self.bodies.setdefault(ident, []).append((file, scope, nodes))
+            return
         if kind in {"TypeAliasDecl", "TypedefDecl"} and isinstance(leaf, str):
             name = "::".join((*scope, leaf))
             self.alias_targets.setdefault(name, set()).add(tuple(_type_paths(node)))
@@ -345,20 +365,21 @@ class _Index:
                 self.bodies.setdefault(ident, []).append((file, scope, initializer))
         elif kind == "VarTemplateDecl" and isinstance(leaf, str):
             self.add(node, "::".join((*scope, leaf)), file)
-            return self._children(node, scope, file)
+            self._children(position, scope)
         elif kind in _TRANSPARENT:
-            return self._children(node, scope, file)
-        return _advance(node, file, own=False)
+            self._children(position, scope)
 
-    def _record_definition(self, node: _Node, scope: tuple[str, ...], file: str) -> str:
+    def _record_definition(
+        self, position: int, scope: tuple[str, ...], record_file: str
+    ) -> None:
+        node = self._tree.nodes[position]
         bases, fields = destructor_subobjects(node)
         if not (bases or fields):
-            return self._children(node, scope, file)
-        record_file = file
+            self._children(position, scope)
+            return
         access = "private" if node.get("tagUsed") == "class" else "public"
-        for child in ast_inner(node):
-            if not isinstance(child, dict):
-                continue
+        for at in self._paths.children(position):
+            child = self._tree.nodes[at]
             kind = child.get("kind")
             if kind == "AccessSpecDecl":
                 access = child.get("access", access)
@@ -378,20 +399,13 @@ class _Index:
                         if isinstance(c, dict)
                     ):
                         self.subobjects[ident] = (bases, fields)
-            file = self.walk(child, scope, file)
-        return file
+            self.walk(at, scope)
 
     def _children(
-        self,
-        node: _Node,
-        scope: tuple[str, ...],
-        file: str,
-        owned: tuple[str, ...] = (),
-    ) -> str:
-        for child in ast_inner(node):
-            if isinstance(child, dict):
-                file = self.walk(child, scope, file, owned)
-        return file
+        self, position: int, scope: tuple[str, ...], owned: tuple[str, ...] = ()
+    ) -> None:
+        for child in self._paths.children(position):
+            self.walk(child, scope, owned)
 
     def finish(self) -> None:
         """Key every body and template by its redeclaration chain's first
@@ -609,14 +623,18 @@ class _Collector:
             if name is not None:
                 found.update(index.canonical(i) for i in by_name.get(name, ()))
 
+        # Only a name read from the source needs the file, so it is looked up
+        # there, in the nodes passed since it was last known.
         file = start
+        passed: list[_Node] = []
         pending = list(reversed(nodes))
         while pending:
             node = pending.pop()
-            file = _loc_file(node, file)
+            passed.append(node)
             kind = node.get("kind")
             if kind in _UNEVALUATED:
-                file = _advance(node, file, own=False)
+                file = file_after_children(node, _last_file(passed, file), _loc_file)
+                passed.clear()
                 continue
             if not node.get("nonOdrUseReason"):
                 ref = node.get("referencedDecl")
@@ -664,6 +682,8 @@ class _Collector:
                     # An ADL-only call: the candidates are chosen per consumer.
                     take_name(self.lookup(leaf, scope))
             elif kind in _TEXT_RESOLVED:
+                file = _last_file(passed, file)
+                passed.clear()
                 take_name(self._by_spelling(node, file, scope))
             elif kind in _CONSTRUCTS and (
                 record := self._record(_type_paths(node), scope)
@@ -719,8 +739,8 @@ def collect_inline_reach(
     reached target declared by a toolchain or dependency header (never one
     of the library's own headers, wherever they are installed).
     """
-    index = _Index()
-    index.walk(root, (), "")
+    index = _Index(root)
+    index.walk()
     index.finish()
     collector = _Collector(index, _SourceReader(read_source))
 

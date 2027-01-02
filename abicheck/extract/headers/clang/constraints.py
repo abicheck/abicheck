@@ -57,6 +57,7 @@ from ....model.graph_identity import (
 from ....model.identity import canonicalize_type_param_references
 from .ast_inner import ast_inner
 from .template_decl_walk import FUNCTION_NODE_KINDS
+from .tree_index import shared_tree_index
 
 __all__ = ["FunctionConstraintIndex"]
 
@@ -115,7 +116,7 @@ def _constraint_children(node: dict[str, Any]) -> list[dict[str, Any]]:
 
 class FunctionConstraintIndex:
     """``id(function node) -> constraint nodes`` plus the concept-name index,
-    built in one pass over *root*; :meth:`signature` serializes on demand."""
+    built from *root*; :meth:`signature` serializes on demand."""
 
     def __init__(
         self,
@@ -126,27 +127,30 @@ class FunctionConstraintIndex:
         self._declaration_kinds = declaration_kinds
         self._concepts: dict[tuple[Any, ...], Any] = {}
         self._by_function: dict[int, list[tuple[str, dict[str, Any]]]] = {}
-        stack: list[tuple[Any, tuple[str, ...]]] = [(root, ())]
+        paths = shared_tree_index(root).paths(
+            {"ConceptDecl", "FunctionTemplateDecl", *declaration_kinds}
+        )
+        stack: list[tuple[int, tuple[str, ...]]] = [(0, ())]
         while stack:
-            node, ns = stack.pop()
-            if not isinstance(node, dict):
-                continue
+            position, ns = stack.pop()
+            node = paths.nodes[position]
             kind = node.get("kind")
-            children = ast_inner(node)
             if kind == "ConceptDecl":
                 self._record_concept(node, ns)
                 continue
             if kind == "FunctionTemplateDecl":
-                self._record_template(children)
+                self._record_template(ast_inner(node))
             elif kind in self._declaration_kinds:
-                trailing = [("trailing", c) for c in children if _is_expression(c)]
+                trailing = [
+                    ("trailing", c) for c in ast_inner(node) if _is_expression(c)
+                ]
                 if trailing:
                     self._by_function.setdefault(id(node), []).extend(trailing)
                 continue  # a body holds no further declaration of interest
             child_ns = ns
             if kind == "NamespaceDecl":
                 child_ns = (*ns, str(node.get("name") or "(anonymous namespace)"))
-            stack.extend((c, child_ns) for c in children)
+            stack.extend((c, child_ns) for c in paths.children(position))
 
     def _record_concept(self, node: dict[str, Any], ns: tuple[str, ...]) -> None:
         key = _loc_key(node.get("loc"))
