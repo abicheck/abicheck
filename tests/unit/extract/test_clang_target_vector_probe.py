@@ -80,3 +80,51 @@ attributes #0 = {{ "target-features"="+sse2,+avx" }}
 
     assert probe.c_target_vector_widths(root) == {"wide": expected}
     assert not ast_file.exists()
+
+
+@pytest.mark.parametrize("cxx", [False, True])
+@pytest.mark.parametrize(
+    ("spelling", "asked"),
+    [
+        ("unsigned char (unsigned char, unsigned int, unsigned int *)", False),
+        ("void (void)", False),
+        ("double (const char *, long long) noexcept", False),
+        ("__m256 (__m256)", True),
+        ("void (struct Wide)", True),
+        ("void (real)", True),
+        ("void (float __attribute__((vector_size(32))))", True),
+        ("void (int, ...)", True),
+        (None, True),
+    ],
+)
+def test_clang_is_asked_only_where_a_vector_may_cross_the_call(
+    tmp_path: Path, cxx: bool, spelling: str | None, asked: bool
+) -> None:
+    node: dict[str, object] = {
+        "kind": "FunctionDecl",
+        "name": "f",
+        "mangledName": "f",
+        "inner": [{"kind": "TargetAttr"}],
+    }
+    if spelling is not None:
+        node["type"] = {"qualType": spelling}
+    root: dict[str, object] = {"inner": [node]}
+    if cxx:
+        root = {"inner": [{"kind": "LinkageSpecDecl", "language": "C", **root}]}
+    runs: list[object] = []
+
+    def run_ast(argv, *, timeout, on_created):
+        runs.append(argv)
+        return CompletedProcess(argv, 1, "", "")
+
+    probe.record_c_target_vector_widths(
+        root,
+        [tmp_path / "api.h"],
+        lambda source: ["clang", *clang_ast_dump_tail(str(source))],
+        run_ast,
+        DepManifest(),
+        cxx=cxx,
+    )
+
+    assert bool(runs) is asked
+    assert probe.c_target_vector_widths(root) == {"f": "unknown"}

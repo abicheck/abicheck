@@ -37,6 +37,27 @@ _ATTRS = re.compile(r'^attributes #(\d+) = \{.*?"target-features"="([^"]+)"', re
 _LP64 = re.compile(r'^target datalayout = "[^"]*\bp:32:', re.M)
 
 
+#: The words and signs of a function type without a vector in it. A name that
+#: is not here may hide one: a typedef, a record.
+_SCALAR_TYPE = re.compile(
+    r"(?:\b(?:void|bool|_Bool|char|short|int|long|signed|unsigned|float|double"
+    r"|const|volatile|noexcept)\b|[\s(),*])+"
+)
+
+
+def _passes_no_vector(node: dict[str, Any]) -> bool:
+    """Whether the type of function *node* shows that no vector crosses a call.
+
+    Its target features then decide nothing. The compiler's own headers declare
+    such functions in every C++ translation unit that includes ``<immintrin.h>``
+    (``_addcarryx_u32``), and asking clang about them costs one more parse of
+    all headers.
+    """
+    declared = node.get("type")
+    spelling = declared.get("qualType") if isinstance(declared, dict) else None
+    return isinstance(spelling, str) and bool(_SCALAR_TYPE.fullmatch(spelling))
+
+
 def _target_literals(
     lines: Iterable[str], names: set[str], *, cxx: bool = False
 ) -> dict[str, str]:
@@ -65,7 +86,10 @@ def _target_literals(
     }
 
 
-def _targets(root: dict[str, Any], *, cxx: bool = False) -> dict[str, set[str]]:
+def _targets(
+    root: dict[str, Any], *, cxx: bool = False, scalar_only: set[str] | None = None
+) -> dict[str, set[str]]:
+    """Mangled names by name. *scalar_only* receives those no vector crosses."""
     symbols: dict[str, set[str]] = defaultdict(set)
     nodes = ast_inner(root)
     if cxx:
@@ -87,6 +111,8 @@ def _targets(root: dict[str, Any], *, cxx: bool = False) -> dict[str, set[str]]:
         kinds = {attr.get("kind") for attr in ast_inner(node) if isinstance(attr, dict)}
         if "TargetAttr" in kinds:
             symbols[name].add(mangled)
+            if scalar_only is not None and _passes_no_vector(node):
+                scalar_only.add(mangled)
         if cxx and kinds & (_TARGET_KINDS - {"TargetAttr"}):
             blocked.add(mangled)
     if cxx:
@@ -160,12 +186,13 @@ def record_c_target_vector_widths(
     prior = c_target_vector_widths(root)
     if prior and "unknown" not in prior.values():
         return
-    symbols = _targets(root, cxx=cxx)
+    scalar_only: set[str] = set()
+    symbols = _targets(root, cxx=cxx, scalar_only=scalar_only)
     if not symbols:
         return
     widths = {mangled: "unknown" for keys in symbols.values() for mangled in keys}
     root[TARGET_VECTOR_WIDTHS] = widths
-    if manifest is None:
+    if manifest is None or widths.keys() <= scalar_only:
         return
     ast_files: list[Path] = []
     try:

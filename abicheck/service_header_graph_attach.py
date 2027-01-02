@@ -353,6 +353,7 @@ def _acquire_header_graph_ast(
     from .extract.headers.clang.backend import clang_header_dump
     from .extract.headers.clang.streaming import suppress_streaming_prune
     from .extract.headers.toolchain import _resolve_force_cpp
+    from .extract.refusing_headers import raise_if_refused
     from .extract.unparseable_header_fallback import attribute_failing_headers
     from .storage.ast_handoff import DEFERRED, current_ast_handoff, run_beside_castxml
     from .storage.cross_process_lock import single_flight
@@ -369,10 +370,8 @@ def _acquire_header_graph_ast(
     # header graph, which is exactly what ADR-028 D3 ("degrade to no fact,
     # never a wrong fact, never an aborted collection") forbids.
     #
-    # `RecursionError` is here for the reason `clang_ast_run` already guards
-    # it: a pathologically deep TU exhausts the interpreter stack inside
-    # `json.loads`. `ValueError` covers `json.JSONDecodeError`, and `OSError`
-    # the file going away between the offer and the read.
+    # `RecursionError`: a pathologically deep TU exhausts the stack inside
+    # `json.loads`. `ValueError` covers `json.JSONDecodeError`.
     #
     # Hardening every walker is deliberately *not* the fix: it would slow the
     # hottest code against input clang never produces, and mask real bugs.
@@ -619,6 +618,7 @@ def _acquire_header_graph_ast(
         # parse case (a memo-hit is separately covered by
         # `_streaming_prune_enabled()`'s own `ast_memoize_active()` check,
         # which applies to the *primary* pass this memo entry came from).
+        raise_if_refused(resolved_headers)
         ast_root, resolved_force_cpp = _acquire(resolved_headers)
     except (SnapshotError, ValidationError) as exc:
         # The mode it attempted (`clang_header_dump`'s own decision), so the

@@ -91,6 +91,13 @@ CASES = {
         "struct Has { int get(int) const; }; int f(Box<int (Has::*)(int) const> *);",
         "Box<int (Has::*)(int) const>",
     ),
+    # The compiler warns about the literal it printed; that is no rejection.
+    "literal_the_compiler_warns_about": (
+        "template <class T, unsigned long N> struct Buf { T value; };\n",
+        "template <class T, unsigned long N> struct Buf { long head; T value; };\n",
+        "int f(Buf<int, 18446744073709551615ul> *);",
+        "Buf<int, 18446744073709551615ul>",
+    ),
     "nullptr_argument": (
         _ONE,
         _TWO,
@@ -147,7 +154,11 @@ def test_named_specialization_layout_is_compared(
         build(tmp_path / side, "int anchor() { return 1; }")
     assert _offset(tmp_path / "old", spelling) != _offset(tmp_path / "new", spelling)
 
-    assert _LAYOUT_KINDS & compare(tmp_path, frontend=frontend).keys()
+    found = compare(tmp_path, frontend=frontend).keys()
+    assert _LAYOUT_KINDS & found
+    if name == "literal_the_compiler_warns_about":
+        # The template's own new field is found without its specialization.
+        assert "type_field_offset_changed" in found
 
     shutil.rmtree(tmp_path / "new")
     (tmp_path / "same").rename(tmp_path / "new")
@@ -366,3 +377,155 @@ def test_a_defaulted_move_that_starts_to_throw_is_not_reported(tmp_path: Path) -
         )
     found = compare(tmp_path, frontend="castxml")["func_noexcept_removed"]
     assert "Part" in str(found) and "Whole" not in str(found)
+
+
+def _scripted(
+    tmp_path: Path, first: str, answer
+) -> tuple[list[tuple[str, ...]], list[str]]:
+    """The assertions asked and the names completed, for a scripted CastXML."""
+    header = tmp_path / "api.h"
+    header.write_text("")
+    out = tmp_path / "out.xml"
+    out.write_text("first")
+    asked: list[tuple[str, ...]] = []
+    accepted: list[str] = []
+
+    def attempt(path: Path, *, completions: tuple[str, ...]):
+        asked.append(completions)
+        rejected, document = answer(completions)
+        if rejected:
+            raise SnapshotError(
+                "".join(
+                    f"/tmp/abicheck_castxml_x/aggregate.hpp:{3 + i}:1: error\n"
+                    for i in rejected
+                )
+            )
+        path.write_text("rerun")
+        return document
+
+    complete_named_specializations(
+        _document(str(header), first), [header], out, attempt, accepted
+    )
+    return asked, accepted
+
+
+def test_a_declared_only_template_costs_no_rerun(tmp_path: Path) -> None:
+    header = str(tmp_path / "api.h")
+    names = ("Fwd", "Box", "Own")
+    plain = _record("p", "Plain", complete=True)
+
+    def document(*complete: str) -> str:
+        return plain + "".join(
+            _record(n, f"{n}&lt;int&gt;", complete=n in complete) for n in names
+        )
+
+    asked, accepted = _scripted(
+        tmp_path,
+        document(),
+        lambda lines: ((), _document(header, document("Box", "Own"))),
+    )
+
+    assert len(asked) == 1
+    assert accepted == ["::Box<int>", "::Own<int>"]
+
+
+@pytest.mark.parametrize("count", [3, 25])
+def test_a_compiler_that_cannot_answer_softly_is_asked_by_size(
+    tmp_path: Path, count: int
+) -> None:
+    header = str(tmp_path / "api.h")
+    names = [f"T{i:02}" for i in range(count)]
+
+    def document(complete: bool) -> str:
+        return _record("p", "Plain", complete=True) + "".join(
+            _record(n, f"{n}&lt;int&gt;", complete=complete) for n in names
+        )
+
+    def answer(lines: tuple[str, ...]):
+        if all("sizeof" in line for line in lines):
+            return (), _document(header, document(True))
+        return range(count), None
+
+    asked, accepted = _scripted(tmp_path, document(False), answer)
+
+    assert len(asked) == 2
+    assert accepted == [f"::{n}<int>" for n in names]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("castxml"), reason="needs castxml")
+@pytest.mark.parametrize("standard", ["c++98", "c++11", "c++20"])
+def test_both_questions_complete_the_same_classes(
+    tmp_path: Path, standard: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from abicheck.extract.headers.castxml import backend, specialization_completion
+
+    text = (
+        "#pragma once\nstruct Plain { int p; };\n"
+        "template <class T> struct Fwd; Fwd<int> *declared();\n"
+        "template <class T> struct Full { T a; T *b; }; Full<long> *full();\n"
+        "template <class T> struct Base { T b; };\n"
+        "template <class T> struct Derived : Base<T> { T d; }; Derived<int> *der();\n"
+        "template <class T> union Either { T a; char c; }; Either<int> *either();\n"
+        "template <> struct Fwd<char>; Fwd<char> *special();\n"
+    )
+    found = []
+    for name in ("soft", "sized"):
+        (tmp_path / name).mkdir()
+        header = tmp_path / name / "api.h"
+        header.write_text(text)
+        runs: list[object] = []
+        run = backend._run_castxml_attempt
+        monkeypatch.setattr(
+            backend,
+            "_run_castxml_attempt",
+            lambda *a, _run=run, _runs=runs, **k: (_runs.append(1), _run(*a, **k))[1],
+        )
+        if name == "sized":
+            monkeypatch.setattr(
+                specialization_completion, "_unrelated_class", lambda _root: None
+            )
+        root = backend.castxml_dump(
+            [header], [], lang="c++", gcc_option_tokens=(f"-std={standard}",)
+        )
+        monkeypatch.undo()
+        records = {
+            el.get("name"): (el.get("incomplete"), el.get("size"), el.get("align"))
+            for el in root
+            if el.tag in {"Struct", "Class", "Union"}
+        }
+        found.append((records, len(runs)))
+    (soft, soft_runs), (sized, sized_runs) = found
+    assert soft == sized
+    assert soft["Fwd<int>"][0] == "1" and soft["Full<long>"][0] is None
+    assert soft_runs < sized_runs
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not shutil.which("castxml"), reason="needs castxml")
+@pytest.mark.parametrize(
+    "plain", ["struct stat { int a; }; int stat(int);", "#define U int"]
+)
+def test_an_unusable_plain_class_costs_no_link_of_a_chain(
+    tmp_path: Path, plain: str
+) -> None:
+    """Six links take all the rounds there are."""
+    from abicheck.extract.headers.castxml import backend
+
+    links = "".join(
+        f"template <class T> struct L{i} {{ L{i + 1}<T> *p; }};\n"
+        for i in range(5, 0, -1)
+    )
+    header = tmp_path / "api.h"
+    header.write_text(
+        ("struct U { int a; };\n" if "#define" in plain else "")
+        + f"{plain}\ntemplate <class T> struct L6 {{ T v; }};\n{links}"
+        "int f(L1<int> *);\n"
+    )
+    root = backend.castxml_dump([header], [], lang="c++")
+    links_found = {
+        el.get("name"): el.get("incomplete")
+        for el in root.iterfind("Struct")
+        if el.get("name", "").endswith("<int>")
+    }
+    assert links_found == {f"L{i}<int>": None for i in range(1, 7)}

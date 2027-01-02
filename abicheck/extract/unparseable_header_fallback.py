@@ -55,6 +55,7 @@ from ..deadline import carry_cancel_token
 from ..errors import SnapshotError
 from ..model.header_exclusion_record import EXCLUDED_HEADERS_TOOLCHAIN_KEY
 from ..process_resources import BudgetedExecutor
+from .refusing_headers import refusal
 from .unparseable_header_memo import current_unparseable_header_memo
 
 if TYPE_CHECKING:
@@ -250,8 +251,12 @@ def _search(
     # context (preceding headers) a full parse gives them.
     unconfirmed: list[Path] = []
     probing = True
+    refused = refusal(active)  # what a first parse would only end with
     while True:
         try:
+            if refused is not None:
+                error, refused = refused, None
+                raise error
             result = attempt(active)
         except SnapshotError as exc:
             if len(active) < 2 or not is_header_specific(exc):
