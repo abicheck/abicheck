@@ -798,7 +798,11 @@ WS-0 (#2065, plan PR) ──┬──> WS-1 ADR-093 + observable_at (A0, A1)
 (A2.2) and `returned_struct_grew_past_registers` (A2.3). The nightly matrix
 now requires both to pass. The compiler layout oracle covers adding a
 packing attribute or pragma, removing a pragma, and changing the pack value.
-The two A2.4 cells still track the missing `VALUE_ABI_TRAIT_CHANGED` finding.
+Both A2.4 cells also pass at `{B,H}` with CastXML 0.8 and its Clang
+semantics join. The GCC 14 and Clang 19 builds report the argument
+passing change on the by-value functions and preserve the pointer and
+reference parameter conventions. The generated consumer observes the
+break in both edits. The minimum-evidence failure baseline is empty.
 
 **WS-1 DWARF `is_inline` reader gap (open, follow-up row).** The DWARF reader never sets `is_inline` (`is_inline_fact` stays `not_collected`), so `func_lost_inline` and `func_became_inline` are declared `{B,H}` and not `{B,D}`. This is a reader gap, not a physical absence: DWARF carries `DW_AT_inline` on an inline function's abstract instance, so a DWARF-reader change could make the twins observable from debug info. Oracle for the current declaration: a DWARF-only pair emits neither twin in either direction, and the same pair with headers emits both (`tests/test_observable_at_matches_emission.py`, inline tests). Re-decide the declaration when the reader sets the fact.
 
