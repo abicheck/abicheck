@@ -118,6 +118,7 @@ def test_a_refusal_is_raised_as_a_failed_parse(tmp_path: Path) -> None:
     [
         "#undef static_assert\n# define static_assert(...)\n",
         "#define/* */static_assert(...)\n",
+        "#define /*" + "*//*" * 40 + "\n",
         "#define \\\n  _Static_assert(...)\n",
         "#define static_\\\nassert(...)\n",
         "#define false 1\n",

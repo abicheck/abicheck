@@ -22,9 +22,9 @@ from pathlib import Path
 from ..errors import SnapshotError
 
 #: A file that may give the word another meaning, or whose lines a trigraph joins.
+#: A comment after ``define`` is not read: it may hide either word.
 _UNSURE = re.compile(
-    r"define(?:\s|/\*.*?\*/)+(?:static_assert|_Static_assert|false)\b|\?\?/",
-    re.DOTALL,
+    r"define(?:/\*|\s+(?:/\*|(?:static_assert|_Static_assert|false)\b))|\?\?/"
 )
 _SPLICE = re.compile(r"\\[ \t\f\v\r]*\n")
 

@@ -222,7 +222,7 @@
       "abicheck/extract/headers/clang/attributes.py": "91ee411000477c4d247d1a1abb50ff89d6b99ea80cea9562bb73073f47521e59",
       "abicheck/extract/headers/clang/backend.py": "32090575f7c1a3b5e6c1bddf8f42d4b8fdc7776548df5dd8c452abc35e35b7e9",
       "abicheck/extract/headers/clang/base_resolution.py": "d8841a88a3a57fdb478c16cd9e1fb69d119c35bb90766456b4750bb0fb12e4c8",
-      "abicheck/extract/headers/clang/c_target_vector_probe.py": "b8d7ae5659acde1c1c47b6d6e8dbdc574db91e022d59e3af811e938b0bb1693c",
+      "abicheck/extract/headers/clang/c_target_vector_probe.py": "71aad84ea261807e9786abf14797a45c185f5118429592bf139296a92daa3adc",
       "abicheck/extract/headers/clang/c_typeof_probe.py": "e324776d2807fadff544367c79e2df6212ee56a3e57855cc50c0754e37317787",
       "abicheck/extract/headers/clang/c_union_transport_probe.py": "2db7ae911b31658f62c7725c1079e57980578956999422580415d069265a936b",
       "abicheck/extract/headers/clang/callable_alias.py": "6a3d43398ec3e21e31ea658e29d37ddbb75bee44c33a553a3fb7c3589df351ca",
@@ -417,7 +417,7 @@
       "abicheck/extract/public_include_roots.py": "6f6deb9bc583c38d3b381a3afb027a99560149e6160356884034d78188a0ef1c",
       "abicheck/extract/public_root_ownership.py": "c5c72f76093e4dedfcc6d6d838b0ca2df47ce44dcbb81d65469ccf8b1dc857f2",
       "abicheck/extract/quoted_include_expansion.py": "6090f6e1df8841e9183ba4f542afaaa0852470bc656bbae7a76962905eff5dd3",
-      "abicheck/extract/refusing_headers.py": "646bdfd8e9146ebb5f7293aa4941d4dfe21ca8ebf1fb013b2c0e9333a1f23e22",
+      "abicheck/extract/refusing_headers.py": "204a3368e5a95e79ed6936eeb99123ebf46a1c50bd60f39da3918913b8ae5545",
       "abicheck/extract/semantic_ir_merge.py": "250830d3bd6a06c18bcd79abb90011cceaabe875581172047c2b20688edbc203",
       "abicheck/extract/semantic_normalizer.py": "726c22f3f091ce2667a253d5c2a7e941ba388ace7727da4201e3d465423f5321",
       "abicheck/extract/semantic_normalizer_dwarf.py": "d092c309a8e349f9b699e5931456188485670ef05a8048783496d915fe7a7a83",
@@ -480,7 +480,7 @@
       "abicheck/workflows/dump/native.py": "d9bb8a03df4c91e37f96f299a4431d264fcedc1f02a70d00ab5ab723480309d6",
       "abicheck/workflows/dump/pe.py": "8e7871804bcd337b0629cbe497c4f0fdab79070c219910aa528ccb7d1345df04"
     },
-    "fingerprint": "15a1aae83fb5bb49dff245c4700a3807e95f39120ebd770740e474d81b65fac9",
+    "fingerprint": "a59337e9e8b38bce933f4be45e53068a1157e64ac21083927875d528eeb88304",
     "generation": 150,
     "pending_release": true,
     "reason": "A compiler warning about a named class-template specialization no longer drops its completed layout"

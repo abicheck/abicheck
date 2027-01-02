@@ -38,9 +38,9 @@ _LP64 = re.compile(r'^target datalayout = "[^"]*\bp:32:', re.M)
 
 
 #: The words and signs of a function type without a vector in it. A name that
-#: is not here may hide one: a typedef, a record.
+#: is not here may hide one: a typedef, a record, ``bool`` in C.
 _SCALAR_TYPE = re.compile(
-    r"(?:\b(?:void|bool|_Bool|char|short|int|long|signed|unsigned|float|double"
+    r"(?:\b(?:void|char|short|int|long|signed|unsigned|float|double"
     r"|const|volatile|noexcept)\b|[\s(),*])+"
 )
 

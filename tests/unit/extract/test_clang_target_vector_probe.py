@@ -92,6 +92,7 @@ attributes #0 = {{ "target-features"="+sse2,+avx" }}
         ("__m256 (__m256)", True),
         ("void (struct Wide)", True),
         ("void (real)", True),
+        ("void (bool)", True),
         ("void (float __attribute__((vector_size(32))))", True),
         ("void (int, ...)", True),
         (None, True),
